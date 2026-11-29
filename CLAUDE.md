@@ -1,7 +1,7 @@
 # Diario de visionado / KIROKU 記録
 
 Lee esto antes de nada. Estado al 29-11-2026: **todo lo hecho está publicado** (último commit con cambios
-de web, `a1eb93d`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
+de web, `49fa5b4`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
 de `supabase/migraciones/` están ejecutadas; seguridad, fase2, banner y recuerdos, comprobadas con
 la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric y ya da igual: la cambia recuerdos.
 

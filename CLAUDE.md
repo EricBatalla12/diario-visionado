@@ -1,9 +1,9 @@
 # Diario de visionado / KIROKU 記録
 
 Lee esto antes de nada. Estado al 29-11-2026: **todo lo hecho está publicado** (último commit con cambios
-de web, `094284d`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
-de `supabase/migraciones/` están ejecutadas; las tres últimas (seguridad, fase2 y banner), comprobadas con
-la clave publishable: lo nuevo existe y sin sesión está cerrado.
+de web, `19707fa`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
+de `supabase/migraciones/` están ejecutadas; seguridad, fase2 y banner, comprobadas con
+la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric.
 
 **Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; el banner de
 perfil con una cuenta real (hacen falta 2 brillantes).

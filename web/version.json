@@ -1,5 +1,5 @@
 {
- "id": "fc74d0c908435e4b",
+ "id": "3a4a957ba886ba04",
  "archivos": {
   "/css/aparte.css": "99b02bda460ff8be7a8b87c936be7701",
   "/css/kiroku.css": "beff6843e40b593e0d8f41e2d5f030d1",
@@ -16,7 +16,7 @@
   "/js/cache.js": "f0c0ebec575d6c034d409f7f07cd21fb",
   "/js/config.js": "0f58c40b0477ecf4cad2a7b261d2ae7f",
   "/js/copia.js": "ff20e48c398e36d0b49cf2b19ee7af9b",
-  "/js/cosmeticos.js": "a5fa2bf663826bcbe59db53213901323",
+  "/js/cosmeticos.js": "3faabf805100580bb9dc9afde4761de5",
   "/js/deslizar.js": "5ba3afaf4627e3392d76eb19904fe0ce",
   "/js/elegir.js": "8403dfd7724b043b4ff0a334fe634b68",
   "/js/episodios.js": "7a8d478eb6e89bd138638e3384e5dce2",
@@ -30,7 +30,7 @@
   "/js/misiones.js": "7d997bebfde14b1e3173efd22a7360cc",
   "/js/nube.js": "874edfe0104385a21b0324ea2d982728",
   "/js/paleta.js": "0abeb6e8d0cb1b432c299014effba0dc",
-  "/js/parches.js": "35a4dbcff31955609985caef75d4ff19",
+  "/js/parches.js": "28a2173e11f7b88288cf704d096057d5",
   "/js/progreso.js": "26ca6823e225eb0918271dbff1967280",
   "/js/recos.js": "fc3cd2dea9455e0fc111c1d98b35f135",
   "/js/resumen.js": "a7f8aa33dd93284af65f1feb81f37b63",
@@ -49,7 +49,7 @@
   "/js/vistas/hoy.js": "7de11bfd6985535547869b122b207e56",
   "/js/vistas/listas.js": "15b3936aeee13a19955649215ab3fde9",
   "/js/vistas/operadores.js": "e483c4b41e6a6becd407079705393306",
-  "/js/vistas/panel-cosmeticos.js": "f41c6b03bac96aaca48a43d1d765236e",
+  "/js/vistas/panel-cosmeticos.js": "866097306f1509a4d2d93c3274a359b7",
   "/js/vistas/panel-publico.js": "9450bf3187a536a5f69acc2d9d2924b5",
   "/js/vistas/parches.js": "840344da2081b6d5afe4d6ef79d8b584",
   "/js/vistas/perfil.js": "113fbe9b8eba1e5d17c15545fe3b0fdb",

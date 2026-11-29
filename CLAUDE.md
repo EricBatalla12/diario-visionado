@@ -6,7 +6,7 @@ de `supabase/migraciones/` están ejecutadas; las tres últimas (seguridad, fase
 la clave publishable: lo nuevo existe y sin sesión está cerrado.
 
 **Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; el banner de
-perfil con una cuenta real (hacen falta 3 brillantes).
+perfil con una cuenta real (hacen falta 2 brillantes).
 **Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
 29-11 seguía activo: deja crear cuentas por correo llamando a la API).
 **Sin hacer, a propósito**: personajes y openings (`docs/ideas/musica-y-personajes.md`; Eric los dejó fuera
@@ -54,7 +54,7 @@ de la auditoría entra **solo supabase-js propio**.
   `l.hecho` = ahora o guardado. **Misiones** (`misiones.js`): tres por semana, 2 tickets; miden lo que
   suben las cifras desde `misiones.base`; **al añadir una, también en `kiroku_mision_cobra`**. Los
   tickets van en `gacha.misiones`, que suman `G.tickets` y `kiroku_techo_tickets`.
-- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): marco 1 ✦, fondo 3, título 5; lo impone
+- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): marco 1 ✦, banner de un título 2, los demás fondos 3, título 5; lo impone
   `kiroku_cosmeticos` (4 parámetros). Sin animación a propósito (CPU). El fondo puede ser el **banner de
   un título** de tu archivo (`perfiles.fondo = 'banner'` + `perfiles.banner`; solo direcciones de banner
   de AniList, lo exigen la base de datos y `bannerFiable`). **Escaparate** (`vistas/escaparate.js`): solo
@@ -134,7 +134,7 @@ de la auditoría entra **solo supabase-js propio**.
   el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
 - En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` imitan la base
   de datos sin esas migraciones.
-- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql` y `pg_banner.sql` (permisos y abusos).
+- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_banner.sql` y `pg_banner_dos.sql` (permisos y abusos).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación

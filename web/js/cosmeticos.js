@@ -2,7 +2,7 @@
 // Se desbloquean con cartas brillantes del Gacha (no se gastan). Lo que manda
 // es la base de datos (kiroku_cosmeticos): aquí solo se pinta, y un marco o un
 // fondo que no esté en estas listas no pinta nada.
-export const PIDE = { marco: 1, fondo: 3, titulo: 5 };
+export const PIDE = { marco: 1, banner: 2, fondo: 3, titulo: 5 };
 export const MARCOS = [
   { id: "neon", nombre: "Neón", jp: "灯" }, { id: "aurora", nombre: "Aurora", jp: "極光" }, { id: "sakura", nombre: "Sakura", jp: "桜" },
   { id: "abismo", nombre: "Abismo", jp: "深淵" }, { id: "oro", nombre: "Oro", jp: "金" }, { id: "prisma", nombre: "Prisma", jp: "虹" },

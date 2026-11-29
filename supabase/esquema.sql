@@ -722,8 +722,8 @@ grant execute on function public.kiroku_misiones(integer, jsonb) to authenticate
 grant execute on function public.kiroku_mision_cobra(integer, text) to authenticated;
 
 -- ── Cosméticos, escaparate y enlace público ─────────────────────────────────
--- Marco de avatar con 1 carta brillante, fondo de perfil con 3 y título propio
--- con 5. Las brillantes no se gastan. Se ponen solo con kiroku_cosmeticos, que
+-- Marco de avatar con 1 carta brillante, banner de un título con 2, los demás
+-- fondos de perfil con 3 y título propio con 5. Las brillantes no se gastan. Se ponen solo con kiroku_cosmeticos, que
 -- las cuenta; qué marcos y fondos hay lo sabe la web (uno que no conozca, nada).
 alter table public.perfiles add column if not exists marco text;
 alter table public.perfiles add column if not exists fondo text;
@@ -765,7 +765,8 @@ begin
   if yo is null then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
   select count(*) into n from public.cartas where usuario = yo and brillante;
   if p_marco is not null and n < 1 then raise exception 'kiroku_cosmetico: el marco pide 1 carta brillante'; end if;
-  if p_fondo is not null and n < 3 then raise exception 'kiroku_cosmetico: el fondo pide 3 cartas brillantes'; end if;
+  if p_fondo = 'banner' and n < 2 then raise exception 'kiroku_cosmetico: el banner pide 2 cartas brillantes'; end if;
+  if p_fondo <> 'banner' and n < 3 then raise exception 'kiroku_cosmetico: el fondo pide 3 cartas brillantes'; end if;
   if t is not null and n < 5 then raise exception 'kiroku_cosmetico: el título propio pide 5 cartas brillantes'; end if;
   if p_fondo = 'banner' and b is null then raise exception 'kiroku_cosmetico: falta elegir el banner'; end if;
   update public.perfiles set marco = p_marco, fondo = p_fondo, titulo = t, banner = b where id = yo;

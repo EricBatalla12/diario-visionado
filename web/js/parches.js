@@ -20,9 +20,9 @@ export const PARCHES = [
         "**KIROKU se abre sin conexión** con una copia de tu archivo. Lo que cambies se guarda en el dispositivo y se envía al volver.",
       ] },
       { titulo: "Tu perfil", ico: "♛", items: [
-        "**El banner de un título como fondo de tu perfil**: en Aspecto, elige entre los de tu archivo. Con 3 brillantes, como los demás fondos.",
+        "**El banner de un título como fondo de tu perfil**: en Aspecto, elige entre los de tu archivo. Con 2 brillantes; los demás fondos, con 3.",
         "**Escaparate**: 5 favoritos y 5 cartas arriba del todo.",
-        "**Las cartas brillantes desbloquean aspecto**: marco del avatar con 1, fondo del perfil con 3 y título propio con 5. No se gastan.",
+        "**Las cartas brillantes desbloquean aspecto**: marco del avatar con 1, fondo del perfil con 3 (2 si es un banner) y título propio con 5. No se gastan.",
         "**Los logros ya no se pierden**: lo que consigues se queda.",
         "**Resumen del año 総集編**: horas, géneros, lo mejor y tu carta más rara, en una imagen para guardar o compartir. En Perfil.",
         "**Enlace público** (apagado de serie): quien lo tenga ve un resumen de tu perfil sin cuenta. Ni comentarios ni tu archivo título a título.",

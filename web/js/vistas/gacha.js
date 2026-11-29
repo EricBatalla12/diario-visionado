@@ -336,6 +336,25 @@ function rellenaSinopsis(raiz) {
   }).catch(() => { if (p.isConnected) p.textContent = "No se pudo leer la sinopsis."; });
 }
 
+// Lleva la página al altar si no se ve bien. En el móvil los botones quedan
+// debajo: la invocación salía arriba, fuera de la pantalla, y al crecer la
+// carta el navegador te dejaba en los botones.
+function alAltar(suave = false) {
+  const altar = aLaVista() && ctx.raiz.querySelector("#altar");
+  if (!altar) return;
+  // Lo que tapan la cabecera (móvil) o las pestañas (escritorio), y la barra de abajo
+  let techo = 0, suelo = innerHeight;
+  for (const el of document.querySelectorAll(".cab, .nav, .pie")) {
+    if (!/sticky|fixed/.test(getComputedStyle(el).position)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height && r.top <= 1) techo = Math.max(techo, r.bottom); else if (r.bottom >= innerHeight - 1) suelo = Math.min(suelo, r.top);
+  }
+  const r = altar.getBoundingClientRect(), hueco = suelo - techo;
+  const visto = (Math.min(r.bottom, suelo) - Math.max(r.top, techo)) / Math.min(r.height, hueco);
+  if (r.top >= techo - 1 && visto > 0.6) return;
+  scrollTo({ top: Math.max(0, scrollY + r.top - techo - 6), behavior: suave && !reducido() ? "smooth" : "instant" });
+}
+
 async function invoca(n, { diaria = false } = {}) {
   if (girando) return;
   const col = coleccionPropia(), est = col.gacha || {}, pozo = pref.pozo, banner = bannerActual(pozo);
@@ -352,6 +371,7 @@ async function invoca(n, { diaria = false } = {}) {
   boton?.classList.add("espera");
   const rotulo = boton?.querySelector("small");
   if (rotulo) rotulo.textContent = "Invocando…";
+  alAltar(true);
   const anima = !reducido();
   try {
     const cartas = await G.tira(pozo, n, { banner, piedad: est[`piedad_${pozo}`] || 0, diaria,
@@ -369,6 +389,7 @@ async function invoca(n, { diaria = false } = {}) {
       const mejor = mejorDe(res.cartas).rareza, brillo = res.cartas.some((c) => c.brilla);
       altar.className = `altar invocando presagio r-${mejor}${brillo ? " presagio-brillo" : ""}`;
       raiz.querySelector("#revelada").innerHTML = "";
+      alAltar();
       await espera(1500 + (brillo ? 900 : mejor === "ssr" ? 600 : mejor === "sr" ? 250 : 0));
       altar.classList.add("destello");
       await espera(350);
@@ -378,6 +399,7 @@ async function invoca(n, { diaria = false } = {}) {
     historial = historial.slice(0, 30);
     girando = false;
     aplicaGacha(res);   // repinta la vista
+    alAltar();
     if (diaria && res.gacha.racha > 1) aviso(`Tirada del día: llevas ${res.gacha.racha} días seguidos 🔥`);
     // Los sets, cuando ya se han visto las cartas
     setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos(res.cartas).fin);
@@ -501,11 +523,11 @@ function conecta(raiz, propio) {
     try { aplicaGacha({ gacha: await canjea(n) }); aviso(`${plural(n * G.FRAG_TICKET, "fragmento", "fragmentos")} → ${plural(n, "ticket", "tickets")}`); }
     catch (err) { aviso(err.message); repinta(); }
   });
-  raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); }));
-  raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); });
+  raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
+  raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });
   raiz.querySelectorAll("[data-hist]").forEach((b) => b.addEventListener("click", () => {
     const c = historial.find((x) => x.media_id === +b.dataset.hist);
-    if (c) { revelado = { pozo: c.pozo, cartas: [c], i: 0 }; pref.pozo = c.pozo; repinta(); }
+    if (c) { revelado = { pozo: c.pozo, cartas: [c], i: 0 }; pref.pozo = c.pozo; repinta(); alAltar(true); }
   }));
   raiz.querySelector("[data-ficha-uid]")?.addEventListener("click", (ev) => ctx.abreFicha(ev.currentTarget.dataset.fichaUid));
   raiz.querySelector("[data-previa]")?.addEventListener("click", (ev) => {

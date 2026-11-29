@@ -1,5 +1,5 @@
 {
- "id": "bc08307606f1ca46",
+ "id": "c4f40bfa22ad186a",
  "archivos": {
   "/css/aparte.css": "3f5b0812b7272be176906c11db2a225b",
   "/css/kiroku.css": "3335583858f7d17dea58370e0ea63f1b",
@@ -30,7 +30,7 @@
   "/js/misiones.js": "7d997bebfde14b1e3173efd22a7360cc",
   "/js/nube.js": "d283cd2a7d389ee6ee8f110bd55a0dea",
   "/js/paleta.js": "0abeb6e8d0cb1b432c299014effba0dc",
-  "/js/parches.js": "78729ebb2bebc27f1ce6f58c6cb37ee9",
+  "/js/parches.js": "bfda35868df080728641814fc2c2ecbf",
   "/js/progreso.js": "26ca6823e225eb0918271dbff1967280",
   "/js/recos.js": "554c06ab997e0a4bd28b2182205004b5",
   "/js/resumen.js": "a7f8aa33dd93284af65f1feb81f37b63",
@@ -45,7 +45,7 @@
   "/js/vistas/buzon.js": "6c78a2ecbaa3b1da8d3775fddc72cbed",
   "/js/vistas/comparar.js": "c8d88d804c08b4a46e702931394d289d",
   "/js/vistas/escaparate.js": "5736b98301e9a90998bfc0a6acb1b5fe",
-  "/js/vistas/gacha.js": "384060c01520a6515814d74eb5fe05b6",
+  "/js/vistas/gacha.js": "9f99e79b5de6d85284b5dc6dd0bd988b",
   "/js/vistas/hoy.js": "a60e3464b734e98831a25e23216b5308",
   "/js/vistas/listas.js": "15b3936aeee13a19955649215ab3fde9",
   "/js/vistas/operadores.js": "4cb341148f0aca839c4c305e0728f592",

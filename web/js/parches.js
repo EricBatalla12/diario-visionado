@@ -40,6 +40,7 @@ export const PARCHES = [
         "El tutorial enseña a **mantener pulsada una carta** para cambiarle el estado.",
       ] },
       { titulo: "Arreglos", ico: "✚", items: [
+        "Al **invocar en el móvil**, la pantalla sube al portal y se ve toda la animación: antes te quedabas abajo, en los botones.",
         "**Añadir la saga** sale en menos de un segundo: antes podía tardar varios. Y a las sagas de 9 temporadas o más ya no les falta la última.",
         "La **cabecera del perfil en el móvil** respira: la barra, las cifras y los botones van a todo el ancho. El marco de avatar ya encaja con la foto.",
         "Un cambio hecho mientras KIROKU se actualizaba, o en otro dispositivo, **podía perderse**. Ya no. Tampoco si cierras la pestaña antes de que se envíe.",

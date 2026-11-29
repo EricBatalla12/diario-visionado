@@ -28,11 +28,11 @@ p.on("dialog", (d) => d.accept()); await pulsa("[data-borra]", 600); ok((await l
 // Privadas y ajenas
 await p.evaluate(async () => { const L = await import("/js/listas.js"); await L.crea({ nombre: "Secreta", ve: "yo", items: [] }); await L.crea({ nombre: "Para operadores", ve: "operadores", items: [] }); }); const idS = (await listas()).find((x) => x.nombre === "Secreta").id;
 // Enlace público
-await p.evaluate(() => { location.hash = "#/perfil"; }); await p.waitForSelector("[data-pub]"); await espera(300); ok(await p.evaluate(() => document.querySelector('[data-pub="0"]').classList.contains("on")), "enlace público apagado de serie");
+await p.evaluate(() => { location.hash = "#/perfil/editar-publico"; }); await p.waitForSelector("[data-pub]"); await espera(300); ok(await p.evaluate(() => document.querySelector('[data-pub="0"]').classList.contains("on")), "enlace público apagado de serie");
 // Apagado: sin sesión no se ve
 const anon = async (hash) => { await p.evaluate((h) => { const s = localStorage.getItem("fake-sb-sesion"); if (s) { sessionStorage.setItem("g", s); localStorage.removeItem("fake-sb-sesion"); } location.hash = h; location.reload(); }, hash); await espera(1200); };
 const vuelve = async (hash) => { await p.evaluate((h) => { localStorage.setItem("fake-sb-sesion", sessionStorage.getItem("g")); location.hash = h; location.reload(); }, hash); await espera(1500); };
-await anon("#/p/eric"); ok(/no existe o no es público/.test(await p.evaluate(() => document.querySelector("#publico").textContent)), "apagado: no se ve"); await vuelve("#/perfil"); await p.waitForSelector("[data-pub]"); await pulsa('[data-pub="1"]', 500);
+await anon("#/p/eric"); ok(/no existe o no es público/.test(await p.evaluate(() => document.querySelector("#publico").textContent)), "apagado: no se ve"); await vuelve("#/perfil/editar-publico"); await p.waitForSelector("[data-pub]"); await pulsa('[data-pub="1"]', 500);
 ok(await p.evaluate(() => window.__fakeDb().perfiles.find((x) => x.alias === "eric").publico) === true, "activado");
 await anon("#/p/eric/" + (await listas()).find((x) => x.ve === "enlace").id); const tx = await p.evaluate(() => document.querySelector("#publico").textContent);
 ok(/Eric/.test(tx) && /Top <i>Ghibli<\/i>/.test(tx) && !/Secreta/.test(tx) && !/Para operadores/.test(tx), "sin cuenta: perfil y solo la lista del enlace"); ok(!/Relaciones interpersonales/.test(tx), "sin comentarios"); ok(await p.evaluate(() => document.querySelectorAll(".ep-favs .ep-fav").length) === 5 && await p.evaluate(() => document.querySelectorAll(".ep-cartas .kc").length) === 5, "escaparate");

@@ -47,7 +47,7 @@ function dibuja(raiz, abreFicha) {
       <button class="chip ${pestana === "recibidas" ? "on" : ""}" data-pestana="recibidas" role="tab" aria-selected="${pestana === "recibidas"}">Recibidas <small>${n}</small></button>
       <button class="chip ${pestana === "enviadas" ? "on" : ""}" data-pestana="enviadas" role="tab" aria-selected="${pestana === "enviadas"}">Enviadas${enviadas ? ` <small>${enviadas.length}</small>` : ""}</button>
       ${hayRecuerdos() ? `<button class="chip ${pestana === "cambios" ? "on" : ""}" data-pestana="cambios" role="tab" aria-selected="${pestana === "cambios"}">Intercambios <small>${C.cuenta()}</small></button>` : ""}
-      <a class="chip" href="#/perfil" data-ajustes>Ajustes</a>
+      <a class="chip" href="#/perfil/editar-recos" data-ajustes>Ajustes</a>
     </div>
   </header>
   <section class="buzon" id="buzon-lista">${pestana === "recibidas" ? recibidas() : pestana === "cambios" ? intercambios() : `<div class="cargando"><span></span>Leyendo lo que has mandado…</div>`}</section>`;
@@ -55,11 +55,6 @@ function dibuja(raiz, abreFicha) {
   raiz.querySelectorAll("[data-pestana]").forEach((b) => b.addEventListener("click", () => {
     pestana = b.dataset.pestana; dibuja(raiz, abreFicha);
   }));
-  raiz.querySelector("[data-ajustes]").addEventListener("click", (ev) => {
-    ev.preventDefault();
-    location.hash = "#/perfil";
-    setTimeout(() => document.getElementById("ajustes-recos")?.scrollIntoView({ block: "start" }), 300);
-  });
   if (pestana === "recibidas") conectaRecibidas(raiz, abreFicha);
   else if (pestana === "cambios") conectaCambios(raiz, abreFicha);
   else cargaEnviadas(raiz, abreFicha);

@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 29-11-2026: **todo lo hecho está publicado** (último commit con cambios
+Lee esto antes de nada. Estado al 30-11-2026: **todo lo hecho está publicado** (último commit con cambios
 de web, `49fa5b4`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
 de `supabase/migraciones/` están ejecutadas; seguridad, fase2, banner y recuerdos, comprobadas con
 la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric y ya da igual: la cambia recuerdos.
@@ -59,8 +59,11 @@ de la auditoría entra **solo supabase-js propio**.
   un título** de tu archivo (`perfiles.fondo = 'banner'` + `perfiles.banner`; solo direcciones de banner
   de AniList, lo exigen la base de datos y `bannerFiable`). **Escaparate** (`vistas/escaparate.js`): solo
   ids en `perfiles.escaparate`; sin elegir, lo mejor.
-- **Perfil**: ajustes en dos columnas (`.ajustes-col`): configuración a la izquierda, aspecto a la
-  derecha. En el móvil, foto y nombre arriba y lo demás a todo el ancho (`.id-datos` es `contents`).
+- **Perfil**: los ajustes no van en el perfil sino en **Editar perfil** (`vistas/editar.js`, `#/perfil/editar-<pestaña>`:
+  aspecto, escaparate, privacidad, recos, publico; cada una se pinta al abrirla). **Escaparate** (`vistas/escaparate.js`):
+  widgets en `perfiles.escaparate.w` (orden), más `favoritos`, `cartas`, `resena` (media_id) y `lista` (id); cabe en los
+  1000 bytes de la base. Se guarda solo (500 ms). Al añadir un widget: `WIDGETS` y `cuerpo()`. Las clases `wg-<id>` son
+  de la sección: no reutilizarlas dentro. `favoritos()` y `vitrina()` las usa también el enlace público. Prueba: `perfil.mjs`.
 - **Listas** (`listas.js`, `vistas/listas.js`, `#/listas/<id>`): `ve` = yo / operadores / enlace; los
   ítems van dentro de la fila y se limpian con `saneaItems`.
 - **Enlace público** (`#/p/alias`, `vistas/publico.js`): `kiroku_publico` es lo **único** que puede
@@ -95,7 +98,7 @@ de la auditoría entra **solo supabase-js propio**.
 - **Animaciones** (`ui.js`, menú ⋮): sistema / siempre / nunca, en `localStorage` (`kiroku:animaciones`) y
   `<html data-anima>`. Salió de un usuario de Brave con las de Windows quitadas. Todo lo que anime por JS debe
   mirar `reducido()`. **Filtro de Hoy** (`hoy.js`, `que`): el manga no tiene horario en AniList. **Tutorial**:
-  siete capítulos, 26 pasos (al añadir uno, cambiar la cuenta en `varios.mjs`); cambia de sección solo y vuelve a
+  siete capítulos, 27 pasos (al añadir uno, cambiar la cuenta en `varios.mjs`); cambia de sección solo y vuelve a
   donde estabas. Pruebas: `ajustes.mjs` y `tutorial.mjs`.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
@@ -233,7 +236,7 @@ de la auditoría entra **solo supabase-js propio**.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-11-29b`, «Recuerdos»): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-11-30`, «Tu perfil, a tu manera»): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno

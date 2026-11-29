@@ -25,7 +25,7 @@ ok(await p.evaluate(() => document.querySelectorAll(".cal-ep").length) > 0, "cal
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, "sin desbordar a lo ancho", await p.evaluate(() => document.documentElement.scrollWidth));
 const desborda = await p.evaluate(() => [...document.querySelectorAll("#vista *, .nav *")].filter((x) => !x.closest(".cal") && x.getBoundingClientRect().right > 391 && x.getClientRects().length).map((x) => x.className).slice(0, 5));
 ok(!desborda.length, "nada se sale de la pantalla", desborda.join());
-ok(await p.evaluate(() => { const c = document.querySelector(".cal").getBoundingClientRect(), h = document.querySelector(".cal .es-hoy").getBoundingClientRect(); return h.left >= c.left - 1 && h.left < c.right - 80; }), "la semana es una tira y empieza en hoy");
+ok(await p.evaluate(() => { const c = document.querySelector(".cal").getBoundingClientRect(), h = (document.querySelector(".cal .es-hoy:not(.sin)") || document.querySelector(".cal .es-hoy ~ .cal-dia:not(.sin)") || document.querySelector(".cal .es-hoy")).getBoundingClientRect(); return h.left >= c.left - 1 && h.left < c.right - 80; }), "la semana es una tira y empieza en hoy (o en lo primero que venga)");
 const minAncho = await p.evaluate(() => [...document.querySelectorAll(".pe-t")].map((x) => [x.textContent, x.scrollWidth, x.parentElement.clientWidth]).filter(([, a, b]) => a > b));
 ok(!minAncho.length, "los rótulos de la barra caben a 390", JSON.stringify(minAncho));
 await p.screenshot({ path: S + "/hoy-movil.png", fullPage: true });

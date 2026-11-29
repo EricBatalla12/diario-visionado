@@ -8,7 +8,7 @@ import { nivelDe } from "../stats.js";
 import { claseMarco, claseFondo, estiloFondo, tituloPropio, emblema } from "../cosmeticos.js";
 import { saneaItems, aMedia } from "../listas.js";
 import { RAREZA } from "../gacha.js";
-import { carta } from "./gacha.js";
+import { favoritos, vitrina } from "./escaparate.js";
 import { estilos } from "../estilos.js";
 
 await estilos();
@@ -53,9 +53,9 @@ export async function abre(alias, lista = null) {
       <dl class="id-cifras">${[["Títulos", n(c.titulos)], ["Terminados", n(c.terminados)], ["Episodios", n(c.eps)], ["Horas", Math.round(horas)], ["Nota media", c.media == null ? "—" : (+c.media).toFixed(2).replace(".", ",")], ["Logros", n(c.logros)], ["Cartas", n(c.cartas)]]
         .map(([t, v]) => `<div><dt>${t}</dt><dd>${typeof v === "number" ? v.toLocaleString("es-ES") : v}</dd></div>`).join("")}</dl></div>
   </section>
-  ${favs.length || cartas.length ? `<section class="panel esquinas escaparate"><h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2><div class="ep-cuerpo">
-    ${favs.length ? `<div class="ep-grupo"><h3>Favoritos</h3><div class="ep-favs">${favs.map((f, i) => { const r = rango(f.nota); return `<div class="ep-fav ${r ? r.clase : ""}" title="${esc(f.titulo)}"><span class="ep-img">${cartel(f)}</span><b class="ep-n">${i + 1}</b>${r ? `<span class="ep-nota">${fmtNota(f.nota)}</span>` : ""}<small>${esc(f.titulo)}</small></div>`; }).join("")}</div></div>` : ""}
-    ${cartas.length ? `<div class="ep-grupo"><h3>Cartas</h3><div class="ep-cartas">${cartas.map((x) => `<div>${carta(x, { mini: true })}</div>`).join("")}</div></div>` : ""}</div></section>` : ""}
+  ${favs.length || cartas.length ? `<section class="escaparate"><h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2><div class="wgs">
+    ${favs.length ? `<section class="panel wg wg-favoritos"><h3><span>Favoritos</span><i>殿堂</i></h3>${favoritos(favs)}</section>` : ""}
+    ${cartas.length ? `<section class="panel wg wg-cartas"><h3><span>Vitrina</span><i>札</i></h3>${vitrina(cartas)}</section>` : ""}</div></section>` : ""}
   <div class="pb-rejilla">
     ${generos.length ? `<section class="panel esquinas pb-panel"><h2 class="p-tit"><span>Géneros</span><i>ジャンル</i></h2><ol class="barras">${generos.map(([g, k]) => `<li><span class="b-n">${esc(genero(g))}</span><span class="b-b"><span style="width:${k / max * 100}%"></span></span><b>${k}</b></li>`).join("")}</ol></section>` : ""}
     ${listas.map((l) => `<section class="panel esquinas pb-panel" data-lista="${esc(l.id)}"><h2 class="p-tit"><span>${esc(l.nombre)}</span><i>名簿</i><small>${l.items.length}</small></h2>

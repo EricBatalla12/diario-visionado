@@ -7,6 +7,27 @@
 
 export const PARCHES = [
   {
+    id: "2026-11-30",
+    fecha: "30 de noviembre de 2026",
+    titulo: "Tu perfil, a tu manera",
+    jp: "自分",
+    secciones: [
+      { titulo: "Editar perfil", ico: "✎", items: [
+        "Un botón en tu perfil (y en el menú ⋮) con todo por pestañas: **aspecto, escaparate, privacidad, recomendaciones y enlace público**. En el perfil ya no queda ningún ajuste.",
+        "En Aspecto ves **cómo va quedando** mientras lo cambias, y los **banners** tienen su propia fila para ponerlos con un toque.",
+      ] },
+      { titulo: "Escaparate con widgets", ico: "♛", items: [
+        "Elige qué enseñas y en qué orden: **favoritos, vitrina de cartas, la busco, viendo ahora, lo último, una reseña, tu colección, logros** y **una lista**. Se guarda solo.",
+        "**La busco** en tu perfil: las cartas que quieres. Si a quien te visita le sobra alguna, se lo dice y puede proponerte el cambio.",
+        "**Los favoritos** lucen el primero a lo grande sobre su banner, y **las cartas** van en abanico. Pulsa cualquiera para abrir su ficha.",
+      ] },
+      { titulo: "Y además", ico: "⚙", items: [
+        "La cabecera enseña tu **nota media**, y al visitar a otro tienes a mano **Comparar** y **Cartas**.",
+        "Tu **enlace público** luce los mismos favoritos y el abanico.",
+      ] },
+    ],
+  },
+  {
     id: "2026-11-29b",
     fecha: "29 de noviembre de 2026",
     titulo: "Recuerdos",

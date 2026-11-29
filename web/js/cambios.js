@@ -96,7 +96,7 @@ export function elige({ titulo, jp, pie, lista, vacio, confirma, alElegir }) {
 }
 
 // ── La busco ─────────────────────────────────────────────────────────────
-const limpiaBusca = (l) => (Array.isArray(l) ? l : []).filter((x) => x && Number.isInteger(x.id)).slice(0, MAX_BUSCA)
+export const limpiaBusca = (l) => (Array.isArray(l) ? l : []).filter((x) => x && Number.isInteger(x.id)).slice(0, MAX_BUSCA)
   .map((x) => ({ id: x.id, t: String(x.t || "").slice(0, 120), c: imagenFiable(x.c), r: RAREZA[x.r] ? x.r : "n" }));
 export const busco = () => limpiaBusca(coleccionPropia().gacha?.busca);
 export const laBusco = (id) => busco().some((x) => x.id === id);

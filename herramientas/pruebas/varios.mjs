@@ -8,7 +8,7 @@ for (const dir of [S + "/base", WEB].filter((d) => existsSync(d))) { const t = a
 // Teclado y tutorial
 const t = await abre({ db, w: 1300, h: 900 }); const { p } = t; await p.waitForSelector(".hoy");
 const vs = ["hoy", "archivo", "perfil", "tier", "temporada", "gacha", "operadores"]; for (let i = 0; i < 7; i++) { await p.keyboard.press(String(i + 1)); await espera(350); ok(await p.evaluate(() => document.querySelector("#vista").dataset.vista) === vs[i], `tecla ${i + 1} → ${vs[i]}`); }
-await p.evaluate(() => document.querySelector('[data-acc="tutorial"]').click()); await p.waitForSelector(".tuto", { timeout: 4000 }); let n = 0; while (await p.$(".tuto:not(.fuera)") && n < 40) { await p.evaluate(() => document.querySelector("[data-tuto=sigue]").click()); await espera(250); n++; } ok(n === 26, "tutorial completo", n + " pasos");
+await p.evaluate(() => document.querySelector('[data-acc="tutorial"]').click()); await p.waitForSelector(".tuto", { timeout: 4000 }); let n = 0; while (await p.$(".tuto:not(.fuera)") && n < 40) { await p.evaluate(() => document.querySelector("[data-tuto=sigue]").click()); await espera(250); n++; } ok(n === 27, "tutorial completo", n + " pasos");
 await p.evaluate(() => { location.hash = "#/novedades"; }); await espera(400); ok(/Hoy, misiones y listas/.test(await p.evaluate(() => document.querySelector("#vista").textContent)), "Novedades");
 // Cuenta nueva con el archivo vacío
 ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra();

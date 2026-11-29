@@ -393,9 +393,9 @@ function conectaMenu() {
     if (acc === "refresca") refresca(true);
     if (acc === "deshaz") aviso(A.deshaz() ? "Último cambio deshecho." : "No hay nada que deshacer.");
     if (acc === "privacidad") {
-      if (location.hash !== "#/perfil") { location.hash = "#/perfil"; await new Promise((r) => setTimeout(r, 300)); }
-      document.getElementById("privacidad")?.scrollIntoView({ behavior: reducido() ? "auto" : "smooth", block: "start" });
+      location.hash = "#/perfil/editar-privacidad";
     }
+    if (acc === "editar") location.hash = "#/perfil/editar";
     if (acc === "tutorial") tutorial.arranca();
     if (acc === "listas") location.hash = "#/listas";
     if (acc === "novedades") location.hash = "#/novedades";

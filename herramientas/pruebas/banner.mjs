@@ -2,14 +2,14 @@
 import { abre, dbBase, espera, ok, fin, ERIC, KAI, semilla } from "./lib.mjs";
 const S = process.env.S || "/tmp", real = process.env.REAL === "1", ms = semilla.filter((e) => e.media).map((e) => e.media);
 const base = (n) => { const db = dbBase(121); db.cartas = ms.slice(0, 7).map((m, i) => ({ usuario: ERIC, media_id: m.id, pozo: "anime", rareza: "ssr", media: m, numero: i + 1, veces: 1, brillante: i < n, creado: "2026-11-28T10:00:00Z" })); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }]; Object.assign(db.perfiles[0], { banner: null, marco: null, fondo: null, titulo: null, escaparate: {}, publico: true }); return db; };
-const ve = async (t) => { await t.p.waitForSelector("#vista > *"); await t.p.evaluate(() => { location.hash = "#/perfil"; }); await t.p.waitForSelector("[data-k]"); await espera(300); };
+const ve = async (t) => { await t.p.waitForSelector("#vista > *"); await t.p.evaluate(() => { location.hash = "#/perfil/editar-aspecto"; }); await t.p.waitForSelector("[data-k]"); await espera(300); };
 // Sin cartas despertadas no hay banners; sin la migración, la base de datos los rechaza
 const sinCartas = base(0); sinCartas.cartas = []; let t = await abre({ db: sinCartas, w: 1400, h: 1000 }); await ve(t); await t.p.evaluate(() => document.querySelector("[data-banner]").click()); await espera(300);
-ok(await t.p.evaluate(() => !document.querySelector(".cs-banner") && /Aún no tienes ninguno/.test(document.querySelector("dialog[open]").textContent)), "sin cartas: ninguno, y dice cómo conseguirlos");
+ok(await t.p.evaluate(() => !document.querySelector("dialog[open] .cs-banner") && /Aún no tienes ninguno/.test(document.querySelector("dialog[open]").textContent)), "sin cartas: ninguno, y dice cómo conseguirlos");
 ok(/carta despertada/i.test(await t.p.evaluate(async (u) => { try { await (await import("/js/nube.js")).cosmeticos(null, "banner", null, u); return "coló"; } catch (e) { return e.message; } }, ms[0].bannerImage)), "y forzarlo, tampoco"); await t.cierra();
 // Una carta de algo sin terminar no da banner
 const medias = base(0); medias.entradas.find((e) => e.usuario === ERIC && e.media_id === ms[0].id).estado = "viendo"; t = await abre({ db: medias, w: 1400, h: 1000 }); await ve(t); await t.p.evaluate(() => document.querySelector("[data-banner]").click()); await espera(300);
-const us = await t.p.evaluate(() => [...document.querySelectorAll(".cs-banner")].map((b) => b.dataset.u)); ok(us.length > 0 && !us.includes(ms[0].bannerImage), "solo los de las despertadas, sin ninguna brillante", us.length); await t.cierra();
+const us = await t.p.evaluate(() => [...document.querySelectorAll("dialog[open] .cs-banner")].map((b) => b.dataset.u)); ok(us.length > 0 && !us.includes(ms[0].bannerImage), "solo los de las despertadas, sin ninguna brillante", us.length); await t.cierra();
 // Quien ya llevaba uno lo conserva, aunque no tenga la carta
 const viejo = base(1); viejo.cartas = viejo.cartas.slice(0, 1); Object.assign(viejo.perfiles[0], { fondo: "banner", banner: "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1-viejo.jpg" }); t = await abre({ db: viejo, w: 1400, h: 1000 }); await ve(t);
 await t.p.evaluate(() => document.querySelector('[data-k="marco"][data-v="oro"]').click()); await espera(500); ok(await t.p.evaluate(() => { const p = window.__fakeDb().perfiles[0]; return p.marco === "oro" && /viejo/.test(p.banner); }), "el que ya llevaba se queda al cambiar el marco");
@@ -19,11 +19,11 @@ const todas = () => { const db = base(5); db.cartas = ms.map((m, i) => ({ ...db.
 for (const [w, h, movil] of [[1400, 1000, false], [411, 850, true]]) {
   t = await abre({ db: todas(), w, h, movil, real }); const { p } = t; await ve(t);
   await p.evaluate(() => document.querySelector("[data-banner]").click()); await espera(real ? 3500 : 500);
-  const n = await p.evaluate(() => ({ n: document.querySelectorAll(".cs-banner").length, ancho: document.documentElement.scrollWidth, tot: +document.querySelector("dialog[open] .p-tit small").textContent, rep: new Set([...document.querySelectorAll(".cs-banner")].map((b) => b.dataset.u)).size })); ok(n.n === 24 && n.tot > 60 && n.rep === 24 && n.ancho <= w, `${w}: 24 banners de ${n.tot}, sin repetir`, JSON.stringify(n));
+  const n = await p.evaluate(() => ({ n: document.querySelectorAll("dialog[open] .cs-banner").length, ancho: document.documentElement.scrollWidth, tot: +document.querySelector("dialog[open] .p-tit small").textContent, rep: new Set([...document.querySelectorAll("dialog[open] .cs-banner")].map((b) => b.dataset.u)).size })); ok(n.n === 24 && n.tot > 60 && n.rep === 24 && n.ancho <= w, `${w}: 24 banners de ${n.tot}, sin repetir`, JSON.stringify(n));
   await p.screenshot({ path: `${S}/banner-elige-${w}.png` });
-  await p.evaluate(() => document.querySelector("[data-mas]").click()); ok(await p.evaluate(() => document.querySelectorAll(".cs-banner").length) === 48, "ver más");
-  await p.type("dialog[open] input[type=search]", "bleach"); await espera(real ? 2000 : 200); const l = await p.evaluate(() => [...document.querySelectorAll(".cs-banner")].map((b) => b.textContent)); ok(l.length > 0 && l.length < 10, "buscar", l.join(" | "));
-  await p.evaluate(() => document.querySelector(".cs-banner").click()); await espera(real ? 3000 : 600);
+  await p.evaluate(() => document.querySelector("[data-mas]").click()); ok(await p.evaluate(() => document.querySelectorAll("dialog[open] .cs-banner").length) === 48, "ver más");
+  await p.type("dialog[open] input[type=search]", "bleach"); await espera(real ? 2000 : 200); const l = await p.evaluate(() => [...document.querySelectorAll("dialog[open] .cs-banner")].map((b) => b.textContent)); ok(l.length > 0 && l.length < 10, "buscar", l.join(" | "));
+  await p.evaluate(() => document.querySelector("dialog[open] .cs-banner").click()); await espera(real ? 3000 : 600);
   const x = await p.evaluate(() => { const pf = window.__fakeDb().perfiles[0]; return { f: pf.fondo, b: pf.banner, abierto: !!document.querySelector("dialog[open]"), bg: getComputedStyle(document.querySelector(".id-op")).backgroundImage, on: document.querySelector("[data-banner]").classList.contains("on") }; });
   ok(x.f === "banner" && x.b && x.bg.includes(x.b) && !x.abierto && x.on, "puesto y se ve", x.b);
   await p.evaluate(() => { document.querySelector("#avisos").replaceChildren(); scrollTo(0, 0); }); await p.screenshot({ path: `${S}/banner-${w}.png` });

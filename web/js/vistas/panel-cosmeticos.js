@@ -18,13 +18,16 @@ export function panel(caja) {
   const cara = yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="av-ini">${esc((yo.nombre[0] || "?").toUpperCase())}</span>`;
   const abre = (k, id) => n >= PIDE[k] || (k === "fondo" && !id);   // «Ninguno» siempre se puede
   const misBanners = banners(), tuBanner = yo.fondo === "banner" ? bannerFiable(yo.banner) : null;
-  const deTitulo = hayBanner() ? `<button class="cs-op cs-de-titulo ${tuBanner ? "on" : ""}" data-banner aria-pressed="${Boolean(tuBanner)}" title="El banner de una carta despertada"><span class="cs-fondo" ${tuBanner ? `style="background:url('${tuBanner}') center / cover"` : ""}>${tuBanner ? "" : "＋"}</span><small>Banner <b>${misBanners.length}</b></small></button>` : "";
-  const fila = (k, l, muestra, extra = "") => `<div class="cs-fila ${n >= PIDE[k] ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
-    <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}${extra}</div></div>`;
+  // El banner va en su fila: no depende de las brillantes
+  const filaBanner = hayBanner() ? `<div class="cs-fila cs-fila-banner"><h3>Banner del perfil <small>${misBanners.length} tuyo${misBanners.length === 1 ? "" : "s"}</small><em>${misBanners.length ? "" : "Con la carta de algo que hayas terminado"}</em></h3>
+    <div class="cs-tira">${tuBanner ? `<button class="cs-banner on" data-quita-banner title="Quitar el banner"><img src="${tuBanner}" alt=""><b>✕ Quitar</b></button>` : ""}${misBanners.filter((e) => e.media.bannerImage !== tuBanner).slice(0, tuBanner ? 4 : 5).map((e) => `<button class="cs-banner" data-pon-banner="${esc(e.media.bannerImage)}"><img src="${esc(e.media.bannerImage)}" alt="" loading="lazy"><b>${esc(e.titulo)}</b></button>`).join("")}<button class="cs-mas ${tuBanner ? "on" : ""}" data-banner aria-pressed="${Boolean(tuBanner)}">${misBanners.length > 5 ? `Ver los ${misBanners.length}` : "Elegir"} ▸</button></div></div>` : "";
+  const fila = (k, l, muestra) => `<div class="cs-fila ${n >= PIDE[k] ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
+    <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
   caja.innerHTML = `<h2 class="p-tit"><span>Aspecto</span><i>装飾</i><small>${n} ✦ brillante${n === 1 ? "" : "s"}</small></h2>
     <p class="priv-nota cs-nota">La primera carta brillante abre marcos, fondos y la minifoto de su título; el título propio pide 5. No se gastan. <b>Cada carta despertada te da su banner.</b></p>
+    ${filaBanner}
     ${fila("marco", MARCOS, (x) => `<span class="opt-av cs-av ${x.id ? `marco marco-${x.id}` : ""}">${cara}</span>`)}
-    ${fila("fondo", FONDOS, (x) => `<span class="cs-fondo ${x.id ? `fondo fondo-${x.id}` : ""}"></span>`, deTitulo)}
+    ${fila("fondo", FONDOS, (x) => `<span class="cs-fondo ${x.id ? `fondo fondo-${x.id}` : ""}"></span>`)}
     ${hayRecuerdos() ? `<div class="cs-fila ${n ? "" : "cerrada"}"><h3>Minifoto <small>${PIDE.emblema} ✦</small>${falta("emblema")}</h3>
       <div class="cs-ops"><button class="cs-op ${yo.emblema ? "" : "on"}" data-sin-emblema aria-pressed="${!yo.emblema}"><span class="opt-av cs-av">${cara}</span><small>Ninguna</small></button>
       <button class="cs-op ${yo.emblema ? "on" : ""}" data-emblema aria-pressed="${Boolean(yo.emblema)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="cs-foto">${emblema(yo) || "＋"}</span><small>${yo.emblema ? "Cambiar" : "Elegir"}</small></button></div></div>` : ""}
@@ -40,6 +43,8 @@ export function panel(caja) {
     ocupado = false;
   };
   caja.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { if ((yo[b.dataset.k] || "") !== b.dataset.v) pon({ [b.dataset.k]: b.dataset.v || null }); }));
+  caja.querySelectorAll("[data-pon-banner]").forEach((b) => b.addEventListener("click", () => pon({ fondo: "banner", banner: b.dataset.ponBanner })));
+  caja.querySelector("[data-quita-banner]")?.addEventListener("click", () => pon({ fondo: null, banner: null }));
   caja.querySelector("[data-banner]")?.addEventListener("click", () => eligeBanner(yo.banner, (u) => pon({ fondo: "banner", banner: u })));
   const ponFoto = async (url, id) => { try { ponLocal(await ponEmblema(url, id)); return true; } catch (err) { aviso("No se pudo poner: " + err.message); } };
   caja.querySelector("[data-sin-emblema]")?.addEventListener("click", () => { if (yo.emblema) ponFoto(null, null); });

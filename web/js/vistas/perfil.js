@@ -3,19 +3,14 @@
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
 import { operador, ponOperador, sujetoActual, esPropio } from "../almacen.js";
 import { aviso } from "../ui.js";
-import { panel as panelPrivacidad } from "./privacidad.js";
-import { panel as panelRecos } from "./ajustes-recos.js";
-import { panel as panelAspecto } from "./panel-cosmeticos.js";
-import { panel as panelPublico } from "./panel-publico.js";
+import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
 import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio } from "../cosmeticos.js";
 
-export function pinta(raiz, { stats: s, abreFicha }) {
-  const op = s.op;
-  const quien = sujetoActual(), propio = esPropio();
-  const hechos = s.logros.filter((l) => l.hecho).length;
-  raiz.innerHTML = `
-  <section class="id-op panel esquinas ${claseFondo(quien)}" ${estiloFondo(quien)}>
+// La tarjeta de operador, también en «Editar perfil» (`previa`: sin botones)
+function identidad(s, { previa = false } = {}) {
+  const op = s.op, quien = sujetoActual(), propio = esPropio(), hechos = s.logros.filter((l) => l.hecho).length;
+  return `<section class="id-op panel esquinas ${claseFondo(quien)}" ${estiloFondo(quien)}>
     <div class="id-avatar ${claseMarco(quien)}">
       ${anillo(op.k)}
       ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`
@@ -26,7 +21,7 @@ export function pinta(raiz, { stats: s, abreFicha }) {
     <div class="id-datos">
       <div class="id-cab">
       <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? " · 非公開 PRIVADO" : ""}</span>
-      <h2 class="id-nombre ${propio ? "editable" : ""}" id="op-nombre" ${propio ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>
+      <h2 class="id-nombre ${propio && !previa ? "editable" : ""}" ${previa ? "" : `id="op-nombre"`} ${propio && !previa ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>
@@ -37,19 +32,23 @@ export function pinta(raiz, { stats: s, abreFicha }) {
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
         <div><dt>Días</dt><dd>${(s.horas / 24).toFixed(1).replace(".", ",")}</dd></div>
+        <div><dt>Nota media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div>
         <div><dt>Logros</dt><dd>${hechos}/${s.logros.length}</dd></div>
       </dl>
-      <div class="id-acc"><a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio ? `<button class="btn" data-resumen><i>総集編</i>Resumen del año</button>` : ""}</div>
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
     </div>
     <div class="id-codigo" aria-hidden="true">${codigo(operador() + op.nivel)}</div>
-  </section>
-  ${escaparate.html()}
-  ${propio ? `<div class="ajustes">
-    <div class="ajustes-col"><section class="panel esquinas p-priv" id="privacidad"></section>
-      <section class="panel esquinas p-priv" id="ajustes-recos"></section>
-      <section class="panel esquinas p-priv" id="ajustes-publico"></section></div>
-    <div class="ajustes-col"><section class="panel esquinas p-priv" id="ajustes-aspecto"></section></div>
-  </div>` : ""}
+  </section>`;
+}
+
+export function pinta(raiz, { stats: s, abreFicha, param }) {
+  const propio = esPropio();
+  if (propio && editar.esEditar(param)) { editar.pinta(raiz, { param, previa: identidad(s, { previa: true }), stats: s }); escaparate.conecta(raiz, abreFicha); return; }
+  escaparate.alSalir();
+  const hechos = s.logros.filter((l) => l.hecho).length;
+  raiz.innerHTML = `
+  ${identidad(s)}
+  ${escaparate.html(s)}
 
   <div class="paneles">
     <section class="panel esquinas p-sinc">
@@ -88,12 +87,7 @@ export function pinta(raiz, { stats: s, abreFicha }) {
       </div>`).join("")}</div>
   </section>`;
 
-  if (propio) { panelPrivacidad(raiz.querySelector("#privacidad")); panelRecos(raiz.querySelector("#ajustes-recos")); 
-    // Estos dos quedan más abajo: se pintan tras lo que se ve primero
-    const aspecto = raiz.querySelector("#ajustes-aspecto"), publico = raiz.querySelector("#ajustes-publico");
-    requestAnimationFrame(() => setTimeout(() => { if (aspecto.isConnected) { panelAspecto(aspecto); panelPublico(publico); } }, 30));
-  }
-  escaparate.conecta(raiz);
+  escaparate.conecta(raiz, abreFicha);
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   const nom = raiz.querySelector("#op-nombre");
   if (propio) {

@@ -3,9 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Solo se ejecuta código de aquí y de jsDelivr (supabase-js), y solo se habla
+       con Supabase y AniList. Si se añade otro servicio, hay que apuntarlo. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co wss://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>KIROKU 記録</title>
   <meta name="description" content="Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.">
   <meta name="theme-color" content="#060609">
+  <!-- Vista previa al pasar el enlace por WhatsApp, Discord… -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KIROKU 記録">
+  <meta property="og:title" content="KIROKU 記録 · Archivo de visionado">
+  <meta property="og:description" content="Tu archivo de anime, manga, manhwa y manhua: notas, niveles, tier list y cartas coleccionables.">
+  <meta property="og:url" content="https://kiroku.el-grimorio.workers.dev/">
+  <meta property="og:image" content="https://kiroku.el-grimorio.workers.dev/img/icono-512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:locale" content="es_ES">
+  <meta name="twitter:card" content="summary">
   <!-- Se puede añadir a la pantalla de inicio del móvil y se abre como una app -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="img/icono-180.png">
@@ -22,6 +36,7 @@
   <link rel="stylesheet" href="css/kiroku.css">
 </head>
 <body class="sin-sesion">
+  <noscript><p style="padding:40px;color:#eeeae0;font-family:sans-serif">KIROKU necesita JavaScript para funcionar.</p></noscript>
   <!-- Capas de ambiente: rejilla, kanji de fondo, líneas de barrido y viñeta -->
   <div class="amb-rejilla" aria-hidden="true"></div>
   <div class="amb-kanji" aria-hidden="true">視聴記録</div>
@@ -43,7 +58,7 @@
       <a class="btn-icono btn-buzon" id="btn-buzon" href="#/buzon" aria-label="Buzón de recomendaciones" title="Buzón 受信箱"><span>受</span><b class="buzon-n">0</b></a>
       <div class="op" id="op"></div>
       <div class="menu-caja">
-        <button class="btn-icono" id="btn-menu" aria-label="Menú de datos" aria-haspopup="true">⋮</button>
+        <button class="btn-icono" id="btn-menu" aria-label="Menú de datos" aria-haspopup="true" aria-expanded="false" aria-controls="menu">⋮</button>
         <div class="menu" id="menu" hidden>
           <button data-acc="exporta"><i>↓</i>Exportar copia (JSON)</button>
           <button data-acc="importa"><i>↑</i>Importar archivo (JSON o .txt)</button>

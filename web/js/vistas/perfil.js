@@ -116,7 +116,7 @@ function sincronia(s) {
     d > 0 ? `Tus notas van <b>${d.toFixed(2).replace(".", ",")}</b> puntos por encima de AniList: mano blanda.` :
     `Tus notas van <b>${(-d).toFixed(2).replace(".", ",")}</b> puntos por debajo de AniList: mano dura.`;
   const extremos = [...s.pares].sort((a, b) => (b.tuya - b.ellos) - (a.tuya - a.ellos));
-  const pts = s.pares.map((p) => `<circle cx="${x(p.ellos).toFixed(1)}" cy="${y(Math.max(3, p.tuya)).toFixed(1)}" r="3.6"
+  const pts = s.pares.map((p) => `<circle cx="${x(Math.max(3, p.ellos)).toFixed(1)}" cy="${y(Math.max(3, p.tuya)).toFixed(1)}" r="3.6"
       class="${p.tuya - p.ellos >= 0 ? "pt-mas" : "pt-menos"}" data-uid="${esc(p.e.uid)}"><title>${esc(p.e.titulo)} — tú ${fmtNota(p.tuya)} · AniList ${p.ellos.toFixed(1)}</title></circle>`).join("");
   const ejes = [4, 6, 8, 10].map((v) => `<line x1="${x(v)}" y1="${y(3)}" x2="${x(v)}" y2="${y(10)}" class="rej"/><text x="${x(v)}" y="${B + 13}" class="eje">${v}</text>
     <line x1="${x(3)}" y1="${y(v)}" x2="${x(10)}" y2="${y(v)}" class="rej"/><text x="${L - 7}" y="${y(v) + 3}" class="eje ini">${v}</text>`).join("");

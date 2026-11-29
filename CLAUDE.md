@@ -1,7 +1,7 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 28-11-2026: todo lo hecho está publicado (lo último, el Gacha
-de cartas) y no hay trabajo a medias en la web ni ramas abiertas (salvo `diseno-limpio`, aparcada). Lo siguiente posible: el resto de ideas de «Ideas aparcadas», música y personajes
+Lee esto antes de nada. Estado al 29-11-2026: todo lo hecho está publicado (lo último, el repaso
+general, sin nota de parche: está en `docs/ideas/nota-parche-pendiente.md`). Lo siguiente posible: el resto de ideas de «Ideas aparcadas», música y personajes
 (`docs/ideas/musica-y-personajes.md`) y el enlace de donaciones.
 
 ## Qué es
@@ -26,8 +26,11 @@ de cartas) y no hay trabajo a medias en la web ni ramas abiertas (salvo `diseno-
 - Usuarios reales: `@ratixx_batalla` (Eric: 184 entradas, 105 títulos contando sagas) y `@maza`.
 - Certificado: Let's Encrypt para `*.el-grimorio.workers.dev`, lo renueva Cloudflare solo
   (el del 23-11 caduca el 5-1-2027). Comprobado bien: cadena hasta ISRG Root X1, SCTs, TLS 1.2/1.3.
-- **iPhone "conexión no segura" / `ERR_SSL_PROTOCOL_ERROR`**: era la dirección con un **punto
-  final** (`…workers.dev.`), casi seguro copiada de un mensaje. Sin el punto entra. No es la web.
+- **iPhone "conexión no segura" / `ERR_SSL_PROTOCOL_ERROR`**: es la dirección con un **punto
+  final** (`…workers.dev.`). El 28-11 se vio de dónde sale: la **Site URL de Supabase tenía el
+  punto** (quitado por Eric y comprobado el 29-11), y Supabase manda ahí los errores de login (comprobado: `/auth/v1/callback` sin estado o
+  con uno inventado redirige a `https://kiroku.el-grimorio.workers.dev./?error=…`). Pasó al
+  iniciar sesión con Discord desde la app instalada en el iPhone (`flow_state_already_used`).
 - **AniList** puede bajar el límite a **30 peticiones/min** (así el 23-11; se ve en
   `X-RateLimit-Limit`). Manda el 429 **sin cabeceras CORS**: en el navegador es un fallo de red.
 
@@ -284,7 +287,7 @@ Gacha de pendientes **se quita**.
 - **Estado**: migración ejecutada por Eric y comprobada (tablas y funciones dan 42501 sin sesión);
   publicado con el parche "Cartas coleccionables" (`2026-11-28e`). Barra: Invocar/Álbum como
   pestañas subrayadas con los tickets al lado; el pozo, un interruptor aparte debajo.
-- **Animaciones** (en `pruebas`, 28-11, sin publicar): presagio en el portal del color de la
+- **Animaciones** (publicadas el 28-11): presagio en el portal del color de la
   mejor carta (arcoíris si hay brillante, tiembla con SSR), destello, cada carta sale de golpe
   (`.aparece`, 90 ms entre una y otra en la ×10) con estallido de ondas y chispas (`tiempos()` da
   `--giro`), y la «fiesta» de la brillante (`.evento-brillo`, 輝). Las cartas boca abajo que se
@@ -296,6 +299,29 @@ Gacha de pendientes **se quita**.
   `kiroku_canjea` (canjea todos los posibles de golpe).
 - **Piedad a 30** (decisión de Eric): con 10 y SSR al 3 % salía una SSR de cada ~8,6 tiradas
   (11,5 % medido en 100 000), demasiadas. Con 30 queda en torno al 5 %.
+
+## Repaso general (publicado el 29-11-2026, sin nota de parche)
+
+- **`sanea.js`**: toda ficha (`media`) que viene de la base de datos, del buzón o de un JSON pasa por
+  `saneaMedia` (enlaces solo de anilist.co, imágenes solo de `s*.anilist.co`). Antes, otro operador
+  podía meter un enlace `javascript:` en su archivo o romper tu buzón con una ficha vacía.
+  **Si se guarda un campo nuevo en `media`, añadirlo a `CAMPOS`** o se pierde al leer.
+- **Comparar fichas** con `mismaFicha`/`igual`, nunca con `JSON.stringify`: jsonb devuelve las
+  claves en otro orden, y cada refresco reescribía el archivo entero. Popularidad < 5 % no cuenta.
+- **`editado`** (migración `2026-11-29-editado.sql`, opcional: la web va sin ella): el trigger ya no
+  lo cambia si solo cambia `media`; la «Actividad» de Operadores salía falseada.
+- **Guardado** (`almacen.js`): `aFila` recorta a los límites del esquema; un error de datos (22/23/P0)
+  guarda fila a fila y avisa (`rechazada`); `recarga` no pisa cambios hechos mientras lee
+  (`cambiosLocales`); los refrescos hacen `recarga` antes de aplicar fichas.
+- **Deshacer** por operación: `const op = operacion()` justo tras el cambio y `deshaz(op)` en el aviso.
+- **Navegación**: `turno` en `desdeHash` (carrera al visitar), `guardaFoco` al repintar, título por
+  vista, atajos bloqueados con cualquier `dialog[open]` o `.tuto`. En el Gacha, lo que llega tarde
+  mira `aLaVista()` antes de pintar: todas las vistas comparten `#vista`.
+- **CSP** en un `<meta>` de `index.html` y cabeceras en `web/_headers`: sin `onclick=` ni scripts en
+  línea. **Un servicio nuevo (música, donaciones…) hay que añadirlo a la CSP.** La página de pruebas
+  lleva la misma con el hash de su import map (si cambia el import map, rehacer el hash).
+- **Accesibilidad**: `--texto-3` a 5:1; en táctil, campos de 16 px (sin zoom en iOS) y botones ≥ 34 px.
+- **Trampa de pruebas**: con el panel oculto, Chrome tampoco lanza el evento `close` de `<dialog>`.
 
 ## Ramas e ideas sin publicar
 
@@ -328,7 +354,6 @@ Gacha de pendientes **se quita**.
 - **Cosméticos por brillantes** (idea de Eric, 28-11): que las cartas brillantes (1/200,
   `cartas.brillante`) desbloqueen cosméticos para el perfil. Sin concretar qué cosméticos ni
   cuántas brillantes cuesta cada uno.
-- **Arrastrar cartas** es un gesto escondido: añadir un paso al tutorial (`tutorial.js`).
 - **Logros permanentes**: guardar los conseguidos para que no se pierdan (ver 28-11).
 - **Red social** (seguir perfiles, feed de actividad, publicaciones estilo Twitter):
   propuesta completa en `docs/ideas/red-social.md` (local, sin versionar). Eric la hará si hay usuarios;

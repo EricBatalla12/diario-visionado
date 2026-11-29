@@ -15,7 +15,7 @@
   --linea-2: #34344a;
   --texto:   #eeeae0;
   --texto-2: #a6a3b4;
-  --texto-3: #6c6a82;
+  --texto-3: #8482a0;   /* 5:1 sobre los paneles; el de antes (#6c6a82) se quedaba en 3,7:1 */
 
   --naranja: #ff6b1a;
   --naranja-2: #ffa25e;
@@ -340,6 +340,7 @@ kbd {
 .filtros { padding: 14px; display: grid; gap: 12px; margin-bottom: 14px; }
 .filtros-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .campo-busca { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--linea-2); background: var(--negro); }
+.campo-busca:focus-within { border-color: var(--naranja); }
 .campo-busca span { color: var(--naranja); font-size: 17px; }
 .campo-busca input { flex: 1; border: 0; background: none; outline: none; font: 500 14px var(--f-hud); min-width: 0; }
 .sel { display: grid; gap: 4px; }
@@ -2107,11 +2108,11 @@ body.visitando .vista { --naranja: var(--cian); }
   .fi-alt { font-size: 11.5px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fi-meta { gap: 0; margin-bottom: 8px; }
   .fi-meta li { padding: 0; border: 0; font-size: 10.5px; color: var(--texto-3); }
-  .fi-meta li + li::before { content: "·"; margin: 0 5px; }
+  .fi-meta li:not(:last-child)::after { content: "·"; margin: 0 5px; }
   .fi-cifras { gap: 14px; margin-bottom: 8px; }
   .fi-cifras small { font-size: 8px; letter-spacing: .08em; white-space: nowrap; }
   .fi-cifras b { font-size: 15px; white-space: nowrap; }
-  .fi-gen { flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+  .fi-gen { gap: 4px; }
   .fi-gen span { flex-shrink: 0; padding: 1px 6px; font-size: 9px; letter-spacing: .04em; }
   .fi-reg { margin: 14px 10px 0; padding: 12px 10px; }
   .fi-reg .p-tit { margin-bottom: 10px; }
@@ -2267,6 +2268,19 @@ body.visitando .vista { --naranja: var(--cian); }
   .eb-texto b { font-size: 84px; }
   .eb-texto span { font-size: 20px; }
   .gc-revela .aparece { width: 200px; }
+}
+
+/* Pantallas táctiles: Safari en el iPhone hace zoom al entrar en un campo de
+   menos de 16 px (y la página se queda descolocada), y lo que se toca
+   necesita algo más de alto que lo que se pincha con el ratón */
+@media (max-width: 720px) and (pointer: coarse) {
+  .campo-busca input, .sel select, .campo input, .campo select, .campo textarea, .reg-log textarea,
+  .imp-texto, .imp-d select, .album-orden select, .ac-form input, .id-nombre, #fi-prog, #fi-anio, #sgf-anio { font-size: 16px; }
+  .chip, .gch-pozo, .cu-meses button, .cn-anade, .em-pliega { min-height: 34px; }
+  .reg-paso button { min-width: 34px; min-height: 34px; }
+  .reg-dial .enlace, .cn-mas { padding-block: 8px; }
+  /* El ＋ de una temporada: se ve igual, pero se acierta en un área mayor */
+  .sg-anade::after { content: ""; position: absolute; inset: -9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

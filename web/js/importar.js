@@ -7,7 +7,7 @@
 // importado va a ∞ Atemporal (no se sabe cuándo se vio) y se deshace de una vez.
 
 import { esc, aviso, ESTADOS, FORMATOS, tituloApi, tipoDe, fmtNota } from "./ui.js";
-import { anadeLote, porMedia, deshaz } from "./almacen.js";
+import { anadeLote, porMedia, deshaz, operacion } from "./almacen.js";
 import { buscar } from "./anilist.js";
 
 const MAX_LINEAS = 400;
@@ -218,8 +218,9 @@ function importa(d, lista) {
   }
   if (!altas.length) { aviso("No había nada nuevo que importar."); return; }
   anadeLote(altas);
+  const op = operacion();
   d.close();
-  aviso(`Importados ${altas.length} ${altas.length === 1 ? "título" : "títulos"} a ∞ Atemporal.`, { accion: "Deshacer", alPulsar: () => { deshaz(); aviso("Importación deshecha."); } });
+  aviso(`Importados ${altas.length} ${altas.length === 1 ? "título" : "títulos"} a ∞ Atemporal.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Importación deshecha."); } });
   location.hash = "#/archivo";
 }
 

@@ -57,11 +57,17 @@ create index if not exists entradas_usuario_idx on public.entradas (usuario);
 create index if not exists entradas_media_idx   on public.entradas (media_id) where media_id is not null;
 create index if not exists entradas_editado_idx on public.entradas (editado desc);
 
--- `editado` lo pone la base de datos, no el navegador (relojes desajustados)
+-- `editado` lo pone la base de datos, no el navegador (relojes desajustados).
+-- Solo cuenta lo que cambia el operador: refrescar la ficha de AniList (`media`)
+-- cada pocas horas no es actividad, y ponía todo el archivo como recién editado.
 create or replace function public.kiroku_toca_editado()
 returns trigger language plpgsql as $$
 begin
-  new.editado := now();
+  if (to_jsonb(new) - 'media' - 'editado') is distinct from (to_jsonb(old) - 'media' - 'editado') then
+    new.editado := now();
+  else
+    new.editado := old.editado;
+  end if;
   return new;
 end $$;
 

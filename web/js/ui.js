@@ -76,7 +76,7 @@ export const rango = (nota) => nota == null ? null : RANGOS.find((x) => nota >= 
 export const fmtNota = (n) => n == null ? "—" : (Number.isInteger(+n) ? String(+n) : (+n).toFixed(1));
 
 // ── Títulos ──────────────────────────────────────────────────────────────
-export const tituloApi = (m) => m ? (m.title.english || m.title.romaji || m.title.native) : "";
+export const tituloApi = (m) => m?.title?.english || m?.title?.romaji || m?.title?.native || "";
 export const subtitulo = (e) => {
   const m = e.media;
   if (!m) return infoTipo(e.tipo).nombre;

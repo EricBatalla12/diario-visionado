@@ -9,7 +9,7 @@
 // momento sobre la carta empieza el arrastre.
 
 import { ESTADOS, aviso, totalDe } from "./ui.js";
-import { entrada, actualizaVarios, deshaz, esPropio } from "./almacen.js";
+import { entrada, actualizaVarios, deshaz, operacion, esPropio } from "./almacen.js";
 
 const ESPERA_MS = 380;     // lo que hay que mantener pulsado
 const TOLERANCIA = 9;      // píxeles que puede moverse el dedo mientras espera
@@ -210,5 +210,6 @@ function aplica(k, uids) {
   const destino = k === "atemporal" ? "∞ Atemporal" : ESTADOS[k].nombre;
   const quien = uids.length > 1 ? `${n} ${n === 1 ? "temporada" : "temporadas"} de «${primero.media?.saga?.t || primero.titulo}»` : `«${primero.titulo}»`;
   actualizaVarios(cambios);
-  aviso(`${quien} → ${destino}`, { accion: "Deshacer", alPulsar: () => { deshaz(); aviso("Deshecho."); } });
+  const op = operacion();
+  aviso(`${quien} → ${destino}`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Deshecho."); } });
 }

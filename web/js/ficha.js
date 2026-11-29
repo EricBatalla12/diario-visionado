@@ -2,9 +2,9 @@
 // progreso, fecha, comentario) debajo, que se guarda solo al tocarlo. También
 // sirve de vista previa para algo que aún no está en el archivo, y de ficha
 // en solo lectura cuando el registro es de otro operador.
-import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso,
+import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso, reducido,
   tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe } from "./ui.js";
-import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, esMia, sujetoActual, yoMismo } from "./almacen.js";
+import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga } from "./anilist.js";
 import { otrosDe, perfilCorto } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
@@ -38,10 +38,17 @@ export function abre(uid, previa = null) {
   if (e && esMia(e.uid)) conectaRegistro(d, e);
   else conectaAlta(d, m, e);
   d.querySelector("[data-cierra]").addEventListener("click", () => d.close());
+  // Pulsar fuera (en el velo) también cierra. Cuenta dónde empieza el toque:
+  // arrastrar la barra de nota y soltar fuera no debe cerrar nada.
+  d.onpointerdown = (ev) => { fueraAlPulsar = ev.target === d && fuera(d, ev); };
+  d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) d.close(); };
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
   if (m?.id) { cargaDetalle(d, m.id); cargaSaga(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);
 }
+
+let fueraAlPulsar = false;
+const fuera = (d, ev) => { const r = d.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
 
 export function cierra() { if (dlg().open) dlg().close(); }
 
@@ -226,6 +233,9 @@ function conectaAlta(d, m, ajena = null) {
       tipo: tipoDe(m),
       progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0 })
       : anade({ titulo: ajena.titulo, tipo: TIPOS[ajena.tipo] ? ajena.tipo : "anime", estado });
+    // Desde una saga o una carta del Gacha solo se tiene la ficha corta (sin
+    // géneros, estudio ni duración): se completa por detrás
+    if (m?.id && !m.genres) refrescar([m.id]).then((l) => aplicaFichas(l, { marca: false })).catch(() => {});
     aviso(`«${e.titulo}» entra en el archivo.`);
     abre(e.uid);
   }));
@@ -374,12 +384,13 @@ function conectaRegistro(d, e0) {
   });
   const ponProg = (v) => {
     const x = e(), total = totalDe(x);
-    v = Math.max(0, total ? Math.min(total, v) : v);
+    v = Math.max(0, Math.min(total || 100000, Math.trunc(v) || 0));
     prog.value = v;
     prog.style.setProperty("--d", String(v).length);
     const cambios = { progreso: v };
     if (x.estado === "pendiente" && v > 0) cambios.estado = "viendo";
-    if (total && v >= total && x.estado === "viendo") {
+    // También si estaba en pendientes y se marca entero de golpe
+    if (total && v >= total && (x.estado === "viendo" || cambios.estado === "viendo")) {
       cambios.estado = "visto"; const h = new Date(); cambios.mes = h.getMonth() + 1; cambios.anio = h.getFullYear();
       tarjetaTitulo({ jp: "完", linea1: seLee(x) ? "LEÍDO" : "TERMINADA", linea2: x.titulo });
     }
@@ -434,16 +445,27 @@ function conectaRegistro(d, e0) {
 
   // Campos sueltos
   d.querySelector("#fi-tipo").addEventListener("change", (ev) => pon({ tipo: ev.target.value }));
-  let tt;
-  d.querySelector("#fi-titulo").addEventListener("input", (ev) => { clearTimeout(tt); tt = setTimeout(() => { const v = ev.target.value.trim(); if (v) { pon({ titulo: v }, { agrupa: true }); d.querySelector(".fi-tit h2").textContent = v; } }, 400); });
-  let tc;
-  d.querySelector("#fi-com").addEventListener("input", (ev) => { clearTimeout(tc); tc = setTimeout(() => pon({ comentario: ev.target.value }, { agrupa: true }), 500); });
+  // Se guardan al rato de dejar de teclear, o al momento al salir del campo
+  // (cerrar la ficha o la app justo después de escribir no pierde nada)
+  const h2 = d.querySelector(".fi-tit h2");
+  const alTeclear = (campo, ms, guarda) => {
+    let t = null;
+    const ya = () => { if (t == null) return; clearTimeout(t); t = null; if (e()) guarda(campo.value); };
+    campo.addEventListener("input", () => { clearTimeout(t); t = setTimeout(ya, ms); });
+    campo.addEventListener("change", ya);
+    campo.addEventListener("blur", ya);
+    d.addEventListener("close", ya, { once: true });
+    addEventListener("pagehide", ya, { once: true, capture: true });   // antes que el guardado de almacen.js
+  };
+  alTeclear(d.querySelector("#fi-titulo"), 400, (v) => { v = v.trim(); if (v) { pon({ titulo: v }, { agrupa: true }); h2.textContent = v; } });
+  alTeclear(d.querySelector("#fi-com"), 500, (v) => pon({ comentario: v }, { agrupa: true }));
 
   d.querySelector("[data-vincula]").addEventListener("click", () => alAbrirPaleta?.({ revincula: uid, texto: e().media ? tituloApi(e().media) : e().titulo }));
   d.querySelector("[data-borra]").addEventListener("click", () => {
     const t = e().titulo;
     borra(uid); d.close();
-    aviso(`«${t}» borrado.`, { accion: "Deshacer", alPulsar: () => { deshaz(); aviso("Recuperado."); } });
+    const op = operacion();
+    aviso(`«${t}» borrado.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Recuperado."); } });
   });
 }
 
@@ -453,6 +475,7 @@ async function cargaDetalle(d, id) {
   try { x = await detalle(id); }
   catch (err) { if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(err.message)}).</p>`; return; }
   if (!caja.isConnected || !d.open) return;
+  if (!x) { caja.innerHTML = `<p class="tenue fi-error">AniList ya no tiene este título.</p>`; return; }
   const tags = (x.tags || []).filter((t) => !t.isMediaSpoiler && t.rank >= 60).slice(0, 10);
   const ranks = (x.rankings || []).filter((r) => r.allTime || r.rank <= 50).slice(0, 3);
   const rel = (x.relations?.edges || []).filter((r) => r.relationType !== "CHARACTER")
@@ -464,7 +487,7 @@ async function cargaDetalle(d, id) {
     ${ranks.length || tags.length ? `<section class="fi-sec"><div class="fi-ranks">${ranks.map((r) => `<span class="rk">#${r.rank}<small>${esc(r.context)}${r.year && !r.allTime ? " " + r.year : ""}</small></span>`).join("")}</div>
       <div class="fi-tags">${tags.map((t) => `<span>${esc(t.name)}<i>${t.rank}%</i></span>`).join("")}</div></section>` : ""}
     ${pers.length ? `<section class="fi-sec"><h3 class="p-tit"><span>Personajes</span><i>登場人物</i></h3>
-      <div class="fi-pers">${pers.map((p) => `<figure><img src="${esc(p.node.image?.medium || "")}" alt="" loading="lazy"><figcaption>${esc(p.node.name.full)}<small>${p.role === "MAIN" ? "Principal" : p.role === "SUPPORTING" ? "Secundario" : "Extra"}</small></figcaption></figure>`).join("")}</div></section>` : ""}
+      <div class="fi-pers">${pers.map((p) => `<figure>${p.node.image?.medium ? `<img src="${esc(p.node.image.medium)}" alt="" loading="lazy">` : ""}<figcaption>${esc(p.node.name.full)}<small>${p.role === "MAIN" ? "Principal" : p.role === "SUPPORTING" ? "Secundario" : "Extra"}</small></figcaption></figure>`).join("")}</div></section>` : ""}
     ${rel.length ? `<section class="fi-sec"><h3 class="p-tit"><span>Relacionados</span><i>関連</i></h3>
       <div class="fi-rel">${rel.map((r) => { const n = r.node; const ya = porMedia(n.id);
         return `<button class="rel ${ya ? "ya" : ""}" data-rel="${n.id}"><div class="rel-img">${n.coverImage ? `<img src="${esc(n.coverImage.large)}" alt="" loading="lazy">` : ""}</div>
@@ -557,7 +580,7 @@ function avisoSaga(d, s, tiene, caja) {
   sitio.querySelector("[data-sg-aviso]").addEventListener("click", () => {
     const f = caja.querySelector(".sg-form");
     if (f.hidden) caja.querySelector("[data-sg-todo]")?.click();
-    caja.querySelector(".fi-saga").scrollIntoView({ behavior: "smooth", block: "start" });
+    caja.querySelector(".fi-saga").scrollIntoView({ behavior: reducido() ? "auto" : "smooth", block: "start" });
   });
 }
 
@@ -728,11 +751,11 @@ function formSaga(d, id, s, f) {
     }
     const cambios = conVisto && nota != null && tambien() ? Object.fromEntries(tuyas.map((e) => [e.uid, { nota }])) : {};
     if (!lista.length && !Object.keys(cambios).length) { aviso("No había nada que añadir."); pinta(); return; }
-    const nuevas = anadeLote(lista, cambios);
+    const nuevas = anadeLote(lista, cambios), op = operacion();
     const nC = Object.keys(cambios).length, serie = s.cadena[0] ? titulo(s.cadena[0]) : "la saga";
     const partes = [nuevas.length ? `${nuevas.length} ${nuevas.length === 1 ? "temporada" : "temporadas"} al archivo` : null,
       nC ? `nota ${fmtNota(nota)} a ${nC === 1 ? "1 que ya tenías" : nC + " que ya tenías"}` : null].filter(Boolean);
-    aviso(`«${serie}»: ${partes.join(" y ")}.`, { accion: "Deshacer", alPulsar: () => { deshaz(); aviso("Deshecho."); } });
+    aviso(`«${serie}»: ${partes.join(" y ")}.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Deshecho."); } });
     if (nota >= 10 && (nuevas.some((e) => e.nota >= 10) || nC)) tarjetaTitulo({ jp: "傑作", linea1: "OBRA MAESTRA", linea2: serie, clase: "oro" });
     // Repinta la ficha: si la que estaba abierta es tuya ahora, con su registro
     const abierta = porMedia(id);

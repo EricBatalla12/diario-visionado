@@ -27,6 +27,20 @@ const marco = (cuerpo) => `
   </div>
   <p class="ac-pie">Datos de anime y manga: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>`;
 
+// Por qué ha fallado la vuelta del proveedor, en cristiano. En el móvil, con
+// KIROKU añadida a la pantalla de inicio, Discord puede abrirse en otra
+// ventana (o en su app) y la vuelta llega dos veces o a otro navegador.
+const ERRORES = {
+  flow_state_already_used: "Esa vuelta de Discord ya se había usado. Pulsa otra vez «Entrar con Discord».",
+  flow_state_expired: "Has tardado demasiado en autorizar. Pulsa otra vez «Entrar con Discord».",
+  flow_state_not_found: "La vuelta de Discord ha llegado a otra ventana. Pulsa otra vez «Entrar con Discord» en esta.",
+  bad_oauth_state: "La vuelta de Discord ha llegado tarde o a otra ventana. Vuelve a intentarlo.",
+  bad_oauth_callback: "Discord no ha terminado de autorizar. Vuelve a intentarlo.",
+  access_denied: "Has cancelado el permiso en Discord.",
+  sin_verificador: "Discord ha vuelto a una ventana distinta de la que empezó. Vuelve a entrar desde esta; si usas KIROKU desde la pantalla de inicio y se repite, entra desde el navegador.",
+};
+export const explicaError = (codigo, texto = "") => ERRORES[codigo] || (/denied/i.test(texto) ? ERRORES.access_denied : texto || null);
+
 // ── Inicio de sesión ─────────────────────────────────────────────────────
 const PROVEEDORES = [
   { id: "discord", nombre: "Discord" },
@@ -54,7 +68,7 @@ export async function pantallaEntrada(error) {
   c.querySelectorAll("[data-prov]").forEach((b) => b.addEventListener("click", async () => {
     c.querySelectorAll("[data-prov]").forEach((x) => (x.disabled = true));
     b.querySelector("span").textContent = "Conectando…";
-    const { error: e } = await entra(b.dataset.prov);
+    const { error: e } = await entra(b.dataset.prov).catch((error) => ({ error }));
     if (e) pantallaEntrada(e.message);
   }));
 }
@@ -72,7 +86,8 @@ export function pantallaError(msg) {
     <h1 class="ac-tit"><span>Fallo de enlace</span><i>接続エラー</i></h1>
     <p class="ac-txt">No se pudo hablar con la base de datos.</p>
     <p class="ac-error">▲ ${esc(msg)}</p>
-    <div class="ac-botones"><button class="btn primario" onclick="location.reload()">Reintentar</button></div>`);
+    <div class="ac-botones"><button class="btn primario" data-reintenta>Reintentar</button></div>`);
+  capa().querySelector("[data-reintenta]").addEventListener("click", () => location.reload());
 }
 
 // ── Registro del operador (primera vez) ──────────────────────────────────

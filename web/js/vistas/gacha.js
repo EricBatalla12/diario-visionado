@@ -10,7 +10,7 @@
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe } from "../ui.js";
-import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, anade, esPropio, sujetoActual } from "../almacen.js";
+import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, anade, esPropio, sujetoActual, recarga } from "../almacen.js";
 import { invoca as invocaNube, canjea, premia } from "../nube.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -28,9 +28,14 @@ let girando = false;
 let ctx = null;           // { raiz, stats, abreFicha }
 let filtro = { rar: "", ver: "", orden: "numero" };
 let setAbierto = null;
+const POR_TANDA = 60;             // cartas del álbum que se pintan de cada vez
+let visibles = POR_TANDA;
 const setsCargados = new Set();   // pozos cuyos sets ya se han pedido en esta sesión
 const premiando = new Set();
 
+// Lo que llega tarde (AniList, la nube) solo repinta si el Gacha sigue delante:
+// todas las vistas comparten el mismo hueco y se pintaba encima de la otra
+const aLaVista = () => ctx?.raiz.dataset.vista === "gacha";
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const fecha = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hoyClave = () => fecha(new Date());
@@ -72,6 +77,9 @@ function carta(c, { mini = false, k = 0 } = {}) {
 // ── Pintado ──────────────────────────────────────────────────────────────
 export function pinta(raiz, { stats, abreFicha, propio }) {
   ctx = { raiz, stats, abreFicha };
+  // Un repintado que llega a mitad de la animación (un refresco de AniList…)
+  // la cortaba: se espera a que acabe, que repinta de todos modos
+  if (girando && propio && raiz.querySelector("#altar.invocando")) return;
   const col = propio ? coleccionPropia() : coleccionSujeto();
   const modo = propio ? pref.modo : "album", pozo = pref.pozo;
   const dePozo = col.cartas.filter((c) => c.pozo === pozo);
@@ -369,7 +377,9 @@ async function invoca(n, { diaria = false } = {}) {
   } catch (err) {
     girando = false;
     aviso("No se pudo invocar: " + err.message);
-    pinta(raiz, { ...ctx, propio: true });
+    if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
+    // Si se cortó la red a medias, puede que la tirada sí se guardara
+    recarga().catch(() => {});
   }
 }
 
@@ -420,7 +430,8 @@ function album(pozo, dePozo, col, propio) {
         ${[["numero", "Número"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
       </select></label>
     </div>
-    ${lista.length ? `<div class="album-rejilla">${lista.map((c) => `<button class="album-hueco" data-abre="${c.mediaId}">${carta(c, { mini: true })}</button>`).join("")}</div>`
+    ${lista.length ? `<div class="album-rejilla">${lista.slice(0, visibles).map((c) => `<button class="album-hueco" data-abre="${c.mediaId}">${carta(c, { mini: true })}</button>`).join("")}</div>
+      ${lista.length > visibles ? `<div class="cargar-mas"><button class="btn" data-mas-cartas>Cargar más <small>(${lista.length - visibles})</small></button></div>` : ""}`
       : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
         ${propio && !dePozo.length ? `<button class="btn primario" data-modo="invocar">Ir a invocar</button>` : ""}</div>`}
   </div>`;
@@ -443,7 +454,7 @@ function cargaSets(pozo, propio) {
   if (setsCargados.has(pozo)) return;
   setsCargados.add(pozo);
   G.miembros(G.SETS[pozo]).then(() => {
-    if (ctx?.raiz.isConnected && ctx.raiz.dataset.vista === "gacha") pinta(ctx.raiz, { ...ctx, propio: esPropio() });
+    if (aLaVista()) pinta(ctx.raiz, { ...ctx, propio: esPropio() });
     if (propio) compruebaSets(pozo);
   }).catch(() => { setsCargados.delete(pozo); });
 }
@@ -467,9 +478,9 @@ async function compruebaSets(pozo) {
 
 // ── Eventos ──────────────────────────────────────────────────────────────
 function conecta(raiz, propio) {
-  const repinta = () => { raiz.classList.remove("anima"); pinta(raiz, { ...ctx, propio }); };
+  const repinta = () => { if (!aLaVista()) return; raiz.classList.remove("anima"); pinta(raiz, { ...ctx, propio: esPropio() }); };
   raiz.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => { pref.modo = b.dataset.modo; guardaPref(); repinta(); }));
-  raiz.querySelectorAll("[data-pozo]").forEach((b) => b.addEventListener("click", () => { pref.pozo = b.dataset.pozo; setAbierto = null; guardaPref(); repinta(); }));
+  raiz.querySelectorAll("[data-pozo]").forEach((b) => b.addEventListener("click", () => { pref.pozo = b.dataset.pozo; setAbierto = null; visibles = POR_TANDA; guardaPref(); repinta(); }));
   raiz.querySelectorAll("[data-banner]").forEach((b) => b.addEventListener("click", () => {
     pref.banner[pref.pozo] = b.dataset.banner; guardaPref(); repinta();
     const s = bannerActual(pref.pozo);
@@ -508,7 +519,8 @@ function conecta(raiz, propio) {
     } catch (err) { aviso("No se pudo añadir: " + err.message); b.disabled = false; }
   });
   // Álbum
-  raiz.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filtro[b.dataset.f] = b.dataset.v; repinta(); }));
+  raiz.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filtro[b.dataset.f] = b.dataset.v; visibles = POR_TANDA; repinta(); }));
+  raiz.querySelector("[data-mas-cartas]")?.addEventListener("click", () => { visibles += POR_TANDA; repinta(); });
   raiz.querySelector("[data-orden]")?.addEventListener("change", (ev) => { filtro.orden = ev.target.value; repinta(); });
   raiz.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", () => { setAbierto = setAbierto === b.dataset.set ? null : b.dataset.set; repinta(); }));
   raiz.querySelectorAll("[data-abre]").forEach((b) => b.addEventListener("click", () => {

@@ -5,6 +5,7 @@ import { yoMismo, propias, coleccionPropia } from "../almacen.js";
 import { directorio } from "../nube.js";
 import { calcula } from "../stats.js";
 import { cuentaTitulos } from "./archivo.js";
+import { imagenFiable } from "../sanea.js";
 
 let cache = null, cargado = 0;
 
@@ -12,7 +13,7 @@ let cache = null, cargado = 0;
 const comoEntrada = (f) => ({
   uid: f.id, mediaId: f.media_id, titulo: f.titulo, tipo: f.tipo, estado: f.estado, nota: f.nota == null ? null : +f.nota,
   comentario: f.comentario || "", progreso: f.progreso || 0, anio: f.anio, mes: f.mes, generos: f.generos || [],
-  editado: Date.parse(f.editado), cover: f.cover,
+  editado: Date.parse(f.editado), cover: imagenFiable(f.cover),
   media: f.media_id ? { episodes: f.episodes, duration: f.duration, genres: f.genres || [], studio: f.studio,
     seasonYear: f.seasonYear, status: f.status, averageScore: f.averageScore, saga: f.sagaId ? { id: f.sagaId } : null } : null,
 });

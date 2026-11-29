@@ -11,6 +11,7 @@ import { esc, aviso, fmtNota, tituloApi, rango, tipoDe } from "./ui.js";
 import { yoMismo, porMedia, anade } from "./almacen.js";
 import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe } from "./nube.js";
 import { refrescar } from "./anilist.js";
+import { saneaMedia, imagenFiable } from "./sanea.js";
 
 const SONDEO_MS = 3 * 60 * 1000;
 const MAX_MENSAJE = 280;
@@ -32,7 +33,8 @@ export function lee() {
   enCurso = (async () => {
     const antes = recibidas ? new Set(recibidas.map((r) => r.id)) : null;
     try {
-      recibidas = await recosRecibidas(yoMismo().id);
+      // La ficha la ha escrito el navegador de otro: se limpia antes de pintarla
+      recibidas = (await recosRecibidas(yoMismo().id)).map((r) => ({ ...r, media: saneaMedia(r.media) || { title: {} } }));
       leidoEn = Date.now();
     } catch { return; } finally { enCurso = null; }
     // Aviso solo de lo nuevo desde la última lectura (no al arrancar)
@@ -64,10 +66,7 @@ export function reducida(m) {
 }
 
 // La ficha llega del remitente: solo se pinta una portada si es de AniList
-export const portadaFiable = (m) => {
-  const u = m?.coverImage?.large;
-  return typeof u === "string" && /^https:\/\/s\d+\.anilist\.co\//.test(u) ? u : null;
-};
+export const portadaFiable = (m) => imagenFiable(m?.coverImage?.large);
 
 // ── Resolver ─────────────────────────────────────────────────────────────
 // Al archivo con la ficha completa de AniList (la de la recomendación es
@@ -113,7 +112,7 @@ export function descarta(r) {
   }, 5200);
 }
 
-export const enviadas = () => recosEnviadas(yoMismo().id);
+export const enviadas = async () => (await recosEnviadas(yoMismo().id)).map((r) => ({ ...r, media: saneaMedia(r.media) || { title: {} } }));
 export const cancela = (r) => borraReco(r.id);
 
 // ── Formulario "Recomendar a…" (dentro de la ficha) ──────────────────────

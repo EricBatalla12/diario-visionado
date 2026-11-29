@@ -7,7 +7,7 @@ import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
 import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil } from "./nube.js";
-import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa } from "./acceso.js";
+import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
 import * as archivo from "./vistas/archivo.js";
@@ -127,6 +127,8 @@ const col = (c) => ({ cartas: c.cartas, premios: c.gacha?.premios || [] });
 // `anima` solo al entrar en una vista: repintar por un cambio guardado no
 // vuelve a lanzar la entrada escalonada de las cartas.
 function pinta(anima = false) {
+  document.title = `${A.esPropio() ? "" : `@${A.sujetoActual().alias} · `}${vistaDe(vista).nombre} · KIROKU 記録`;
+  const foco = anima ? null : guardaFoco();
   mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()) });
   stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()) });
   pintaNav();
@@ -140,6 +142,24 @@ function pinta(anima = false) {
   if (A.sujetoBloqueado()) pintaBloqueado(raiz);
   else vistaDe(vista).mod.pinta(raiz, { stats, abreFicha, primera: anima && primera, propio: A.esPropio() });
   if (anima) primera = false;
+  foco?.();
+}
+
+// Un repintado por algo que llega solo (un refresco de AniList, otro
+// dispositivo) no debe echarte del campo en el que estás escribiendo: si el
+// foco está en un campo de la vista con id, se devuelve con lo escrito.
+function guardaFoco() {
+  const el = document.activeElement;
+  if (!el?.id || !$("#vista").contains(el)) return null;
+  const { id } = el, editable = el.isContentEditable;
+  const valor = editable ? el.textContent : el.value, ini = el.selectionStart, fin = el.selectionEnd;
+  return () => {
+    const n = document.getElementById(id);
+    if (!n || n === document.activeElement) return;
+    if (editable) n.textContent = valor; else if (valor != null && n.value !== valor) n.value = valor;
+    n.focus({ preventScroll: true });
+    if (ini != null) try { n.setSelectionRange(ini, fin); } catch {}
+  };
 }
 
 // Perfil privado de otro operador que no te ha dado acceso
@@ -175,7 +195,9 @@ function vigila() {
 
 // ── Navegación ───────────────────────────────────────────────────────────
 // #/vista · #/@alias · #/@alias/vista
+let turno = 0;   // si cambias de dirección mientras llega el archivo de otro, ese ya no se pinta
 async function desdeHash() {
+  const mio = ++turno;
   const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   let alias = null, v = partes[0] || "archivo";
   if (v.startsWith("@")) { alias = v.slice(1).toLowerCase(); v = partes[1] || "perfil"; }
@@ -184,7 +206,8 @@ async function desdeHash() {
     if (A.sujetoActual()?.alias !== alias) {
       $("#vista").innerHTML = `<div class="cargando"><span></span>Abriendo el archivo de @${esc(alias)}…</div>`;
       let ok = false;
-      try { ok = await A.visita(alias); } catch (err) { aviso("No se pudo abrir: " + err.message); }
+      try { ok = await A.visita(alias, () => mio === turno); } catch (err) { if (mio === turno) aviso("No se pudo abrir: " + err.message); }
+      if (mio !== turno) return;
       if (!ok) { aviso(`No hay ningún operador @${alias}.`); location.hash = "#/operadores"; return; }
     }
   } else {
@@ -204,6 +227,9 @@ async function refresca(forzar = false) {
   if (!ids.length) return;
   try {
     const fichas = await refrescar(ids, { fondo: true });
+    // Guardar una ficha guarda la fila entera: antes se trae lo hecho en otro
+    // dispositivo, para no pisarlo con lo que haya aquí en memoria
+    await A.recarga().catch(() => {});
     const n = A.aplicaFichas(fichas);
     actualizaSagas(true);
     terminados.avisaNuevos(A.propias(), A.yoMismo().id);
@@ -217,6 +243,7 @@ async function refresca(forzar = false) {
 // pocos títulos, una petición): así el aviso de "ha terminado" llega pronto.
 // También lo que aún no tiene fecha de fin guardada (fichas de antes de pedirla).
 async function refrescaEmision() {
+  if (document.visibilityState === "hidden") return;   // una pestaña olvidada no escribe nada
   const clave = `kiroku:sinc-emision:${A.yoMismo().id}`;
   let ultima = 0;
   try { ultima = +localStorage.getItem(clave) || 0; } catch {}
@@ -225,7 +252,11 @@ async function refrescaEmision() {
     && (e.media?.status === "RELEASING" || e.media?.status === "NOT_YET_RELEASED" || (e.media && !("endDate" in e.media))))
     .map((e) => e.mediaId))];
   try {
-    if (ids.length) A.aplicaFichas(await refrescar(ids, { fondo: true }), { marca: false });
+    if (ids.length) {
+      const fichas = await refrescar(ids, { fondo: true });
+      await A.recarga().catch(() => {});
+      A.aplicaFichas(fichas, { marca: false });
+    }
     localStorage.setItem(clave, String(Date.now()));
   } catch { return; }
   terminados.avisaNuevos(A.propias(), A.yoMismo().id);
@@ -258,6 +289,7 @@ function conectaGuardado() {
   const el = $("#estado-guardado"), punto = $("#estado-red");
   let avisado = false;
   A.escuchaCola((estado, detalle) => {
+    if (estado === "rechazada") { aviso(`No se pudo guardar ${detalle}`); return; }
     punto.className = "estado-red " + ({ guardado: "ok", guardando: "sinc", pendiente: "sinc", error: "mal" }[estado] || "");
     el.textContent = { guardado: "Guardado", guardando: "Guardando…", pendiente: "Guardando…", error: "Sin guardar · reintentando" }[estado] || "";
     if (estado === "error" && !avisado) { avisado = true; aviso(`No se pudo guardar (${detalle}). Se reintenta solo.`); }
@@ -272,12 +304,18 @@ function conectaMenu() {
   // Donaciones: el enlace sale solo si config.js tiene DONAR
   const donar = typeof config.DONAR === "string" && /^https:\/\//.test(config.DONAR) ? config.DONAR : null;
   for (const a of document.querySelectorAll("[data-donar]")) { a.hidden = !donar; if (donar) a.href = donar; }
-  $("#btn-menu").addEventListener("click", (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; });
-  document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) menu.hidden = true; });
+  const btn = $("#btn-menu");
+  const abreMenu = (si) => { menu.hidden = !si; btn.setAttribute("aria-expanded", si); };
+  abreMenu(false);
+  btn.addEventListener("click", (ev) => { ev.stopPropagation(); abreMenu(menu.hidden); });
+  document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) abreMenu(false); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !menu.hidden) { abreMenu(false); btn.focus(); }
+  });
   menu.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-acc]");
     if (!b) return;
-    menu.hidden = true;
+    abreMenu(false);
     const acc = b.dataset.acc;
     if (acc === "exporta") aviso(`Exportados ${A.exporta()} registros.`);
     if (acc === "importa") $("#fichero").click();
@@ -301,8 +339,8 @@ function conectaMenu() {
     const texto = await f.text().catch(() => "");
     if (!importar.pareceJson(f.name, texto)) return importar.abre(texto, `Leído de ${f.name}.`);
     try {
-      const r = await A.importa(f);
-      aviso(`Importados ${r.n} registros${r.saltadas ? ` (${r.saltadas} ya los tenías)` : ""}.`, r.n ? { accion: "Deshacer", alPulsar: () => A.deshaz() } : {});
+      const r = await A.importa(f), op = A.operacion();
+      aviso(`Importados ${r.n} registros${r.saltadas ? ` (${r.saltadas} ya los tenías)` : ""}.`, r.n ? { accion: "Deshacer", alPulsar: () => A.deshaz(op) } : {});
       if (r.n) { location.hash = "#/archivo"; refresca(true); }
     } catch (err) { aviso("No se pudo importar: " + err.message); }
   });
@@ -325,8 +363,10 @@ function conectaTeclado() {
     konami = ev.key === KONAMI[konami] ? konami + 1 : (ev.key === KONAMI[0] ? 1 : 0);
     if (konami === KONAMI.length) { konami = 0; berserk(); }
     const escribiendo = ev.target.closest?.("input, textarea, select, [contenteditable]");
-    const enDialogo = $("#ficha").open || $("#paleta").open;
+    // Cualquier diálogo (también el de importar) o el tutorial se queda con el teclado
+    const enDialogo = document.querySelector("dialog[open], .tuto");
     if ((ev.key === "k" && (ev.ctrlKey || ev.metaKey)) || (ev.key === "/" && !escribiendo)) {
+      if (document.querySelector(".tuto, dialog[open]:not(#ficha):not(#paleta)")) return;
       ev.preventDefault();
       if (!$("#paleta").open) paleta.abre();
       return;
@@ -338,6 +378,8 @@ function conectaTeclado() {
     if (ev.key === "Enter" || ev.key === " ") {
       const c = ev.target.closest?.("[data-uid].carta, [data-uid].fila");
       if (c) { ev.preventDefault(); abreFicha(c.dataset.uid); }
+      // Lo demás que hace de botón sin serlo (las cartas de Temporada)
+      else if (ev.target.matches?.("[data-abre][role=button]")) { ev.preventDefault(); ev.target.click(); }
     }
   });
   $("#vista").addEventListener("click", (ev) => {
@@ -390,8 +432,13 @@ async function inicio() {
   if (!configurado) return pantallaSinConfig();
   let s, yo, nuevo = false;
   try {
+    const vuelta = new URLSearchParams(location.search), conCodigo = vuelta.has("code");
     s = await sesion();
-    if (!s) return pantallaEntrada(new URLSearchParams(location.search).get("error_description"));
+    // El error de la vuelta de Discord se enseña una vez y se quita de la
+    // dirección: si no, seguía saliendo al recargar (y al compartir el enlace)
+    const error = vuelta.get("error_description");
+    if (vuelta.has("error")) history.replaceState(null, "", location.pathname + (/error=/.test(location.hash) ? "" : location.hash));
+    if (!s) return pantallaEntrada(error ? explicaError(vuelta.get("error_code"), error) : conCodigo ? explicaError("sin_verificador") : null);
     yo = await miPerfil(s.user.id);
   } catch (err) { return pantallaError(err.message); }
   if (!yo) { yo = await pantallaRegistro(s.user); nuevo = true; }

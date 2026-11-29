@@ -13,6 +13,7 @@ let tipo = "ANIME";
 let resultados = [];   // [{ clase: 'local'|'api'|'manual', ... }]
 let activo = 0;
 let ctrl = null, temporizador = null;
+let buscando = false;  // AniList aún no ha contestado a lo último que has escrito
 
 const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -36,6 +37,7 @@ export function abre(opciones = {}) {
   q.addEventListener("keydown", teclas);
   d.querySelector("#pa-tipo").addEventListener("click", () => { cambiaTipo(); q.focus(); });
   d.onclick = (ev) => { if (ev.target === d) d.close(); };
+  d.onclose = () => { clearTimeout(temporizador); ctrl?.abort(); };
   programa(q.value, 0);
 }
 
@@ -47,7 +49,9 @@ function cambiaTipo() {
 
 function programa(texto, ms = 380) {
   clearTimeout(temporizador);
+  ctrl?.abort();   // la respuesta de lo que escribías antes ya no vale
   const t = texto.trim();
+  buscando = Boolean(t);
   // Lo local sale al instante; AniList espera a que dejes de teclear
   const locales = !t || modo.revincula ? [] : propias().filter((e) => norm(e.titulo + " " + (e.media?.title.romaji || "") + " " + (e.media?.title.english || "")).includes(norm(t)))
     .slice(0, 5).map((e) => ({ clase: "local", e }));
@@ -57,14 +61,18 @@ function programa(texto, ms = 380) {
   pinta(t ? "cargando" : "vacio");
   if (!t) return;
   temporizador = setTimeout(async () => {
-    ctrl?.abort(); ctrl = new AbortController();
+    const mio = ctrl = new AbortController();
     try {
-      const api = await buscar(t, tipo, { signal: ctrl.signal });
+      const api = await buscar(t, tipo, { signal: mio.signal });
+      if (mio.signal.aborted) return;
+      buscando = false;
       const manual = resultados.find((r) => r.clase === "manual");
       resultados = [...locales, ...api.map((m) => ({ clase: "api", m })), ...(manual ? [manual] : [])];
       pinta(api.length ? "" : "nada");
     } catch (err) {
-      if (err.name !== "AbortError") pinta("error", err.message);
+      if (err.name === "AbortError" || mio.signal.aborted) return;
+      buscando = false;
+      pinta("error", err.message);
     }
   }, ms);
 }
@@ -135,6 +143,9 @@ function elige() {
   const r = resultados[activo];
   if (!r) return;
   if (r.clase === "local") { dlg().close(); ficha.abre(r.e.uid); return; }
+  // Intro antes de que llegue AniList: «añadir sin AniList» es lo único que
+  // hay aún, y no es lo que se quiere. Se espera al resultado.
+  if (r.clase === "manual" && buscando) return;
   if (r.clase === "manual") { anadeManual(r.texto, tipo === "MANGA" ? "manga" : "anime"); return; }
   if (modo.revincula) {
     const e = entrada(modo.revincula);

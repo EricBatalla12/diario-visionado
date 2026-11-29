@@ -65,7 +65,10 @@ async function pide({ query, variables, signal }) {
     } catch (err) {
       // AniList devuelve el 429 sin cabeceras CORS: el navegador solo ve un
       // fallo de red. Se trata igual que un 429: esperar y reintentar.
-      if (err.name === "AbortError" || intento === 2) throw err;
+      if (err.name === "AbortError") throw err;
+      // Sin conexión no hay nada que esperar (antes tardaba 40 s en decirlo)
+      if (navigator.onLine === false) throw new Error("no hay conexión a internet");
+      if (intento === 2) throw new Error("no responde (puede ser el límite de peticiones)");
       pausaHasta = Date.now() + 20000;
       continue;
     }
@@ -76,7 +79,9 @@ async function pide({ query, variables, signal }) {
     // Quedan pocas en este minuto: se para hasta que se renueve el cupo
     const quedan = r.headers.get("X-RateLimit-Remaining"), renueva = r.headers.get("X-RateLimit-Reset");
     if (quedan != null && +quedan <= 2) pausaHasta = renueva ? +renueva * 1000 + 500 : Date.now() + 30000;
-    const json = await r.json();
+    // Cuando AniList está caído contesta con una página, no con JSON
+    const json = await r.json().catch(() => null);
+    if (!json) throw new Error(`error ${r.status}`);
     if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
     return json.data;
   }
@@ -116,7 +121,7 @@ export async function detalle(id) {
       characters(sort: [ROLE, RELEVANCE], perPage: 10) {
         edges { role node { name { full } image { medium } } } }
       trailer { id site }
-    } }`, { id }).then((d) => { if (d.Media) cache.guarda(`det:${id}`, d.Media, { max: 40 }); return d.Media; });
+    } }`, { id }).then((d) => { if (d?.Media) cache.guarda(`det:${id}`, d.Media, { max: 40 }); return d?.Media || null; });
   detalles.set(id, p);
   p.catch(() => detalles.delete(id));
   return p;

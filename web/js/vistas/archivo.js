@@ -133,9 +133,16 @@ function fila(e) {
 
 export function pinta(raiz, { stats, primera }) {
   const todas = entradas();
-  const lista = filtra(todas).sort(ORDENES[f.orden]?.fn || ORDENES.fecha.fn);
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
   const generos = [...stats.generos.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+  // Un filtro recordado que este archivo no tiene (el de otro operador, o lo
+  // último de ese año que borraste) lo dejaba vacío sin que se viera por qué
+  if (f.anio !== "todos" && !(f.anio === "sin" ? todas.some((e) => !e.anio) : anios.includes(+f.anio))) f.anio = "todos";
+  if (f.genero !== "todos" && !generos.includes(f.genero)) f.genero = "todos";
+  if (f.tipo !== "todos" && !TIPOS[f.tipo]) f.tipo = "todos";
+  if (f.estado !== "todos" && !ESTADOS[f.estado]) f.estado = "todos";
+  if (!ORDENES[f.orden]) f.orden = "fecha";
+  const lista = filtra(todas).sort(ORDENES[f.orden].fn);
   // Con ⧉ Sagas, los chips cuentan como las cartas: una saga es uno (si sus
   // temporadas están en estados distintos, cuenta en cada uno de ellos)
   const porSagas = f.agrupa && f.modo === "cartas";
@@ -143,6 +150,7 @@ export function pinta(raiz, { stats, primera }) {
   const cuentaEst = (k) => { const l = todas.filter((e) => k === "todos" || e.estado === k); return porSagas ? cuentaTitulos(l) : l.length; };
 
   raiz.innerHTML = `
+  <h1 class="solo-lector">Archivo${esPropio() ? "" : ` de ${esc(sujetoActual().nombre)}`}</h1>
   <section class="hud-cifras">
     ${cifra("TÍTULOS", "作品数", cuentaTitulos(todas), 0, "")}
     ${cifra("EPISODIOS", "話数", stats.eps, 0, "")}
@@ -170,13 +178,14 @@ export function pinta(raiz, { stats, primera }) {
     </div>
   </section>
 
-  <div class="resultado-cuenta"><span>${lista.length}</span> registros ${lista.length !== todas.length ? `de ${todas.length}` : ""}
-    ${f.texto || f.estado !== "todos" || f.tipo !== "todos" || f.anio !== "todos" || f.genero !== "todos" ? `<button class="enlace" data-limpia>Quitar filtros</button>` : ""}</div>
+  <div class="resultado-cuenta" aria-live="polite">${resultado(lista.length, todas.length)}</div>
 
   <section id="coleccion">${lista.length ? cuerpo(lista) : vacio(todas.length)}</section>`;
 
   raiz.querySelectorAll(".cifra b[data-n]").forEach((b) => primera ? cuenta(b, +b.dataset.n, { dec: +b.dataset.d }) :
     (b.textContent = (+b.dataset.n).toLocaleString("es-ES", { maximumFractionDigits: +b.dataset.d, minimumFractionDigits: +b.dataset.d })));
+
+  raiz.querySelectorAll("[data-pulsa]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.pulsa)?.click()));
 
   // Eventos. Repintar por un filtro no relanza la entrada animada de las
   // cartas (la página se quedaba en negro un momento): eso es solo al entrar.
@@ -215,14 +224,17 @@ export function pinta(raiz, { stats, primera }) {
     return agrupa(l).find((x) => x.saga === id)?.miembros || [];
   } });
   col.onkeydown = (ev) => { const c = ev.target.closest?.("[data-saga]"); if (c && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); despliega(c); } };
-  raiz.querySelector("[data-limpia]")?.addEventListener("click", () => { f = { ...def, orden: f.orden, modo: f.modo }; guardaF(); repinta(); });
+  raiz.querySelector(".resultado-cuenta").onclick = (ev) => {
+    if (!ev.target.closest("[data-limpia]")) return;
+    f = { ...def, orden: f.orden, modo: f.modo, agrupa: f.agrupa }; guardaF(); repinta();
+  };
   const t = raiz.querySelector("#f-texto");
   t.addEventListener("input", () => {
     f.texto = t.value;
     raiz.classList.remove("anima");   // sin la entrada animada en cada tecla
     const l = filtra(todas).sort(ORDENES[f.orden].fn);
     raiz.querySelector("#coleccion").innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
-    raiz.querySelector(".resultado-cuenta span").textContent = l.length;
+    raiz.querySelector(".resultado-cuenta").innerHTML = resultado(l.length, todas.length);
   });
 
   function cuerpo(l) {
@@ -248,6 +260,12 @@ export function pinta(raiz, { stats, primera }) {
   }
 }
 
+function resultado(n, total) {
+  const filtrado = f.texto || ["estado", "tipo", "anio", "genero"].some((k) => f[k] !== "todos");
+  return `<span>${n}</span> ${n === 1 ? "registro" : "registros"} ${n !== total ? `de ${total}` : ""}
+    ${filtrado ? `<button class="enlace" data-limpia>Quitar filtros</button>` : ""}`;
+}
+
 function sel(k, etiqueta, ops) {
   return `<label class="sel"><span>${etiqueta}</span><select data-sel="${k}">${ops.map(([v, n]) =>
     `<option value="${esc(v)}" ${f[k] === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
@@ -261,9 +279,9 @@ function vacio(hay) {
   // Archivo propio vacío: lo normal en un operador recién llegado
   return `<div class="vacio vacio-nuevo"><div class="vacio-jp">始</div><p>Tu archivo está vacío. Empieza por aquí:</p>
     <div class="vacio-acc">
-      <button class="btn primario" onclick="document.getElementById('btn-busca').click()">⌕ Buscar en AniList</button>
+      <button class="btn primario" data-pulsa="btn-busca">⌕ Buscar en AniList</button>
       <a class="btn" href="#/temporada">Ver la temporada</a>
-      <button class="btn" onclick="document.getElementById('fichero').click()">↑ Importar un archivo JSON</button>
+      <button class="btn" data-pulsa="fichero">↑ Importar una copia o una lista</button>
     </div>
     <p class="tenue">¿Venías de la versión local de KIROKU o del diario antiguo? Exporta allí e importa aquí.</p></div>`;
 }

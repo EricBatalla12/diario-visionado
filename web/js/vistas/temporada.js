@@ -84,7 +84,7 @@ export function pinta(raiz, { abreFicha }) {
 
   clearInterval(reloj);
   reloj = setInterval(() => {
-    if (!raiz.isConnected) return clearInterval(reloj);
+    if (raiz.dataset.vista !== "temporada") return clearInterval(reloj);
     raiz.querySelectorAll("[data-en]").forEach((r) => (r.textContent = cuentaAtras(+r.dataset.en - Date.now() / 1000)));
   }, 30000);
 
@@ -168,7 +168,8 @@ async function continua(caja, abreFicha) {
     (a || b).disabled = true;
     let m;
     try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + err.message); (a || b).disabled = false; return; }
-    const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
+    if (!m) { aviso("AniList no lo encuentra."); return; }
+    const e = porMedia(id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
     aviso(`«${e.titulo}» a pendientes.`);
   };
 }
@@ -181,7 +182,11 @@ async function catalogo(caja, abreFicha) {
       cache.set(k, { ...r, pagina: 1 });
     }
   } catch (err) {
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p></div>`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.querySelector("[data-reintenta]").addEventListener("click", () => {
+      caja.innerHTML = `<div class="cargando"><span></span>Consultando AniList…</div>`;
+      catalogo(caja, abreFicha);
+    });
     return;
   }
   if (!caja.isConnected) return;

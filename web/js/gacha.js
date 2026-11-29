@@ -178,7 +178,7 @@ export async function miembros(sets) {
 
 // Dos sets de cada pozo por semana (semana que empieza en lunes, contada
 // desde el lunes 1-1-2024)
-export const semana = () => { const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor((h - new Date(2024, 0, 1)) / (7 * 864e5)); };
+export const semana = () => { const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor(Math.round((h - new Date(2024, 0, 1)) / 864e5) / 7); };   // días redondeados: en verano faltaba una hora y cambiaba el martes
 export const diasACambio = () => { const d = new Date().getDay(); return d === 1 ? 7 : (8 - d) % 7 || 7; };
 export function setsDeLaSemana(pozo) {
   const l = SETS[pozo], i = (semana() * 2) % l.length;

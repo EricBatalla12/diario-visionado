@@ -33,6 +33,7 @@ function agrupaSagas(lista) {
 export function pinta(raiz, { abreFicha }) {
   const todas = entradas().filter((e) => e.nota != null);
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
+  if (anio !== "todos" && !anios.includes(+anio)) anio = "todos";   // el año elegido en otro archivo
   const filtradas = todas.filter((e) => (anio === "todos" || String(e.anio) === anio) && (tipo === "todos" || e.tipo === tipo));
   const lista = (porSagas ? agrupaSagas(filtradas) : filtradas).sort((a, b) => b.nota - a.nota);
 

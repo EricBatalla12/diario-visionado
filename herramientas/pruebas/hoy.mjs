@@ -23,8 +23,9 @@ ok(await p.evaluate(() => document.querySelectorAll(".vh").length) >= 4, "lista 
 ok(await p.evaluate(() => document.querySelectorAll(".pestana").length) === 7, "7 pestañas");
 ok(await p.evaluate(() => document.querySelectorAll(".cal-ep").length) > 0, "calendario con episodios", await p.evaluate(() => document.querySelectorAll(".cal-ep").length));
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, "sin desbordar a lo ancho", await p.evaluate(() => document.documentElement.scrollWidth));
-const desborda = await p.evaluate(() => [...document.querySelectorAll("#vista *, .nav *")].filter((x) => x.getBoundingClientRect().right > 391 && x.getClientRects().length).map((x) => x.className).slice(0, 5));
+const desborda = await p.evaluate(() => [...document.querySelectorAll("#vista *, .nav *")].filter((x) => !x.closest(".cal") && x.getBoundingClientRect().right > 391 && x.getClientRects().length).map((x) => x.className).slice(0, 5));
 ok(!desborda.length, "nada se sale de la pantalla", desborda.join());
+ok(await p.evaluate(() => { const c = document.querySelector(".cal").getBoundingClientRect(), h = document.querySelector(".cal .es-hoy").getBoundingClientRect(); return h.left >= c.left - 1 && h.left < c.right - 80; }), "la semana es una tira y empieza en hoy");
 const minAncho = await p.evaluate(() => [...document.querySelectorAll(".pe-t")].map((x) => [x.textContent, x.scrollWidth, x.parentElement.clientWidth]).filter(([, a, b]) => a > b));
 ok(!minAncho.length, "los rótulos de la barra caben a 390", JSON.stringify(minAncho));
 await p.screenshot({ path: S + "/hoy-movil.png", fullPage: true });
@@ -88,7 +89,7 @@ ok(vistos.size >= 4, "«Otro» va cambiando", vistos.size + " distintos de " + a
 const uidE = await p.evaluate(() => document.querySelector("[data-empieza]").dataset.empieza);
 await p.evaluate(() => document.querySelector("[data-empieza]").click()); await espera(1200);
 ok((await estado(uidE)).estado === "viendo", "Empezar lo pasa a viendo");
-for (const q of ["rato", "peli", "tarde", "maraton", "leer", "da"]) { await p.evaluate((q) => document.querySelector(`[data-v="${q}"]`).click(), q); }
+for (const q of ["rato", "peli", "tarde", "maraton", "leer", "da"]) { await p.select('[data-q="tiempo"]', q); ok(await p.evaluate(() => document.querySelector('[data-q="tiempo"]').value) === q, "elegir tiempo: " + q); }
 ok(!t.errores.length, "sin errores de consola", t.errores.join(" | "));
 await t.cierra();
 // Escritorio + aviso de episodio

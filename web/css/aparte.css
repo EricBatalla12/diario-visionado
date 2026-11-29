@@ -153,7 +153,7 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 :is(.ajustes, .paneles, .p-logros) { content-visibility: auto; contain-intrinsic-size: auto 700px; }
 .ajustes, .paneles { padding: 2px; margin-inline: -2px; }
 /* En el móvil no hay escuadras: cada panel por su lado */
-@media (max-width: 720px) { :is(.ajustes, .paneles) > .panel { content-visibility: auto; contain-intrinsic-size: auto 300px; } }
+@media (max-width: 720px) { :is(.ajustes-col, .paneles) > .panel { content-visibility: auto; contain-intrinsic-size: auto 300px; } }
 /* En el escaparate la brillante no se mueve: cinco a la vez se notaban en reposo */
 .ep-cartas .kc.brilla .kc-marco::after { animation: none; }
 
@@ -254,4 +254,13 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
   .publico .id-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .publico .id-cifras > div:nth-child(5) { border-left: 0; }
   .publico .id-cifras > div:nth-child(n + 5) { padding-top: 12px; }
+}
+
+/* En escritorio el aspecto tiene su columna: muestras más grandes */
+@media (min-width: 1101px) {
+  .cs-ops { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .opt-av.cs-av, .cs-av img, .opt-av.cs-av .av-ini { width: 58px; height: 58px; }
+  .cs-fondo { height: 62px; }
+  .cs-op { padding-top: 14px; }
+  .cs-op small { font-size: 11px; }
 }

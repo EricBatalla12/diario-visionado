@@ -709,26 +709,24 @@ kbd {
 .deslizando.desl-listo::before { background: var(--cian); color: var(--negro); }
 .vh.deslizando { grid-template-columns: minmax(0, 1fr) auto; }
 
-.qv-fila { display: grid; gap: 6px; margin-bottom: 12px; }
-.qv-fila > span { font: 600 9.5px var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--texto-3); }
-.qv-fila .chip { --c: var(--naranja); padding: 6px 10px; gap: 6px; text-transform: none; letter-spacing: .02em; }
-.qv-fila .chip::before { display: none; }
-.qv-fila .chip i { font: 700 12px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
-.qv-fila .chip.on i { color: var(--negro); }
-.qv-boton { width: 100%; }
+.qv-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.qv-fila .sel { min-width: 0; }
+.qv-fila select { width: 100%; padding-right: 24px; text-overflow: ellipsis; background-position: right 8px center; }
+.qv-boton { min-width: 76px; padding-inline: 12px; white-space: nowrap; }
 .qv-boton:disabled { cursor: default; }
-.qv-carta { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 10px; margin-bottom: 12px; background: var(--negro); border: 1px solid var(--tinte); }
+.qv-carta { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 8px; margin-top: 12px; background: var(--negro); border: 1px solid var(--tinte); }
 .qv-carta.sale { animation: qv-sale .35s cubic-bezier(.2, .9, .2, 1) both; }
 @keyframes qv-sale { from { opacity: 0; transform: translateY(10px) scale(.96); } }
-.qv-img { position: relative; width: 96px; height: 136px; overflow: hidden; background: var(--panel-2); }
+.qv-img { position: relative; width: 78px; height: 112px; overflow: hidden; background: var(--panel-2); }
 .qv-img img { width: 100%; height: 100%; object-fit: cover; }
-.qv-d { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.qv-d h3 { margin: 0; font: 800 19px/1.1 var(--f-display); }
-.qv-d p { margin: 0; font: 11px var(--f-mono); color: var(--texto-3); }
-.qv-d ul { margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--texto-2); }
+.qv-d { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.qv-d h3 { margin: 0; font: 800 17px/1.1 var(--f-display); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qv-d p { margin: 0; font: 10.5px var(--f-mono); color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qv-d ul { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; color: var(--texto-2); }
+.qv-d li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qv-d li::before { content: "▸ "; color: var(--naranja); }
 .qv-acc { display: flex; gap: 6px; margin-top: auto; }
-.qv-acc .btn { min-height: 34px; padding: 6px 12px; font-size: 12px; }
+.qv-acc .btn { min-height: 32px; padding: 4px 12px; font-size: 11.5px; }
 
 .cal-mueve { min-height: 30px; padding: 4px 10px; font-size: 11px; align-self: center; }
 .hoy-cal .p-tit { align-items: center; }
@@ -736,47 +734,62 @@ kbd {
 .cal-eps { display: grid; gap: 6px; align-content: start; }
 .cal-dia { display: grid; align-content: start; gap: 6px; padding: 7px; background: var(--negro); border: 1px solid var(--linea); min-height: 100px; min-width: 0; }
 .cal-dia.es-hoy { border-color: var(--naranja); background: rgba(255, 107, 26, .05); }
-.cal-dia.pasado { opacity: .75; }
+.cal-dia.pasado h3 { opacity: .7; }
 .cal-dia h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-weight: 400; }
 .cal-dia h3 i { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
 .cal-dia h3 b { font: 700 10.5px var(--f-hud); letter-spacing: .08em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .cal-dia h3 small { margin-left: auto; font: 800 13px var(--f-mono); color: var(--texto-3); }
 .cal-dia.es-hoy h3 small { color: var(--naranja); }
-.cal-ep { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: center; padding: 3px; text-align: left; background: var(--panel); border-left: 2px solid var(--tinte); }
-.cal-ep:hover { background: var(--panel-3); }
-.cal-img { position: relative; width: 30px; height: 42px; overflow: hidden; }
-.cal-img img { width: 100%; height: 100%; object-fit: cover; }
-.cal-t { min-width: 0; }
-.cal-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 11.5px/1.2 var(--f-hud); }
-.cal-t small { font: 10px var(--f-mono); color: var(--texto-3); }
-.cal-ep.salio .cal-t small { color: var(--cian); font-weight: 600; }
-.cal-ep.visto { opacity: .5; }
-.cal-ep.pend { border-left-style: dashed; }
+/* La portada llena la columna del día y el texto va encima */
+.cal-ep { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; text-align: left; background: var(--panel-2); border-bottom: 3px solid var(--tinte); transition: transform .15s, box-shadow .15s; }
+.cal-ep:hover, .cal-ep:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 22px -8px var(--tinte); }
+.cal-img, .cal-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cal-img img { object-position: 50% 25%; transition: transform .3s; }
+.cal-ep:hover .cal-img img { transform: scale(1.05); }
+.cal-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 38%, rgba(6, 6, 9, .82) 72%, rgba(6, 6, 9, .97)); }
+.cal-num, .cal-hora { position: absolute; top: 0; padding: 3px 7px; font: 800 11px var(--f-mono); color: var(--texto); background: rgba(6, 6, 9, .88); }
+.cal-num { left: 0; }
+.cal-hora { right: 0; font-weight: 600; color: var(--texto-2); }
+.cal-t { position: absolute; left: 8px; right: 8px; bottom: 7px; display: grid; gap: 3px; }
+.cal-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 700 12px/1.2 var(--f-hud); text-shadow: 0 1px 4px #000; }
+.cal-t small { font: 600 9.5px var(--f-mono); letter-spacing: .02em; color: var(--naranja-2); }
+.cal-ep.salio .cal-num { color: var(--negro); background: var(--cian); }
+.cal-ep.salio .cal-hora { color: var(--cian); }
+.cal-ep.pend.salio .cal-num { background: var(--naranja); }
+.cal-ep.pend.salio .cal-hora { color: var(--naranja-2); }
+.cal-ep.visto .cal-img { filter: grayscale(.9) brightness(.55); }
+.cal-ep.visto { border-bottom-color: var(--verde); }
+.cal-ep.visto .cal-hora { color: var(--verde); }
 .cal-nada { color: var(--linea-2); text-align: center; }
-@media (min-width: 901px) { .cal-ep { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; } .cal-img { width: 24px; height: 34px; } .cal-t b { font-size: 10.5px; } .cal-dia h3 b { font-size: 9.5px; letter-spacing: .02em; } }
+@media (min-width: 901px) { .cal-dia h3 b { font-size: 9.5px; letter-spacing: .02em; } }
 /* Los carteles sin AniList llevan texto: en miniatura solo queda el color */
-:is(.vh-img, .cal-img, .qv-img) .cartel-gen > :not(.cg-jp) { display: none; }
-@media (max-width: 1100px) { .hoy { grid-template-columns: minmax(0, 1fr); } }
+:is(.vh-img, .qv-img) .cartel-gen > :not(.cg-jp) { display: none; }
+/* Sin sitio para las dos columnas: la semana, a todo el ancho */
+@media (max-width: 1320px) { .hoy { grid-template-columns: minmax(0, 1fr); } .hoy > aside { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .hoy > aside > :only-child, .hoy > aside > .hoy-que:has(+ [hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .hoy > aside { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) {
-  .cal { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .cal-dia { grid-template-columns: 74px minmax(0, 1fr); gap: 6px 10px; min-height: 0; }
-  .cal-dia h3 { flex-direction: column; gap: 1px; align-self: start; }
-  .cal-dia h3 small { margin: 0; }
+  /* Una tira que se desliza de lado, con los días que tienen algo; empieza en hoy */
+  .cal { display: flex; gap: 8px; margin-inline: -20px; padding: 0 20px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .cal-dia { flex: none; min-height: 0; scroll-snap-align: start; }
+  .cal-eps { display: flex; gap: 6px; }
+  .cal-ep { width: 112px; }
   .cal-dia.sin { display: none; }
-  .cal-dia.sin.es-hoy { display: grid; }
+  .cal-dia.sin.es-hoy { display: grid; min-width: 112px; }
   .cal-nada { text-align: left; }
 }
 @media (max-width: 720px) {
   .hoy { gap: 12px; }
   .hoy-col { gap: 12px; }
   .hoy-col > .panel { padding: 12px; }
+  .cal { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
   .vista .hoy-cab { margin: 10px 0 10px; }
   .vh-lista { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .vh { overflow: visible; }
   .vh-abre { grid-template-columns: 44px minmax(0, 1fr); }
   .vh-img { width: 44px; height: 60px; }
   .vh-pista { display: block; }
-  .qv-fila .chip { padding: 5px 8px; font-size: 11.5px; }
+  .qv-fila .qv-boton { min-height: 36px; min-width: 68px; padding-inline: 8px; }
+  .qv-fila { gap: 6px; }
   .hoy-cal .p-tit { flex-wrap: wrap; }
 }
 
@@ -1969,6 +1982,7 @@ body.visitando .vista { --naranja: var(--cian); }
 /* Ajustes en el perfil: privacidad y recomendaciones lado a lado */
 .ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: -2px 0 16px; align-items: start; }
 .ajustes .p-priv { margin: 0; }
+.ajustes-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .rc-modo { grid-template-columns: repeat(3, 1fr); }
 .rc-modo button { grid-template-columns: 1fr; text-align: left; }
 .rc-modo i { grid-row: auto; }

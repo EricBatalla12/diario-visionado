@@ -32,6 +32,9 @@ export const PARCHES = [
         "**Trae tu lista de AniList** con tu nombre de usuario, **o la de MyAnimeList** con el archivo que da su página. En el menú ⋮.",
       ] },
       { titulo: "Cambios", ico: "⚙", items: [
+        "**La semana de Hoy** luce las portadas grandes. En el móvil es una tira que se desliza y empieza en hoy.",
+        "**¿Qué veo hoy?** ocupa una sola fila, con dos desplegables.",
+        "En el perfil, la **configuración** va a la izquierda y el **aspecto**, a la derecha y con muestras más grandes.",
         "**Deshacer** deshace lo que dice su aviso, aunque después hayas cambiado otra cosa.",
         "La **ficha se cierra pulsando fuera**, y lo que escribes en el comentario se guarda también si la cierras enseguida.",
         "Marcar **todos los episodios de un pendiente** de golpe lo pasa a Visto.",

@@ -54,6 +54,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     if (x) abreFicha(x.dataset.uid);
   });
   conectaDeslizar(v, ".vh[data-uid]");
+  aHoy();
   pintaMisiones();
   conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
   conectaCal(raiz.querySelector("#hoy-cal"), abreFicha);
@@ -117,15 +118,25 @@ function calendario(lista) {
     ${sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
       <h3><i>${DIAS_JP[i]}</i><b>${DIAS[i]}</b><small>${x.d.getDate()}</small></h3>
       <div class="cal-eps">${x.items.map((it) => { const e = por.get(it.id), salio = it.t <= ahora, visto = (e.progreso || 0) >= it.ep;
-        return `<button class="cal-ep ${visto ? "visto" : salio ? "salio" : ""} ${e.estado === "pendiente" ? "pend" : ""}" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}" title="${esc(e.titulo)} · episodio ${it.ep}${e.estado === "pendiente" ? " · en pendientes" : ""}">
-          <span class="cal-img">${cartel(e)}</span><span class="cal-t"><b>${esc(e.titulo)}</b><small>EP ${it.ep} · ${visto ? "visto" : salio ? "ya está" : new Date(it.t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</small></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
+        const estado = visto ? "✓ Visto" : salio ? "Ya está" : new Date(it.t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        return `<button class="cal-ep ${visto ? "visto" : salio ? "salio" : ""} ${e.estado === "pendiente" ? "pend" : ""}" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}" title="${esc(e.titulo)} · episodio ${it.ep} · ${estado.toLowerCase()}${e.estado === "pendiente" ? " · en pendientes" : ""}">
+          <span class="cal-img">${cartel(e)}</span><span class="cal-num">EP ${it.ep}</span><span class="cal-hora">${visto ? "✓" : salio ? "Ya" : estado}</span>
+          <span class="cal-t">${e.estado === "pendiente" && !visto ? `<small>En pendientes</small>` : ""}<b>${esc(e.titulo)}</b></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
     </div>`).join("")}</div>` : `<p class="tenue">Nada de lo que tienes en Viendo o Pendiente está en emisión. En <a href="#/temporada">Temporada</a> está lo que se emite ahora.</p>`}`;
+}
+
+// En el móvil la semana es una tira: empieza en hoy (o en lo primero que venga)
+function aHoy() {
+  const cal = document.querySelector("#hoy-cal .cal");
+  if (!cal || cal.scrollWidth <= cal.clientWidth) return;
+  const d = cal.querySelector(".es-hoy:not(.sin)") || cal.querySelector(".es-hoy ~ .cal-dia:not(.sin)") || cal.querySelector(".es-hoy");
+  if (d) cal.scrollLeft = d.offsetLeft - cal.offsetLeft - parseFloat(getComputedStyle(cal).paddingLeft);
 }
 
 function conectaCal(caja, abreFicha) {
   caja.onclick = (ev) => {
     const s = ev.target.closest("[data-semana]");
-    if (s) { semana = +s.dataset.semana; caja.innerHTML = calendario(propias()); return; }
+    if (s) { semana = +s.dataset.semana; caja.innerHTML = calendario(propias()); aHoy(); return; }
     const x = ev.target.closest("[data-uid]");
     if (x) abreFicha(x.dataset.uid);
   };
@@ -137,7 +148,7 @@ function conectaCal(caja, abreFicha) {
     if (horasDe !== clave) return;
     horas = h;
     const ahora = document.getElementById("hoy-cal");   // la vista puede haberse repintado entretanto
-    if (ahora) ahora.innerHTML = calendario(propias());
+    if (ahora) { ahora.innerHTML = calendario(propias()); aHoy(); }
   }).catch(() => { if (horasDe === clave) horasDe = ""; });
 }
 
@@ -158,13 +169,12 @@ misiones.escucha(pintaMisiones);
 // ── ¿Qué veo hoy? ────────────────────────────────────────────────────────
 function queVeo(lista) {
   const pool = E.candidatos(lista, pref.tiempo, pref.ganas);
-  const chip = (k, x, n) => `<button class="chip ${pref[k] === x.id ? "on" : ""}" data-q="${k}" data-v="${x.id}" aria-pressed="${pref[k] === x.id}" ${x.desc ? `title="${esc(x.desc)}"` : ""}>${x.jp ? `<i>${x.jp}</i>` : ""}${x.nombre}</button>`;
-  const e = elegido && entrada(elegido);
+  const sel = (k, etq, l) => `<label class="sel"><span>${etq}</span><select data-q="${k}">${l.map((x) => `<option value="${x.id}" ${pref[k] === x.id ? "selected" : ""} ${x.desc ? `title="${esc(x.desc)}"` : ""}>${x.nombre}</option>`).join("")}</select></label>`;
+  const e = elegido && entrada(elegido), hay = e && e.estado === "pendiente";
   return `<h2 class="p-tit"><span>¿Qué veo hoy?</span><i>何見る</i><small>${pool.length} pendiente${pool.length === 1 ? "" : "s"}</small></h2>
-    <div class="qv-fila"><span>Tengo</span><div class="chips">${E.TIEMPOS.map((x) => chip("tiempo", x)).join("")}</div></div>
-    <div class="qv-fila"><span>Me apetece</span><div class="chips">${E.GANAS.map((x) => chip("ganas", x)).join("")}</div></div>
-    ${e && e.estado === "pendiente" ? tarjetaElegido(lista, e) : ""}
-    <button class="btn primario qv-boton" data-elige ${pool.length ? "" : "disabled"}>${!pool.length ? "Nada con eso en pendientes" : e ? "Otro ↻" : "Elige por mí"}</button>`;
+    <div class="qv-fila">${sel("tiempo", "Tengo", E.TIEMPOS)}${sel("ganas", "Me apetece", E.GANAS)}
+      <button class="btn primario qv-boton" data-elige ${pool.length ? "" : "disabled"}>${!pool.length ? "Nada" : hay ? "Otro ↻" : "Elige"}</button></div>
+    ${hay ? tarjetaElegido(lista, e) : ""}`;
 }
 
 function tarjetaElegido(lista, e) {
@@ -179,13 +189,15 @@ function tarjetaElegido(lista, e) {
 
 function conectaQue(caja, abreFicha) {
   const repinta = () => { caja.innerHTML = queVeo(propias()); };
-  caja.onclick = (ev) => {
+  caja.onchange = (ev) => {
     const q = ev.target.closest("[data-q]");
-    if (q) {
-      pref[q.dataset.q] = q.dataset.v; elegido = null;
-      try { localStorage.setItem("kiroku:que-veo", JSON.stringify(pref)); } catch {}
-      return repinta();
-    }
+    if (!q) return;
+    pref[q.dataset.q] = q.value; elegido = null;
+    try { localStorage.setItem("kiroku:que-veo", JSON.stringify(pref)); } catch {}
+    repinta();
+    caja.querySelector(`[data-q="${q.dataset.q}"]`)?.focus({ preventScroll: true });
+  };
+  caja.onclick = (ev) => {
     if (ev.target.closest("[data-elige]")) {
       const pool = E.candidatos(propias(), pref.tiempo, pref.ganas);
       const e = E.elige(propias(), pool, salidos);

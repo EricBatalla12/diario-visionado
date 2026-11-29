@@ -43,10 +43,12 @@ export function pinta(raiz, { stats: s, abreFicha }) {
     <div class="id-codigo" aria-hidden="true">${codigo(operador() + op.nivel)}</div>
   </section>
   ${escaparate.html()}
-  ${propio ? `<div class="ajustes"><section class="panel esquinas p-priv" id="privacidad"></section>
-    <section class="panel esquinas p-priv" id="ajustes-recos"></section>
-    <section class="panel esquinas p-priv" id="ajustes-aspecto"></section>
-    <section class="panel esquinas p-priv" id="ajustes-publico"></section></div>` : ""}
+  ${propio ? `<div class="ajustes">
+    <div class="ajustes-col"><section class="panel esquinas p-priv" id="privacidad"></section>
+      <section class="panel esquinas p-priv" id="ajustes-recos"></section>
+      <section class="panel esquinas p-priv" id="ajustes-publico"></section></div>
+    <div class="ajustes-col"><section class="panel esquinas p-priv" id="ajustes-aspecto"></section></div>
+  </div>` : ""}
 
   <div class="paneles">
     <section class="panel esquinas p-sinc">

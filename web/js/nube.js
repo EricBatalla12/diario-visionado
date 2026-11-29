@@ -312,14 +312,16 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
-let conMisiones = true;
+let conMisiones = true, conSemanal = true;   // lo que tiene la base de datos
+export const haySemanal = () => conMisiones && conSemanal;
 
 export const cartasDe = (usuario) =>
   todas(() => sb.from("cartas").select(COLS_CARTA).eq("usuario", usuario).order("numero"));
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
-  let r = await pide(conMisiones ? COLS_GACHA + ", misiones" : COLS_GACHA);
+  let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (haySemanal() ? ", semanal" : ""));
+  if (r.error && haySemanal() && sinColumna(r.error)) { conSemanal = false; r = await pide(COLS_GACHA + ", misiones"); }
   if (r.error && conMisiones && sinColumna(r.error)) { conMisiones = false; r = await pide(COLS_GACHA); }
   if (r.error) throw r.error;
   return r.data;
@@ -330,7 +332,9 @@ async function llama(nombre, args) {
   if (error) throw traduceGacha(error);
   return data;
 }
-export const invoca = (pozo, cartas, diaria = null) => llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria });
+// `p_semanal` solo va cuando hace falta: sin la migración, la función no lo tiene
+export const invoca = (pozo, cartas, { diaria = null, semanal = null } = {}) =>
+  llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria, ...(semanal == null ? {} : { p_semanal: semanal }) });
 export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: tickets });
 export const premia = (set) => llama("kiroku_premio", { p_set: set });
 
@@ -390,7 +394,8 @@ function traduceGacha(error) {
   if (/kiroku_cosmetico: /.test(m)) return new Error(m.split("kiroku_cosmetico: ")[1].replace(/^./, (c) => c.toUpperCase()) + ".");
   if (/perfiles_titulo_check/.test(m)) return new Error("El título va de 1 a 28 caracteres.");
   if (/kiroku_gacha_diaria: la tirada de hoy/.test(m)) return new Error("La tirada de hoy ya está hecha.");
-  if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
+  if (/kiroku_gacha_semanal: la tirada de esta/.test(m)) return new Error("La tirada de esta semana ya está hecha.");
+  if (/kiroku_gacha_(diaria|semanal): fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_gacha_canje/.test(m)) return new Error("No tienes fragmentos suficientes.");
   if (/kiroku_gacha_tope/.test(m)) return new Error("Has llegado al límite de 8000 cartas.");
   if (/kiroku_gacha_tickets/.test(m)) return new Error("No tienes tickets suficientes.");

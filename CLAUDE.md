@@ -74,6 +74,10 @@ de la auditoría entra **solo supabase-js propio**.
 - **Operadores**: dos franjas alargadas por fila (una a ≤ 820 px; la actividad, debajo a ≤ 1320), todas iguales; detrás, el banner que cada uno lleve puesto en su perfil (sin
   banner, nada). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Eric quitó un
   podio de peldaños (demasiado) y unas tarjetas altas con portada de relleno. Prueba: `operadores.mjs`.
+- **Tiradas gratis** (`gratisPendientes` en `gacha.js`): la del día y la **de la semana** (una carta, brillante
+  ×10 = 1 de cada 20; `gacha.semanal`, `p_semanal` de `kiroku_invoca`; ni gasta ni toca la piedad). Con alguna
+  sin hacer, la pestaña Gacha lleva una exclamación (`exclama()` en `app.js`), solo en lo tuyo. Prueba:
+  `gratis.mjs` y `pg_semanal.sql`. En la de pruebas, `fake-sinsemanal` imita la base sin la migración.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
   animación salía fuera de la pantalla.
@@ -134,7 +138,7 @@ de la auditoría entra **solo supabase-js propio**.
   el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
 - En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` imitan la base
   de datos sin esas migraciones.
-- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_banner.sql` y `pg_banner_dos.sql` (permisos y abusos).
+- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_banner.sql`, `pg_banner_dos.sql` y `pg_semanal.sql` (permisos y abusos).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación

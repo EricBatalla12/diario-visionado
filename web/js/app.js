@@ -6,7 +6,7 @@ import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras } from 
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros } from "./nube.js";
+import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros, haySemanal } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
@@ -16,6 +16,7 @@ import * as parches from "./parches.js";
 import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import { claseMarco } from "./cosmeticos.js";
+import { gratisPendientes } from "./gacha.js";
 import * as recos from "./recos.js";
 import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
@@ -62,8 +63,19 @@ const abreFicha = (uid, previa) => ficha.abre(uid, previa);
 const ruta = (v) => A.esPropio() ? `#/${v}` : `#/@${A.sujetoActual().alias}/${v}`;
 
 // ── Pintado ──────────────────────────────────────────────────────────────
+// Con una tirada gratis del Gacha sin usar (la del día o la de la semana), su
+// pestaña lleva una exclamación. Solo en lo tuyo, y si se ha podido leer.
+let exclamaPintada = null;
+function exclama() {
+  const c = A.coleccionPropia();
+  if (!A.esPropio() || !c.listo) return "";
+  const f = gratisPendientes(c.gacha, haySemanal());
+  return f.diaria && f.semanal ? "Tiradas gratis del día y de la semana sin usar" : f.diaria ? "Tirada gratis del día sin usar" : f.semanal ? "Tirada gratis de la semana sin usar" : "";
+}
+
 function pintaNav() {
-  const ajeno = !A.esPropio();
+  const ajeno = !A.esPropio(), ex = exclama();
+  exclamaPintada = ex;
   const claves = ajeno ? VISTAS_AJENAS : Object.keys(VISTAS);
   const s = A.sujetoActual();
   // De quién es el archivo: en escritorio va dentro de la barra; en el móvil,
@@ -73,7 +85,7 @@ function pintaNav() {
       ${visita}` : "") +
     claves.map((k) => { const v = vistaDe(k);
       return `<a href="${ruta(k)}" class="pestana ${k === vista ? "on" : ""}" ${k === vista ? 'aria-current="page"' : ""}>
-        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span></a>`; }).join("");
+        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${k === "gacha" && ex ? `<span class="exclama" title="${ex}"><span aria-hidden="true">!</span><span class="solo-lector">${ex}</span></span>` : ""}</a>`; }).join("");
   $("#visita-movil").innerHTML = visita;
   document.body.classList.toggle("visitando", ajeno);
 }
@@ -637,7 +649,7 @@ async function inicio() {
   setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);
   setInterval(refrescaEmision, 30 * 60 * 1000);
-  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
+  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); if (exclama() !== exclamaPintada) pintaNav(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
 }
 
 inicio();

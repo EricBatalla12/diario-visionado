@@ -33,6 +33,7 @@ export const PARCHES = [
         "**Trae tu lista de AniList** con tu nombre de usuario, **o la de MyAnimeList** con el archivo que da su página. En el menú ⋮.",
       ] },
       { titulo: "Cambios", ico: "⚙", items: [
+        "**Tirada de la semana** en el Gacha: una carta gratis cada semana, con **diez veces más suerte de brillante** (1 de cada 20). Y si te queda alguna tirada gratis, la pestaña lleva una **exclamación**.",
         "**Dónde verlo**: la ficha de un anime dice en qué plataformas está, con su enlace. Las que no suelen funcionar en España quedan tras **＋**.",
         "**Operadores**: tarjetas más alargadas, y quien lleva un banner en su perfil lo luce ahí. Los tres con más experiencia llevan el número en oro, plata y bronce.",
         "En la ficha, **Otros operadores** enseña estado y nota, sin los comentarios. **Listas** va junto a Recomendar.",

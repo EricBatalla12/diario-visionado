@@ -38,6 +38,7 @@ export const RACHA_PREMIO = 7;     // cada 7 días seguidos, la del día es SR o
 // (una ×10 traía alguna casi una vez de cada cinco).
 // La que cuenta la sortea kiroku_invoca; esta solo vale sin la migración del 29-11.
 const BRILLO = 1 / 200;
+export const SUERTE_SEMANAL = 10;   // la de la semana: 1 de cada 20 (la sortea también kiroku_invoca)
 
 // ── Pozos ────────────────────────────────────────────────────────────────
 // `pop`: usuarios de AniList que lo tienen en su lista, como mínimo: deja
@@ -181,6 +182,14 @@ export async function miembros(sets) {
 // desde el lunes 1-1-2024)
 export const semana = () => { const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor(Math.round((h - new Date(2024, 0, 1)) / 864e5) / 7); };   // días redondeados: en verano faltaba una hora y cambiaba el martes
 export const diasACambio = () => { const d = new Date().getDay(); return d === 1 ? 7 : (8 - d) % 7 || 7; };
+// Qué tiradas gratis quedan por hacer: la del día y la de la semana (esta, si
+// la base de datos ya la tiene). De aquí sale la exclamación de la pestaña.
+export const fechaClave = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const gratisPendientes = (est, conSemanal) => ({
+  diaria: est?.diaria !== fechaClave(),
+  semanal: Boolean(conSemanal) && !(est?.semanal >= semana()),
+});
+
 export function setsDeLaSemana(pozo) {
   const l = SETS[pozo], i = (semana() * 2) % l.length;
   return [l[i], l[(i + 1) % l.length]];
@@ -221,14 +230,14 @@ export function rarezas(n, { piedad = 0, diaria = false, rachaPremio = false, ha
 
 // La tirada: rarezas → cartas. `banner`: null (pozo completo) o un set.
 // Devuelve [{ media_id, rareza, media, brillante }] listo para kiroku_invoca.
-export async function tira(pozo, n, { banner = null, piedad = 0, diaria = false, rachaPremio = false, tengo = new Set() } = {}) {
+export async function tira(pozo, n, { banner = null, piedad = 0, diaria = false, semanal = false, rachaPremio = false, tengo = new Set() } = {}) {
   let elegidas;
   if (banner) elegidas = await delSet(banner, n, { piedad, diaria, rachaPremio, tengo });
   else {
     const { lista: rs } = rarezas(n, { piedad, diaria, rachaPremio });
     elegidas = await delPozo(pozo, rs);
   }
-  return elegidas.map((m) => ({ media_id: m.id, rareza: rarezaDe(m.averageScore).id, media: m, brillante: Math.random() < BRILLO }));
+  return elegidas.map((m) => ({ media_id: m.id, rareza: rarezaDe(m.averageScore).id, media: m, brillante: Math.random() < BRILLO * (semanal ? SUERTE_SEMANAL : 1) }));
 }
 
 // En un set no se sortea la rareza: con las tasas del pozo, un set con una

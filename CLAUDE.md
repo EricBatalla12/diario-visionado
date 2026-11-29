@@ -1,8 +1,65 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 29-11-2026: todo lo hecho está publicado (lo último, el repaso
-general, sin nota de parche: está en `docs/ideas/nota-parche-pendiente.md`). Lo siguiente posible: el resto de ideas de «Ideas aparcadas», música y personajes
-(`docs/ideas/musica-y-personajes.md`) y el enlace de donaciones.
+Lee esto antes de nada. Estado al 29-11-2026: todo lo hecho está publicado (lo último, seguridad y
+rendimiento) y no hay ramas abiertas (salvo `diseno-limpio`, aparcada). **Lo siguiente es el «Plan
+en marcha» de aquí abajo**: Eric lo pidió entero el 29-11 y no hay nada empezado.
+
+**Pendiente de Eric** (comprobado el 29-11: ninguna de las dos hecha):
+1. Ejecutar `supabase/migraciones/2026-11-29-seguridad.sql` en el SQL Editor (incluye la de `editado`).
+   La web funciona sin ella. Comprobarla: `POST /rest/v1/rpc/kiroku_visibles` con la clave
+   publishable da `42501` si existe y `PGRST202` si no.
+2. Desactivar el proveedor **Email** en Supabase → Authentication → Providers (`/auth/v1/settings`
+   lo da activo: deja crear cuentas por correo llamando a la API).
+
+## Plan en marcha (pedido por Eric el 29-11-2026, sin empezar)
+
+Eric pidió hacer **todo lo propuesto el 29-11 menos el intercambio de cartas** (ese no se hace).
+Se publica sin nota de parche hasta tenerlo; al acabar, un parche de Novedades que lo cuente todo, con
+lo de `docs/ideas/nota-parche-pendiente.md` (si Eric no dice otra cosa). Lo que sigue son las ideas tal como se le propusieron; el «cómo»
+es propuesta de Claude **sin validar**: en lo que tenga más de una forma razonable, recomendar una y
+preguntar antes de montarla. Por partes, cada una probada en `pruebas` y enseñada antes de publicar.
+
+**Fase 1, sin cambios en la base de datos**
+- [ ] **Vista Viendo** al entrar: lo que tienes a medias, con botón +1.
+- [ ] **Deslizar una carta en el móvil** para sumar un episodio (ojo: convive con `arrastre.js`, la
+  pulsación larga, y con el desplazamiento vertical). Las reglas, las de `ponProg` en `ficha.js`.
+- [ ] **¿Qué veo hoy?**: elige entre tus pendientes según tiempo y ganas. Recupera lo útil del Gacha
+  viejo (los `BANNERS` temáticos están en git: `git show ed9d693:web/js/vistas/gacha.js`).
+- [ ] **Calendario semanal** de lo que sigues (`nextAiringEpisode`) con aviso del episodio. Aviso dentro
+  de la web; notificación push de verdad pediría service worker y servidor: preguntar.
+- [ ] **Comparar con un amigo**: en común, dónde discrepáis. Hay `afinidad()` en `operadores.js`.
+- [ ] **Resumen del año (総集編)**: horas, género, mejor nota, carta más rara, en una imagen para
+  compartir (canvas). Conviene que llegue a tiempo para diciembre.
+  Las portadas de AniList en un canvas necesitan CORS: comprobarlo.
+- [ ] **Importar de AniList o MyAnimeList** con el nombre de usuario. AniList: `MediaListCollection(userName:)`
+  en la misma API (sin comprobar). MAL por nombre no tiene API pública sin clave ni CORS fiable:
+  lo previsible es subir su XML exportado. Reutilizar la revisión de `importar.js` y `anadeLote`.
+- [ ] **Abrir sin conexión**: service worker con la web y copia local del archivo (solo lectura o con la
+  cola). Cuidado con servir versiones mezcladas de los módulos tras un despliegue.
+
+**Fase 2, con migración** (cada tabla o función nueva necesita su `grant`: lo nuevo empieza cerrado)
+- [ ] **Logros permanentes**: guardar los conseguidos. Sigue valiendo que todos se puedan tener a la vez.
+- [ ] **Misiones semanales** («termina una peli», «ve algo de antes de 2000») a cambio de tickets: hay que
+  sumar esos tickets en `G.tickets` **y en `kiroku_techo_tickets`**.
+- [ ] **Cosméticos por brillantes** (idea de Eric): marcos de avatar con 1, fondos de perfil con 3, título
+  propio con 5. Comprobar en la base de datos cuántas brillantes hay antes de dejar ponérselos.
+- [ ] **Escaparate en el perfil**: 5 favoritos y mejores cartas arriba.
+- [ ] **Listas propias** («para ver con amigos», «top Ghibli») que se puedan compartir.
+- [ ] **Enlace público opcional** al perfil, sin cuenta. Hoy anon no ve nada: hacerlo con una función
+  `security definer` que devuelva solo lo mínimo de quien lo active (apagado por defecto), nunca
+  abriendo las tablas a anon. Es la pieza con más riesgo: probarla a fondo.
+
+**Fase 3**
+- [ ] **Personajes y openings** con nota y ranking (`docs/ideas/musica-y-personajes.md`). Personajes: AniList,
+  comprobado. Openings: AnimeThemes, sin comprobar (volver a probar API y CORS; añadirla a la CSP).
+
+**Abierto tras la auditoría** (contado a Eric como pendiente, no como idea; preguntar si entra):
+tickets ganados salen de lo que cada uno registra; Ojo clínico se puede falsear (`recomendado_por` no
+se comprueba); supabase-js desde jsDelivr.
+
+**Recordar en cada pieza**: módulo nuevo → `modulepreload` en `index.html` (y copiar el HTML a
+`_prueba`); kanji nuevo → `python3 herramientas/fuentes.py`; servicio nuevo → CSP; campo nuevo en
+`media` → `CAMPOS` de `sanea.js`; datos de otro operador → pasar por `saneaMedia`; `deshaz(op)`.
 
 ## Qué es
 
@@ -323,6 +380,29 @@ Gacha de pendientes **se quita**.
 - **Accesibilidad**: `--texto-3` a 5:1; en táctil, campos de 16 px (sin zoom en iOS) y botones ≥ 34 px.
 - **Trampa de pruebas**: con el panel oculto, Chrome tampoco lanza el evento `close` de `<dialog>`.
 
+## Seguridad y rendimiento (publicado el 29-11-2026, sin nota de parche; migración sin ejecutar)
+
+- **Migración** `2026-11-29-seguridad.sql` (incluye la de `editado`; la web funciona antes y después):
+  permisos mínimos (del perfil solo se cambian las columnas que usa la web; lo nuevo empieza cerrado:
+  **toda tabla o función nueva necesita su `grant`**), `kiroku_visibles()` en las reglas de lectura
+  (una vez por consulta: 5000 filas de 23,7 a 1,2 ms), `kiroku_techo_tickets` (tope generoso al
+  invocar), el brillo lo sortea la base de datos, `kiroku_premio` solo admite los sets que existen
+  (**al añadir un set en `SETS`, añadirlo también allí**), avatares solo de Discord/Google y arreglo
+  de no poder editar con 5000 entradas (el trigger corría también en el upsert).
+  Réplica fiel: Docker con `alter default privileges ... grant all` como Supabase.
+- **`c.brilla`** (ha salido brillante en esta tirada) frente a `c.brillante` (la carta lo es): con el
+  segundo, una repetida normal de una brillante volvía a montar la fiesta.
+- **CSP**: imágenes solo de AniList, Discord y Google. `web/_headers` añade HSTS y COOP.
+- **Fuentes**: `js/fuentes.js` (lo hace `herramientas/fuentes.py`) pide las japonesas aparte; Dela
+  solo con los kanji usados: **tras añadir un kanji a la interfaz, volver a lanzarlo**.
+- **`modulepreload`** de todos los módulos en `index.html`: **apuntar ahí los nuevos**.
+- **Archivo por tandas** (`TANDA` 120, vigía `.mas-cartas`) y `content-visibility` en `.grupo`.
+- Con la **ficha abierta** los cambios no repintan la vista hasta parar 350 ms o cerrarla (`app.js`).
+- **Brillo `foil` a saltos** (`steps`): a 60 por segundo, una EX a la vista era el 44 % de CPU.
+- **Trampa**: `.mini` es de Sincronía (Perfil); la carta pequeña del Gacha es `.kc-mini`.
+- **Medir**: hay un Chrome sin cabeza en `~/.cache/hyperframes/chrome`; con perfil vacío y el protocolo
+  de depuración (`--remote-debugging-port`) sí dibuja fotogramas, al revés que el panel oculto.
+
 ## Ramas e ideas sin publicar
 
 - Rama `diseno-limpio`: la versión "lite" de la interfaz (`limpio.css`), guardada por si
@@ -351,16 +431,14 @@ Gacha de pendientes **se quita**.
 
 - **Gacha** (lo que queda tras las cartas): banner de operador (lo que otro puntuó con 9+ y tú
   no has visto), animación especial de SSR.
-- **Cosméticos por brillantes** (idea de Eric, 28-11): que las cartas brillantes (1/200,
-  `cartas.brillante`) desbloqueen cosméticos para el perfil. Sin concretar qué cosméticos ni
-  cuántas brillantes cuesta cada uno.
-- **Logros permanentes**: guardar los conseguidos para que no se pierdan (ver 28-11).
 - **Red social** (seguir perfiles, feed de actividad, publicaciones estilo Twitter):
   propuesta completa en `docs/ideas/red-social.md` (local, sin versionar). Eric la hará si hay usuarios;
   no empezarla sin que lo pida.
 
 ## Pendientes menores
 
+- Servir supabase-js desde el propio sitio (hoy 9 peticiones y 69 KB de jsDelivr): quita un tercero de
+  la CSP. Hay que bajar el paquete de npm y empaquetarlo.
 - Eric debería **rotar** la secret de Supabase y el secret de Discord (se pegaron en el chat).
 - Borrar en Supabase → Authentication → Users el usuario de Discord de "Estrella" (ya sin datos).
 - Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3).

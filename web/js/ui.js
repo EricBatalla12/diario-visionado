@@ -84,6 +84,10 @@ export const subtitulo = (e) => {
   return t;
 };
 
+// Una imagen que no carga (borrada, o de un sitio que la CSP no admite) se
+// esconde en vez de dejar el icono de imagen rota
+document.addEventListener("error", (ev) => { if (ev.target?.tagName === "IMG") ev.target.style.visibility = "hidden"; }, true);
+
 // ── Cartel ───────────────────────────────────────────────────────────────
 export function hash(s) {
   let h = 2166136261;

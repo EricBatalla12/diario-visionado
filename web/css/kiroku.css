@@ -110,7 +110,8 @@ kbd {
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px),
     radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%);
-  mix-blend-mode: multiply;
+  /* sin mix-blend-mode: multiplicar por negro translúcido da lo mismo que
+     ponerlo encima, y obligaba a recomponer la pantalla entera */
 }
 
 /* ── Arranque ─────────────────────────────────────────────────────────── */
@@ -359,7 +360,11 @@ kbd {
 .resultado-cuenta span { color: var(--naranja); font-weight: 800; }
 
 /* ── Rótulos de mes ───────────────────────────────────────────────────── */
-.grupo + .grupo { margin-top: 34px; }
+/* Los meses fuera de la pantalla no se maquetan ni se pintan hasta acercarse.
+   El margen negativo deja sitio al brillo de las cartas, que si no se corta. */
+.grupo { content-visibility: auto; contain-intrinsic-size: auto 620px; padding: 16px; margin: -16px; }
+.grupo + .grupo { margin-top: 2px; }
+.mas-cartas { height: 1px; }
 .rotulo { display: flex; align-items: baseline; gap: 14px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--linea); font-weight: 400; }
 .rotulo-n { font: 800 13px var(--f-mono); color: var(--naranja); letter-spacing: .1em; }
 .rotulo-m { font: 800 32px/1 var(--f-display); letter-spacing: -.01em; }
@@ -410,7 +415,7 @@ kbd {
 .carta-rango {
   position: absolute; top: 6px; right: 6px;
   display: grid; place-items: center; width: 46px; height: 52px; line-height: 1;
-  background: rgba(6, 6, 9, .82); backdrop-filter: blur(4px);
+  background: rgba(6, 6, 9, .88);   /* sin desenfoque: había uno por carta */
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   color: var(--rc);
 }
@@ -485,7 +490,8 @@ kbd {
 }
 .carta.r-sp .carta-brillo { opacity: .25; }
 .carta.r-ex:hover .carta-brillo { opacity: .9; }
-.carta.r-ex .carta-marco::after { border-width: 2.5px; border-image: linear-gradient(var(--ang, 135deg), #fff3c2, var(--oro), #c7860f, var(--oro), #fff3c2) 1; animation: foil 4s linear infinite; }
+.carta.r-ex .carta-marco::after { border-width: 2.5px; border-image: linear-gradient(var(--ang, 135deg), #fff3c2, var(--oro), #c7860f, var(--oro), #fff3c2) 1; animation: foil 4s steps(32) infinite; }
+/* A saltos (8 por segundo) y no 60: cada paso repinta la carta, y con varias EX a la vista la CPU no paraba */
 .carta.r-ex { filter: drop-shadow(0 0 14px rgba(255, 210, 63, .35)); }
 .carta.r-ex .carta-rango b { color: var(--oro); }
 @property --ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
@@ -545,7 +551,7 @@ kbd {
 .id-rango i { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--texto-3); margin-left: 6px; }
 .xp { margin: 14px 0 0; max-width: 560px; }
 .xp-barra { height: 10px; background: var(--negro); border: 1px solid var(--linea-2); padding: 1px; }
-.xp-barra span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--naranja) 0 6px, var(--naranja-2) 6px 12px); box-shadow: 0 0 10px rgba(255, 107, 26, .5); animation: rayas 1s linear infinite; background-size: 17px 17px; }
+.xp-barra span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--naranja) 0 6px, var(--naranja-2) 6px 12px); box-shadow: 0 0 10px rgba(255, 107, 26, .5); animation: rayas 1s steps(10) infinite; background-size: 17px 17px; }
 @keyframes rayas { to { background-position: 17px 0; } }
 .xp small { display: block; margin-top: 6px; font: 11px var(--f-mono); color: var(--texto-3); }
 .id-cifras { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 18px 0 0; }
@@ -871,9 +877,9 @@ kbd {
 .kc.despierta .kc-marco { border-color: var(--oro); background: linear-gradient(160deg, color-mix(in srgb, var(--oro) 30%, #1a1508), #0b0b11 55%, color-mix(in srgb, var(--tp) 20%, #0b0b11)); }
 /* Brillante: foil de arcoíris que se mueve */
 .kc.brilla .kc-marco::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .35;
-  background: conic-gradient(from var(--ang, 0deg) at var(--mx, 50%) var(--my, 40%), #ff4f9a, #ffd23f, #37f29a, #39d8ff, #a77bff, #ff4f9a); animation: foil 6s linear infinite; }
-.kc.mini { width: 100%; }
-.kc.mini .kc-marco { grid-template-rows: auto 1fr auto auto; }
+  background: conic-gradient(from var(--ang, 0deg) at var(--mx, 50%) var(--my, 40%), #ff4f9a, #ffd23f, #37f29a, #39d8ff, #a77bff, #ff4f9a); animation: foil 6s steps(48) infinite; }
+.kc.kc-mini { width: 100%; }
+.kc.kc-mini .kc-marco { grid-template-rows: auto 1fr auto auto; }
 
 /* Revelado: una carta grande, o la rejilla del ×10 */
 .gc-revela { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 26px; align-items: center; max-width: 680px; animation: revela .7s cubic-bezier(.2, .9, .2, 1.2) both; }
@@ -2264,7 +2270,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .set-miembros { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .album-orden { margin-left: 0; }
   .album-rejilla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .kc.mini .kc-datos, .kc.mini .kc-tipo em { display: none; }
+  .kc.kc-mini .kc-datos, .kc.kc-mini .kc-tipo em { display: none; }
   .eb-texto b { font-size: 84px; }
   .eb-texto span { font-size: 20px; }
   .gc-revela .aparece { width: 200px; }

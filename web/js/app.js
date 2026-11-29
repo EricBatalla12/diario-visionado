@@ -430,7 +430,7 @@ async function arranque() {
 // ── Inicio ───────────────────────────────────────────────────────────────
 async function inicio() {
   if (!configurado) return pantallaSinConfig();
-  let s, yo, nuevo = false;
+  let s, yo, lectura, nuevo = false;
   try {
     const vuelta = new URLSearchParams(location.search), conCodigo = vuelta.has("code");
     s = await sesion();
@@ -439,10 +439,11 @@ async function inicio() {
     const error = vuelta.get("error_description");
     if (vuelta.has("error")) history.replaceState(null, "", location.pathname + (/error=/.test(location.hash) ? "" : location.hash));
     if (!s) return pantallaEntrada(error ? explicaError(vuelta.get("error_code"), error) : conCodigo ? explicaError("sin_verificador") : null);
+    lectura = A.lee(s.user.id);
     yo = await miPerfil(s.user.id);
   } catch (err) { return pantallaError(err.message); }
   if (!yo) { yo = await pantallaRegistro(s.user); nuevo = true; }
-  try { await A.carga(yo); } catch (err) { return pantallaError(err.message); }
+  try { await A.carga(yo, nuevo ? undefined : lectura); } catch (err) { return pantallaError(err.message); }
   quitaCapa();
   document.body.classList.remove("sin-sesion");
 
@@ -455,10 +456,25 @@ async function inicio() {
   addEventListener("hashchange", desdeHash);
   alCambiarSesion((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
 
+  // Desde la ficha se repinta la vista de detrás (sin la animación de entrada).
+  // Con la ficha abierta no se ve, así que se junta todo en un repintado al
+  // parar o al cerrarla: pulsar ＋ episodio repintaba el archivo entero cada vez.
+  let luego = null;
+  const repinta = (conLogros) => { pinta(); if (conLogros) { vigila(); if (A.sinSaga().length) sagaLuego(); } };
+  let debeLogros = false;
+  const ponte = () => { if (luego == null) return; clearTimeout(luego); luego = null; const l = debeLogros; debeLogros = false; repinta(l); };
+  $("#ficha").addEventListener("close", ponte);
   A.escucha((motivo) => {
-    // Desde la ficha se repinta la vista de detrás, pero sin la animación de entrada
-    pinta();
-    if (motivo !== "fichas") { vigila(); if (A.sinSaga().length) sagaLuego(); }
+    const conLogros = motivo !== "fichas";
+    if ($("#ficha").open && (motivo === "cambio" || motivo === "fichas")) {
+      debeLogros ||= conLogros;
+      clearTimeout(luego);
+      luego = setTimeout(ponte, 350);
+      return;
+    }
+    clearTimeout(luego); luego = null;
+    const l = conLogros || debeLogros; debeLogros = false;
+    repinta(l);
   });
 
   // Al volver a la pestaña tras un rato, trae lo hecho en otro dispositivo

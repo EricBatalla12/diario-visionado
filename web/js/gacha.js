@@ -36,6 +36,7 @@ export const TICKETS_SET = 3;      // por completar un set
 export const RACHA_PREMIO = 7;     // cada 7 días seguidos, la del día es SR o más
 // Variante brillante: 1 de cada 200 cartas (0,5 %). Con 1/50 salían demasiadas
 // (una ×10 traía alguna casi una vez de cada cinco).
+// La que cuenta la sortea kiroku_invoca; esta solo vale sin la migración del 29-11.
 const BRILLO = 1 / 200;
 
 // ── Pozos ────────────────────────────────────────────────────────────────

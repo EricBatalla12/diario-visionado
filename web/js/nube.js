@@ -307,7 +307,8 @@ function traduceGacha(error) {
   if (/kiroku_gacha_diaria: la tirada de hoy/.test(m)) return new Error("La tirada de hoy ya está hecha.");
   if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_gacha_canje/.test(m)) return new Error("No tienes fragmentos suficientes.");
-  if (/kiroku_gacha_tope/.test(m)) return new Error("Has llegado al límite de 20000 cartas.");
+  if (/kiroku_gacha_tope/.test(m)) return new Error("Has llegado al límite de 8000 cartas.");
+  if (/kiroku_gacha_tickets/.test(m)) return new Error("No tienes tickets suficientes.");
   if (/PGRST202|Could not find the function/.test(m)) return new Error("Falta actualizar la base de datos para el Gacha.");
   return traduce(error);
 }

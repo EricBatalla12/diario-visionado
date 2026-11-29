@@ -16,6 +16,11 @@ const guardaF = () => { try { localStorage.setItem(CLAVE_F, JSON.stringify({ ...
 // del botón ⚙ para que las cartas asomen sin bajar; esto recuerda si los abriste
 let filtrosAbiertos = false;
 
+// Cartas que se montan de cada vez: el resto, al acercarse al final. Con
+// archivos grandes, montarlas todas en cada cambio se notaba mucho.
+const TANDA = 120;
+let tope = TANDA, vigia = null;
+
 // Sagas desplegadas en esta visita (por id de la primera temporada)
 const abiertas = new Set();
 const sagaDe = (e) => e.media?.saga?.id || null;
@@ -132,6 +137,7 @@ function fila(e) {
 }
 
 export function pinta(raiz, { stats, primera }) {
+  if (raiz.classList.contains("anima")) tope = TANDA;   // al entrar, desde el principio
   const todas = entradas();
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
   const generos = [...stats.generos.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
@@ -164,7 +170,7 @@ export function pinta(raiz, { stats, primera }) {
         style="--c:${k === "todos" ? "var(--texto)" : ESTADOS[k].color}">${k === "todos" ? "Todos" : ESTADOS[k].nombre}<small>${cuentaEst(k)}</small></button>`).join("")}
     </div>
     <div class="filtros-fila">
-      <label class="campo-busca"><span>⌕</span><input id="f-texto" type="search" placeholder="Filtrar el archivo…" value="${esc(f.texto)}" autocomplete="off"></label>
+      <label class="campo-busca"><span>⌕</span><input id="f-texto" type="search" placeholder="Filtrar…" value="${esc(f.texto)}" autocomplete="off"></label>
       ${sel("tipo", "Tipo", [["todos", "Todo"], ...Object.entries(TIPOS).map(([k, v]) => [k, v.nombre])])}
       ${sel("anio", "Año", [["todos", "Siempre"], ...anios.map((a) => [String(a), String(a)]), ...(todas.some((e) => !e.anio) ? [["sin", "∞ Atemporal"]] : [])])}
       ${sel("genero", "Género", [["todos", "Cualquiera"], ...generos.map((g) => [g, genero(g)])])}
@@ -180,7 +186,37 @@ export function pinta(raiz, { stats, primera }) {
 
   <div class="resultado-cuenta" aria-live="polite">${resultado(lista.length, todas.length)}</div>
 
-  <section id="coleccion">${lista.length ? cuerpo(lista) : vacio(todas.length)}</section>`;
+  <section id="coleccion"></section>`;
+  const monta = (l) => {
+    const c = raiz.querySelector("#coleccion");
+    c.innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
+    vigila(c, l);
+  };
+  // El vigía está tras la última carta: cuando se acerca a la pantalla, la
+  // tanda siguiente se añade detrás sin tocar lo que ya está
+  function vigila(c, l) {
+    vigia?.disconnect();
+    const fin = c.querySelector(".mas-cartas");
+    if (!fin) return;
+    vigia = new IntersectionObserver((x) => {
+      if (!x.some((y) => y.isIntersecting)) return;
+      vigia.disconnect();
+      const desde = tope;
+      tope += TANDA;
+      const trozo = document.createElement("template");
+      trozo.innerHTML = cuerpo(l, desde);
+      fin.remove();
+      // Un mes partido entre dos tandas sigue en su mismo grupo
+      const ult = [...c.querySelectorAll(".grupo")].at(-1), pri = trozo.content.querySelector(".grupo");
+      if (ult && pri && ult.dataset.k === pri.dataset.k) { ult.querySelector(".rejilla").append(...pri.querySelector(".rejilla").children); pri.remove(); }
+      const rej = f.orden !== "fecha" || f.modo === "dossier" ? c.querySelector(".rejilla, .dossier") : null;
+      if (rej) { const r2 = trozo.content.querySelector(".rejilla, .dossier"); rej.append(...r2.children); r2.remove(); }
+      c.append(trozo.content);
+      vigila(c, l);
+    }, { rootMargin: "1200px 0px" });
+    vigia.observe(fin);
+  }
+  monta(lista);
 
   raiz.querySelectorAll(".cifra b[data-n]").forEach((b) => primera ? cuenta(b, +b.dataset.n, { dec: +b.dataset.d }) :
     (b.textContent = (+b.dataset.n).toLocaleString("es-ES", { maximumFractionDigits: +b.dataset.d, minimumFractionDigits: +b.dataset.d })));
@@ -189,7 +225,7 @@ export function pinta(raiz, { stats, primera }) {
 
   // Eventos. Repintar por un filtro no relanza la entrada animada de las
   // cartas (la página se quedaba en negro un momento): eso es solo al entrar.
-  const repinta = () => { raiz.classList.remove("anima"); pinta(raiz, { stats }); };
+  const repinta = () => { raiz.classList.remove("anima"); tope = TANDA; pinta(raiz, { stats }); };
   raiz.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { f[b.dataset.f] = b.dataset.v; guardaF(); repinta(); }));
   raiz.querySelectorAll("select[data-sel]").forEach((s) => s.addEventListener("change", () => { f[s.dataset.sel] = s.value; guardaF(); repinta(); }));
   raiz.querySelector("[data-filtros]").addEventListener("click", (ev) => {
@@ -229,34 +265,46 @@ export function pinta(raiz, { stats, primera }) {
     f = { ...def, orden: f.orden, modo: f.modo, agrupa: f.agrupa }; guardaF(); repinta();
   };
   const t = raiz.querySelector("#f-texto");
+  let espera = null;
   t.addEventListener("input", () => {
     f.texto = t.value;
     raiz.classList.remove("anima");   // sin la entrada animada en cada tecla
-    const l = filtra(todas).sort(ORDENES[f.orden].fn);
-    raiz.querySelector("#coleccion").innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
-    raiz.querySelector(".resultado-cuenta").innerHTML = resultado(l.length, todas.length);
+    clearTimeout(espera);
+    espera = setTimeout(() => {       // al parar de teclear, no en cada letra
+      if (!t.isConnected) return;
+      tope = TANDA;
+      const l = filtra(todas).sort(ORDENES[f.orden].fn);
+      monta(l);
+      raiz.querySelector(".resultado-cuenta").innerHTML = resultado(l.length, todas.length);
+    }, 110);
   });
 
-  function cuerpo(l) {
-    if (f.modo === "dossier") return `<div class="dossier">${l.map(fila).join("")}</div>`;
-    const items = f.agrupa ? agrupa(l) : l.map((e) => ({ e }));
+  // De `desde` a `tope`: la primera tanda entera o la siguiente
+  function cuerpo(l, desde = 0) {
+    const mas = (n) => n > tope ? `<div class="mas-cartas" aria-hidden="true"></div>` : "";
+    if (f.modo === "dossier") return `<div class="dossier">${l.slice(desde, tope).map(fila).join("")}</div>` + mas(l.length);
+    const todos = f.agrupa ? agrupa(l) : l.map((e) => ({ e }));
+    const items = todos.slice(desde, tope);
     let i = 0;
     const pintaItem = (x) => !x.saga ? carta(x.e, { indice: i++ })
       : cartaSaga(x, i++) + (abiertas.has(x.saga) ? x.miembros.map((e) => carta(e, { indice: i++, clase: `en-saga saga-${x.saga}` })).join("") : "");
     // Ordenado por fecha, las cartas se agrupan por mes con un rótulo (una
     // saga va en el mes de su temporada más reciente)
-    if (f.orden !== "fecha") return `<div class="rejilla">${items.map(pintaItem).join("")}</div>`;
+    if (f.orden !== "fecha") return `<div class="rejilla">${items.map(pintaItem).join("")}</div>` + mas(todos.length);
+    // El total de cada mes es el de todas sus cartas, aunque falten por montar
+    const claveMes = (e) => e.anio ? `${e.anio}-${e.mes || 0}` : "sin", porMes = new Map();
+    for (const x of todos) porMes.set(claveMes(x.e), (porMes.get(claveMes(x.e)) || 0) + 1);
     const grupos = [];
     for (const x of items) {
       const e = x.e;
-      const k = e.anio ? `${e.anio}-${e.mes || 0}` : "sin";
+      const k = claveMes(e);
       if (!grupos.length || grupos.at(-1).k !== k) grupos.push({ k, e, items: [] });
       grupos.at(-1).items.push(x);
     }
-    return grupos.map((g) => `<div class="grupo">
+    return grupos.map((g) => `<div class="grupo" data-k="${g.k}">
       <h2 class="rotulo ${g.e.anio ? "" : "rotulo-atemporal"}"><span class="rotulo-n">${g.e.anio || "∞"}</span><span class="rotulo-m">${g.e.mes ? MESES[g.e.mes - 1] : (g.e.anio ? "Sin mes" : "Atemporal")}</span>
-      <span class="rotulo-jp">${g.e.mes ? g.e.mes + "月" : g.e.anio ? "年" : "永遠"}</span><span class="rotulo-c">${g.items.length}</span></h2>
-      <div class="rejilla">${g.items.map(pintaItem).join("")}</div></div>`).join("");
+      <span class="rotulo-jp">${g.e.mes ? g.e.mes + "月" : g.e.anio ? "年" : "永遠"}</span><span class="rotulo-c">${porMes.get(g.k)}</span></h2>
+      <div class="rejilla">${g.items.map(pintaItem).join("")}</div></div>`).join("") + mas(todos.length);
   }
 }
 

@@ -53,9 +53,16 @@ const aFila = (e) => ({
 });
 
 // ── Carga ────────────────────────────────────────────────────────────────
-export async function carga(perfil) {
+// Lo que se lee al arrancar. `lee(id)` se puede lanzar antes de tener el perfil
+// (basta el id de la sesión) para no esperar a una lectura y luego a la otra.
+export const lee = (id) => {
+  const p = Promise.all([entradasDe(id), aciertos(id), coleccion(id)]);
+  p.catch(() => {});   // si falla, lo dice `carga`
+  return p;
+};
+export async function carga(perfil, lectura = lee(perfil.id)) {
   yo = perfil;
-  const [filas, n, col] = await Promise.all([entradasDe(perfil.id), aciertos(perfil.id), coleccion(perfil.id)]);
+  const [filas, n, col] = await lectura;
   mias = filas.map(deFila);
   misAciertos = n;
   miColeccion = col;
@@ -188,6 +195,11 @@ export async function vacia() {
   }
 }
 export const pendientes = () => cola.size + (enVuelo ? 1 : 0);
+// Espera (como mucho `ms`) a que lo cambiado esté guardado de verdad
+export async function guardado(ms = 5000) {
+  const t = Date.now();
+  while (pendientes() && Date.now() - t < ms) { vacia(); await new Promise((r) => setTimeout(r, 60)); }
+}
 
 // Último intento al cerrar o esconder la pestaña
 addEventListener("pagehide", () => { vacia(); });

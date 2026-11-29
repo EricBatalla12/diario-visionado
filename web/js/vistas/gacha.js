@@ -10,7 +10,7 @@
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe } from "../ui.js";
-import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, anade, esPropio, sujetoActual, recarga } from "../almacen.js";
+import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
 import { invoca as invocaNube, canjea, premia } from "../nube.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -59,7 +59,7 @@ function carta(c, { mini = false, k = 0 } = {}) {
   const titulo = tituloApi(m);
   const datos = [m.studio, m.type === "MANGA" ? (m.chapters ? m.chapters + " cap" : null) : (m.episodes ? m.episodes + " ep" : null)].filter(Boolean).join(" · ");
   const num = String(c.numero).padStart(4, "0");
-  return `<article class="kc holo r-${r.id} ${c.brillante ? "brilla" : ""} ${desp ? "despierta" : ""} ${mini ? "mini" : ""}"
+  return `<article class="kc holo r-${r.id} ${c.brillante ? "brilla" : ""} ${desp ? "despierta" : ""} ${mini ? "kc-mini" : ""}"
       style="--tp:${tp.c};--tinte:${esc(m.coverImage?.color || tp.c)};--k:${k}" data-carta="${c.mediaId ?? c.media_id}">
     <div class="kc-marco">
       <header class="kc-cab"><b class="kc-tit">${esc(titulo)}</b><span class="kc-ps"><small>PS</small>${m.averageScore ?? "—"}</span></header>
@@ -229,7 +229,7 @@ function revela(c, rev) {
   const generos = (m.genres || []).map(genero).join(" · ");
   const estreno = estrenoActivo(rev), giro = estreno ? tiempos(rev.cartas).giros[0] : 0;
   // La información, cuando la carta ya ha salido (y tras la fiesta, si es brillante)
-  const info = giro + 300 + (c.brillante ? EVENTO_BRILLO - 300 : 0);
+  const info = giro + 300 + (c.brilla ? EVENTO_BRILLO - 300 : 0);
   return `<div class="gc-revela ${estreno ? "estreno" : ""}" style="--giro:${giro}ms;--info:${info}ms">
     ${rev.cartas.length > 1 ? `<button class="btn gc-volver" data-rejilla>◀ Las ${rev.cartas.length} cartas</button>` : ""}
     <div class="gc-carta">${entrada(c, carta({ ...c, mediaId: c.media_id }), { estreno })}</div>
@@ -266,7 +266,7 @@ const EVENTO_BRILLO = 2600;   // lo que dura la fiesta de la brillante
 // `giros`: cuándo aparece cada carta (ms); `fin`: cuándo ha acabado todo
 function tiempos(cartas) {
   const giros = cartas.map((c, k) => (cartas.length === 1 ? 0 : k * 90));
-  const fin = giros.at(-1) + 600 + (cartas.some((c) => c.brillante) ? EVENTO_BRILLO : 0);
+  const fin = giros.at(-1) + 600 + (cartas.some((c) => c.brilla) ? EVENTO_BRILLO : 0);
   return { giros, fin };
 }
 
@@ -283,7 +283,7 @@ const ARCOIRIS = ["#ff4f9a", "#ffd23f", "#37f29a", "#39d8ff", "#a77bff", "#ff8a1
 // La carta con su entrada y su estallido (solo en el estreno)
 function entrada(c, frente, { estreno = false, mini = false } = {}) {
   const f = mini ? 0.55 : 1;
-  const chis = !estreno ? "" : c.brillante ? chispas(mini ? 18 : 30, [110 * f, 250 * f], ARCOIRIS)
+  const chis = !estreno ? "" : c.brilla ? chispas(mini ? 18 : 30, [110 * f, 250 * f], ARCOIRIS)
     : c.rareza === "ssr" ? chispas(mini ? 16 : 26, [100 * f, 230 * f]) : c.rareza === "sr" ? chispas(mini ? 8 : 14, [80 * f, 160 * f]) : "";
   return `<div class="aparece r-${c.rareza} ${c.brillante ? "brilla" : ""} ${estreno ? "estreno" : ""}">
     ${frente}
@@ -296,11 +296,11 @@ function entrada(c, frente, { estreno = false, mini = false } = {}) {
 function lanzaEstreno(raiz) {
   const cartas = revelado.cartas, tt = tiempos(cartas), altar = raiz.querySelector("#altar");
   if (reducido()) {
-    if (cartas.some((c) => c.brillante)) aviso("✦ ¡Carta brillante!", { tipo: "logro" });
+    if (cartas.some((c) => c.brilla)) aviso("✦ ¡Carta brillante!", { tipo: "logro" });
     return;
   }
   cartas.forEach((c, k) => {
-    if (!c.brillante) return;
+    if (!c.brilla) return;
     const en = tt.giros[k] + 200;
     const ev = document.createElement("div");
     ev.className = "evento-brillo";
@@ -355,11 +355,17 @@ async function invoca(n, { diaria = false } = {}) {
   try {
     const cartas = await G.tira(pozo, n, { banner, piedad: est[`piedad_${pozo}`] || 0, diaria,
       rachaPremio: diaria && rachaSig % G.RACHA_PREMIO === 0, tengo: new Set(col.cartas.map((c) => c.mediaId)) });
+    // La base de datos comprueba los tickets con lo que tiene guardado: lo que
+    // acabas de marcar como visto tiene que haber llegado antes
+    await guardado();
     const res = await invocaNube(pozo, cartas, diaria ? hoyClave() : null);
+    // `brilla`: si ha salido brillante en esta tirada (`brillante` es de la carta
+    // y se queda: una repetida normal volvía a montar la fiesta)
+    res.cartas.forEach((c, i) => (c.brilla ??= Boolean(cartas[i]?.brillante)));
     if (anima) {
       // El portal carga ya del color de la mejor carta (de arcoíris si hay una
       // brillante) y espera un poco más cuanto mejor es
-      const mejor = mejorDe(res.cartas).rareza, brillo = res.cartas.some((c) => c.brillante);
+      const mejor = mejorDe(res.cartas).rareza, brillo = res.cartas.some((c) => c.brilla);
       altar.className = `altar invocando presagio r-${mejor}${brillo ? " presagio-brillo" : ""}`;
       raiz.querySelector("#revelada").innerHTML = "";
       await espera(1500 + (brillo ? 900 : mejor === "ssr" ? 600 : mejor === "sr" ? 250 : 0));

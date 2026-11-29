@@ -71,9 +71,9 @@ de la auditoría entra **solo supabase-js propio**.
   `ficha.js`). Los enlaces (`externalLinks`) vienen en la petición de `detalle()` y el hueco está desde que se
   abre, para que no salte nada. AniList no separa por país: delante, las de `EN_ESPANA`; el resto, tras ＋N.
   «Otros operadores» enseña estado y nota, **sin comentarios** (decisión de Eric). Prueba: `donde.mjs`.
-- **Operadores**: todas las tarjetas iguales, con banner (`fondoDe()`: el del perfil o la portada de lo mejor
-  puntuado, sin pedir nada más). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Se
-  probó un podio de peldaños con corona y **Eric lo quitó**: demasiado. Prueba: `operadores.mjs`.
+- **Operadores**: dos franjas alargadas por fila (una a ≤ 820 px; la actividad, debajo a ≤ 1320), todas iguales; detrás, el banner que cada uno lleve puesto en su perfil (sin
+  banner, nada). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Eric quitó un
+  podio de peldaños (demasiado) y unas tarjetas altas con portada de relleno. Prueba: `operadores.mjs`.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
   animación salía fuera de la pantalla.

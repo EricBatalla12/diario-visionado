@@ -87,7 +87,7 @@ async function carga(caja) {
     const bloqueado = p.id !== yo.id && p.privado && !cache.recibidos.has(p.id);
     // Títulos como en el Archivo: cada saga cuenta como uno
     const titulos = p.id === yo.id ? cuentaTitulos(propias()) : cuentaTitulos(lista);
-    return { p, s, titulos, ultima, viendo, bloqueado, fondo: bloqueado ? null : fondoDe(p, lista), af: p.id === yo.id || bloqueado ? null : afinidad(propias(), lista), soyYo: p.id === yo.id };
+    return { p, s, titulos, ultima, viendo, bloqueado, af: p.id === yo.id || bloqueado ? null : afinidad(propias(), lista), soyYo: p.id === yo.id };
   }).sort((a, b) => (a.bloqueado - b.bloqueado) || (b.s.op.xp - a.s.op.xp));
 
   const nombres = new Map(cache.perfiles.map((p) => [p.id, p]));
@@ -109,15 +109,8 @@ async function carga(caja) {
   </div>`;
 }
 
-// El banner de cada tarjeta: el que lleve en su perfil o, si no, la portada de
-// lo que mejor ha puntuado (viene con el directorio: no se pide nada más).
-const portada = (e) => imagenFiable(e.cover || e.media?.coverImage?.large);
-function fondoDe(p, lista) {
-  const suyo = p.fondo === "banner" ? bannerFiable(p.banner) : null;
-  if (suyo) return { src: suyo, ancho: true };
-  const mejor = lista.filter((e) => e.nota != null && portada(e)).sort((a, b) => b.nota - a.nota || (b.media?.averageScore || 0) - (a.media?.averageScore || 0))[0];
-  return mejor ? { src: portada(mejor) } : null;
-}
+// El banner que lleve puesto en su perfil; si no lleva, nada
+const bannerDe = (p) => p.fondo === "banner" ? bannerFiable(p.banner) : null;
 // Todas las tarjetas son iguales; los tres primeros solo llevan su metal en el
 // número, el borde de arriba y el de la foto
 const METAL = ["金", "銀", "銅"];
@@ -126,9 +119,8 @@ function avatar(p) {
   return p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="av-ini">${esc((p.nombre[0] || "?").toUpperCase())}</span>`;
 }
 
-function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado, fondo }, i) {
+function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
   if (bloqueado) return `<a class="op-tarjeta panel bloqueado" href="#/@${esc(p.alias)}" style="--i:${i}">
-    <div class="opt-banner"></div>
     <div class="opt-av">${avatar(p)}<span class="opt-nv opt-candado">非公開</span></div>
     <div class="opt-d">
       <h3>${esc(p.nombre)}</h3>
@@ -138,22 +130,22 @@ function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado, fondo },
   </a>`;
   const etiqueta = p.privado ? `<small class="opt-privado">${soyYo ? "privado" : "privado · tienes acceso"}</small>` : "";
   return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${METAL[i] ? `metal metal-${i + 1}` : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
-    <div class="opt-banner">${fondo ? `<img class="${fondo.ancho ? "ancho" : ""}" src="${esc(fondo.src)}" alt="" loading="lazy">` : ""}</div>
+    ${bannerDe(p) ? `<div class="opt-banner"><img src="${esc(bannerDe(p))}" alt="" loading="lazy"></div>` : ""}
     <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
     <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span></div>
     <div class="opt-d">
       <h3>${esc(p.nombre)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
+      ${af ? `<div class="opt-af"><span>Afinidad</span>${af.pct == null
+        ? `<em>${af.enComun ? `${af.enComun} en común · faltan notas` : "nada en común aún"}</em>`
+        : `<div class="opt-af-b"><span style="width:${af.pct}%"></span></div><b>${af.pct}%</b><em>${af.n} notas en común</em>`}</div>` : ""}
     </div>
     <div class="opt-resto">
       <dl class="opt-cifras"><div><dt>Títulos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
         <div><dt>Media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>
-      ${af ? `<div class="opt-af"><span>Afinidad</span>${af.pct == null
-        ? `<em>${af.enComun ? `${af.enComun} en común · faltan notas` : "nada en común aún"}</em>`
-        : `<div class="opt-af-b"><span style="width:${af.pct}%"></span></div><b>${af.pct}%</b><em>${af.n} notas en común</em>`}</div>` : ""}
       ${viendo.length ? `<div class="opt-viendo"><span>Viendo</span>${viendo.map((e) => (e.cover || e.media?.coverImage?.large) ? `<img src="${esc(e.cover || e.media.coverImage.large)}" alt="" title="${esc(e.titulo)}" loading="lazy">` : `<i title="${esc(e.titulo)}">${esc(e.titulo[0])}</i>`).join("")}</div>` : ""}
-      <small class="opt-ult">${ultima ? "Última actividad " + hace(ultima) : "Sin actividad"}</small>
+      <small class="opt-ult" title="Última actividad">${ultima ? hace(ultima) : "Sin actividad"}</small>
     </div>
   </a>`;
 }

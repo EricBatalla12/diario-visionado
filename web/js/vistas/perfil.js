@@ -23,13 +23,14 @@ export function pinta(raiz, { stats: s, abreFicha }) {
       <div class="id-nv">NV<b>${op.nivel}</b></div>
     </div>
     <div class="id-datos">
-      <span class="etq">OPERADOR · オペレーター · @${esc(quien?.alias || "")}${quien?.privado ? " · 非公開 PRIVADO" : ""}</span>
+      <div class="id-cab">
+      <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? " · 非公開 PRIVADO" : ""}</span>
       <h2 class="id-nombre ${propio ? "editable" : ""}" id="op-nombre" ${propio ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
+      </div>
       <div class="xp"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
-        <small>${op.xp.toLocaleString("es-ES")} XP · faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}
-        ${op.siguiente ? ` · rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}` : ""}</small></div>
+        <small><span>${op.xp.toLocaleString("es-ES")} XP</span><span>faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}</span>${op.siguiente ? `<span>rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}</span>` : ""}</small></div>
       <dl class="id-cifras">
         <div><dt>Terminados</dt><dd>${s.terminados}</dd></div>
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>

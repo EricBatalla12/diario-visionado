@@ -40,7 +40,7 @@ ok(de(nuevos[0]).estado === "visto" && de(nuevos[0]).nota === 8.5 && de(nuevos[0
 ok(de(nuevos[1]).estado === "revisto", "repetido → revisto"); ok(de(nuevos[2]).estado === "pendiente" && de(nuevos[2]).nota == null && de(nuevos[2]).anio == null, "plan → pendiente sin nota ni fecha");
 ok(de(nuevos[3]).estado === "viendo" && de(nuevos[3]).progreso === 3 && de(nuevos[3]).mes === 5, "en pausa → viendo con su progreso"); ok(de(nuevos[4]).estado === "abandonado" && de(nuevos[4]).anio == null, "abandonado sin fecha → atemporal");
 ok(l.find((e) => e.id === tenida.id).nota === 7, "rellena la nota que faltaba en lo que ya tenías");
-await p.evaluate(() => [...document.querySelectorAll(".aviso button")].at(-1).click()); await espera(1500);
+await p.evaluate(() => [...document.querySelectorAll(".aviso button")].find((b) => b.textContent === "Deshacer").click()); await espera(1500);
 ok((await mias()).length === antes && (await mias()).find((e) => e.id === tenida.id).nota == null, "se deshace de una vez");
 // MAL
 const manga = ms.find((m) => m.type === "MANGA" && m.idMal && !ya.includes(m.id));

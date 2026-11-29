@@ -129,9 +129,11 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
 - `app.js` arranque y sesión (sin config → enlace público → login → registro → Hoy), rutas por
   hash (`#/archivo`… y `#/@alias/vista` para visitar), cabecera, teletipo, menú ⋮,
   refrescos de AniList (12 h todo; 3 h lo que se emite), sagas, avisos de arranque.
-- `anilist.js` cliente GraphQL con **cola de dos niveles** (lo de pantalla antes que lo de
-  `{ fondo: true }`), freno con `X-RateLimit-Remaining` ≤ 2, reintento en fallo de red;
-  `sagas(ids)` y `marcaSaga`.
+- `anilist.js` cliente GraphQL con **dos carriles**: lo de pantalla (de dos en dos, sin esperas mientras
+  quede cupo) y lo de `{ fondo: true }` (de uno en uno, cada 700 ms, y parado con `X-RateLimit-Remaining`
+  ≤ 8 para dejar cupo a lo de pantalla). `sagas(ids)` pide cada título con sus vecinos completos (AniList
+  no anida más de un nivel), así que avanza dos temporadas por viaje; `alAvanzar` para ir avisando.
+  Probado en `herramientas/pruebas/cola-anilist.mjs` y `sagas.mjs`.
 - `cache.js` caché de AniList en `localStorage` con caducidad (publicada el 28-11): una clave
   por respuesta (`kiroku:c:det:ID`, `kiroku:c:tmp:FALL-2026:1`) y un índice con las fechas.
   `detalle()` 3 días (máx. 40), `temporada()` 7 días si ya pasó / 3 h si no (máx. 16 páginas),

@@ -4,10 +4,12 @@
 // antes de agotar el cupo (cabeceras X-RateLimit) y, si llega un 429, espera
 // lo que diga Retry-After.
 //
-// La cola tiene dos niveles: lo que pides en pantalla (abrir una ficha,
-// buscar, el catálogo de la temporada) pasa por delante de lo que se hace de
-// fondo (refrescos, sagas, "Continúa"). Sin esto, abrir una ficha al arrancar
-// esperaba detrás de una docena de peticiones de fondo.
+// La cola tiene dos carriles. Lo que pides en pantalla (abrir una ficha,
+// buscar, el catálogo de la temporada) va por el suyo, de dos en dos y sin
+// esperas mientras quede cupo. Lo de fondo (refrescos, sagas, "Continúa") va
+// de uno en uno, espaciado, y se para antes: siempre deja cupo para lo que
+// pidas tú. Antes había un solo carril y abrir una ficha podía quedarse
+// esperando detrás de una petición de fondo o de su pausa.
 
 import * as cache from "./cache.js";
 
@@ -21,71 +23,84 @@ export const CAMPOS = `id idMal type format status episodes duration chapters se
   coverImage { extraLarge large color } bannerImage siteUrl
   studios(isMain: true) { nodes { name } } nextAiringEpisode { airingAt episode } endDate { year month day }`;
 
-const pendientes = [];      // { fondo, query, variables, signal, resolve, reject }
-let trabajando = false;
+const colas = { urgente: [], fondo: [] };   // { query, variables, signal, intento, resolve, reject }
+const activas = { urgente: 0, fondo: 0 };
+const A_LA_VEZ = { urgente: 2, fondo: 1 };
+const RESERVA = 8;         // peticiones del minuto que lo de fondo no toca
 let ultima = 0;            // cuándo salió la última petición
-let pausaHasta = 0;        // freno por cupo agotado o 429
-const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let quedan = null;         // las que quedan en este minuto, según AniList
+let pausaHasta = 0;        // freno para todo: cupo agotado o 429
+let pausaFondo = 0;        // freno solo para lo de fondo: queda la reserva
+const despiertan = { urgente: 0, fondo: 0 };
 
 export function gql(query, variables = {}, { signal, fondo = false } = {}) {
   return new Promise((resolve, reject) => {
-    const t = { fondo, query, variables, signal, resolve, reject };
-    // Lo urgente se pone detrás de lo urgente que ya espera, pero delante de lo de fondo
-    const i = fondo ? -1 : pendientes.findIndex((x) => x.fondo);
-    if (i < 0) pendientes.push(t); else pendientes.splice(i, 0, t);
-    procesa();
+    const carril = fondo ? "fondo" : "urgente";
+    colas[carril].push({ query, variables, signal, intento: 0, resolve, reject });
+    mueve(carril);
   });
 }
 
-async function procesa() {
-  if (trabajando) return;
-  trabajando = true;
-  while (pendientes.length) {
-    const t = pendientes.shift();
-    try { t.resolve(await pide(t)); } catch (err) { t.reject(err); }
+function mueve(carril) {
+  const cola = colas[carril];
+  while (cola.length && activas[carril] < A_LA_VEZ[carril]) {
+    if (cola[0].signal?.aborted) { cola.shift().reject(new DOMException("cancelada", "AbortError")); continue; }
+    const hueco = carril === "fondo" ? HUECO_MS : quedan != null && quedan <= RESERVA ? HUECO_MS : 0;
+    const falta = Math.max(ultima + hueco, pausaHasta, carril === "fondo" ? pausaFondo : 0) - Date.now();
+    if (falta > 0) {
+      clearTimeout(despiertan[carril]);
+      despiertan[carril] = setTimeout(() => mueve(carril), falta + 5);
+      return;
+    }
+    const t = cola.shift();
+    activas[carril]++;
+    ultima = Date.now();
+    pide(t).then(
+      (d) => { if (d === REINTENTA) { t.intento++; cola.unshift(t); } else t.resolve(d); },
+      (err) => t.reject(err),
+    ).finally(() => { activas[carril]--; mueve(carril); });
   }
-  trabajando = false;
 }
 
-async function pide({ query, variables, signal }) {
-  for (let intento = 0; intento < 3; intento++) {
-    if (signal?.aborted) throw new DOMException("cancelada", "AbortError");
-    const falta = Math.max(ultima + HUECO_MS, pausaHasta) - Date.now();
-    if (falta > 0) await espera(falta);
-    if (signal?.aborted) throw new DOMException("cancelada", "AbortError");
-    ultima = Date.now();
-    let r;
-    try {
-      r = await fetch(URL_API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ query, variables }),
-        signal,
-      });
-    } catch (err) {
-      // AniList devuelve el 429 sin cabeceras CORS: el navegador solo ve un
-      // fallo de red. Se trata igual que un 429: esperar y reintentar.
-      if (err.name === "AbortError") throw err;
-      // Sin conexión no hay nada que esperar (antes tardaba 40 s en decirlo)
-      if (navigator.onLine === false) throw new Error("no hay conexión a internet");
-      if (intento === 2) throw new Error("no responde (puede ser el límite de peticiones)");
-      pausaHasta = Date.now() + 20000;
-      continue;
-    }
-    if (r.status === 429) {
-      pausaHasta = Date.now() + Math.min(+(r.headers.get("Retry-After") || 30), 60) * 1000;
-      continue;
-    }
-    // Quedan pocas en este minuto: se para hasta que se renueve el cupo
-    const quedan = r.headers.get("X-RateLimit-Remaining"), renueva = r.headers.get("X-RateLimit-Reset");
-    if (quedan != null && +quedan <= 2) pausaHasta = renueva ? +renueva * 1000 + 500 : Date.now() + 30000;
-    // Cuando AniList está caído contesta con una página, no con JSON
-    const json = await r.json().catch(() => null);
-    if (!json) throw new Error(`error ${r.status}`);
-    if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
-    return json.data;
+const REINTENTA = Symbol("reintenta");
+async function pide({ query, variables, signal, intento }) {
+  let r;
+  try {
+    r = await fetch(URL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query, variables }),
+      signal,
+    });
+  } catch (err) {
+    // AniList devuelve el 429 sin cabeceras CORS: el navegador solo ve un
+    // fallo de red. Se trata igual que un 429: esperar y reintentar.
+    if (err.name === "AbortError") throw err;
+    // Sin conexión no hay nada que esperar (antes tardaba 40 s en decirlo)
+    if (navigator.onLine === false) throw new Error("no hay conexión a internet");
+    if (intento >= 2) throw new Error("no responde (puede ser el límite de peticiones)");
+    pausaHasta = Date.now() + 20000;
+    return REINTENTA;
   }
-  throw new Error("AniList no responde (límite de peticiones)");
+  if (r.status === 429) {
+    if (intento >= 2) throw new Error("AniList no responde (límite de peticiones)");
+    pausaHasta = Date.now() + Math.min(+(r.headers.get("Retry-After") || 30), 60) * 1000;
+    return REINTENTA;
+  }
+  // Quedan pocas en este minuto: lo de fondo se para hasta que se renueve el
+  // cupo; lo que pides tú, solo cuando ya no queda casi nada
+  const n = r.headers.get("X-RateLimit-Remaining"), renueva = r.headers.get("X-RateLimit-Reset");
+  if (n != null) {
+    quedan = +n;
+    const hasta = renueva ? +renueva * 1000 + 500 : Date.now() + 30000;
+    if (quedan <= 2) pausaHasta = hasta;
+    if (quedan <= RESERVA) pausaFondo = hasta;
+  }
+  // Cuando AniList está caído contesta con una página, no con JSON
+  const json = await r.json().catch(() => null);
+  if (!json) throw new Error(`error ${r.status}`);
+  if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
+  return json.data;
 }
 
 // Aplana lo que devuelve la API al formato que guarda el archivo
@@ -225,8 +240,30 @@ function reduce(m) {
   };
 }
 
+// Cada título llega con sus vecinos ya completos: cada viaje avanza dos
+// temporadas en cada sentido en vez de una. (AniList no anida más: un nivel
+// más adentro las relaciones vienen vacías.)
+const ANIDADO = CAMPOS_SAGA.replace("node { id type format }", `node { ${CAMPOS_SAGA} }`);
+const enCadena = (m, ed) => ed.node && (ed.relationType === "PREQUEL" || ed.relationType === "SEQUEL") && enlazable(m, ed.node);
+function apunta(m, t) {
+  nodos.set(m.id, { t, n: reduce(m) });
+  // Un vecino sin ninguna relación es que venía cortado: al menos tiene la de vuelta
+  for (const ed of m.relations?.edges || []) if (enCadena(m, ed) && ed.node.relations?.edges?.length && !fresco(ed.node.id)) nodos.set(ed.node.id, { t, n: reduce(ed.node) });
+}
+
 async function pideNodos(ids, fondo) {
   const faltan = [...new Set(ids)].filter((id) => !fresco(id));
+  // Al abrir una ficha son uno o dos: se piden con sus vecinos. En bloque
+  // (todo el archivo) no hace falta y la respuesta sería enorme.
+  if (faltan.length && faltan.length <= 3) {
+    const t = Date.now();
+    const d = await gql(`query($ids: [Int]) { Page(perPage: 3) { media(id_in: $ids) { ${ANIDADO} } } }`, { ids: faltan }, { fondo });
+    for (const m of d.Page.media) apunta(m, t);
+    const llegan = new Set(d.Page.media.map((m) => m.id));
+    for (const id of faltan) if (!llegan.has(id)) nodos.set(id, { t, n: null });
+    guardaNodos();
+    return;
+  }
   for (let i = 0; i < faltan.length; i += 50) {
     const lote = faltan.slice(i, i + 50), t = Date.now();
     const d = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { ${CAMPOS_SAGA} } } }`,
@@ -240,10 +277,14 @@ async function pideNodos(ids, fondo) {
 }
 
 // ids → Map(id → { raiz, n, cadena: [nodos en orden] }) para los ids pedidos
-export async function sagas(ids, { fondo = false } = {}) {
+// `alAvanzar(ids conocidos)`: tras cada viaje en el que aún falta cadena
+export async function sagas(ids, { fondo = false, alAvanzar } = {}) {
   let frontera = [...new Set(ids)];
   const vistos = new Set(frontera);
-  for (let r = 0; r < MAX_RONDAS && frontera.length; r++) {
+  // Solo cuentan las rondas que piden algo: con los saltos ya conocidos
+  // contando, a una saga de 9 o más podía faltarle la última
+  for (let r = 0; r < MAX_RONDAS && frontera.length;) {
+    if (frontera.some((id) => !fresco(id))) r++;
     await pideNodos(frontera, fondo);
     const sig = [];
     for (const id of frontera) {
@@ -252,6 +293,7 @@ export async function sagas(ids, { fondo = false } = {}) {
       for (const x of [...n.pre, ...n.suc]) if (!vistos.has(x) && vistos.size < ids.length + MAX_NODOS * 4) { vistos.add(x); sig.push(x); }
     }
     frontera = sig;
+    if (frontera.some((x) => !fresco(x))) alAvanzar?.([...vistos]);
   }
   // Componentes conexas por las relaciones, entre los nodos conocidos
   const out = new Map();

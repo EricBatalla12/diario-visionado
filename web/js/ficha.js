@@ -44,7 +44,7 @@ export function abre(uid, previa = null) {
   d.onpointerdown = (ev) => { fueraAlPulsar = ev.target === d && fuera(d, ev); };
   d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) d.close(); };
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
-  if (m?.id) { cargaDetalle(d, m.id); cargaSaga(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
+  if (m?.id) { cargaSaga(d, m.id); cargaDetalle(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);
 }
 
@@ -503,8 +503,12 @@ const ESTADO_CORTO = { visto: "Vista", viendo: "Viendo", pendiente: "Pendiente",
 async function cargaSaga(d, id) {
   const caja = d.querySelector("#fi-saga");
   let s;
-  try { s = (await sagas([id])).get(id); } catch { return; }
-  if (!caja?.isConnected || !d.open || !s || s.cadena.length < 2) return;
+  // Las sagas largas llegan en varios viajes: en cuanto se sabe que lo es, se
+  // avisa y se va diciendo cuántas van
+  const alAvanzar = (ids) => { if (caja?.isConnected && d.open && ids.length > 1 && ids.some((x) => !porMedia(x))) avisoBuscando(d, ids.length); };
+  try { s = (await sagas([id], { alAvanzar })).get(id); } catch { quitaBuscando(d); return; }
+  if (!caja?.isConnected || !d.open) return;
+  if (!s || s.cadena.length < 2) return quitaBuscando(d);
   const tiene = s.cadena.filter((n) => porMedia(n.id)).length;
   // El botón de la saga: para añadir lo que falta o, si ya está todo, para
   // poner una misma nota a lo que tienes visto
@@ -561,6 +565,15 @@ async function cargaSaga(d, id) {
 // Aviso de saga arriba de la ficha, antes de tu registro: la gente no veía el
 // botón de la sección Temporadas (más abajo) y no se enteraba de que podía
 // añadir todas las temporadas de golpe. Solo si falta alguna.
+function avisoBuscando(d, n) {
+  const sitio = d.querySelector("#fi-saga-aviso");
+  if (!sitio) return;
+  const t = sitio.querySelector(".sg-buscando b");
+  if (t) { t.lastChild.textContent = ` Saga de ${n} temporadas o más`; return; }
+  sitio.innerHTML = `<div class="sg-aviso sg-buscando" role="status"><span class="sg-aviso-t"><b><i>⧉</i> Saga de ${n} temporadas o más</b><small>Buscando el resto…</small></span></div>`;
+}
+const quitaBuscando = (d) => d.querySelector(".sg-buscando")?.remove();
+
 function avisoSaga(d, s, tiene, caja) {
   const sitio = d.querySelector("#fi-saga-aviso");
   if (!sitio) return;

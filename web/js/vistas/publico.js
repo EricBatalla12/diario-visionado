@@ -46,10 +46,10 @@ export async function abre(alias, lista = null) {
   caja.innerHTML = marco(`
   <section class="id-op panel esquinas ${claseFondo(p)}">
     <div class="id-avatar ${claseMarco(p)}">${p.avatar ? `<img class="id-foto" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}<div class="id-nv">NV<b>${op.nivel}</b></div></div>
-    <div class="id-datos"><span class="etq">OPERADOR · オペレーター · @${esc(p.alias)}</span>
+    <div class="id-datos"><div class="id-cab"><span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(p.alias)}</span>
       <h1 class="id-nombre">${esc(p.nombre)}</h1>
       ${tituloPropio(p) ? `<div class="id-titulo">«${esc(tituloPropio(p))}»</div>` : ""}
-      <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
+      <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div></div>
       <dl class="id-cifras">${[["Títulos", n(c.titulos)], ["Terminados", n(c.terminados)], ["Episodios", n(c.eps)], ["Horas", Math.round(horas)], ["Nota media", c.media == null ? "—" : (+c.media).toFixed(2).replace(".", ",")], ["Logros", n(c.logros)], ["Cartas", n(c.cartas)]]
         .map(([t, v]) => `<div><dt>${t}</dt><dd>${typeof v === "number" ? v.toLocaleString("es-ES") : v}</dd></div>`).join("")}</dl></div>
   </section>

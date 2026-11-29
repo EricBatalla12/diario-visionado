@@ -178,8 +178,6 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 .ep-op:not(.on):hover .ep-img { border-color: var(--texto-2); }
 @media (max-width: 1100px) { .ep-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 @media (max-width: 720px) {
-  .id-avatar.marco::before { width: 68px; height: 68px; mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px)); }
-  .id-titulo { font-size: 14px; }
   .escaparate { padding: 12px; }
   .ep-favs, .ep-cartas { gap: 5px; }
   .ep-fav small { font-size: 9px; -webkit-line-clamp: 1; }
@@ -191,6 +189,7 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 /* ── Resumen del año ──────────────────────────────────────────────────── */
 .id-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .id-acc .btn i { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
+@media (max-width: 350px) { .id-acc .btn i { display: none; } }
 .resumen { width: min(460px, 100vw - 24px); margin-top: 3vh; }
 .rs-fila { display: flex; align-items: flex-end; gap: 14px; }
 .rs-fila p { margin: 0; font-size: 12px; }
@@ -198,7 +197,10 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 .rs-lienzo canvas { display: block; width: auto; height: min(62vh, 640px); max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; }
 .rs-lienzo .cargando { display: none; position: absolute; inset: 0; place-content: center; align-items: center; background: rgba(6, 6, 9, .8); }
 .rs-lienzo.dibujando .cargando { display: flex; justify-content: center; }
-@media (max-width: 720px) { .id-acc { grid-column: 1 / -1; margin-top: 10px; } }
+@media (max-width: 720px) {
+  .id-acc { grid-column: 1 / -1; flex-wrap: nowrap; margin: 0; }
+  .id-acc .btn { flex: 1 1 auto; min-width: 0; gap: 6px; min-height: 40px; padding: 6px 8px; white-space: nowrap; letter-spacing: .03em; }
+}
 
 
 /* ── Cosméticos ───────────────────────────────────────────────────────── */
@@ -243,4 +245,13 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 /* Safari en el iPhone hace zoom en los campos de menos de 16 px */
 @media (max-width: 720px) and (pointer: coarse) {
   .ls-apunte, .cs-titulo input, .ic-form .campo input, .ls-form .campo input, .ls-form .campo textarea { font-size: 16px; }
+}
+
+/* Móvil: detrás de los cosméticos para que mande */
+@media (max-width: 720px) {
+  .id-avatar.marco::before { width: 76px; height: 76px; mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); }
+  .id-titulo { margin: 0 0 4px; font-size: 14px; }
+  .publico .id-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .publico .id-cifras > div:nth-child(5) { border-left: 0; }
+  .publico .id-cifras > div:nth-child(n + 5) { padding-top: 12px; }
 }

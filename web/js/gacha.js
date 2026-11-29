@@ -15,10 +15,10 @@ import * as cache from "./cache.js";
 import { temporadaActual, TEMPORADAS } from "./anilist.js";
 
 export const RAREZAS = [
-  { id: "ssr", nombre: "SSR", estrellas: 5, min: 85, tasa: 3,  diaria: 8,  desc: "8,5 o más en AniList" },
-  { id: "sr",  nombre: "SR",  estrellas: 4, min: 78, tasa: 12, diaria: 22, desc: "7,8 – 8,4" },
-  { id: "r",   nombre: "R",   estrellas: 3, min: 70, tasa: 35, diaria: 40, desc: "7,0 – 7,7" },
-  { id: "n",   nombre: "N",   estrellas: 2, min: -1, tasa: 50, diaria: 30, desc: "Menos de 7" },
+  { id: "ssr", nombre: "SSR", estrellas: 5, min: 85, tasa: 3,  diaria: 15, desc: "8,5 o más en AniList" },
+  { id: "sr",  nombre: "SR",  estrellas: 4, min: 78, tasa: 12, diaria: 25, desc: "7,8 – 8,4" },
+  { id: "r",   nombre: "R",   estrellas: 3, min: 70, tasa: 35, diaria: 35, desc: "7,0 – 7,7" },
+  { id: "n",   nombre: "N",   estrellas: 2, min: -1, tasa: 50, diaria: 25, desc: "Menos de 7" },
 ];
 export const RAREZA = Object.fromEntries(RAREZAS.map((r) => [r.id, r]));
 export const rarezaDe = (score) => RAREZAS.find((r) => (score ?? -1) >= r.min);
@@ -38,7 +38,9 @@ export const RACHA_PREMIO = 7;     // cada 7 días seguidos, la del día es SR o
 // (una ×10 traía alguna casi una vez de cada cinco).
 // La que cuenta la sortea kiroku_invoca; esta solo vale sin la migración del 29-11.
 const BRILLO = 1 / 200;
-export const SUERTE_SEMANAL = 10;   // la de la semana: 1 de cada 20 (la sortea también kiroku_invoca)
+const BRILLO_RECUERDO = 1 / 50;     // el Recuerdo del día
+export const PULIR = 60;            // fragmentos por hacer brillante una despertada (kiroku_pule)
+export const BRILLO_DESPERTAR = 5;  // 1 de cada 5 al despertar viendo (kiroku_despierta)
 
 // ── Pozos ────────────────────────────────────────────────────────────────
 // `pop`: usuarios de AniList que lo tienen en su lista, como mínimo: deja
@@ -182,13 +184,20 @@ export async function miembros(sets) {
 // desde el lunes 1-1-2024)
 export const semana = () => { const h = new Date(); h.setHours(0, 0, 0, 0); return Math.floor(Math.round((h - new Date(2024, 0, 1)) / 864e5) / 7); };   // días redondeados: en verano faltaba una hora y cambiaba el martes
 export const diasACambio = () => { const d = new Date().getDay(); return d === 1 ? 7 : (8 - d) % 7 || 7; };
-// Qué tiradas gratis quedan por hacer: la del día y la de la semana (esta, si
-// la base de datos ya la tiene). De aquí sale la exclamación de la pestaña.
+// ¿Queda por hacer el Recuerdo de hoy? De aquí sale la exclamación de la pestaña
 export const fechaClave = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const gratisPendientes = (est, conSemanal) => ({
-  diaria: est?.diaria !== fechaClave(),
-  semanal: Boolean(conSemanal) && !(est?.semanal >= semana()),
-});
+export const recuerdoPendiente = (est) => est?.diaria !== fechaClave();
+
+// ── El Recuerdo del día ──────────────────────────────────────────────────
+// Una carta de lo que ya has terminado en ese pozo, así que nace despertada y
+// da su banner. Lo que no tienes pesa más. No hace falta preguntar a AniList:
+// la ficha está en el archivo.
+const TIPO_POZO = { anime: "ANIME", manga: "MANGA" };
+export const recuerdos = (pozo, lista) => {
+  const vistas = new Map();
+  for (const e of lista) if ((e.estado === "visto" || e.estado === "revisto") && e.mediaId && e.media?.type === TIPO_POZO[pozo] && e.media.coverImage?.large) vistas.set(e.mediaId, e.media);
+  return [...vistas.values()];
+};
 
 export function setsDeLaSemana(pozo) {
   const l = SETS[pozo], i = (semana() * 2) % l.length;
@@ -230,14 +239,24 @@ export function rarezas(n, { piedad = 0, diaria = false, rachaPremio = false, ha
 
 // La tirada: rarezas → cartas. `banner`: null (pozo completo) o un set.
 // Devuelve [{ media_id, rareza, media, brillante }] listo para kiroku_invoca.
-export async function tira(pozo, n, { banner = null, piedad = 0, diaria = false, semanal = false, rachaPremio = false, tengo = new Set() } = {}) {
+export async function tira(pozo, n, { banner = null, piedad = 0, diaria = false, recuerdo = null, rachaPremio = false, tengo = new Set() } = {}) {
   let elegidas;
-  if (banner) elegidas = await delSet(banner, n, { piedad, diaria, rachaPremio, tengo });
+  // `recuerdo`: las fichas de lo terminado, si aún falta la carta de alguna
+  if (recuerdo?.length) elegidas = [deRecuerdo(recuerdo, { tengo, rachaPremio })];
+  else if (banner) elegidas = await delSet(banner, n, { piedad, diaria, rachaPremio, tengo });
   else {
     const { lista: rs } = rarezas(n, { piedad, diaria, rachaPremio });
     elegidas = await delPozo(pozo, rs);
   }
-  return elegidas.map((m) => ({ media_id: m.id, rareza: rarezaDe(m.averageScore).id, media: m, brillante: Math.random() < BRILLO * (semanal ? SUERTE_SEMANAL : 1) }));
+  return elegidas.map((m) => ({ media_id: m.id, rareza: rarezaDe(m.averageScore).id, media: m, brillante: Math.random() < (diaria ? BRILLO_RECUERDO : BRILLO) }));
+}
+
+function deRecuerdo(lista, { tengo, rachaPremio }) {
+  let cand = lista;
+  if (rachaPremio) { const l = lista.filter((m) => mejor(rarezaDe(m.averageScore).id)); if (l.length) cand = l; }
+  const pesos = cand.map((m) => tengo.has(m.id) ? 1 : PESO_FALTA);
+  let t = Math.random() * pesos.reduce((a, b) => a + b, 0);
+  return aCarta(cand[pesos.findIndex((p) => (t -= p) < 0)] || cand.at(-1));
 }
 
 // En un set no se sortea la rareza: con las tasas del pozo, un set con una
@@ -293,9 +312,9 @@ export function tickets(stats, estado) {
   const e = estado || {};
   const porNivel = TICKETS_NIVEL * stats.op.nivel, porTerminados = stats.terminados;
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
-  const porMisiones = e.misiones || 0;   // ya en tickets: los cuenta la base de datos
-  const ganados = porNivel + porTerminados + porCanjes + porSets + porMisiones, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porCanjes, porSets, porMisiones, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0;   // ya en tickets: los cuenta la base de datos
+  const ganados = porNivel + porTerminados + porCanjes + porSets + porMisiones + porRegalos, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porCanjes, porSets, porMisiones, porRegalos, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
 }
 
 // ── Tipo de la carta (como en las cartas de monstruos): el género principal ─

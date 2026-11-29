@@ -7,7 +7,7 @@ import { calcula } from "../stats.js";
 import { cuentaTitulos } from "./archivo.js";
 import { imagenFiable } from "../sanea.js";
 import { afinidad } from "../afinidad.js";
-import { claseMarco, tituloPropio, bannerFiable } from "../cosmeticos.js";
+import { claseMarco, tituloPropio, bannerFiable, emblema } from "../cosmeticos.js";
 import { estilos } from "../estilos.js";
 
 await estilos();
@@ -132,7 +132,7 @@ function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
   return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${METAL[i] ? `metal metal-${i + 1}` : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
     ${bannerDe(p) ? `<div class="opt-banner"><img src="${esc(bannerDe(p))}" alt="" loading="lazy"></div>` : ""}
     <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
-    <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span></div>
+    <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span>${emblema(p)}</div>
     <div class="opt-d">
       <h3>${esc(p.nombre)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}

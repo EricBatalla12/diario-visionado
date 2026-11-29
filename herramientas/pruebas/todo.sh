@@ -4,9 +4,9 @@
 #     bash herramientas/pruebas/todo.sh [nombre…]
 cd "$(dirname "$0")"
 export S="${S:-$(mktemp -d)}"
-for f in ${@:-hoy episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha gratis misiones offline varios}; do
+for f in ${@:-hoy episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha recuerdos cambios ajustes tutorial parche misiones offline varios}; do
   printf '%-10s ' "$f"
-  timeout 150 node "$f.mjs" > "$S/$f.log" 2>&1
+  timeout 300 node "$f.mjs" > "$S/$f.log" 2>&1
   grep -E 'FALLA|FALLOS|Todo bien|Error:' "$S/$f.log" | tr '\n' ' ' || true; echo
 done
 echo "Detalle y capturas en $S"

@@ -7,6 +7,40 @@
 
 export const PARCHES = [
   {
+    id: "2026-11-29b",
+    fecha: "29 de noviembre de 2026",
+    titulo: "Recuerdos",
+    jp: "記憶",
+    secciones: [
+      { titulo: "El Recuerdo del día", ico: "憶", items: [
+        "La tirada gratis pasa a ser el **Recuerdo**: una carta de algo que **ya has terminado**, así que nace despertada. Con los tickets sigues descubriendo lo que no conoces.",
+        "Sale brillante **1 de cada 50** veces (lo normal es 1 de cada 200), y cada 7 días seguidos es SR o más. Si ya tienes las cartas de todo lo tuyo, sale del pozo con más SSR.",
+        "Sustituye a la tirada del día y a **la de la semana, que se va**. Si no lo has usado, la pestaña del Gacha lleva una **exclamación**.",
+      ] },
+      { titulo: "Cartas despertadas", ico: "覚", items: [
+        "**Cada carta despertada te da su banner** para el perfil: tienes la carta y has terminado el título. Se pone en Perfil → Aspecto.",
+        "**Despertar**: termina un título del que ya tenías la carta y verás su ceremonia. **1 de cada 5 sale brillante**, una vez por carta.",
+        "Las que ya tenías y habías terminado están despertadas desde hoy. Y quien llevara un banner lo conserva hasta que lo cambie.",
+      ] },
+      { titulo: "Brillantes", ico: "✦", items: [
+        "**La primera brillante abre todos los marcos y fondos** (antes, 1 y 3). El título propio sigue en 5. No se gastan.",
+        "**Minifoto**: con la brillante de un título, un personaje suyo junto a tu avatar. Se ve en tu perfil, en Operadores y en tu enlace público.",
+        "**Pulir**: con 60 fragmentos, una carta despertada que elijas pasa a brillante.",
+      ] },
+      { titulo: "Con los demás", ico: "⇄", items: [
+        "**Intercambio de cartas**: en el álbum de otro operador, pulsa **⇄** en una de sus repetidas y elige cuál le das. Repetida por repetida, de la misma rareza y tres por semana. Nadie pierde su carta ni su brillo. Se contesta en el **buzón**.",
+        "**Regala al recomendar 🎁**: si tienes repetida la carta de un título, puede ir con la recomendación. Si la otra persona lo termina, **ganas un ticket**. Si la descarta, vuelve a ti.",
+        "**La busco ☆**: apunta hasta 12 cartas que quieres y los demás lo verán en tu álbum, con las que te pueden dar.",
+        "En el álbum, filtros de **Repetidas** y, en el de otro, **Te faltan**.",
+      ] },
+      { titulo: "Y además", ico: "⚙", items: [
+        "**Animaciones** en el menú ⋮: según el sistema, siempre o nunca. Si tu equipo las tiene quitadas, con «Siempre» vuelven.",
+        "**Anime o manga** en Hoy: un filtro para «Viendo» y «Esta semana».",
+        "**El tutorial** recorre ahora todas las secciones, por capítulos. En el menú ⋮, cuando quieras.",
+      ] },
+    ],
+  },
+  {
     id: "2026-11-29",
     fecha: "29 de noviembre de 2026",
     titulo: "Hoy, misiones y listas",

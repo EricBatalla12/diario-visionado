@@ -32,11 +32,11 @@ const aciertos = (id) => aciertosDe(id).catch(() => 0);
 // `listo: false` hace que el Gacha avise en vez de dejar tirar.
 let miColeccion = { cartas: [], gacha: null, listo: false };
 const deCarta = (r) => ({ mediaId: r.media_id, pozo: r.pozo, rareza: r.rareza, media: saneaMedia(r.media), numero: r.numero,
-  veces: r.veces, brillante: Boolean(r.brillante), creado: Date.parse(r.creado) || Date.now() });
+  veces: r.veces, brillante: Boolean(r.brillante), despierta: r.despierta ? Date.parse(r.despierta) || 0 : null, creado: Date.parse(r.creado) || Date.now() });
 const coleccion = (id) => Promise.all([cartasDe(id), gachaDe(id)])
   .then(([c, g]) => ({ cartas: c.map(deCarta).filter((x) => x.media), gacha: g, listo: true }))
   .catch(() => ({ cartas: [], gacha: null, listo: false }));
-const firmaCol = (c) => JSON.stringify([c.listo, c.gacha, c.cartas.map((x) => x.mediaId + ":" + x.veces)]);
+const firmaCol = (c) => JSON.stringify([c.listo, c.gacha, c.cartas.map((x) => x.mediaId + ":" + x.veces + (x.brillante ? "b" : "") + (x.despierta ? "d" : ""))]);
 
 // ── Filas de la base de datos ↔ entradas de la web ───────────────────────
 const deFila = (r) => { const editado = Date.parse(r.editado) || 0; return {

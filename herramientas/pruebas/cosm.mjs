@@ -2,10 +2,10 @@ import { abre, dbBase, espera, ok, fin, ERIC, KAI, semilla } from "./lib.mjs";
 const S = process.env.S, ms = semilla.filter((e) => e.media).slice(0, 9);
 const base = (n) => { const db = dbBase(121); db.cartas = ms.map((e, i) => ({ usuario: ERIC, media_id: e.mediaId, pozo: "anime", rareza: ["n", "r", "sr", "ssr"][i % 4], media: e.media, numero: i + 1, veces: 1, brillante: i < n, creado: "2026-11-28T10:00:00Z" })); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }]; return db; };
 const perfil = (p) => p.evaluate(() => window.__fakeDb().perfiles.find((x) => x.alias === "eric"));
-for (const [n, abiertos] of [[0, [0, 0, 0]], [1, [1, 0, 0]], [2, [1, 1, 0]], [5, [1, 1, 1]]]) {
+for (const [n, abiertos] of [[0, [0, 0, 0, 0]], [1, [1, 1, 1, 0]], [5, [1, 1, 1, 1]]]) {
   const t = await abre({ db: base(n), w: 1400, h: 1000 }); const { p } = t; await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/perfil"; }); await p.waitForSelector(".cs-fila"); await espera(400);
   const e = await p.evaluate(() => [...document.querySelectorAll(".cs-fila")].map((f) => f.classList.contains("cerrada") ? 0 : 1)); ok(JSON.stringify(e) === JSON.stringify(abiertos), n + " brillantes", e.join());
-  if (n === 2) { // Saltarse la web: la base de datos lo para
+  if (n === 0) { // Saltarse la web: la base de datos lo para
     const r = await p.evaluate(async () => { const N = await import("/js/nube.js"); const o = []; for (const a of [[null, "noche", null], [null, null, "Rey"]]) try { await N.cosmeticos(...a); o.push("coló"); } catch (x) { o.push(x.message); } try { await N.cambiaPerfil("11111111-1111-4111-8111-111111111111", { marco: "oro" }); o.push("coló"); } catch (x) { o.push(x.message); } return o; }); ok(!r.includes("coló"), "forzarlo lo rechaza la base de datos", r.join(" | ")); }
   if (n === 5) {
     const pulsa = async (s) => { await p.evaluate((s) => document.querySelector(s).click(), s); await espera(350); };

@@ -70,13 +70,15 @@ export function datosProveedor(user) {
 
 // ── Perfiles ─────────────────────────────────────────────────────────────
 const COLS_PERFIL_BASE = "id, alias, nombre, avatar_url, privado, recibe_recos, recos_max, creado";
-// Lo que añaden las migraciones 2026-11-30-fase2 y 2026-12-01-banner: si aún
+// Lo que añaden 2026-11-30-fase2, 2026-12-01-banner y 2026-12-04-recuerdos: si aún
 // no se han ejecutado, la base de datos no tiene esas columnas y se pide lo de antes.
-const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner"];
+const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema"];
 const sinColumna = (error) => error?.code === "42703" || /column .* does not exist/.test(error?.message || "");
 let nivel = COLS_PERFIL.length - 1;
 export const hayFase2 = () => nivel >= 1;
 export const hayBanner = () => nivel >= 2;
+// Despertar, pulir, regalos, intercambio y minifoto
+export const hayRecuerdos = () => nivel >= 3;
 async function conPerfil(consulta) {
   for (;;) {
     const n = nivel, r = await consulta(COLS_PERFIL[n]);
@@ -233,12 +235,13 @@ export async function puedoVer(perfil, yo) {
 }
 
 // ── Recomendaciones ──────────────────────────────────────────────────────
-const COLS_RECO = "id, de, para, media_id, media, mensaje, nota, creado";
+const COLS_RECO_BASE = "id, de, para, media_id, media, mensaje, nota, creado";
+const COLS_RECO = () => hayRecuerdos() ? COLS_RECO_BASE + ", regalo" : COLS_RECO_BASE;
 const PERFIL_CORTO = "id, alias, nombre, avatar_url";
 
 export async function recosRecibidas(yo) {
   const { data, error } = await sb.from("recomendaciones")
-    .select(`${COLS_RECO}, remitente:perfiles!recomendaciones_de_fkey(${PERFIL_CORTO})`)
+    .select(`${COLS_RECO()}, remitente:perfiles!recomendaciones_de_fkey(${PERFIL_CORTO})`)
     .eq("para", yo).order("creado", { ascending: false });
   if (error) throw traduce(error);
   return data;
@@ -246,7 +249,7 @@ export async function recosRecibidas(yo) {
 
 export async function recosEnviadas(yo) {
   const { data, error } = await sb.from("recomendaciones")
-    .select(`${COLS_RECO}, receptor:perfiles!recomendaciones_para_fkey(${PERFIL_CORTO})`)
+    .select(`${COLS_RECO()}, receptor:perfiles!recomendaciones_para_fkey(${PERFIL_CORTO})`)
     .eq("de", yo).order("creado", { ascending: false });
   if (error) throw traduce(error);
   return data;
@@ -255,7 +258,7 @@ export async function recosEnviadas(yo) {
 // Una inserción por receptor: si uno no la acepta, a los demás les llega igual
 export async function mandaReco(para, reco) {
   const { error } = await sb.from("recomendaciones").insert({ para, ...reco });
-  if (error) throw traduce(error);
+  if (error) throw /kiroku_cambio_repetida/.test(error.message) ? new Error("Ya no tienes esa carta repetida.") : traduce(error);
 }
 
 export async function borraReco(id) {
@@ -312,16 +315,19 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
-let conMisiones = true, conSemanal = true;   // lo que tiene la base de datos
-export const haySemanal = () => conMisiones && conSemanal;
+let conMisiones = true, conRegalos = true;   // lo que tiene la base de datos
 
-export const cartasDe = (usuario) =>
-  todas(() => sb.from("cartas").select(COLS_CARTA).eq("usuario", usuario).order("numero"));
+export async function cartasDe(usuario) {
+  const pide = (c) => todas(() => sb.from("cartas").select(c).eq("usuario", usuario).order("numero"));
+  if (!conRegalos) return pide(COLS_CARTA);
+  try { return await pide(COLS_CARTA + ", despierta"); }
+  catch (err) { if (!sinColumna(err)) throw err; conRegalos = false; return pide(COLS_CARTA); }
+}
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
-  let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (haySemanal() ? ", semanal" : ""));
-  if (r.error && haySemanal() && sinColumna(r.error)) { conSemanal = false; r = await pide(COLS_GACHA + ", misiones"); }
+  let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : ""));
+  if (r.error && conRegalos && sinColumna(r.error)) { conRegalos = false; r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "")); }
   if (r.error && conMisiones && sinColumna(r.error)) { conMisiones = false; r = await pide(COLS_GACHA); }
   if (r.error) throw r.error;
   return r.data;
@@ -332,11 +338,32 @@ async function llama(nombre, args) {
   if (error) throw traduceGacha(error);
   return data;
 }
-// `p_semanal` solo va cuando hace falta: sin la migración, la función no lo tiene
-export const invoca = (pozo, cartas, { diaria = null, semanal = null } = {}) =>
-  llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria, ...(semanal == null ? {} : { p_semanal: semanal }) });
+export const invoca = (pozo, cartas, diaria = null) => llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria });
 export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: tickets });
 export const premia = (set) => llama("kiroku_premio", { p_set: set });
+export const despierta = (ids) => llama("kiroku_despierta", { p_ids: ids });
+export const pule = (id) => llama("kiroku_pule", { p_media: id });
+export const recibeRegalo = (reco) => llama("kiroku_recibe_regalo", { p_reco: reco });
+export const ponBusca = (items) => llama("kiroku_busca", { p_items: items });
+export const ponEmblema = (url, id) => llama("kiroku_emblema", { p_url: url, p_media: id });
+
+// Intercambios: las propuestas que me hacen y las que hago (sin hacer)
+const COLS_CAMBIO = "id, de, para, da, pide, rareza, da_media, pide_media, hecho, creado";
+export async function intercambiosDe(yo) {
+  const pide = (col, otro) => sb.from("intercambios").select(`${COLS_CAMBIO}, otro:perfiles!intercambios_${otro}_fkey(${PERFIL_CORTO})`).eq(col, yo).is("hecho", null).order("creado", { ascending: false });
+  const [a, b] = await Promise.all([pide("para", "de"), pide("de", "para")]);
+  if (a.error || b.error) throw traduceGacha(a.error || b.error);
+  return { recibidos: a.data, enviados: b.data };
+}
+export const propone = (para, da, quiero) => llama("kiroku_propone", { p_para: para, p_da: da, p_pide: quiero });
+export const intercambia = (id) => llama("kiroku_intercambia", { p_id: id });
+export const retiraCambio = (id) => llama("kiroku_retira", { p_id: id });
+// Las repetidas y lo que busca cada operador que me deja ver su archivo
+export async function quienBusca(yo) {
+  const { data, error } = await sb.from("gacha").select("usuario, busca").neq("usuario", yo);
+  if (error) throw traduceGacha(error);
+  return data.filter((r) => Array.isArray(r.busca) && r.busca.length);
+}
 
 // ── Logros guardados y misiones ──────────────────────────────────────────
 // Conjunto de ids, o null si la base de datos aún no tiene la tabla
@@ -394,8 +421,17 @@ function traduceGacha(error) {
   if (/kiroku_cosmetico: /.test(m)) return new Error(m.split("kiroku_cosmetico: ")[1].replace(/^./, (c) => c.toUpperCase()) + ".");
   if (/perfiles_titulo_check/.test(m)) return new Error("El título va de 1 a 28 caracteres.");
   if (/kiroku_gacha_diaria: la tirada de hoy/.test(m)) return new Error("La tirada de hoy ya está hecha.");
-  if (/kiroku_gacha_semanal: la tirada de esta/.test(m)) return new Error("La tirada de esta semana ya está hecha.");
-  if (/kiroku_gacha_(diaria|semanal): fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
+  if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
+  if (/kiroku_pule/.test(m)) return new Error("Solo se puede pulir una carta despertada que no sea ya brillante.");
+  if (/kiroku_regalo/.test(m)) return new Error("Ese regalo ya no está.");
+  if (/kiroku_cambio_repetida/.test(m)) return new Error("Una de las dos cartas ya no está repetida.");
+  if (/kiroku_cambio_rareza/.test(m)) return new Error("Las dos tienen que ser de la misma rareza.");
+  if (/kiroku_cambio_semana/.test(m)) return new Error("Ya se han hecho tres intercambios esta semana.");
+  if (/kiroku_cambio_tope/.test(m)) return new Error("Tienes 10 propuestas sin respuesta: retira alguna.");
+  if (/kiroku_cambio_no_acepta/.test(m)) return new Error("No acepta propuestas tuyas (lo decide en «Quién puede recomendarme»).");
+  if (/kiroku_cambio_id/.test(m)) return new Error("Esa propuesta ya no está.");
+  if (/intercambios_uno_idx/.test(m)) return new Error("Ya le habías propuesto ese cambio.");
+  if (/kiroku_cambio/.test(m)) return new Error("No se puede proponer ese intercambio.");
   if (/kiroku_gacha_canje/.test(m)) return new Error("No tienes fragmentos suficientes.");
   if (/kiroku_gacha_tope/.test(m)) return new Error("Has llegado al límite de 8000 cartas.");
   if (/kiroku_gacha_tickets/.test(m)) return new Error("No tienes tickets suficientes.");

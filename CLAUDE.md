@@ -2,15 +2,15 @@
 
 Lee esto antes de nada. Estado al 29-11-2026: **todo lo hecho está publicado** (último commit con cambios
 de web, `a1eb93d`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
-de `supabase/migraciones/` están ejecutadas; seguridad, fase2, banner y semanal, comprobadas con
-la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric.
+de `supabase/migraciones/` están ejecutadas; seguridad, fase2, banner y recuerdos, comprobadas con
+la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric y ya da igual: la cambia recuerdos.
 
-**Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; el banner de
-perfil con una cuenta real (hacen falta 2 brillantes).
+**Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; Recuerdo, despertar, regalos
+e intercambio con cuentas reales.
 **Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
 29-11 seguía activo: deja crear cuentas por correo llamando a la API).
 **Sin hacer, a propósito**: personajes y openings (`docs/ideas/musica-y-personajes.md`; Eric los dejó fuera
-del plan del 29-11), intercambio de cartas (no se hace), notificaciones push, Ojo clínico falseable y
+del plan del 29-11), notificaciones push, Ojo clínico falseable y
 tickets según lo que cada uno registra (abierto en la auditoría).
 **Idea por decidir: contenido adulto** (se lo piden a Eric; comentada el 29-11, sin empezar). Lo que se le
 recomendó: no desbloquearlo con brillantes sino con un ajuste apagado y confirmación de edad; tabla aparte
@@ -54,7 +54,7 @@ de la auditoría entra **solo supabase-js propio**.
   `l.hecho` = ahora o guardado. **Misiones** (`misiones.js`): tres por semana, 2 tickets; miden lo que
   suben las cifras desde `misiones.base`; **al añadir una, también en `kiroku_mision_cobra`**. Los
   tickets van en `gacha.misiones`, que suman `G.tickets` y `kiroku_techo_tickets`.
-- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): marco 1 ✦, banner de un título 2, los demás fondos 3, título 5; lo impone
+- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): ver «Recuerdos» para lo que pide cada cosa; lo impone
   `kiroku_cosmeticos` (4 parámetros). Sin animación a propósito (CPU). El fondo puede ser el **banner de
   un título** de tu archivo (`perfiles.fondo = 'banner'` + `perfiles.banner`; solo direcciones de banner
   de AniList, lo exigen la base de datos y `bannerFiable`). **Escaparate** (`vistas/escaparate.js`): solo
@@ -74,10 +74,29 @@ de la auditoría entra **solo supabase-js propio**.
 - **Operadores**: dos franjas alargadas por fila (una a ≤ 820 px; la actividad, debajo a ≤ 1320), todas iguales; detrás, el banner que cada uno lleve puesto en su perfil (sin
   banner, nada). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Eric quitó un
   podio de peldaños (demasiado) y unas tarjetas altas con portada de relleno. Prueba: `operadores.mjs`.
-- **Tiradas gratis** (`gratisPendientes` en `gacha.js`): la del día y la **de la semana** (una carta, brillante
-  ×10 = 1 de cada 20; `gacha.semanal`, `p_semanal` de `kiroku_invoca`; ni gasta ni toca la piedad). Con alguna
-  sin hacer, la pestaña Gacha lleva una exclamación (`exclama()` en `app.js`), solo en lo tuyo. Prueba:
-  `gratis.mjs` y `pg_semanal.sql`. En la de pruebas, `fake-sinsemanal` imita la base sin la migración.
+- **Recuerdos** (migración `2026-12-04-recuerdos.sql`; idea y números en `docs/ideas/brillantes-y-cartas.md`,
+  local). Decisiones de Eric: sin tienda ni moneda nueva, sin temas, la semanal fuera el mismo día que salió.
+  - **Recuerdo del día** (`recuerdos()` y `tira({ recuerdo })` en `gacha.js`): la tirada gratis sale de lo
+    terminado de ese pozo (lo que falta ×4; brillante 1/50; sin pedir nada a AniList). Con todas, o sin nada
+    terminado, del pozo con 15 % de SSR. Sin usar → exclamación en la pestaña (`exclama()` en `app.js`).
+  - **Cosméticos**: marcos, fondos y **minifoto** (`perfiles.emblema`, personaje de un título del que tienes la
+    brillante; `kiroku_emblema`, `emblemaFiable`) con 1 brillante; título con 5. **Banner = carta despertada**
+    (carta + entrada vista con ese `bannerImage`; lo comprueba `kiroku_cosmeticos`). El que ya llevaban, se queda.
+  - **Despertar** (`despertar.js`, `cartas.despierta`): al terminar un título cuya carta ya tenías; espera 6 s y a
+    que no haya diálogos; 1/5 brillante, una vez por carta (`kiroku_despierta`). Lo que sale ya visto nace
+    despierto, sin sorteo. Más de 4 de golpe, un aviso.
+  - **Pulir** (`PULIR` = 60 fragmentos; calibrado a 5-6 al año): está también en `kiroku_pule`.
+  - **Regalo** (`recomendaciones.regalo`): la copia sale al mandarla (trigger) y vuelve al borrarla sin recibir;
+    `kiroku_recibe_regalo` la entrega. Al despertarla, ticket para quien regaló (`gacha.regalos`).
+  - **Intercambio** (`cambios.js`, tabla `intercambios`): repetida por repetida, misma rareza, 3 por semana; se
+    propone en el álbum del otro y se contesta en el buzón. La copia nunca es brillante. «La busco» en
+    `gacha.busca` (12, limpiar con `limpiaBusca`).
+  - Pruebas: `recuerdos.mjs`, `cambios.mjs` y `pg_recuerdos.sql`. `fake-sinrecuerdos` imita la base sin migrar.
+- **Animaciones** (`ui.js`, menú ⋮): sistema / siempre / nunca, en `localStorage` (`kiroku:animaciones`) y
+  `<html data-anima>`. Salió de un usuario de Brave con las de Windows quitadas. Todo lo que anime por JS debe
+  mirar `reducido()`. **Filtro de Hoy** (`hoy.js`, `que`): el manga no tiene horario en AniList. **Tutorial**:
+  siete capítulos, 26 pasos (al añadir uno, cambiar la cuenta en `varios.mjs`); cambia de sección solo y vuelve a
+  donde estabas. Pruebas: `ajustes.mjs` y `tutorial.mjs`.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
   animación salía fuera de la pantalla.
@@ -138,7 +157,7 @@ de la auditoría entra **solo supabase-js propio**.
   el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
 - En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` imitan la base
   de datos sin esas migraciones.
-- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_banner.sql`, `pg_banner_dos.sql` y `pg_semanal.sql` (permisos y abusos).
+- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_recuerdos.sql` (permisos y abusos; `pg_banner.sql` es de las reglas de antes).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación
@@ -214,7 +233,7 @@ de la auditoría entra **solo supabase-js propio**.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-11-29b`, «Recuerdos»): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno

@@ -2,11 +2,11 @@
 // por pestañas (#/archivo, #/perfil… y #/@alias para visitar a otro operador),
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
-import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras } from "./ui.js";
+import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros, haySemanal } from "./nube.js";
+import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
@@ -15,8 +15,10 @@ import * as archivo from "./vistas/archivo.js";
 import * as parches from "./parches.js";
 import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
+import * as despertar from "./despertar.js";
+import * as cambios from "./cambios.js";
 import { claseMarco } from "./cosmeticos.js";
-import { gratisPendientes } from "./gacha.js";
+import { recuerdoPendiente } from "./gacha.js";
 import * as recos from "./recos.js";
 import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
@@ -63,14 +65,12 @@ const abreFicha = (uid, previa) => ficha.abre(uid, previa);
 const ruta = (v) => A.esPropio() ? `#/${v}` : `#/@${A.sujetoActual().alias}/${v}`;
 
 // ── Pintado ──────────────────────────────────────────────────────────────
-// Con una tirada gratis del Gacha sin usar (la del día o la de la semana), su
-// pestaña lleva una exclamación. Solo en lo tuyo, y si se ha podido leer.
+// Con el Recuerdo del día sin usar, la pestaña del Gacha lleva una exclamación. Solo en lo tuyo, y si se ha podido leer.
 let exclamaPintada = null;
 function exclama() {
   const c = A.coleccionPropia();
   if (!A.esPropio() || !c.listo) return "";
-  const f = gratisPendientes(c.gacha, haySemanal());
-  return f.diaria && f.semanal ? "Tiradas gratis del día y de la semana sin usar" : f.diaria ? "Tirada gratis del día sin usar" : f.semanal ? "Tirada gratis de la semana sin usar" : "";
+  return recuerdoPendiente(c.gacha) ? "Recuerdo de hoy sin usar" : "";
 }
 
 function pintaNav() {
@@ -101,11 +101,11 @@ function pintaCabecera() {
 
 // Icono del buzón con el número de recomendaciones sin resolver
 function pintaBuzon() {
-  const n = recos.cuenta(), b = $("#btn-buzon");
+  const n = recos.cuenta() + cambios.cuenta(), b = $("#btn-buzon");
   b.querySelector(".buzon-n").textContent = n > 99 ? "99+" : String(n);
   b.classList.toggle("con", n > 0);
   b.classList.toggle("on", vista === "buzon");
-  b.setAttribute("aria-label", n ? `Buzón: ${n} recomendaci${n === 1 ? "ón" : "ones"}` : "Buzón de recomendaciones");
+  b.setAttribute("aria-label", n ? `Buzón: ${n} por contestar` : "Buzón");
 }
 
 // Marca de parche sin ver en el botón ⋮ y en "Novedades" del menú. Se pinta
@@ -227,6 +227,7 @@ function vigila() {
   try { localStorage.setItem(clave, JSON.stringify(ahora)); } catch {}
   guardaLuego();
   misiones.revisa();
+  despertar.revisa();
 }
 
 // Los logros se guardan cuando llevan un rato cumplidos: marcar algo por error
@@ -367,6 +368,8 @@ function conectaMenu() {
   const btn = $("#btn-menu");
   const abreMenu = (si) => { menu.hidden = !si; btn.setAttribute("aria-expanded", si); };
   abreMenu(false);
+  const pintaAnima = () => { menu.querySelector(".menu-valor").textContent = ANIMA[animaciones()]; };
+  pintaAnima();
   btn.addEventListener("click", (ev) => { ev.stopPropagation(); abreMenu(menu.hidden); });
   document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) abreMenu(false); });
   document.addEventListener("keydown", (ev) => {
@@ -375,8 +378,14 @@ function conectaMenu() {
   menu.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-acc]");
     if (!b) return;
-    abreMenu(false);
     const acc = b.dataset.acc;
+    // Cambia al momento y el menú sigue abierto: se ve qué ha quedado puesto
+    if (acc === "animaciones") {
+      const l = Object.keys(ANIMA);
+      ponAnimaciones(l[(l.indexOf(animaciones()) + 1) % l.length]);
+      return pintaAnima();
+    }
+    abreMenu(false);
     if (acc === "exporta") aviso(`Exportados ${A.exporta()} registros.`);
     if (acc === "importa") $("#fichero").click();
     if (acc === "lista") import("./importar.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir. Recarga la página."));
@@ -617,6 +626,8 @@ async function inicio() {
 
   // Puede llegar antes del primer pintado (p. ej. al abrir el archivo de otro, que tarda más)
   recos.escucha(() => { if (mias) { pintaBuzon(); pintaTeletipo(); } });
+  cambios.escucha(() => { if (mias) pintaBuzon(); });
+  recos.alLeer(cambios.lee);
   recos.arranca();
 
   if (deCopia !== undefined) {

@@ -20,6 +20,12 @@ let pref = { tiempo: "da", ganas: "todo" };
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem("kiroku:que-veo") || "{}") }; } catch {}
 let elegido = null, salidos = [];
 
+// Anime o manga, para «Viendo» y «Esta semana» a la vez (lo recuerda el navegador)
+const CLAVE_QUE = "kiroku:hoy-que", QUE = { todo: "Todo", anime: "Anime", manga: "Manga" };
+let que = "todo";
+try { const v = localStorage.getItem(CLAVE_QUE); if (QUE[v]) que = v; } catch {}
+const deEse = (e) => que === "todo" || (e.tipo === "manga") === (que === "manga");
+
 export function pinta(raiz, { abreFicha, stats }) {
   const lista = propias();
   if (!lista.length) {
@@ -31,6 +37,7 @@ export function pinta(raiz, { abreFicha, stats }) {
   <header class="vista-cab hoy-cab">
     <h1 class="vista-tit"><span>Hoy</span><i>今日</i></h1>
     <p class="vista-sub">${esc(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</p>
+    <div class="chips hoy-que-es" role="group" aria-label="Qué enseñar en Viendo y Esta semana">${Object.entries(QUE).map(([k, n]) => `<button class="chip ${que === k ? "on" : ""}" data-que-es="${k}" aria-pressed="${que === k}">${n}</button>`).join("")}</div>
     ${[11, 0].includes(new Date().getMonth()) ? `<button class="btn vista-accion" data-resumen>総集編 Tu ${new Date().getFullYear() - (new Date().getMonth() ? 0 : 1)} en una imagen</button>` : ""}
   </header>
   <div class="hoy">
@@ -45,6 +52,18 @@ export function pinta(raiz, { abreFicha, stats }) {
   </div>`;
 
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
+  // Solo se repintan los dos paneles: lo demás no cambia
+  raiz.querySelector(".hoy-que-es").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-que-es]");
+    if (!b || b.dataset.queEs === que) return;
+    que = b.dataset.queEs; verTodo = false;
+    try { localStorage.setItem(CLAVE_QUE, que); } catch {}
+    raiz.querySelectorAll("[data-que-es]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    raiz.classList.remove("anima");
+    v.innerHTML = viendo(propias());
+    raiz.querySelector("#hoy-cal").innerHTML = calendario(propias());
+    aHoy();
+  });
   const v = raiz.querySelector(".hoy-viendo");
   v.addEventListener("click", (ev) => {
     const mas = ev.target.closest("[data-mas]");
@@ -75,7 +94,7 @@ function ordena(lista) {
     const alDia = em != null && (e.progreso || 0) >= em && e.media.status !== "FINISHED";
     return { e, em, alDia, prox: n ? n.airingAt : Infinity };
   };
-  return lista.filter((e) => e.estado === "viendo").map(f)
+  return lista.filter((e) => e.estado === "viendo" && deEse(e)).map(f)
     .sort((a, b) => a.alDia - b.alDia || (a.alDia ? a.prox - b.prox : b.e.editado - a.e.editado));
 }
 
@@ -85,7 +104,7 @@ function viendo(lista) {
     ${l.length ? `<div class="vh-lista">${ver.map(item).join("")}</div>
       ${l.length > VISIBLES ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
       <p class="vh-pista">Desliza a la derecha para sumar uno.</p>`
-      : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
+      : que !== "todo" ? `<p class="tenue">No tienes ningún ${que} a medias.</p>` : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
 }
 
 function item({ e, em, alDia }) {
@@ -108,14 +127,14 @@ function calendario(lista) {
   desde.setDate(desde.getDate() + semana * 7);
   const a = desde.getTime(), fin = new Date(desde); fin.setDate(fin.getDate() + 7);
   const b = fin.getTime(), ahora = Date.now() / 1000;
-  const por = new Map(lista.filter((e) => e.mediaId).map((e) => [e.mediaId, e]));
+  const por = new Map(lista.filter((e) => e.mediaId && deEse(e)).map((e) => [e.mediaId, e]));
   const eps = (horas || deFichas(lista, ini, ini + 14 * 864e5)).filter((x) => x.t * 1000 >= a && x.t * 1000 < b && por.has(x.id));
   const hoyDia = semana === 0 ? (new Date().getDay() + 6) % 7 : -1;
   const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(desde); d.setDate(d.getDate() + i); return { d, items: [] }; });
   for (const x of eps) dias[(new Date(x.t * 1000).getDay() + 6) % 7].items.push(x);
   return `<h2 class="p-tit"><span>${semana ? "La semana que viene" : "Esta semana"}</span><i>放送</i><small>${eps.length} episodio${eps.length === 1 ? "" : "s"}</small>
       <button class="btn cal-mueve" data-semana="${semana ? 0 : 1}">${semana ? "◀ Esta semana" : "La que viene ▶"}</button></h2>
-    ${sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
+    ${que === "manga" ? `<p class="tenue">AniList no publica el horario de los capítulos de manga: aquí solo sale anime.</p>` : sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
       <h3><i>${DIAS_JP[i]}</i><b>${DIAS[i]}</b><small>${x.d.getDate()}</small></h3>
       <div class="cal-eps">${x.items.map((it) => { const e = por.get(it.id), salio = it.t <= ahora, visto = (e.progreso || 0) >= it.ep;
         const estado = visto ? "✓ Visto" : salio ? "Ya está" : new Date(it.t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });

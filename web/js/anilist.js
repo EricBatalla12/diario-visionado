@@ -135,7 +135,7 @@ export async function detalle(id) {
       rankings { rank type allTime context season year }
       relations { edges { relationType node { ${CAMPOS} } } }
       characters(sort: [ROLE, RELEVANCE], perPage: 10) {
-        edges { role node { name { full } image { medium } } } }
+        edges { role node { name { full } image { medium large } } } }
       trailer { id site }
       externalLinks { site url type color notes isDisabled }
     } }`, { id }).then((d) => { if (d?.Media) cache.guarda(`det:${id}`, d.Media, { max: 40 }); return d?.Media || null; });

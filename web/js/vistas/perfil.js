@@ -8,7 +8,7 @@ import { panel as panelRecos } from "./ajustes-recos.js";
 import { panel as panelAspecto } from "./panel-cosmeticos.js";
 import { panel as panelPublico } from "./panel-publico.js";
 import * as escaparate from "./escaparate.js";
-import { claseMarco, claseFondo, estiloFondo, tituloPropio } from "../cosmeticos.js";
+import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio } from "../cosmeticos.js";
 
 export function pinta(raiz, { stats: s, abreFicha }) {
   const op = s.op;
@@ -21,6 +21,7 @@ export function pinta(raiz, { stats: s, abreFicha }) {
       ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`
         : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}
       <div class="id-nv">NV<b>${op.nivel}</b></div>
+      ${emblema(quien)}
     </div>
     <div class="id-datos">
       <div class="id-cab">

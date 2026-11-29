@@ -206,6 +206,7 @@ kbd {
 .menu a[hidden] { display: none; }
 .menu-nuevo { margin-left: auto; padding: 1px 6px; font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--negro); background: var(--naranja); }
 .menu-nuevo[hidden] { display: none; }
+.menu-valor { margin-left: auto; font: 600 11px var(--f-mono); color: var(--naranja-2); white-space: nowrap; }
 #btn-menu { position: relative; }
 #btn-menu.con-nuevo::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--naranja); box-shadow: 0 0 8px var(--naranja); }
 
@@ -733,6 +734,9 @@ kbd {
 .qv-acc .btn { min-height: 32px; padding: 4px 12px; font-size: 11.5px; }
 
 .cal-mueve { min-height: 30px; padding: 4px 10px; font-size: 11px; align-self: center; }
+.hoy-que-es .chip { --c: var(--naranja); }
+.hoy-que-es .chip::before { display: none; }
+.hoy-que-es ~ .vista-accion { margin-left: 0; }
 .hoy-cal .p-tit { align-items: center; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .cal-eps { display: grid; gap: 6px; align-content: start; }
@@ -951,10 +955,6 @@ kbd {
 .btn.diaria .exclama { flex: none; margin-left: auto; }
 .btn.diaria em:not(:empty) + .exclama { margin-left: 0; }
 .btn.diaria em:empty { display: none; }
-.btn.diaria:has(+ .semanal) { margin-bottom: 8px; }
-.btn.semanal { border-color: rgba(255, 79, 154, .5); background: linear-gradient(90deg, rgba(255, 79, 154, .16), rgba(57, 216, 255, .1) 60%, transparent); }
-.btn.semanal:hover:not(:disabled) { border-color: var(--rosa); box-shadow: 0 0 18px -6px var(--rosa); }
-.btn.semanal:not(.hecha) i { color: var(--rosa); }
 .gch-modo .exclama { display: inline-grid; margin-left: 8px; vertical-align: middle; }
 .tasas, .historial { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 6px; }
 .tasas li { display: grid; grid-template-columns: 40px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 10px; background: var(--negro); border-left: 3px solid var(--rr); }
@@ -1070,7 +1070,6 @@ kbd {
 .gc-etq.repe { background: var(--violeta); }
 .gc-etq.brilla { background: linear-gradient(90deg, #ff4f9a, #ffd23f, #39d8ff); }
 .gc-etq.desp, .gc-etq.dia { background: var(--oro); }
-.gc-etq.semana { background: linear-gradient(90deg, var(--rosa), var(--cian)); }
 .gc-etq.descubre { background: transparent; color: var(--verde); border: 1px solid var(--verde); }
 .gc-ya { align-self: center; font: 12px var(--f-mono); color: var(--verde); }
 .gc-rejilla { display: grid; grid-template-columns: repeat(5, minmax(0, 120px)); gap: 12px; justify-content: center; }
@@ -1860,6 +1859,11 @@ body.sin-sesion > .cab, body.sin-sesion > .nav, body.sin-sesion > .vista, body.s
 body.visitando .pestana.on { background: var(--cian); border-color: var(--cian); }
 body.visitando .vista { --naranja: var(--cian); }
 
+/* Minifoto de un personaje, en la esquina del avatar */
+.emblema { position: absolute; z-index: 3; right: 8px; bottom: 14px; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; background: var(--panel-3); border: 2px solid var(--naranja); box-shadow: 0 4px 14px rgba(0, 0, 0, .7); }
+.opt-av .emblema, .op-tarjeta .opt-av .emblema { right: -6px; bottom: 6px; width: 28px; height: 28px; clip-path: none; border-width: 2px; }
+@media (max-width: 720px) { .id-avatar .emblema { right: -2px; bottom: 8px; width: 36px; height: 36px; } }
+
 /* ── Perfil con foto ──────────────────────────────────────────────────── */
 .id-foto { width: 104px; height: 104px; object-fit: cover; border-radius: 50%; filter: saturate(1.1); }
 .id-kanji-mini { position: absolute; top: 4px; right: 4px; padding: 3px 6px; font: 700 12px "Zen Kaku Gothic New", sans-serif; background: var(--negro); border: 1px solid var(--naranja); color: var(--naranja-2); }
@@ -2190,13 +2194,19 @@ body.visitando .vista { --naranja: var(--cian); }
 }
 .tuto.centro .tuto-burbuja { left: 50%; top: 50%; width: min(420px, calc(100vw - 32px)); transform: translate(-50%, -50%); }
 .tuto-cab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.tuto-cab i { font: 700 20px/1 "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
-.tuto-cab h2 { margin: 0; font: 700 16px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; }
-.tuto-cab small { margin-left: auto; font: 11px var(--f-mono); color: var(--texto-3); }
+.tuto-cab i { font: 700 20px/1 "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); white-space: nowrap; }
+.tuto-cab h2 { min-width: 0; margin: 0; font: 700 16px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; }
+.tuto-cab small { margin-left: auto; text-align: right; font: 11px var(--f-mono); color: var(--texto-3); }
 .tuto-burbuja p { margin: 0 0 14px; font: 14px/1.55 var(--f-texto); color: var(--texto-2); }
 .tuto-acc { display: flex; align-items: center; gap: 8px; }
 .tuto-acc .hueco { flex: 1; }
 .tuto-acc .btn[hidden] { display: none; }
+.tuto-caps { display: flex; gap: 4px; margin-bottom: 12px; }
+.tuto-caps button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0; border-top: 3px solid var(--linea-2); color: var(--texto-3); transition: color .15s, border-color .15s; }
+.tuto-caps i { font: 700 15px/1 "Zen Kaku Gothic New", sans-serif; font-style: normal; }
+.tuto-caps .pasado { border-color: color-mix(in srgb, var(--naranja) 45%, var(--linea-2)); }
+.tuto-caps .on { border-color: var(--naranja); color: var(--naranja); }
+.tuto-caps button:hover { color: var(--texto); }
 @keyframes tutoEntra { from { opacity: 0; } }
 
 /* ── Móvil con estilo de app: pestañas abajo ──────────────────────────── */
@@ -2506,7 +2516,11 @@ body.visitando .vista { --naranja: var(--cian); }
   .sg-anade::after { content: ""; position: absolute; inset: -9px; }
 }
 
+/* Sin animaciones: si lo pide el sistema (salvo «Siempre» en el menú ⋮) o con
+   «Nunca». La misma regla dos veces: una media no se puede unir con un selector. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .tt-pista { animation: none; }
+  :root:not([data-anima="siempre"]) *, :root:not([data-anima="siempre"]) *::before, :root:not([data-anima="siempre"]) *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  :root:not([data-anima="siempre"]) .tt-pista { animation: none; }
 }
+:root[data-anima="nunca"] *, :root[data-anima="nunca"] *::before, :root[data-anima="nunca"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+:root[data-anima="nunca"] .tt-pista { animation: none; }

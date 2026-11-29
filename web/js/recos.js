@@ -8,8 +8,8 @@
 // No hay historial: resolver una recomendación la borra. Si la añades al
 // archivo, la entrada guarda quién te la recomendó (`recomendadoPor`).
 import { esc, aviso, fmtNota, tituloApi, rango, tipoDe } from "./ui.js";
-import { yoMismo, porMedia, anade } from "./almacen.js";
-import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe } from "./nube.js";
+import { yoMismo, porMedia, anade, coleccionPropia, aplicaGacha, recarga } from "./almacen.js";
+import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe, recibeRegalo, hayRecuerdos } from "./nube.js";
 import { refrescar } from "./anilist.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
 
@@ -29,6 +29,7 @@ export const cuenta = () => lista().length;
 // ── Sondeo ───────────────────────────────────────────────────────────────
 let enCurso = null;
 export function lee() {
+  extra?.();
   if (enCurso) return enCurso;
   enCurso = (async () => {
     const antes = recibidas ? new Set(recibidas.map((r) => r.id)) : null;
@@ -46,6 +47,9 @@ export function lee() {
   return enCurso;
 }
 
+// Lo que se mira a la vez que el buzón (los intercambios)
+let extra = null;
+export const alLeer = (fn) => { extra = fn; };
 export function arranca() {
   lee();
   setInterval(() => { if (document.visibilityState === "visible") lee(); }, SONDEO_MS);
@@ -78,7 +82,17 @@ async function fichaCompleta(r) {
   return { ...r.media, coverImage: c ? { ...r.media.coverImage, large: c } : null };
 }
 
+// Si traía una carta de regalo, primero la carta: si eso falla, no se toca nada
+export async function quedate(r) {
+  if (!r.regalo) return;
+  const res = await recibeRegalo(r.id);
+  r.regalo = false;
+  aplicaGacha(res);
+  aviso(`🎁 Carta de ${r.remitente?.nombre || "un operador"}: «${tituloApi(r.media)}».`, { tipo: "logro" });
+}
+
 export async function acepta(r, estado) {
+  await quedate(r);
   const ya = porMedia(r.media_id);
   if (ya) { await quita(r); return ya; }
   const m = await fichaCompleta(r);
@@ -113,7 +127,7 @@ export function descarta(r) {
 }
 
 export const enviadas = async () => (await recosEnviadas(yoMismo().id)).map((r) => ({ ...r, media: saneaMedia(r.media) || { title: {} } }));
-export const cancela = (r) => borraReco(r.id);
+export const cancela = async (r) => { await borraReco(r.id); if (r.regalo) recarga().catch(() => {}); };
 
 // ── Formulario "Recomendar a…" (dentro de la ficha) ──────────────────────
 // Quién puede recibirla y, si no, por qué. Si ya lo ha visto, no tiene
@@ -158,6 +172,8 @@ async function formulario(caja, m) {
     .sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es"));
   const elegidos = new Set();
   const r = mia?.nota != null ? rango(mia.nota) : null;
+  // Si la tienes repetida, se puede mandar la carta con la recomendación
+  const carta = hayRecuerdos() ? coleccionPropia().cartas.find((c) => c.mediaId === m.id) : null, sobran = carta ? carta.veces - 1 : 0;
 
   caja.innerHTML = `<section class="fi-sec fi-reco abierta panel esquinas">
     <h3 class="p-tit"><span>Recomendar</span><i>推薦</i></h3>
@@ -170,13 +186,15 @@ async function formulario(caja, m) {
       <textarea rows="3" maxlength="${MAX_MENSAJE}" placeholder="Por qué le va a gustar, sin destripar nada."></textarea>
       <small class="rc-cuenta">0/${MAX_MENSAJE}</small></label>
     ${mia?.nota != null ? `<label class="rc-nota"><input type="checkbox" checked> Incluir tu nota <b class="${r.clase}">${fmtNota(mia.nota)} ${r.r}</b></label>` : ""}
+    ${sobran > 0 ? `<label class="rc-nota rc-regalo"><input type="checkbox"> 🎁 Regalar tu carta repetida <small>Tienes ${sobran} de sobra${sobran > 1 ? "" : ": solo a uno"}. Si la termina, ganas un ticket.</small></label>` : ""}
     <div class="fi-acc"><button class="btn primario" data-manda disabled>Elige a quién</button><button class="btn" data-cancela>Cancelar</button></div>
   </section>`;
 
   const enviar = caja.querySelector("[data-manda]"), texto = caja.querySelector("textarea");
   const pintaBoton = () => {
-    enviar.disabled = !elegidos.size;
-    enviar.textContent = elegidos.size ? `Mandar a ${elegidos.size}` : "Elige a quién";
+    const regala = caja.querySelector(".rc-regalo input")?.checked, pasa = regala && elegidos.size > sobran;
+    enviar.disabled = !elegidos.size || pasa;
+    enviar.textContent = pasa ? `Solo puedes regalar ${sobran}` : elegidos.size ? `Mandar a ${elegidos.size}` : "Elige a quién";
   };
   caja.querySelectorAll(".rc-op:not([disabled])").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.para;
@@ -185,18 +203,22 @@ async function formulario(caja, m) {
     b.setAttribute("aria-pressed", elegidos.has(id));
     pintaBoton();
   }));
+  caja.querySelector(".rc-regalo input")?.addEventListener("change", pintaBoton);
   texto.addEventListener("input", () => { caja.querySelector(".rc-cuenta").textContent = `${texto.value.length}/${MAX_MENSAJE}`; });
   caja.querySelector("[data-cancela]").addEventListener("click", () => boton(caja, m));
   enviar.addEventListener("click", async () => {
     enviar.disabled = true; enviar.textContent = "Mandando…";
-    const conNota = caja.querySelector(".rc-nota input")?.checked;
+    const conNota = caja.querySelector(".rc-nota:not(.rc-regalo) input")?.checked;
     const reco = { media_id: m.id, media: reducida(m), mensaje: texto.value.trim().slice(0, MAX_MENSAJE), nota: conNota ? mia.nota : null };
+    const regala = Boolean(caja.querySelector(".rc-regalo input")?.checked);
+    if (regala) reco.regalo = true;
     const ids = [...elegidos];
     const res = await Promise.allSettled(ids.map((id) => mandaReco(id, reco)));
     const nombre = (id) => ops.find((p) => p.id === id)?.nombre || "?";
     const bien = ids.filter((_, i) => res[i].status === "fulfilled");
     const mal = ids.map((id, i) => [id, res[i]]).filter(([, x]) => x.status === "rejected");
-    if (bien.length) aviso(`Recomendado a ${bien.map(nombre).join(", ")}.`);
+    if (bien.length) aviso(`Recomendado a ${bien.map(nombre).join(", ")}${regala ? ", con tu carta" : ""}.`);
+    if (regala && bien.length) recarga().catch(() => {});
     for (const [id, x] of mal) aviso(`${nombre(id)}: ${x.reason.message}`);
     if (caja.isConnected) boton(caja, m);
   });

@@ -7,7 +7,22 @@ export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 
-export const reducido = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Animaciones: lo que diga el sistema, siempre o nunca (menú ⋮). El CSS lo mira
+// en <html data-anima>; se guarda en este navegador, que cada equipo es distinto.
+const CLAVE_ANIMA = "kiroku:animaciones";
+export const ANIMA = { sistema: "Según el sistema", siempre: "Siempre", nunca: "Nunca" };
+export function animaciones() {
+  try { const v = localStorage.getItem(CLAVE_ANIMA); return ANIMA[v] ? v : "sistema"; } catch { return "sistema"; }
+}
+let modoAnima = animaciones();
+function aplicaAnima() { if (modoAnima === "sistema") delete document.documentElement.dataset.anima; else document.documentElement.dataset.anima = modoAnima; }
+aplicaAnima();
+export function ponAnimaciones(v) {
+  modoAnima = ANIMA[v] ? v : "sistema";
+  try { if (modoAnima === "sistema") localStorage.removeItem(CLAVE_ANIMA); else localStorage.setItem(CLAVE_ANIMA, modoAnima); } catch {}
+  aplicaAnima();
+}
+export const reducido = () => modoAnima === "nunca" || (modoAnima === "sistema" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 // ── Catálogos ────────────────────────────────────────────────────────────
 export const ESTADOS = {

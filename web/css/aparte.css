@@ -284,3 +284,30 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
   .id-op.fondo-banner { background: linear-gradient(180deg, rgba(6, 6, 9, .38), rgba(6, 6, 9, .74) 42%, rgba(6, 6, 9, .88)), var(--ff); }
   .cs-banners { grid-template-columns: minmax(0, 1fr); max-height: 60vh; }
 }
+
+/* ── Operadores: banner de cada tarjeta y el metal de los tres primeros ─── */
+.ops-lista { align-items: stretch; }
+.op-tarjeta { grid-template-rows: auto 1fr; gap: 12px 14px; padding-top: 74px; isolation: isolate; }
+.opt-banner { position: absolute; z-index: -1; inset: 0 0 auto; height: 112px; overflow: hidden; background: linear-gradient(120deg, var(--panel-3), transparent); -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); }
+.opt-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; opacity: .62; transition: opacity .25s; }
+.opt-banner img.ancho { object-position: 50% 50%; }
+.op-tarjeta:hover .opt-banner img { opacity: .85; }
+.bloqueado .opt-banner { opacity: .5; }
+.op-tarjeta.bloqueado { align-content: start; grid-template-rows: auto; }
+.op-tarjeta.bloqueado .opt-d { align-self: start; }
+.op-tarjeta .opt-av { margin-top: -14px; }
+.op-tarjeta .opt-d { align-self: end; padding-top: 6px; }
+.op-tarjeta .opt-d h3 { padding-right: 0; line-height: 1.3; text-shadow: 0 1px 8px var(--negro), 0 0 2px var(--negro); }
+.op-tarjeta .opt-alias { margin-bottom: 0; text-shadow: 0 1px 6px var(--negro); }
+.opt-resto { grid-column: 1 / -1; min-width: 0; }
+.opt-resto .opt-af-b { min-width: 40px; }
+.opt-puesto { display: flex; align-items: center; gap: 7px; padding: 4px 9px; font-size: 17px; color: var(--texto-2); background: rgba(6, 6, 9, .72); }
+.opt-puesto i { font: 400 15px/1 var(--f-jp); font-style: normal; }
+.op-tarjeta.metal { border-top: 2px solid var(--mt); }
+.metal .opt-puesto { color: var(--mt); }
+.metal .opt-av:not(.marco) { isolation: isolate; }
+.metal .opt-av:not(.marco)::before { content: ""; position: absolute; z-index: -1; inset: -3px; background: var(--mt); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.metal-1 { --mt: var(--oro); }
+.metal-2 { --mt: #cfd6e4; }
+.metal-3 { --mt: #e09a5f; }
+@media (max-width: 720px) { .op-tarjeta { padding-top: 62px; } .opt-banner { height: 98px; } }

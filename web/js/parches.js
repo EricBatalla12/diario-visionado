@@ -34,6 +34,7 @@ export const PARCHES = [
       ] },
       { titulo: "Cambios", ico: "⚙", items: [
         "**Dónde verlo**: la ficha de un anime dice en qué plataformas está, con su enlace. Las que no suelen funcionar en España quedan tras **＋**.",
+        "**Operadores**: cada uno con su banner (el de su perfil o la portada de lo que mejor ha puntuado). Los tres con más experiencia llevan el número en oro, plata y bronce.",
         "En la ficha, **Otros operadores** enseña estado y nota, sin los comentarios. **Listas** va junto a Recomendar.",
         "En el Gacha, el set **Manhwa** pasa a 50 cartas y **Manhua**, a 40. Si ya lo habías completado, conservas el premio.",
         "**La semana de Hoy** luce las portadas grandes. En el móvil es una tira que se desliza y empieza en hoy.",

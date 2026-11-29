@@ -553,7 +553,7 @@ begin
            and right(p_set, 4)::integer between 2026 and extract(year from now())::integer + 1)) then
     raise exception 'kiroku_gacha_set: set no válido';
   end if;
-  -- Los sets tienen de 16 a 30 cartas: con menos no puede estar completo
+  -- Los sets tienen de 16 a 50 cartas: con menos no puede estar completo
   if (select count(*) from public.cartas where usuario = yo) < 16 then
     raise exception 'kiroku_gacha_set: te faltan cartas';
   end if;
@@ -728,6 +728,7 @@ grant execute on function public.kiroku_mision_cobra(integer, text) to authentic
 alter table public.perfiles add column if not exists marco text;
 alter table public.perfiles add column if not exists fondo text;
 alter table public.perfiles add column if not exists titulo text;
+alter table public.perfiles add column if not exists banner text;
 alter table public.perfiles add column if not exists escaparate jsonb not null default '{}';
 alter table public.perfiles add column if not exists publico boolean not null default false;
 do $$ begin
@@ -737,6 +738,10 @@ do $$ begin
   alter table public.perfiles add constraint perfiles_fondo_check check (fondo is null or fondo ~ '^[a-z]{2,16}$');
 exception when duplicate_object then null; end $$;
 do $$ begin
+  alter table public.perfiles add constraint perfiles_banner_check check (banner is null or (char_length(banner) <= 200
+    and banner ~ '^https://s[0-9]+\.anilist\.co/file/anilistcdn/media/(anime|manga)/banner/[A-Za-z0-9._-]+$'));
+exception when duplicate_object then null; end $$;
+do $$ begin
   alter table public.perfiles add constraint perfiles_titulo_check check (titulo is null or (char_length(titulo) between 1 and 28 and titulo !~ '[[:cntrl:]]'));
 exception when duplicate_object then null; end $$;
 do $$ begin
@@ -744,7 +749,10 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 grant update (escaparate, publico) on public.perfiles to authenticated;
 
-create or replace function public.kiroku_cosmeticos(p_marco text, p_fondo text, p_titulo text)
+-- El fondo «banner» es el de un título: se guarda su dirección, que solo puede
+-- ser la de un banner de AniList. (La de tres parámetros es la de antes.)
+drop function if exists public.kiroku_cosmeticos(text, text, text);
+create or replace function public.kiroku_cosmeticos(p_marco text, p_fondo text, p_titulo text, p_banner text default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -752,18 +760,20 @@ declare
   yo uuid := auth.uid();
   n  integer;
   t  text := nullif(btrim(p_titulo), '');
+  b  text := case when p_fondo = 'banner' then p_banner end;
 begin
   if yo is null then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
   select count(*) into n from public.cartas where usuario = yo and brillante;
   if p_marco is not null and n < 1 then raise exception 'kiroku_cosmetico: el marco pide 1 carta brillante'; end if;
   if p_fondo is not null and n < 3 then raise exception 'kiroku_cosmetico: el fondo pide 3 cartas brillantes'; end if;
   if t is not null and n < 5 then raise exception 'kiroku_cosmetico: el título propio pide 5 cartas brillantes'; end if;
-  update public.perfiles set marco = p_marco, fondo = p_fondo, titulo = t where id = yo;
+  if p_fondo = 'banner' and b is null then raise exception 'kiroku_cosmetico: falta elegir el banner'; end if;
+  update public.perfiles set marco = p_marco, fondo = p_fondo, titulo = t, banner = b where id = yo;
   if not found then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
-  return jsonb_build_object('marco', p_marco, 'fondo', p_fondo, 'titulo', t);
+  return jsonb_build_object('marco', p_marco, 'fondo', p_fondo, 'titulo', t, 'banner', b);
 end $$;
-revoke all on function public.kiroku_cosmeticos(text, text, text) from public, anon;
-grant execute on function public.kiroku_cosmeticos(text, text, text) to authenticated;
+revoke all on function public.kiroku_cosmeticos(text, text, text, text) from public, anon;
+grant execute on function public.kiroku_cosmeticos(text, text, text, text) to authenticated;
 
 -- ── Listas propias ──────────────────────────────────────────────────────────
 -- `ve`: quién la ve. 'yo' (privada), 'operadores' (quien pueda ver tu archivo)
@@ -873,7 +883,7 @@ as $$
         from public.cartas c join p on p.id = c.usuario where not exists (select 1 from car)) x where x.orden <= 5
   )
   select case when exists (select 1 from p) then jsonb_build_object(
-    'perfil', (select jsonb_build_object('alias', alias, 'nombre', nombre, 'avatar_url', avatar_url, 'marco', marco, 'fondo', fondo, 'titulo', titulo, 'desde', creado::date) from p),
+    'perfil', (select jsonb_build_object('alias', alias, 'nombre', nombre, 'avatar_url', avatar_url, 'marco', marco, 'fondo', fondo, 'banner', banner, 'titulo', titulo, 'desde', creado::date) from p),
     'cifras', (select jsonb_build_object(
         'titulos', count(distinct coalesce('s' || saga, id::text)), 'terminados', count(*) filter (where estado in ('visto', 'revisto')),
         'viendo', count(*) filter (where estado = 'viendo'), 'pendientes', count(*) filter (where estado = 'pendiente'),

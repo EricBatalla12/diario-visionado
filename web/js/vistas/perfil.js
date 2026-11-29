@@ -8,14 +8,14 @@ import { panel as panelRecos } from "./ajustes-recos.js";
 import { panel as panelAspecto } from "./panel-cosmeticos.js";
 import { panel as panelPublico } from "./panel-publico.js";
 import * as escaparate from "./escaparate.js";
-import { claseMarco, claseFondo, tituloPropio } from "../cosmeticos.js";
+import { claseMarco, claseFondo, estiloFondo, tituloPropio } from "../cosmeticos.js";
 
 export function pinta(raiz, { stats: s, abreFicha }) {
   const op = s.op;
   const quien = sujetoActual(), propio = esPropio();
   const hechos = s.logros.filter((l) => l.hecho).length;
   raiz.innerHTML = `
-  <section class="id-op panel esquinas ${claseFondo(quien)}">
+  <section class="id-op panel esquinas ${claseFondo(quien)}" ${estiloFondo(quien)}>
     <div class="id-avatar ${claseMarco(quien)}">
       ${anillo(op.k)}
       ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`

@@ -133,8 +133,8 @@ export const SETS = {
   ],
   manga: [
     { id: "leyendas-m", nombre: "Leyendas del manga", jp: "伝説", desc: "Los 30 mejor valorados", n: 30, args: "sort: SCORE_DESC", pop: 40000 },
-    { id: "manhwa", nombre: "Manhwa", jp: "漫画", desc: "Los 24 coreanos más populares", n: 24, args: "countryOfOrigin: KR, sort: POPULARITY_DESC" },
-    { id: "manhua", nombre: "Manhua", jp: "漫画", desc: "Los 16 chinos más populares", n: 16, args: "countryOfOrigin: CN, sort: POPULARITY_DESC" },
+    { id: "manhwa", nombre: "Manhwa", jp: "漫画", desc: "Los 50 coreanos más populares", n: 50, args: "countryOfOrigin: KR, sort: POPULARITY_DESC" },
+    { id: "manhua", nombre: "Manhua", jp: "漫画", desc: "Los 40 chinos más populares", n: 40, args: "countryOfOrigin: CN, sort: POPULARITY_DESC" },
     { id: "clasicos-m", nombre: "Clásicos", jp: "古典", desc: "Los 24 más populares de antes de 2000", n: 24, args: "startDate_lesser: 20000000, sort: POPULARITY_DESC" },
     { id: "seinen", nombre: "Seinen", jp: "青年", desc: "Los 24 seinen más populares", n: 24, args: 'tag: "Seinen", sort: POPULARITY_DESC' },
     { id: "terror-m", nombre: "Pesadillas", jp: "怖", desc: "Terror", n: 20, args: g("Horror") },
@@ -148,7 +148,7 @@ export const setDe = (id) => [...SETS.anime, ...SETS.manga].find((s) => s.id ===
 const pozoDeSet = (s) => SETS.anime.includes(s) ? "anime" : "manga";
 
 const DURA_SET = 7 * 864e5, DURA_SET_TEMPORADA = 864e5;
-const claveSet = (s) => `gst:${s.id}`;
+const claveSet = (s) => `gst:${s.id}:${s.n}`;   // con el tamaño: al agrandar un set no vale lo guardado
 export const miembrosGuardados = (s) => cache.lee(claveSet(s), { dura: s.id.startsWith("temporada-") ? DURA_SET_TEMPORADA : DURA_SET });
 
 function consultaSet(s, alias) {

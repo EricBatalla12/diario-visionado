@@ -13,5 +13,12 @@ export const FONDOS = [
 ];
 const hay = (l, id) => l.some((x) => x.id === id);
 export const claseMarco = (p) => p?.marco && hay(MARCOS, p.marco) ? `marco marco-${p.marco}` : "";
-export const claseFondo = (p) => p?.fondo && hay(FONDOS, p.fondo) ? `fondo fondo-${p.fondo}` : "";
+// El fondo «banner» es el de un título de AniList. La dirección la pudo
+// escribir otro: solo vale la de un banner de AniList (la base de datos
+// también lo exige).
+const BANNER = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/media\/(anime|manga)\/banner\/[\w.-]+$/;
+export const bannerFiable = (u) => typeof u === "string" && u.length <= 200 && BANNER.test(u) ? u : null;
+const bannerDe = (p) => p?.fondo === "banner" ? bannerFiable(p.banner) : null;
+export const claseFondo = (p) => bannerDe(p) ? "fondo fondo-banner" : p?.fondo && hay(FONDOS, p.fondo) ? `fondo fondo-${p.fondo}` : "";
+export const estiloFondo = (p) => bannerDe(p) ? `style="--banner:url('${bannerDe(p)}')"` : "";
 export const tituloPropio = (p) => typeof p?.titulo === "string" ? p.titulo.slice(0, 28) : "";

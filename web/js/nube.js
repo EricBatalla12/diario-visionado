@@ -70,19 +70,20 @@ export function datosProveedor(user) {
 
 // ── Perfiles ─────────────────────────────────────────────────────────────
 const COLS_PERFIL_BASE = "id, alias, nombre, avatar_url, privado, recibe_recos, recos_max, creado";
-const COLS_PERFIL_MAS = ", marco, fondo, titulo, escaparate, publico";
-
-// Lo de la migración 2026-11-30-fase2: si aún no se ha ejecutado, la base de
-// datos no tiene esas columnas y se pide lo de siempre.
+// Lo que añaden las migraciones 2026-11-30-fase2 y 2026-12-01-banner: si aún
+// no se han ejecutado, la base de datos no tiene esas columnas y se pide lo de antes.
+const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner"];
 const sinColumna = (error) => error?.code === "42703" || /column .* does not exist/.test(error?.message || "");
-let conMas = true;
-export const hayFase2 = () => conMas;
-async function conCols(base, mas, consulta) {
-  let r = await consulta(conMas ? base + mas : base);
-  if (r.error && conMas && sinColumna(r.error)) { conMas = false; r = await consulta(base); }
-  return r;
+let nivel = COLS_PERFIL.length - 1;
+export const hayFase2 = () => nivel >= 1;
+export const hayBanner = () => nivel >= 2;
+async function conPerfil(consulta) {
+  for (;;) {
+    const n = nivel, r = await consulta(COLS_PERFIL[n]);
+    if (!r.error || !n || !sinColumna(r.error)) return r;
+    nivel = Math.min(nivel, n - 1);
+  }
 }
-const conPerfil = (consulta) => conCols(COLS_PERFIL_BASE, COLS_PERFIL_MAS, consulta);
 
 export async function miPerfil(id) {
   const { data, error } = await conPerfil((c) => sb.from("perfiles").select(c).eq("id", id).maybeSingle());
@@ -144,7 +145,7 @@ export async function directorio(yo) {
   const [perfiles, filas, recibidos] = await Promise.all([
     // Los perfiles se ven todos; las entradas de un perfil privado solo llegan
     // si te ha dado permiso (lo filtra la base de datos)
-    todas(() => sb.from("perfiles").select(conMas ? COLS_PERFIL_BASE + COLS_PERFIL_MAS : COLS_PERFIL_BASE).order("creado")),
+    todas(() => sb.from("perfiles").select(COLS_PERFIL[nivel]).order("creado")),
     todas(() => sb.from("entradas").select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
       episodes:media->episodes, duration:media->duration, genres:media->genres, studio:media->>studio, seasonYear:media->seasonYear,
       status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false })),
@@ -347,7 +348,7 @@ export const misionesDe = (semana, base) => llama("kiroku_misiones", { p_semana:
 export const cobraMision = (semana, mision) => llama("kiroku_mision_cobra", { p_semana: semana, p_mision: mision });
 
 // ── Cosméticos, listas y enlace público ──────────────────────────────────
-export const cosmeticos = (marco, fondo, titulo) => llama("kiroku_cosmeticos", { p_marco: marco, p_fondo: fondo, p_titulo: titulo });
+export const cosmeticos = (marco, fondo, titulo, banner = null) => llama("kiroku_cosmeticos", { p_marco: marco, p_fondo: fondo, p_titulo: titulo, ...(hayBanner() ? { p_banner: banner } : {}) });
 
 const COLS_LISTA = "id, usuario, nombre, descripcion, numerada, ve, items, editado";
 export async function listasDe(usuario) {

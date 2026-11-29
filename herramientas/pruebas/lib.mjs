@@ -69,7 +69,7 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
     sessionStorage.setItem("__listo", "1"); sessionStorage.setItem("kiroku:arrancado", "1");
     localStorage.setItem("fake-sb-db", JSON.stringify(db));
     if (ses) localStorage.setItem("fake-sb-sesion", JSON.stringify({ user: { id: ses, user_metadata: { full_name: "Eric" } }, access_token: "falso" }));
-    localStorage.setItem("kiroku:tutorial", "1"); localStorage.setItem("kiroku:parche-visto", "zz");
+    localStorage.setItem("kiroku:tutorial", "1"); localStorage.setItem("kiroku:parche-visto", "2026-11-29");
     localStorage.setItem("kiroku:sinc:" + ses, String(Date.now())); localStorage.setItem("kiroku:sinc-emision:" + ses, String(Date.now()));
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
   }, db, ses, ls);

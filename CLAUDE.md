@@ -8,6 +8,11 @@ cartas, que no se hace). No hay ramas abiertas (`diseno-limpio`, aparcada).
 las tablas y funciones dan `42501` sin sesión y `kiroku_publico` da `null`). Con sesión real en local,
 las lecturas y `kiroku_misiones` responden 200.
 Sin probar aún: gesto de deslizar, sin conexión y compartir en un **iPhone**, y un XML real de MAL.
+También publicado: sets Manhwa (50) y Manhua (40), y el fondo de perfil con el banner de un
+título (`perfiles.banner`, fondo = `banner`; `cosmeticos.js` + selector en `panel-cosmeticos.js`), con
+`supabase/migraciones/2026-12-01-banner.sql` (ejecutada y comprobada; la web va con y sin ella: `hayBanner()`).
+**Idea sin empezar**: contenido adulto (comentada el 29-11: tabla aparte, confirmación de edad y no por
+brillantes; Eric no ha decidido).
 **Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
 29-11 seguía activo: deja crear cuentas por correo llamando a la API).
 

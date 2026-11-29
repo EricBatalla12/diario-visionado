@@ -34,7 +34,7 @@ const uid4 = db.entradas.find((e) => e.usuario === ERIC && e.estado === "viendo"
 const uid11 = db.entradas.find((e) => e.usuario === ERIC && e.estado === "viendo" && e.progreso === 11).id;
 // +1 con el botón, tres veces = un aviso y un deshacer
 for (let i = 0; i < 3; i++) { await p.evaluate((u) => document.querySelector(`[data-mas="${u}"]`).click(), uid4); await espera(60); }
-ok(await p.evaluate(() => document.querySelectorAll(".aviso").length) === 1, "un solo aviso para tres +1");
+ok(await p.evaluate(() => [...document.querySelectorAll(".aviso")].filter((a) => /Deshacer/.test(a.textContent)).length) === 1, "un solo aviso para tres +1", await p.evaluate(() => document.querySelector("#avisos").textContent));
 await espera(1200); ok((await estado(uid4)).progreso === 7, "+3 guardado");
 await p.evaluate(() => document.querySelector(".aviso button").click()); await espera(1200);
 ok((await estado(uid4)).progreso === 4, "Deshacer vuelve a 4");

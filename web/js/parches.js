@@ -20,6 +20,7 @@ export const PARCHES = [
         "**KIROKU se abre sin conexión** con una copia de tu archivo. Lo que cambies se guarda en el dispositivo y se envía al volver.",
       ] },
       { titulo: "Tu perfil", ico: "♛", items: [
+        "**El banner de un título como fondo de tu perfil**: en Aspecto, elige entre los de tu archivo. Con 3 brillantes, como los demás fondos.",
         "**Escaparate**: 5 favoritos y 5 cartas arriba del todo.",
         "**Las cartas brillantes desbloquean aspecto**: marco del avatar con 1, fondo del perfil con 3 y título propio con 5. No se gastan.",
         "**Los logros ya no se pierden**: lo que consigues se queda.",
@@ -32,6 +33,7 @@ export const PARCHES = [
         "**Trae tu lista de AniList** con tu nombre de usuario, **o la de MyAnimeList** con el archivo que da su página. En el menú ⋮.",
       ] },
       { titulo: "Cambios", ico: "⚙", items: [
+        "En el Gacha, el set **Manhwa** pasa a 50 cartas y **Manhua**, a 40. Si ya lo habías completado, conservas el premio.",
         "**La semana de Hoy** luce las portadas grandes. En el móvil es una tira que se desliza y empieza en hoy.",
         "**¿Qué veo hoy?** ocupa una sola fila, con dos desplegables.",
         "En el perfil, la **configuración** va a la izquierda y el **aspecto**, a la derecha y con muestras más grandes.",
@@ -43,6 +45,7 @@ export const PARCHES = [
         "El tutorial enseña a **mantener pulsada una carta** para cambiarle el estado.",
       ] },
       { titulo: "Arreglos", ico: "✚", items: [
+        "La **barra de episodios** de los títulos de más de 60 se quedaba gris: vuelve a llenarse del color del estado.",
         "Al **invocar en el móvil**, la pantalla sube al portal y se ve toda la animación: antes te quedabas abajo, en los botones.",
         "**Añadir la saga** sale en menos de un segundo: antes podía tardar varios. Y a las sagas de 9 temporadas o más ya no les falta la última.",
         "La **cabecera del perfil en el móvil** respira: la barra, las cifras y los botones van a todo el ancho. El marco de avatar ya encaja con la foto.",

@@ -1396,7 +1396,9 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 .reg-segs span.on { background: var(--ce); box-shadow: 0 0 10px -2px var(--ce); }
 .reg-segs span:hover { background: color-mix(in srgb, var(--ce) 60%, #fff 10%); }
 .reg-segs.continua { display: block; position: relative; height: 12px; padding: 0; background: rgba(255, 255, 255, .07); transform: skewX(-20deg); }
-.reg-lleno { position: absolute; inset: 0 auto 0 0; background: var(--ce); box-shadow: 0 0 12px var(--ce); transition: width .3s; }
+/* Con .continua delante: si no, la regla de los segmentos (.reg-segs span) le
+   pisaba el color y lo inclinaba otra vez, y solo se veía el brillo */
+.reg-segs.continua .reg-lleno { position: absolute; inset: 0 auto 0 0; background: var(--ce); box-shadow: 0 0 12px -1px var(--ce); transform: none; transition: width .3s; }
 
 .reg .cu-meses button.on { box-shadow: 0 0 14px -3px var(--naranja); }
 

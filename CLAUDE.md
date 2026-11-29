@@ -1,33 +1,42 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 29-11-2026: el «Plan del 29-11» está **hecho y publicado** con el
-parche «Hoy, misiones y listas» (menos personajes y openings, que Eric dejó fuera, y el intercambio de
-cartas, que no se hace). No hay ramas abiertas (`diseno-limpio`, aparcada).
+Lee esto antes de nada. Estado al 29-11-2026: **todo lo hecho está publicado** (último commit con cambios
+de web, `f716f59`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
+de `supabase/migraciones/` están ejecutadas; las tres últimas (seguridad, fase2 y banner), comprobadas con
+la clave publishable: lo nuevo existe y sin sesión está cerrado.
 
-**Migraciones ejecutadas por Eric y comprobadas el 29-11** (`2026-11-29-seguridad` y `2026-11-30-fase2`:
-las tablas y funciones dan `42501` sin sesión y `kiroku_publico` da `null`). Con sesión real en local,
-las lecturas y `kiroku_misiones` responden 200.
-Sin probar aún: gesto de deslizar, sin conexión y compartir en un **iPhone**, y un XML real de MAL.
-También publicado: sets Manhwa (50) y Manhua (40), y el fondo de perfil con el banner de un
-título (`perfiles.banner`, fondo = `banner`; `cosmeticos.js` + selector en `panel-cosmeticos.js`), con
-`supabase/migraciones/2026-12-01-banner.sql` (ejecutada y comprobada; la web va con y sin ella: `hayBanner()`).
-**Idea sin empezar**: contenido adulto (comentada el 29-11: tabla aparte, confirmación de edad y no por
-brillantes; Eric no ha decidido).
+**Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; el banner de
+perfil con una cuenta real (hacen falta 3 brillantes).
 **Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
 29-11 seguía activo: deja crear cuentas por correo llamando a la API).
+**Sin hacer, a propósito**: personajes y openings (`docs/ideas/musica-y-personajes.md`; Eric los dejó fuera
+del plan del 29-11), intercambio de cartas (no se hace), notificaciones push, Ojo clínico falseable y
+tickets según lo que cada uno registra (abierto en la auditoría).
+**Idea por decidir: contenido adulto** (se lo piden a Eric; comentada el 29-11, sin empezar). Lo que se le
+recomendó: no desbloquearlo con brillantes sino con un ajuste apagado y confirmación de edad; tabla aparte
+de `entradas` (para que no se cuele en directorio, enlace público, estadísticas ni Gacha); visible solo
+para quien elijas y que además lo haya activado; portadas difuminadas; fuera las etiquetas de menores;
+mirar antes las condiciones de AniList, Supabase y Cloudflare. No empezarla sin que lo pida.
 
 **Antes de publicar**: `python3 herramientas/fuentes.py`, `python3 herramientas/version.py` (siempre lo
-último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh`.
+último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh` (varios minutos).
 
-## Plan del 29-11: lo hecho (publicado)
+**Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML →
+copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; campo nuevo en `media` →
+`CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; columna nueva →
+que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`.
+
+## Publicado el 29-11-2026 (parche «Hoy, misiones y listas», `2026-11-29`)
 
 Decisiones de Eric: pestaña **Hoy** nueva (la primera y la que se abre al entrar); avisos de episodio
-**solo dentro de la web** (nada de push); el enlace público enseña **resumen y escaparate** (ni
-comentarios ni archivo); de la auditoría entra **solo supabase-js propio**.
+**solo dentro de la web**; el enlace público enseña **resumen y escaparate** (ni comentarios ni archivo);
+de la auditoría entra **solo supabase-js propio**.
 
 - **Hoy** (`vistas/hoy.js`): Viendo con +1 (`progreso.js` tiene las reglas, también para la ficha),
-  semana de emisión (`episodios.js`: `airingSchedules`, 6 h de caché; avisos en
-  `kiroku:episodios:<id>`), ¿Qué veo hoy? (`elegir.js`) y misiones.
+  ¿Qué veo hoy? (`elegir.js`; dos desplegables y un botón en una fila: con botones, a Eric le ocupaba
+  demasiado), misiones y la semana (`episodios.js`: `airingSchedules`, 6 h de caché; avisos en
+  `kiroku:episodios:<id>`). **Semana**: portada a todo el ancho del día con el texto encima; a ≤ 900 px
+  es una tira que se desliza y `aHoy()` la deja en hoy; a ≤ 1320 px la vista pasa a una columna.
 - **Deslizar** (`deslizar.js`): solo con el dedo y a la derecha, en `.desliza` (`touch-action: pan-y`).
 - **Comparar** (`vistas/comparar.js`, `#/@alias/comparar`); `afinidad.js` sale de Operadores.
 - **Resumen del año** (`resumen.js`): canvas 1080×1920; las portadas de AniList admiten CORS
@@ -45,25 +54,31 @@ comentarios ni archivo); de la auditoría entra **solo supabase-js propio**.
   `l.hecho` = ahora o guardado. **Misiones** (`misiones.js`): tres por semana, 2 tickets; miden lo que
   suben las cifras desde `misiones.base`; **al añadir una, también en `kiroku_mision_cobra`**. Los
   tickets van en `gacha.misiones`, que suman `G.tickets` y `kiroku_techo_tickets`.
-- **Aspecto** (`cosmeticos.js`, `panel-cosmeticos.js`): marco 1 ✦, fondo 3, título 5; lo impone
-  `kiroku_cosmeticos`. Sin animación a propósito (CPU). **Escaparate** (`vistas/escaparate.js`): solo
+- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): marco 1 ✦, fondo 3, título 5; lo impone
+  `kiroku_cosmeticos` (4 parámetros). Sin animación a propósito (CPU). El fondo puede ser el **banner de
+  un título** de tu archivo (`perfiles.fondo = 'banner'` + `perfiles.banner`; solo direcciones de banner
+  de AniList, lo exigen la base de datos y `bannerFiable`). **Escaparate** (`vistas/escaparate.js`): solo
   ids en `perfiles.escaparate`; sin elegir, lo mejor.
+- **Perfil**: ajustes en dos columnas (`.ajustes-col`): configuración a la izquierda, aspecto a la
+  derecha. En el móvil, foto y nombre arriba y lo demás a todo el ancho (`.id-datos` es `contents`).
 - **Listas** (`listas.js`, `vistas/listas.js`, `#/listas/<id>`): `ve` = yo / operadores / enlace; los
   ítems van dentro de la fila y se limpian con `saneaItems`.
 - **Enlace público** (`#/p/alias`, `vistas/publico.js`): `kiroku_publico` es lo **único** que puede
   llamar anon; las tablas siguen cerradas. Todo lo que devuelve se limpia antes de pintar.
+- **Saga al momento** (`anilist.js`, ver Arquitectura): de 3-6 s a menos de 1 s. A las de 9 o más les
+  faltaba la última: solo cuentan las rondas que piden algo.
+- **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
+  lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
+  animación salía fuera de la pantalla.
 - **Carga**: al arrancar solo Hoy y Archivo (con `modulepreload`); lo demás, `import()` 1,2 s después
-  (`cargaAparte` en `app.js`). Estilos de lo secundario en `css/aparte.css`: el módulo que los use,
-  `await estilos()` al principio.
+  (`cargaAparte` en `app.js`). Estilos de lo secundario en `css/aparte.css` (va después de `kiroku.css`):
+  el módulo que los use, `await estilos()` al principio.
 - **Rendimiento medido** (móvil, CPU ×4, antes → después): entrar 767 → 699 ms; Archivo directo 764 →
-  756; Perfil 120 → 109; reposo igual (2 %).
-
-Sin hacer, a propósito: **personajes y openings** (`docs/ideas/musica-y-personajes.md`), Ojo clínico
-falseable y tickets según lo que cada uno registra.
-
-**Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML →
-copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; campo nuevo en `media` →
-`CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; `deshaz(op)`.
+  756; Perfil 120 → 109; 2000 registros 576 → 589; reposo igual (2 %).
+- **Trampas**: `.reg-segs span` le ganaba a `.reg-lleno` y dejaba gris la barra de más de 60 episodios
+  (por eso va como `.reg-segs.continua .reg-lleno`). En `aparte.css`, las reglas de móvil de un bloque van
+  **detrás** de él. Una rejilla con `max-height` encoge filas con `aspect-ratio`: `grid-auto-rows:
+  max-content`. Anidar relaciones en AniList da vecinos con `edges: []` más allá de un nivel.
 
 ## Qué es
 
@@ -84,7 +99,8 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
   enseña los proveedores activos (consulta `/auth/v1/settings`).
 - URL Configuration de Supabase: Site URL = la de Cloudflare; Redirect URLs = esa
   `/**` y `http://localhost:8640/**`.
-- Usuarios reales: `@ratixx_batalla` (Eric: 184 entradas, 105 títulos contando sagas) y `@maza`.
+- Usuarios reales: `@ratixx_batalla` (Eric) y `@maza`, al menos (comprobado el 23-11). En el navegador de la
+  app de Claude hay sesión de «Estrella» en `localhost:8640` (29-11): es de verdad, no de pruebas.
 - Certificado: Let's Encrypt para `*.el-grimorio.workers.dev`, lo renueva Cloudflare solo
   (el del 23-11 caduca el 5-1-2027). Comprobado bien: cadena hasta ISRG Root X1, SCTs, TLS 1.2/1.3.
 - **iPhone "conexión no segura" / `ERR_SSL_PROTOCOL_ERROR`**: es la dirección con un **punto
@@ -101,13 +117,17 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
   Usa el **Supabase real**. El navegador cachea: recargar con `fetch(url,{cache:'reload'})`.
 - Página de pruebas con Supabase de imitación: `web/_prueba/index.html`
   (gitignored). `fake-sb.js` imita supabase-js en localStorage y aplica las mismas
-  reglas que `esquema.sql` (propiedad, privacidad, permisos, recomendaciones). Sesiones falsas:
+  reglas que `esquema.sql` (al cambiar una función allí, cambiarla también aquí). Sesiones falsas:
   `discord`, `google`, `tercero`. `web/_prueba/semilla.json` es copia de la semilla.
-- **`herramientas/pruebas/`**: pruebas con Chrome sin cabeza (`todo.sh` las lanza todas; `medir.mjs` y
-  `arranque.mjs` comparan rendimiento contra una copia de la web en `$S/base`; `fotos.mjs` usa AniList
-  de verdad). Contestan por AniList y simulan el dedo, la red caída y otro dispositivo. En la página de
-  pruebas, `localStorage["fake-sinfase2"]="1"` imita la base de datos sin la migración.
-- Base de datos: `pg_prep.sql` (réplica de Supabase) y `pg_test.sql` (permisos y abusos) ahí mismo.
+- **`herramientas/pruebas/`** (versionadas): Chrome sin cabeza (el de `~/.cache/hyperframes/chrome` y el
+  `puppeteer-core` de `~/.npm/_npx`) con la página de pruebas. `todo.sh [nombre…]` las lanza; las capturas y
+  registros van a `$S`. Contestan por AniList (o con `REAL=1` usan la de verdad) y simulan el dedo, la red
+  caída y otro dispositivo. Un cambio de comportamiento lleva su prueba aquí. `medir.mjs` y `arranque.mjs`
+  comparan con una copia de la web en `$S/base` (`git archive` de un commit + `_prueba/`). Lo que esté en
+  el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
+- En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` imitan la base
+  de datos sin esas migraciones.
+- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql` y `pg_banner.sql` (permisos y abusos).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación
@@ -146,7 +166,7 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
   salió un episodio que anunciaba (`sinEmitidos`). `refrescar()` y `buscar()` no se cachean.
 - `stats.js` estadísticas del archivo (`calcula`), experiencia, niveles (`RANGOS_OP`) y
   logros (`LOGROS`, cada uno con `mide(s) → [actual, objetivo]`). Se recalcula siempre desde
-  el archivo: no se guarda nada aparte.
+  el archivo; lo único guardado son los logros ya conseguidos (tabla `logros`).
 - `arrastre.js` mantener pulsada una carta del Archivo para cambiarle el estado (ver 28-11).
 - `importar.js` importar una lista de texto buscando cada título en AniList (ver 28-11).
 - `ui.js` catálogos y utilidades: `TIPOS` (anime, manga, peli), `infoTipo` (también la
@@ -160,26 +180,29 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
   y `actualizaVarios(cambios)`.
 - `acceso.js` pantallas de login/registro. `ficha.js`, `paleta.js` (buscador).
 - `recos.js` recomendaciones: buzón, sondeo, envío y resolución.
+- Lo del 29-11 (`progreso`, `deslizar`, `episodios`, `elegir`, `misiones`, `copia`, `cosmeticos`, `listas`,
+  `resumen`, `importar-cuentas`, `estilos`, `afinidad`): ver «Publicado el 29-11».
 - `terminados.js` pendientes en emisión recién terminados; `tutorial.js` recorrido guiado;
   `parches.js` notas de cada parche (datos).
-- `vistas/`: archivo, perfil (+ `privacidad.js` y `ajustes-recos.js`), tier, temporada,
-  gacha, operadores, y fuera de la barra de pestañas `buzon.js` (`#/buzon`) y
-  `parches.js` (`#/novedades`).
+- `vistas/`: hoy, archivo, perfil (+ `escaparate`, `privacidad`, `ajustes-recos`, `panel-publico` y
+  `panel-cosmeticos`), tier, temporada, gacha y operadores; fuera de la barra, `buzon` (`#/buzon`),
+  `parches` (`#/novedades`), `listas`, `comparar` (solo al visitar) y `publico` (sin sesión).
 - `supabase/esquema.sql` estado completo e idempotente; cambios nuevos además en
   `supabase/migraciones/AAAA-MM-DD-nombre.sql`. **El usuario ejecuta la migración en
   el SQL Editor ANTES de publicar** la web que la usa; luego comprobarla desde aquí
-  (RPC/tabla nueva con la clave publishable: `42501 permission denied` = existe,
-  `PGRST202/PGRST205` = no existe).
+  (RPC/tabla/columna nueva con la clave publishable: `42501 permission denied` = existe,
+  `PGRST202/PGRST205/42703` = no existe). Todas las de `migraciones/` están ejecutadas.
 
 ## Forma de trabajar en este repo
 
 - Commits: rama temporal → `git merge --ff-only` a `main` → push → borrar rama.
   Solo cuando Eric lo pida. Buscar secretos antes (`grep -rIl sb_secret`; en `vendor/supabase.js` sale porque la librería comprueba el prefijo).
-- Tras el push, esperar en segundo plano a que la web publicada sirva el cambio (suele tardar
-  ~50 s, alguna vez 3 min). Ojo: en producción `/index.html` redirige (307) a `/`; para
+- Tras el push, esperar a que `version.json` publicado tenga el `id` nuevo (suele tardar ~50 s) y comprobar
+  las huellas de todos los archivos; justo al cambiar, alguno puede salir aún viejo: repetir a los 15 s. Ojo: en producción `/index.html` redirige (307) a `/`; para
   comprobar el HTML, pedir `/` con `curl -sL`.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
-  a Eric; se publica cuando lo pide.
+  a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
+  que sale el mismo día se añade al parche de ese día.
 - **Novedades** (`web/js/parches.js`, vista `#/novedades`): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
@@ -188,8 +211,8 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
 
 ## Publicado el 28-11-2026
 
-Ese día salieron cuatro parches (Novedades): "La consola de registro", "Más niveles y logros",
-"Arrastrar, importar y sagas a la vista" y "El Gacha se pone serio".
+Ese día salieron cinco parches (Novedades); el Gacha de pendientes («El Gacha se pone serio») duró unas
+horas y lo sustituyó el de cartas (ver su sección). Lo útil de aquel está en `elegir.js`.
 
 - **Tu registro** (`registro()` en `ficha.js`, CSS `.reg*`) es una consola:
   - **Barra** de nota (`[data-dial]`, nombre heredado de un dial redondo que se probó y se
@@ -205,7 +228,7 @@ Ese día salieron cuatro parches (Novedades): "La consola de registro", "Más ni
 - **Archivo en móvil**: 3 cartas por fila (reglas bajo `#coleccion`), los 6 estados en
   rejilla 3×2, y tipo/año/género/orden tras el botón ⚙ (`filtrosAbiertos`, solo en móvil).
 - **Caché de AniList** (`cache.js`, ver Arquitectura).
-- **Niveles y logros**: 21 `RANGOS_OP` (hasta NV 100) y **61 `LOGROS`** en `stats.js`. `calcula`
+- **Niveles y logros**: 21 `RANGOS_OP` (hasta NV 100) y **64 `LOGROS`** en `stats.js`. `calcula`
   añade lo que miden (`caps` = capítulos de manga, `largos`, `sagasCompletas`, `maxMes`,
   `maxEstudio`, `rangosNota`, `altas`/`bajas`, `decadas`, `delAnio`, `manhwa`, `ghibli`,
   `paciencia`, `ensayo`). Cada logro da 100 de XP, así que añadir logros sube niveles. En
@@ -214,8 +237,6 @@ Ese día salieron cuatro parches (Novedades): "La consola de registro", "Más ni
   - **Requisito de Eric: todos los logros se tienen que poder tener a la vez.** Mano blanda y
     Mano dura eran por nota media (≥ 8,5 / ≤ 6,5) y se excluían; ahora cuentan notas (10 de 9+
     / 10 por debajo de 6). Al añadir logros, comprobar que no choquen con ninguno.
-  - Los logros no se guardan: se pierden si deja de cumplirse (p. ej. «Al día» y «En la cresta
-    de la ola» piden algo en emisión ahora). Si Eric quiere que no se pierdan, habría que guardarlos.
 - La barra de nota (`.reg-dial`) se usa también en el formulario de saga (`#sgf-num`,
   `[data-sgf-dial]`); su CSS es común. **Trampa**: `grid-area: dial` va solo en
   `.reg-cuerpo > .reg-dial`: en otra rejilla un área desconocida crea columnas fantasma.
@@ -231,11 +252,6 @@ Ese día salieron cuatro parches (Novedades): "La consola de registro", "Más ni
   AniList (≈30/min) y deja revisar; importa a Atemporal con `anadeLote`. El menú ⋮ manda a
   `importa()` lo que parece JSON y aquí lo demás.
 - **Aviso de saga** arriba de la ficha (`#fi-saga-aviso`, `avisoSaga`) si falta alguna temporada.
-- **Gacha** (parche "El Gacha se pone serio", `vistas/gacha.js`): `BANNERS` temáticos (2 por
-  semana, rotan el lunes por `semana()`; solo los que tienen ≥ 2 pendientes) + `COMPLETO`;
-  piedad (`PIEDAD` = 10) y tirada del día con racha (pesos `PESO_DIARIA`) en `localStorage`
-  `kiroku:gacha:<id>`, por dispositivo. Para compartirlo entre dispositivos haría falta una
-  columna en Supabase.
 - **Trampa**: `#fn-num` es un `<input>`: `background-clip: text` no funciona dentro y recorta el
   `text-shadow` a su caja. El brillo va en `.dial-centro` con `filter: drop-shadow`.
 - **Arreglos**: historial del Gacha y listas de Sincronía no se salen del panel
@@ -258,8 +274,8 @@ Notas para usuarios en `web/js/parches.js` (parche "Sagas, avisos y móvil").
   y repinta con la completa sin mover el scroll.
 - **Recomendar**: desactiva a quien ya lo vio/ve/abandonó (solo archivos legibles, vía
   `otrosDe`, que trae `usuario`); con pendiente se deja.
-- **Sagas** (idea en `docs/ideas/temporadas.md`): `sagas()` recorre PREQUEL/SEQUEL en lotes de
-  50 (tope 8 rondas/60 nodos, caché en `localStorage` `kiroku:nodos-saga:v2`, ver `cache.js`) y ordena por
+- **Sagas** (idea en `docs/ideas/temporadas.md`): `sagas()` recorre PREQUEL/SEQUEL (en bloque, en lotes de
+  50; tope 8 rondas/60 nodos, caché en `localStorage` `kiroku:nodos-saga:v2`, ver `cache.js`) y ordena por
   estreno; `marcaSaga` → `entradas.media.saga = {id raíz, n, de, t}` (`null` = suelto). Sin cambios
   en la base de datos. `actualizaSagas` al arrancar (lo que no la tiene), tras añadir y en el
   refresco de 12 h; `aplicaFichas` la conserva.
@@ -344,8 +360,8 @@ Gacha de pendientes **se quita**.
   tamaño por rareza medido el 28-11 y corregido solo (`kiroku:gacha:tam`). Una tirada pide como
   mucho una página de 50 por rareza, todas en **una** petición con alias; páginas en caché 7 días
   (`gch:*`, máx. 40), miembros de sets 7 días (`gst:*`, la temporada 1 día).
-- **Sets** (`SETS`): 12 de anime y 10 de manga; dos de cada pozo son banner cada semana; completar
-  uno da 3 tickets (una vez, `premios`).
+- **Sets** (`SETS`): 12 de anime y 10 de manga, de 16 a 50 cartas; dos de cada pozo son banner cada semana
+  (rotan el lunes); completar uno da 3 tickets (una vez, `premios`).
 - **Vista** `vistas/gacha.js`: Invocar / Álbum, pozo, tickets (desglose en `<details>`), fragmentos
   y canje, revelado (carta grande con sinopsis, ＋ A pendientes, Ficha) y rejilla del ×10. Visible
   en el archivo de otros (`VISTAS_AJENAS`), solo el álbum. Carta = `.kc` (CSS con `cqi`); el
@@ -368,7 +384,7 @@ Gacha de pendientes **se quita**.
 - **Piedad a 30** (decisión de Eric): con 10 y SSR al 3 % salía una SSR de cada ~8,6 tiradas
   (11,5 % medido en 100 000), demasiadas. Con 30 queda en torno al 5 %.
 
-## Repaso general (publicado el 29-11-2026, sin nota de parche)
+## Repaso general (publicado el 29-11-2026)
 
 - **`sanea.js`**: toda ficha (`media`) que viene de la base de datos, del buzón o de un JSON pasa por
   `saneaMedia` (enlaces solo de anilist.co, imágenes solo de `s*.anilist.co`). Antes, otro operador
@@ -376,7 +392,7 @@ Gacha de pendientes **se quita**.
   **Si se guarda un campo nuevo en `media`, añadirlo a `CAMPOS`** o se pierde al leer.
 - **Comparar fichas** con `mismaFicha`/`igual`, nunca con `JSON.stringify`: jsonb devuelve las
   claves en otro orden, y cada refresco reescribía el archivo entero. Popularidad < 5 % no cuenta.
-- **`editado`** (migración `2026-11-29-editado.sql`, opcional: la web va sin ella): el trigger ya no
+- **`editado`** (va dentro de `2026-11-29-seguridad.sql`): el trigger ya no
   lo cambia si solo cambia `media`; la «Actividad» de Operadores salía falseada.
 - **Guardado** (`almacen.js`): `aFila` recorta a los límites del esquema; un error de datos (22/23/P0)
   guarda fila a fila y avisa (`rechazada`); `recarga` no pisa cambios hechos mientras lee
@@ -391,7 +407,7 @@ Gacha de pendientes **se quita**.
 - **Accesibilidad**: `--texto-3` a 5:1; en táctil, campos de 16 px (sin zoom en iOS) y botones ≥ 34 px.
 - **Trampa de pruebas**: con el panel oculto, Chrome tampoco lanza el evento `close` de `<dialog>`.
 
-## Seguridad y rendimiento (publicado el 29-11-2026, sin nota de parche; migración sin ejecutar)
+## Seguridad y rendimiento (publicado el 29-11-2026; migración ejecutada)
 
 - **Migración** `2026-11-29-seguridad.sql` (incluye la de `editado`; la web funciona antes y después):
   permisos mínimos (del perfil solo se cambian las columnas que usa la web; lo nuevo empieza cerrado:
@@ -410,8 +426,6 @@ Gacha de pendientes **se quita**.
 - Con la **ficha abierta** los cambios no repintan la vista hasta parar 350 ms o cerrarla (`app.js`).
 - **Brillo `foil` a saltos** (`steps`): a 60 por segundo, una EX a la vista era el 44 % de CPU.
 - **Trampa**: `.mini` es de Sincronía (Perfil); la carta pequeña del Gacha es `.kc-mini`.
-- **Medir**: hay un Chrome sin cabeza en `~/.cache/hyperframes/chrome`; con perfil vacío y el protocolo
-  de depuración (`--remote-debugging-port`) sí dibuja fotogramas, al revés que el panel oculto.
 
 ## Ramas e ideas sin publicar
 
@@ -419,7 +433,7 @@ Gacha de pendientes **se quita**.
   acaso. Eric se quedó con la original.
 - `docs/ideas/` (local, sin versionar): `red-social.md`, `musica-y-personajes.md`
   (AnimeThemes para OP/ED: sin comprobar, no respondía el 22-11), `temporadas.md` (hecho),
-  `aviso-terminados.md` (hecho salvo notificaciones push).
+  `aviso-terminados.md` (hecho salvo notificaciones push), `nota-parche-pendiente.md` (ya usada).
 
 ## Vídeos promocionales (`video/`, local y sin versionar)
 
@@ -448,7 +462,8 @@ Gacha de pendientes **se quita**.
 ## Pendientes menores
 
 - Eric debería **rotar** la secret de Supabase y el secret de Discord (se pegaron en el chat).
-- Borrar en Supabase → Authentication → Users el usuario de Discord de "Estrella" (ya sin datos).
+- Usuario «Estrella»: se iba a borrar por no tener datos, pero el 29-11 tenía sesión y registros en local.
+  Preguntar a Eric antes de tocarlo.
 - Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3).
 - Dominio propio: `kiroku.com` está cogido; libres `kirokuanime.com`, `getkiroku.com`,
   `kiroku.club`, `kiroku.fan`, `kiroku.watch` (RDAP, 21-11-2026). Recomendado comprar en

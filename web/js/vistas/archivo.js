@@ -1,10 +1,12 @@
-// 01 · ARCHIVO — la colección: cifras del HUD, filtros y cartas holográficas
+// 02 · ARCHIVO — la colección: cifras del HUD, filtros y cartas holográficas
 // (o la vista "dossier", en filas).
 import { esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, subtitulo, tinte, cuenta, genero, formato, totalDe, unidad, seLee, infoTipo } from "../ui.js";
 import { entradas, esPropio, sujetoActual } from "../almacen.js";
 import { episodios, generosDe } from "../stats.js";
 import { esReciente } from "../terminados.js";
 import { conectaArrastre } from "../arrastre.js";
+import { conectaDeslizar } from "../deslizar.js";
+import { sumable } from "../progreso.js";
 
 const CLAVE_F = "kiroku:filtros";
 const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true };
@@ -66,6 +68,9 @@ const ORDENES = {
 };
 function dif(e) { return e.nota != null && e.media?.averageScore ? Math.abs(e.nota - e.media.averageScore / 10) : -1; }
 
+// Solo lo que se puede sumar cede el gesto horizontal (en las demás, el dedo hace lo de siempre)
+const desliza = (e) => esPropio() && sumable(e);
+
 export function carta(e, { indice = 0, clase = "" } = {}) {
   const r = rango(e.nota);
   const es = ESTADOS[e.estado];
@@ -74,7 +79,7 @@ export function carta(e, { indice = 0, clase = "" } = {}) {
   const meta = [m ? formato(m) : infoTipo(e.tipo).nombre, m?.seasonYear, total ? `${total} ${unidad(e)}` : null].filter(Boolean).join(" · ");
   const prog = e.estado === "viendo" && total ? Math.min(1, (e.progreso || 0) / total) : null;
   const sig = e.estado !== "visto" && m?.nextAiringEpisode;
-  return `<article class="carta holo ${r ? r.clase : "sin-nota"} ${clase}" data-uid="${esc(e.uid)}" tabindex="0" role="button"
+  return `<article class="carta holo ${r ? r.clase : "sin-nota"} ${clase} ${desliza(e) ? "desliza" : ""}" data-uid="${esc(e.uid)}" tabindex="0" role="button"
       aria-label="${esc(e.titulo)}" style="--tinte:${esc(tinte(e))};--i:${indice}">
     <div class="carta-marco">
       <div class="carta-img">${cartel(e)}</div>
@@ -126,7 +131,7 @@ function fila(e) {
   const es = ESTADOS[e.estado];
   const total = totalDe(e);
   const ep = seLee(e) ? e.progreso || 0 : episodios(e);
-  return `<article class="fila ${r ? r.clase : ""}" data-uid="${esc(e.uid)}" tabindex="0" role="button" style="--tinte:${esc(tinte(e))}">
+  return `<article class="fila ${r ? r.clase : ""} ${desliza(e) ? "desliza" : ""}" data-uid="${esc(e.uid)}" tabindex="0" role="button" style="--tinte:${esc(tinte(e))}">
     <div class="fila-img">${cartel(e)}</div>
     <div class="fila-t"><h3>${esc(e.titulo)}</h3><p>${esc(subtitulo(e))}</p></div>
     <span class="fila-estado" style="--c:${es.color}">${es.jp} ${es.nombre}</span>
@@ -221,7 +226,7 @@ export function pinta(raiz, { stats, primera }) {
   raiz.querySelectorAll(".cifra b[data-n]").forEach((b) => primera ? cuenta(b, +b.dataset.n, { dec: +b.dataset.d }) :
     (b.textContent = (+b.dataset.n).toLocaleString("es-ES", { maximumFractionDigits: +b.dataset.d, minimumFractionDigits: +b.dataset.d })));
 
-  raiz.querySelectorAll("[data-pulsa]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.pulsa)?.click()));
+  conectaVacio(raiz);
 
   // Eventos. Repintar por un filtro no relanza la entrada animada de las
   // cartas (la página se quedaba en negro un momento): eso es solo al entrar.
@@ -259,6 +264,8 @@ export function pinta(raiz, { stats, primera }) {
     const l = filtra(todas).sort(ORDENES[f.orden]?.fn || ORDENES.fecha.fn);
     return agrupa(l).find((x) => x.saga === id)?.miembros || [];
   } });
+  // Deslizarla con el dedo suma un episodio
+  conectaDeslizar(col, ".carta[data-uid], .fila[data-uid]");
   col.onkeydown = (ev) => { const c = ev.target.closest?.("[data-saga]"); if (c && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); despliega(c); } };
   raiz.querySelector(".resultado-cuenta").onclick = (ev) => {
     if (!ev.target.closest("[data-limpia]")) return;
@@ -321,7 +328,11 @@ function sel(k, etiqueta, ops) {
 function cifra(et, jp, n, d, suf) {
   return `<div class="cifra panel"><span class="cifra-et">${et}<i>${jp}</i></span><b data-n="${n}" data-d="${d}">0</b><em>${suf}</em></div>`;
 }
-function vacio(hay) {
+export function conectaVacio(raiz) {
+  raiz.querySelectorAll("[data-pulsa]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.pulsa)?.click()));
+  raiz.querySelector("[data-acc-menu]")?.addEventListener("click", (ev) => document.querySelector(`#menu [data-acc="${ev.currentTarget.dataset.accMenu}"]`)?.click());
+}
+export function vacio(hay) {
   if (hay) return `<div class="vacio"><div class="vacio-jp">無</div><p>Nada coincide con los filtros.</p></div>`;
   if (!esPropio()) return `<div class="vacio"><div class="vacio-jp">無</div><p>@${esc(sujetoActual().alias)} aún no ha registrado nada.</p></div>`;
   // Archivo propio vacío: lo normal en un operador recién llegado
@@ -329,6 +340,7 @@ function vacio(hay) {
     <div class="vacio-acc">
       <button class="btn primario" data-pulsa="btn-busca">⌕ Buscar en AniList</button>
       <a class="btn" href="#/temporada">Ver la temporada</a>
+      <button class="btn" data-acc-menu="cuentas">⇣ Traer mi lista de AniList o MyAnimeList</button>
       <button class="btn" data-pulsa="fichero">↑ Importar una copia o una lista</button>
     </div>
     <p class="tenue">¿Venías de la versión local de KIROKU o del diario antiguo? Exporta allí e importa aquí.</p></div>`;

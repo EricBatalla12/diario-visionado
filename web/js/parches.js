@@ -7,6 +7,50 @@
 
 export const PARCHES = [
   {
+    id: "2026-11-29",
+    fecha: "29 de noviembre de 2026",
+    titulo: "Hoy, misiones y listas",
+    jp: "今日",
+    secciones: [
+      { titulo: "Cada día", ico: "✦", items: [
+        "**Pestaña Hoy**, la que se abre al entrar: lo que tienes a medias con su botón **+1**, los **episodios de la semana** de lo que sigues y **¿Qué veo hoy?**, que elige entre tus pendientes según el tiempo y las ganas que tengas.",
+        "En el móvil, **desliza una carta a la derecha** para sumar un episodio o un capítulo sin abrirla.",
+        "Aviso cuando **sale un episodio** de lo que estás viendo.",
+        "**Misiones semanales**: tres por semana, 2 tickets del Gacha cada una. Se cobran solas.",
+        "**KIROKU se abre sin conexión** con una copia de tu archivo. Lo que cambies se guarda en el dispositivo y se envía al volver.",
+      ] },
+      { titulo: "Tu perfil", ico: "♛", items: [
+        "**Escaparate**: 5 favoritos y 5 cartas arriba del todo.",
+        "**Las cartas brillantes desbloquean aspecto**: marco del avatar con 1, fondo del perfil con 3 y título propio con 5. No se gastan.",
+        "**Los logros ya no se pierden**: lo que consigues se queda.",
+        "**Resumen del año 総集編**: horas, géneros, lo mejor y tu carta más rara, en una imagen para guardar o compartir. En Perfil.",
+        "**Enlace público** (apagado de serie): quien lo tenga ve un resumen de tu perfil sin cuenta. Ni comentarios ni tu archivo título a título.",
+      ] },
+      { titulo: "Con los demás", ico: "⇄", items: [
+        "**Listas propias** («para ver con amigos», «top Ghibli»), con apuntes y numeradas si quieres. Eliges quién las ve. Se añade desde la ficha con **☰ Listas**.",
+        "**Comparar**: al visitar a otro operador, en qué coincidís, dónde discrepáis y qué le encantó que no tienes.",
+        "**Trae tu lista de AniList** con tu nombre de usuario, **o la de MyAnimeList** con el archivo que da su página. En el menú ⋮.",
+      ] },
+      { titulo: "Cambios", ico: "⚙", items: [
+        "**Deshacer** deshace lo que dice su aviso, aunque después hayas cambiado otra cosa.",
+        "La **ficha se cierra pulsando fuera**, y lo que escribes en el comentario se guarda también si la cierras enseguida.",
+        "Marcar **todos los episodios de un pendiente** de golpe lo pasa a Visto.",
+        "Los textos grises **se leen mejor**, y en el iPhone los campos ya no hacen zoom al tocarlos. Botones pequeños más fáciles de acertar.",
+        "El **álbum del Gacha** se carga de 60 en 60 cartas, y los sets de la semana cambian el lunes también en verano.",
+        "El tutorial enseña a **mantener pulsada una carta** para cambiarle el estado.",
+      ] },
+      { titulo: "Arreglos", ico: "✚", items: [
+        "Un cambio hecho mientras KIROKU se actualizaba, o en otro dispositivo, **podía perderse**. Ya no. Tampoco si cierras la pestaña antes de que se envíe.",
+        "Si un registro no se puede guardar, los demás **se guardan igual** y te dice cuál falla.",
+        "Filtrar el Archivo mientras llegaban datos te sacaba del campo, y **Quitar filtros** desactivaba Sagas.",
+        "Pulsar Intro muy rápido en el buscador añadía el título **sin vincular** a AniList.",
+        "El Gacha a veces **aparecía encima de otra sección**, y volver rápido de un perfil ajeno lo dejaba a la vista.",
+        "Si falla la entrada con Discord, el aviso sale **en español** y dice qué hacer.",
+        "Más **seguridad** al ver archivos y recomendaciones de otros operadores.",
+      ] },
+    ],
+  },
+  {
     id: "2026-11-28e",
     fecha: "28 de noviembre de 2026",
     titulo: "Cartas coleccionables",

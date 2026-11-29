@@ -1,4 +1,4 @@
-// 04 · TEMPORADA — lo que sigues en emisión con la cuenta atrás al próximo
+// 05 · TEMPORADA — lo que sigues en emisión con la cuenta atrás al próximo
 // episodio, y el catálogo de la temporada de AniList para apuntarte cosas.
 import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe } from "../ui.js";
 import { entradas, porMedia, anade, actualiza } from "../almacen.js";

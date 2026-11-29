@@ -6,18 +6,23 @@
 // También lleva el "sujeto": de quién es el archivo que se está mirando. Por
 // defecto el tuyo; al visitar a un amigo, el suyo, en solo lectura.
 
-import { sb, entradasDe, perfilPorAlias, cambiaPerfil, traduce, puedoVer, aciertosDe, cartasDe, gachaDe } from "./nube.js";
+import { sb, entradasDe, perfilPorAlias, cambiaPerfil, traduce, puedoVer, aciertosDe, cartasDe, gachaDe, logrosDe } from "./nube.js";
 import { saneaMedia, mismaFicha, igual, entero, enRango } from "./sanea.js";
+import * as copiaLocal from "./copia.js";
 
 const oyentes = new Set();
 export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
-const avisa = (motivo) => oyentes.forEach((fn) => fn(motivo));
+const avisa = (motivo) => { programaCopia(); oyentes.forEach((fn) => fn(motivo)); };
 
 let yo = null;          // perfil propio { id, alias, nombre, avatar_url }
 let mias = [];          // entradas propias
 let sujeto = null;      // null = tú; si no, { perfil, entradas, bloqueado } del amigo visitado
 let historial = [];     // deshacer: [{ uid: copia previa | null }]
 let misAciertos = 0;    // recomendaciones tuyas que otros puntuaron con 9+ (logro Ojo clínico)
+
+// Logros ya conseguidos (no se pierden). null: la base de datos aún no los guarda
+let misLogros = null;
+const logros = (id) => logrosDe(id).catch(() => null);
 
 // No es grave si falla: el logro espera a la siguiente lectura
 const aciertos = (id) => aciertosDe(id).catch(() => 0);
@@ -34,12 +39,15 @@ const coleccion = (id) => Promise.all([cartasDe(id), gachaDe(id)])
 const firmaCol = (c) => JSON.stringify([c.listo, c.gacha, c.cartas.map((x) => x.mediaId + ":" + x.veces)]);
 
 // ── Filas de la base de datos ↔ entradas de la web ───────────────────────
-const deFila = (r) => ({
+const deFila = (r) => { const editado = Date.parse(r.editado) || 0; return {
   uid: r.id, usuario: r.usuario, mediaId: r.media_id, media: saneaMedia(r.media), titulo: r.titulo, tipo: r.tipo,
   estado: r.estado, nota: r.nota == null ? null : +r.nota, comentario: r.comentario || "", progreso: r.progreso || 0,
   anio: r.anio, mes: r.mes, generos: r.generos || [], recomendadoPor: r.recomendado_por || null,
-  creado: Date.parse(r.creado) || 0, editado: Date.parse(r.editado) || 0,
-});
+  creado: Date.parse(r.creado) || 0, editado,
+  // Cuándo la tocó alguien por última vez según la base de datos: dice si otro
+  // dispositivo la ha cambiado desde que la leímos (null = aún no está allí)
+  base: editado,
+}; };
 // Todo dentro de los límites de esquema.sql: lo que se pase se recorta aquí
 const aFila = (e) => ({
   id: e.uid, usuario: yo.id, media_id: enRango(e.mediaId, 1, 2147483647), media: e.media || null,
@@ -56,23 +64,126 @@ const aFila = (e) => ({
 // Lo que se lee al arrancar. `lee(id)` se puede lanzar antes de tener el perfil
 // (basta el id de la sesión) para no esperar a una lectura y luego a la otra.
 export const lee = (id) => {
-  const p = Promise.all([entradasDe(id), aciertos(id), coleccion(id)]);
+  // (lo pendiente de enviar de otra vez se lee a la par: está en este navegador)
+  const p = Promise.all([entradasDe(id), aciertos(id), coleccion(id), copiaLocal.leeCola(id), logros(id)]);
   p.catch(() => {});   // si falla, lo dice `carga`
   return p;
 };
 export async function carga(perfil, lectura = lee(perfil.id)) {
+  const [filas, n, col, pend, lg] = await lectura;
   yo = perfil;
-  const [filas, n, col] = await lectura;
   mias = filas.map(deFila);
   misAciertos = n;
   miColeccion = col;
+  misLogros = lg;
   historial = [];
+  desconectado = false;
+  copiaLocal.ponUltimo(yo.id);
+  const r = concilia(pend);
+  apuntaCola();
   avisa("todo");
+  return r;
 }
+
+// ── Sin conexión ─────────────────────────────────────────────────────────
+let desconectado = false;   // se abrió desde la copia local y aún no se ha hablado con la base de datos
+export const sinRed = () => desconectado;
+
+// El archivo tal como estaba la última vez. Se puede cambiar: los cambios
+// esperan aquí hasta que `reconecta` los compare con lo que haya allí.
+export async function cargaCopia(id) {
+  const c = await copiaLocal.leeArchivo(id);
+  if (!c?.perfil || c.perfil.id !== id) return null;
+  yo = c.perfil;
+  mias = c.entradas;
+  misAciertos = c.aciertos || 0;
+  miColeccion = c.coleccion || miColeccion;
+  misLogros = c.logros ? new Set(c.logros) : null;
+  historial = [];
+  desconectado = true;
+  for (const p of await copiaLocal.leeCola(id)) {
+    const i = mias.findIndex((e) => e.uid === p.uid);
+    if (p.op === "borra") { if (i >= 0) mias.splice(i, 1); borrados.set(p.uid, p.base); }
+    else if (i >= 0) mias[i] = p.e; else mias.push(p.e);
+    cola.set(p.uid, p.op);
+  }
+  avisa("todo");
+  return c.guardado || 0;
+}
+
+// Lo pendiente de otra vez, sobre lo recién leído. Si otro dispositivo ha
+// tocado lo mismo desde entonces, vale lo suyo y el cambio de aquí se descarta
+// (se dice cuántos).
+const MISMO = ["titulo", "tipo", "estado", "nota", "comentario", "progreso", "anio", "mes"];
+function concilia(pendientes) {
+  let aplicados = 0, descartados = 0;
+  for (const p of pendientes) {
+    const i = mias.findIndex((e) => e.uid === p.uid), srv = mias[i], base = p.base || 0;
+    if (p.op === "borra") {
+      if (!srv) continue;
+      if (srv.base !== base) { descartados++; continue; }
+      mias.splice(i, 1); encola(p.uid, "borra"); borrados.set(p.uid, base); aplicados++;
+      continue;
+    }
+    if (!srv) {
+      // Estaba allí y ya no: se borró en otro dispositivo
+      if (base) { descartados++; continue; }
+      mias.push({ ...p.e, media: saneaMedia(p.e.media) });
+    } else if (MISMO.every((k) => (srv[k] ?? null) === (p.e[k] ?? null))) continue;   // ya había llegado
+    // Que la base haya cambiado no es de otro si lo que hay allí es justo lo
+    // último que se mandó desde aquí (la pestaña se cerró sin ver la respuesta)
+    else if (base && srv.base !== base && !(p.env && MISMO.every((k) => (srv[k] ?? null) === (p.env[k] ?? null)))) { descartados++; continue; }
+    else mias[i] = { ...p.e, media: saneaMedia(p.e.media), base: srv.base };
+    encola(p.uid, "guarda");
+    aplicados++;
+  }
+  return { aplicados, descartados };
+}
+
+// Al volver la conexión tras abrir desde la copia
+export async function reconecta(perfil, lectura) {
+  const [filas, n, col, , lg] = await lectura;
+  const pend = pendientesDe();
+  cola.clear(); borrados.clear(); clearTimeout(temporizador);
+  yo = perfil;
+  mias = filas.map(deFila);
+  misAciertos = n;
+  if (col.listo) miColeccion = col;
+  if (lg) misLogros = lg;
+  historial = [];
+  desconectado = false;
+  const r = concilia(pend);
+  apuntaCola();
+  avisa("todo");
+  vacia();
+  return r;
+}
+
+// La copia se rehace cuando el navegador está libre; los cambios sin enviar,
+// enseguida (son pocos)
+const borrados = new Map();   // uid → base, de lo borrado y aún sin enviar
+const enviados = new Map();   // uid → lo último que se mandó de esa entrada
+let enCamino = null;          // lo que se está mandando ahora
+const pendientesDe = () => [...new Map([...(enCamino || []), ...cola])].map(([uid, op]) => {
+  const e = mias.find((x) => x.uid === uid);
+  return op === "borra" ? { uid, op, base: borrados.get(uid) || 0 } : e ? { uid, op, e, base: e.base || 0, env: enviados.get(uid) || null } : null;
+}).filter(Boolean);
+let tCopia = null, tCola = null;
+const libre = (fn) => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(fn, { timeout: 5000 });
+function programaCopia() {
+  if (!yo || desconectado) return;   // desde la copia no se rehace la copia: solo se apuntan los cambios
+  clearTimeout(tCopia);
+  tCopia = setTimeout(() => libre(() => yo && !desconectado && copiaLocal.guardaArchivo(yo.id, { perfil: yo, entradas: mias, aciertos: misAciertos, coleccion: miColeccion, logros: misLogros && [...misLogros], guardado: Date.now() })), 4000);
+}
+function apuntaCola() {
+  clearTimeout(tCola);
+  tCola = setTimeout(() => { if (yo) copiaLocal.guardaCola(yo.id, pendientesDe()); }, 150);
+}
+export const olvida = () => { clearTimeout(tCopia); clearTimeout(tCola); return yo ? copiaLocal.borra(yo.id) : Promise.resolve(); };
 
 // Al volver a la pestaña tras un rato, se recarga por si cambiaste algo en otro dispositivo
 export async function recarga() {
-  if (!yo || pendientes()) return;
+  if (!yo || desconectado || pendientes()) return;
   const antes = cambiosLocales;
   const [filas, n, col] = await Promise.all([entradasDe(yo.id), aciertos(yo.id), coleccion(yo.id)]);
   // Si has cambiado algo mientras llegaba la lectura, esa lectura ya es vieja:
@@ -97,6 +208,9 @@ export const aciertosPropios = () => misAciertos;
 export const aciertosSujeto = () => sujeto ? sujeto.aciertos : misAciertos;
 export const operador = () => sujetoActual()?.nombre || "Operador";
 export const coleccionPropia = () => miColeccion;
+export const logrosPropios = () => misLogros;
+export const logrosSujeto = () => sujeto ? sujeto.logros : misLogros;
+export const ponLogros = (ids) => { misLogros = new Set([...(misLogros || []), ...ids]); programaCopia(); };
 export const coleccionSujeto = () => sujeto ? sujeto.coleccion : miColeccion;
 
 // Lo que devuelve la base de datos tras invocar, canjear o cobrar un premio:
@@ -121,9 +235,9 @@ export async function visita(alias, vigente = () => true) {
   // como bloqueado para enseñar "perfil privado" en vez de un archivo vacío
   const bloqueado = !(await puedoVer(perfil, yo.id));
   const vacia = { cartas: [], gacha: null, listo: false };
-  const [filas, n, col] = bloqueado ? [[], 0, vacia] : await Promise.all([entradasDe(perfil.id), aciertos(perfil.id), coleccion(perfil.id)]);
+  const [filas, n, col, lg] = bloqueado ? [[], 0, vacia, null] : await Promise.all([entradasDe(perfil.id), aciertos(perfil.id), coleccion(perfil.id), logros(perfil.id)]);
   if (!vigente()) return true;
-  sujeto = { perfil, bloqueado, entradas: filas.map(deFila), aciertos: n, coleccion: col };
+  sujeto = { perfil, bloqueado, entradas: filas.map(deFila), aciertos: n, coleccion: col, logros: lg };
   return true;
 }
 export const sujetoBloqueado = () => Boolean(sujeto?.bloqueado);
@@ -145,6 +259,8 @@ const avisaCola = (estado, detalle) => estadoCola.forEach((fn) => fn(estado, det
 function encola(uid, op) {
   cambiosLocales++;
   cola.set(uid, op);
+  apuntaCola();
+  if (desconectado) { avisaCola("sinred"); return; }
   avisaCola("pendiente");
   clearTimeout(temporizador);
   temporizador = setTimeout(vacia, 450);
@@ -153,39 +269,50 @@ function encola(uid, op) {
 // Errores de los datos (clases 22 y 23 de Postgres, o los topes de los
 // triggers): reintentar lo mismo nunca funcionaría. Se guardan una a una y
 // solo se queda fuera la que falla, en vez de parar todo lo demás.
+const ponBase = (filas) => { for (const f of filas || []) { const e = mias.find((x) => x.uid === f.id); if (e) e.base = Date.parse(f.editado) || 0; } };
 const esDeDatos = (error) => /^(22|23|P0)/.test(error?.code || "");
 async function unaAUna(filas) {
   for (const f of filas) {
-    const { error } = await sb.from("entradas").upsert([f], { onConflict: "id" });
+    const { data, error } = await sb.from("entradas").upsert([f], { onConflict: "id" }).select("id, editado");
+    ponBase(data);
     if (error && !esDeDatos(error)) throw error;
     if (error) avisaCola("rechazada", `«${f.titulo}»: ${traduce(error).message}`);
   }
 }
 
 export async function vacia() {
-  if (enVuelo || !cola.size) return;
+  if (enVuelo || !cola.size || desconectado) return;
   enVuelo = true;
   const lote = new Map(cola);
   cola.clear();
+  enCamino = lote;
   avisaCola("guardando");
   try {
     const guardar = [...lote].filter(([, op]) => op === "guarda").map(([uid]) => mias.find((e) => e.uid === uid)).filter(Boolean);
     const borrar = [...lote].filter(([, op]) => op === "borra").map(([uid]) => uid);
     for (let i = 0; i < guardar.length; i += 200) {
       const filas = guardar.slice(i, i + 200).map(aFila);
-      const { error } = await sb.from("entradas").upsert(filas, { onConflict: "id" });
+      for (const f of filas) enviados.set(f.id, Object.fromEntries(MISMO.map((k) => [k, f[k]])));
+      const { data, error } = await sb.from("entradas").upsert(filas, { onConflict: "id" }).select("id, editado");
       if (error && esDeDatos(error)) await unaAUna(filas);
       else if (error) throw error;
+      else ponBase(data);
     }
     for (let i = 0; i < borrar.length; i += 200) {
       const { error } = await sb.from("entradas").delete().in("id", borrar.slice(i, i + 200));
       if (error) throw error;
     }
     fallos = 0;
+    enCamino = null;
+    borrar.forEach((uid) => borrados.delete(uid));
+    guardar.forEach((e) => { if (!cola.has(e.uid)) enviados.delete(e.uid); });
+    apuntaCola();
+    programaCopia();
     avisaCola(cola.size ? "pendiente" : "guardado");
   } catch (err) {
     // Lo que falló vuelve a la cola, sin pisar cambios hechos mientras tanto
     for (const [uid, op] of lote) if (!cola.has(uid)) cola.set(uid, op);
+    enCamino = null;
     fallos++;
     avisaCola("error", traduce(err).message);
     setTimeout(vacia, Math.min(30000, 2000 * 2 ** Math.min(fallos, 4)));
@@ -280,6 +407,7 @@ export function borra(uid) {
   if (!e) return;
   recuerda({ [uid]: copia(e) });
   mias = mias.filter((x) => x.uid !== uid);
+  borrados.set(uid, e.base || 0);
   encola(uid, "borra");
   avisa("borra");
 }
@@ -292,9 +420,14 @@ export function deshaz(op = null) {
   const [previos] = historial.splice(i, 1);
   ultimoAgrupado = null;
   for (const [uid, antes] of Object.entries(previos)) {
-    if (antes === null) { mias = mias.filter((x) => x.uid !== uid); encola(uid, "borra"); }
-    else {
+    if (antes === null) {
+      borrados.set(uid, mias.find((x) => x.uid === uid)?.base || 0);
+      mias = mias.filter((x) => x.uid !== uid);
+      encola(uid, "borra");
+    } else {
       const j = mias.findIndex((x) => x.uid === uid);
+      // La base es la de ahora: si se guardó entre medias, la de la copia ya no vale
+      antes.base = j >= 0 ? mias[j].base : antes.base;
       if (j >= 0) mias[j] = antes; else mias.push(antes);
       encola(uid, "guarda");
     }
@@ -322,6 +455,15 @@ export async function ponRecos(cambios) {
   avisa("operador");
   return yo;
 }
+
+// Escaparate, enlace público… `cambios` va a la base de datos; `ponLocal` es
+// para lo que ya ha guardado una función suya (los cosméticos)
+export async function ponPerfil(cambios) {
+  yo = await cambiaPerfil(yo.id, cambios);
+  avisa("operador");
+  return yo;
+}
+export function ponLocal(cambios) { yo = { ...yo, ...cambios }; avisa("operador"); }
 
 export async function ponAlias(alias) {
   yo = await cambiaPerfil(yo.id, { alias });
@@ -372,7 +514,7 @@ export function ponSagas(marcas) {
 export function exporta() {
   const datos = {
     formato: "kiroku", version: 2, exportado: new Date().toISOString(), operador: yo.nombre, alias: yo.alias,
-    entradas: mias.map(({ usuario, ...e }) => e),
+    entradas: mias.map(({ usuario, base, ...e }) => e),
   };
   const blob = new Blob([JSON.stringify(datos, null, 1)], { type: "application/json" });
   const a = document.createElement("a");

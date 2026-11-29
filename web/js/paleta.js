@@ -1,7 +1,7 @@
 // Paleta de búsqueda (tecla / o Ctrl+K): busca a la vez en tu archivo y en
 // AniList. Intro abre la ficha previa; los botones de cada resultado lo añaden
 // directamente. En modo "revincula" sirve para cambiar el título de AniList al
-// que apunta una entrada.
+// que apunta una entrada, y en modo "lista" para meter títulos en una lista.
 import { $, esc, FORMATOS, tituloApi, ESTADOS, aviso, TIPOS, infoTipo, tipoDe } from "./ui.js";
 import { propias, porMedia, anade, actualiza, entrada } from "./almacen.js";
 import { buscar } from "./anilist.js";
@@ -15,6 +15,8 @@ let activo = 0;
 let ctrl = null, temporizador = null;
 let buscando = false;  // AniList aún no ha contestado a lo último que has escrito
 
+const enLista = (id) => modo.lista.tiene(id) ? "✓ en la lista" : "＋ a la lista";
+
 const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 export function abre(opciones = {}) {
@@ -23,12 +25,12 @@ export function abre(opciones = {}) {
   d.innerHTML = `
     <div class="pa-caja">
       <div class="pa-cab">
-        <span class="pa-prompt">${modo.revincula ? "VINCULAR&gt;" : "BUSCAR&gt;"}</span>
+        <span class="pa-prompt">${modo.revincula ? "VINCULAR&gt;" : modo.lista ? "A LA LISTA&gt;" : "BUSCAR&gt;"}</span>
         <input id="pa-q" type="text" autocomplete="off" spellcheck="false" placeholder="${modo.revincula ? "Busca el título correcto en AniList…" : "Título de anime o manga…"}" value="${esc(modo.texto || "")}">
         <button class="pa-tipo" id="pa-tipo" title="Tab cambia entre anime y manga">${tipo === "ANIME" ? "アニメ ANIME" : "漫画 MANGA"}</button>
       </div>
       <div class="pa-res" id="pa-res" role="listbox"></div>
-      <div class="pa-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>↵</kbd> ${modo.revincula ? "vincular" : "abrir ficha"}</span><span><kbd>Tab</kbd> anime/manga</span><span><kbd>Esc</kbd> cerrar</span><span class="pa-fuente">datos: AniList</span></div>
+      <div class="pa-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>↵</kbd> ${modo.revincula ? "vincular" : modo.lista ? "meter o quitar" : "abrir ficha"}</span><span><kbd>Tab</kbd> anime/manga</span><span><kbd>Esc</kbd> cerrar</span><span class="pa-fuente">datos: AniList</span></div>
     </div>`;
   if (!d.open) d.showModal();
   const q = d.querySelector("#pa-q");
@@ -56,7 +58,7 @@ function programa(texto, ms = 380) {
   const locales = !t || modo.revincula ? [] : propias().filter((e) => norm(e.titulo + " " + (e.media?.title.romaji || "") + " " + (e.media?.title.english || "")).includes(norm(t)))
     .slice(0, 5).map((e) => ({ clase: "local", e }));
   resultados = [...locales];
-  if (t && !modo.revincula) resultados.push({ clase: "manual", texto: t });
+  if (t && !modo.revincula && !modo.lista) resultados.push({ clase: "manual", texto: t });
   activo = 0;
   pinta(t ? "cargando" : "vacio");
   if (!t) return;
@@ -91,7 +93,7 @@ function pinta(estado, msg) {
       return `<div class="pa-f ${idx === activo ? "on" : ""}" data-i="${idx}" role="option">
         <div class="pa-img">${e.media?.coverImage ? `<img src="${esc(e.media.coverImage.large)}" alt="">` : `<span>${esc(infoTipo(e.tipo).jp)}</span>`}</div>
         <div class="pa-t"><b>${esc(e.titulo)}</b><small style="color:${es.color}">${es.jp} ${es.nombre}${e.nota != null ? " · " + e.nota : ""}</small></div>
-        <span class="pa-k">abrir</span></div>`;
+        <span class="pa-k">${modo.lista ? enLista(e.mediaId) : "abrir"}</span></div>`;
     }
     if (r.clase === "manual") return `<div class="pa-f pa-manual ${idx === activo ? "on" : ""}" data-i="${idx}" role="option">
         <div class="pa-img"><span>＋</span></div>
@@ -102,7 +104,7 @@ function pinta(estado, msg) {
       <div class="pa-img">${m.coverImage ? `<img src="${esc(m.coverImage.large)}" alt="">` : ""}</div>
       <div class="pa-t"><b>${esc(tituloApi(m))}</b><small>${esc([m.title.romaji !== tituloApi(m) ? m.title.romaji : null, FORMATOS[m.format] || m.format, m.seasonYear, m.episodes ? m.episodes + " ep" : m.chapters ? m.chapters + " cap" : null, m.studio].filter(Boolean).join(" · "))}</small></div>
       ${m.averageScore ? `<span class="pa-nota">${(m.averageScore / 10).toFixed(1)}</span>` : ""}
-      ${modo.revincula ? `<span class="pa-k">vincular</span>` : ya ? `<span class="pa-k ya">✓ en archivo</span>` :
+      ${modo.revincula ? `<span class="pa-k">vincular</span>` : modo.lista ? `<span class="pa-k">${enLista(m.id)}</span>` : ya ? `<span class="pa-k ya">✓ en archivo</span>` :
         `<div class="pa-btns">${["pendiente", "viendo", "visto"].map((k) => `<button data-anade="${k}" data-i="${idx}" style="--c:${ESTADOS[k].color}">${ESTADOS[k].nombre}</button>`).join("")}</div>`}
     </div>`;
   };
@@ -142,6 +144,13 @@ function teclas(ev) {
 function elige() {
   const r = resultados[activo];
   if (!r) return;
+  // A una lista: se queda abierta para seguir metiendo
+  if (modo.lista) {
+    const m = r.clase === "local" ? r.e.media : r.m;
+    if (!m?.id) return aviso("Ese título no está vinculado con AniList.");
+    modo.lista.pon(m).then(() => { if (dlg().open) pinta(""); }).catch((err) => aviso(err.message));
+    return;
+  }
   if (r.clase === "local") { dlg().close(); ficha.abre(r.e.uid); return; }
   // Intro antes de que llegue AniList: «añadir sin AniList» es lo único que
   // hay aún, y no es lo que se quiere. Se espera al resultado.

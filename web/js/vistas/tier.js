@@ -1,4 +1,4 @@
-// 03 · TIER — la tier list sale sola de tus notas. Se puede acotar por año y
+// 04 · TIER — la tier list sale sola de tus notas. Se puede acotar por año y
 // por tipo, y ver por sagas (cada saga, una sola portada con la nota media de
 // sus temporadas puntuadas); pulsar una portada abre su ficha.
 import { esc, cartel, RANGOS, fmtNota, TIPOS } from "../ui.js";

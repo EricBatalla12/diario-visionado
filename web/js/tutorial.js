@@ -17,9 +17,9 @@ const PASOS = [
   { sel: "#coleccion .carta, #coleccion .fila", titulo: "La ficha", jp: "札",
     texto: "Toca una carta para abrir su ficha: cambia el estado, ponle nota, apunta por qué capítulo o episodio vas y cuándo lo viste (o márcalo como atemporal)." },
   { sel: "#coleccion .carta", titulo: "Mantener pulsado", jp: "移",
-    texto: "Mantén pulsada una carta y se levanta: suéltala en una de las cajas de abajo para cambiarle el estado sin abrir la ficha." },
+    texto: "Mantén pulsada una carta y se levanta: suéltala en una de las cajas de abajo para cambiarle el estado sin abrir la ficha. En el móvil, deslizar a la derecha algo que ves suma un episodio." },
   { sel: "#nav", titulo: "Secciones", jp: "道",
-    texto: "Perfil con tus estadísticas y logros, la tier list que sale de tus notas, la temporada en emisión, el gacha de cartas (se ganan viendo y te descubren títulos nuevos) y los demás operadores." },
+    texto: "Hoy es lo que se abre al entrar: lo que tienes a medias con su botón +1, los episodios de la semana y qué ver si no sabes qué. Luego, el perfil con tus estadísticas y logros, la tier list que sale de tus notas, la temporada en emisión, el gacha de cartas (se ganan viendo y te descubren títulos nuevos) y los demás operadores." },
   { sel: "#btn-buzon", titulo: "Buzón", jp: "受",
     texto: "Las recomendaciones que te mandan otros operadores. Tú también puedes recomendar desde la ficha de cualquier título." },
   { sel: "#op", titulo: "Tu nivel", jp: "級",
@@ -35,7 +35,7 @@ let activo = null;
 
 export function arranca() {
   if (activo) return;
-  if (!/^#\/?(archivo)?$/.test(location.hash) && location.hash !== "") {
+  if (!/^#\/archivo$/.test(location.hash)) {
     // El recorrido explica el archivo: se empieza allí
     location.hash = "#/archivo";
     setTimeout(arranca, 350);

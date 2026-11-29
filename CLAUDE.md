@@ -1,65 +1,64 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 29-11-2026: todo lo hecho está publicado (lo último, seguridad y
-rendimiento) y no hay ramas abiertas (salvo `diseno-limpio`, aparcada). **Lo siguiente es el «Plan
-en marcha» de aquí abajo**: Eric lo pidió entero el 29-11 y no hay nada empezado.
+Lee esto antes de nada. Estado al 29-11-2026: el «Plan del 29-11» está **hecho y publicado** con el
+parche «Hoy, misiones y listas» (menos personajes y openings, que Eric dejó fuera, y el intercambio de
+cartas, que no se hace). No hay ramas abiertas (`diseno-limpio`, aparcada).
 
-**Pendiente de Eric** (comprobado el 29-11: ninguna de las dos hecha):
-1. Ejecutar `supabase/migraciones/2026-11-29-seguridad.sql` en el SQL Editor (incluye la de `editado`).
-   La web funciona sin ella. Comprobarla: `POST /rest/v1/rpc/kiroku_visibles` con la clave
-   publishable da `42501` si existe y `PGRST202` si no.
-2. Desactivar el proveedor **Email** en Supabase → Authentication → Providers (`/auth/v1/settings`
-   lo da activo: deja crear cuentas por correo llamando a la API).
+**Migraciones ejecutadas por Eric y comprobadas el 29-11** (`2026-11-29-seguridad` y `2026-11-30-fase2`:
+las tablas y funciones dan `42501` sin sesión y `kiroku_publico` da `null`). Con sesión real en local,
+las lecturas y `kiroku_misiones` responden 200.
+Sin probar aún: gesto de deslizar, sin conexión y compartir en un **iPhone**, y un XML real de MAL.
+**Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
+29-11 seguía activo: deja crear cuentas por correo llamando a la API).
 
-## Plan en marcha (pedido por Eric el 29-11-2026, sin empezar)
+**Antes de publicar**: `python3 herramientas/fuentes.py`, `python3 herramientas/version.py` (siempre lo
+último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh`.
 
-Eric pidió hacer **todo lo propuesto el 29-11 menos el intercambio de cartas** (ese no se hace).
-Se publica sin nota de parche hasta tenerlo; al acabar, un parche de Novedades que lo cuente todo, con
-lo de `docs/ideas/nota-parche-pendiente.md` (si Eric no dice otra cosa). Lo que sigue son las ideas tal como se le propusieron; el «cómo»
-es propuesta de Claude **sin validar**: en lo que tenga más de una forma razonable, recomendar una y
-preguntar antes de montarla. Por partes, cada una probada en `pruebas` y enseñada antes de publicar.
+## Plan del 29-11: lo hecho (publicado)
 
-**Fase 1, sin cambios en la base de datos**
-- [ ] **Vista Viendo** al entrar: lo que tienes a medias, con botón +1.
-- [ ] **Deslizar una carta en el móvil** para sumar un episodio (ojo: convive con `arrastre.js`, la
-  pulsación larga, y con el desplazamiento vertical). Las reglas, las de `ponProg` en `ficha.js`.
-- [ ] **¿Qué veo hoy?**: elige entre tus pendientes según tiempo y ganas. Recupera lo útil del Gacha
-  viejo (los `BANNERS` temáticos están en git: `git show ed9d693:web/js/vistas/gacha.js`).
-- [ ] **Calendario semanal** de lo que sigues (`nextAiringEpisode`) con aviso del episodio. Aviso dentro
-  de la web; notificación push de verdad pediría service worker y servidor: preguntar.
-- [ ] **Comparar con un amigo**: en común, dónde discrepáis. Hay `afinidad()` en `operadores.js`.
-- [ ] **Resumen del año (総集編)**: horas, género, mejor nota, carta más rara, en una imagen para
-  compartir (canvas). Conviene que llegue a tiempo para diciembre.
-  Las portadas de AniList en un canvas necesitan CORS: comprobarlo.
-- [ ] **Importar de AniList o MyAnimeList** con el nombre de usuario. AniList: `MediaListCollection(userName:)`
-  en la misma API (sin comprobar). MAL por nombre no tiene API pública sin clave ni CORS fiable:
-  lo previsible es subir su XML exportado. Reutilizar la revisión de `importar.js` y `anadeLote`.
-- [ ] **Abrir sin conexión**: service worker con la web y copia local del archivo (solo lectura o con la
-  cola). Cuidado con servir versiones mezcladas de los módulos tras un despliegue.
+Decisiones de Eric: pestaña **Hoy** nueva (la primera y la que se abre al entrar); avisos de episodio
+**solo dentro de la web** (nada de push); el enlace público enseña **resumen y escaparate** (ni
+comentarios ni archivo); de la auditoría entra **solo supabase-js propio**.
 
-**Fase 2, con migración** (cada tabla o función nueva necesita su `grant`: lo nuevo empieza cerrado)
-- [ ] **Logros permanentes**: guardar los conseguidos. Sigue valiendo que todos se puedan tener a la vez.
-- [ ] **Misiones semanales** («termina una peli», «ve algo de antes de 2000») a cambio de tickets: hay que
-  sumar esos tickets en `G.tickets` **y en `kiroku_techo_tickets`**.
-- [ ] **Cosméticos por brillantes** (idea de Eric): marcos de avatar con 1, fondos de perfil con 3, título
-  propio con 5. Comprobar en la base de datos cuántas brillantes hay antes de dejar ponérselos.
-- [ ] **Escaparate en el perfil**: 5 favoritos y mejores cartas arriba.
-- [ ] **Listas propias** («para ver con amigos», «top Ghibli») que se puedan compartir.
-- [ ] **Enlace público opcional** al perfil, sin cuenta. Hoy anon no ve nada: hacerlo con una función
-  `security definer` que devuelva solo lo mínimo de quien lo active (apagado por defecto), nunca
-  abriendo las tablas a anon. Es la pieza con más riesgo: probarla a fondo.
+- **Hoy** (`vistas/hoy.js`): Viendo con +1 (`progreso.js` tiene las reglas, también para la ficha),
+  semana de emisión (`episodios.js`: `airingSchedules`, 6 h de caché; avisos en
+  `kiroku:episodios:<id>`), ¿Qué veo hoy? (`elegir.js`) y misiones.
+- **Deslizar** (`deslizar.js`): solo con el dedo y a la derecha, en `.desliza` (`touch-action: pan-y`).
+- **Comparar** (`vistas/comparar.js`, `#/@alias/comparar`); `afinidad.js` sale de Operadores.
+- **Resumen del año** (`resumen.js`): canvas 1080×1920; las portadas de AniList admiten CORS
+  (comprobado). Botón en Perfil y, en diciembre y enero, en Hoy.
+- **Importar cuentas** (`importar-cuentas.js`): AniList por usuario (`MediaListCollection` con todos los
+  campos: ~400 títulos en una petición y 1 s) y XML/.gz de MAL (`idMal_in`). En pausa → Viendo.
+- **Sin conexión**: `sw.js` + `version.json` + `copia.js` (IndexedDB). Con red no interviene. La copia
+  de la web es de **una sola versión**: se baja entera, se comprueban las huellas y solo entonces
+  sustituye a la anterior; si no cuadra, se queda la vieja. Los cambios sin enviar se guardan y se
+  concilian al volver (`concilia` en `almacen.js`): cada entrada lleva `base` (su `editado` en el
+  servidor); si otro dispositivo la cambió, manda el otro y se avisa.
+- **supabase-js propio**: `web/js/vendor/supabase.js`, lo hace `herramientas/supabase.sh` (sin tiempo
+  real, ficheros ni funciones: 34 KB gz frente a 69). Fuera jsDelivr de la CSP.
+- **Logros permanentes** (tabla `logros`): se guardan tras 25 s cumplidos. `l.ahora` = se cumple ahora;
+  `l.hecho` = ahora o guardado. **Misiones** (`misiones.js`): tres por semana, 2 tickets; miden lo que
+  suben las cifras desde `misiones.base`; **al añadir una, también en `kiroku_mision_cobra`**. Los
+  tickets van en `gacha.misiones`, que suman `G.tickets` y `kiroku_techo_tickets`.
+- **Aspecto** (`cosmeticos.js`, `panel-cosmeticos.js`): marco 1 ✦, fondo 3, título 5; lo impone
+  `kiroku_cosmeticos`. Sin animación a propósito (CPU). **Escaparate** (`vistas/escaparate.js`): solo
+  ids en `perfiles.escaparate`; sin elegir, lo mejor.
+- **Listas** (`listas.js`, `vistas/listas.js`, `#/listas/<id>`): `ve` = yo / operadores / enlace; los
+  ítems van dentro de la fila y se limpian con `saneaItems`.
+- **Enlace público** (`#/p/alias`, `vistas/publico.js`): `kiroku_publico` es lo **único** que puede
+  llamar anon; las tablas siguen cerradas. Todo lo que devuelve se limpia antes de pintar.
+- **Carga**: al arrancar solo Hoy y Archivo (con `modulepreload`); lo demás, `import()` 1,2 s después
+  (`cargaAparte` en `app.js`). Estilos de lo secundario en `css/aparte.css`: el módulo que los use,
+  `await estilos()` al principio.
+- **Rendimiento medido** (móvil, CPU ×4, antes → después): entrar 767 → 699 ms; Archivo directo 764 →
+  756; Perfil 120 → 109; reposo igual (2 %).
 
-**Fase 3**
-- [ ] **Personajes y openings** con nota y ranking (`docs/ideas/musica-y-personajes.md`). Personajes: AniList,
-  comprobado. Openings: AnimeThemes, sin comprobar (volver a probar API y CORS; añadirla a la CSP).
+Sin hacer, a propósito: **personajes y openings** (`docs/ideas/musica-y-personajes.md`), Ojo clínico
+falseable y tickets según lo que cada uno registra.
 
-**Abierto tras la auditoría** (contado a Eric como pendiente, no como idea; preguntar si entra):
-tickets ganados salen de lo que cada uno registra; Ojo clínico se puede falsear (`recomendado_por` no
-se comprueba); supabase-js desde jsDelivr.
-
-**Recordar en cada pieza**: módulo nuevo → `modulepreload` en `index.html` (y copiar el HTML a
-`_prueba`); kanji nuevo → `python3 herramientas/fuentes.py`; servicio nuevo → CSP; campo nuevo en
-`media` → `CAMPOS` de `sanea.js`; datos de otro operador → pasar por `saneaMedia`; `deshaz(op)`.
+**Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML →
+copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; campo nuevo en `media` →
+`CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; `deshaz(op)`.
 
 ## Qué es
 
@@ -99,6 +98,11 @@ se comprueba); supabase-js desde jsDelivr.
   (gitignored). `fake-sb.js` imita supabase-js en localStorage y aplica las mismas
   reglas que `esquema.sql` (propiedad, privacidad, permisos, recomendaciones). Sesiones falsas:
   `discord`, `google`, `tercero`. `web/_prueba/semilla.json` es copia de la semilla.
+- **`herramientas/pruebas/`**: pruebas con Chrome sin cabeza (`todo.sh` las lanza todas; `medir.mjs` y
+  `arranque.mjs` comparan rendimiento contra una copia de la web en `$S/base`; `fotos.mjs` usa AniList
+  de verdad). Contestan por AniList y simulan el dedo, la red caída y otro dispositivo. En la página de
+  pruebas, `localStorage["fake-sinfase2"]="1"` imita la base de datos sin la migración.
+- Base de datos: `pg_prep.sql` (réplica de Supabase) y `pg_test.sql` (permisos y abusos) ahí mismo.
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación
@@ -113,7 +117,7 @@ se comprueba); supabase-js desde jsDelivr.
   `document.getAnimations().forEach(a => a.finish())` antes de medir, y no fiarse de capturas
   ni de scrolls suaves. Las medidas con `getBoundingClientRect` sí valen.
 - `web/_prueba/index.html` es una **copia** de `web/index.html` (con el import map de
-  imitación y rutas absolutas `/css/…`, `/js/…`; **sin `<base>`**: con `<base href="/">` cada
+  imitación, que cambia `/js/vendor/supabase.js` por `fake-sb.js`, y rutas absolutas `/css/…`, `/js/…`; **sin `<base>`**: con `<base href="/">` cada
   enlace `#/…` llevaba a `/#/…`, la web real, quitado el 28-11): lo que cambie en el HTML (menú ⋮, `#fichero`…) hay que copiarlo también ahí.
 - Cada recarga de pruebas gasta cupo de AniList, salvo lo que está en la caché de `cache.js`
   (para forzar una petición, borrar las claves `kiroku:c:*` y `kiroku:nodos-saga:v2`). En la página de pruebas los filtros (p. ej. `agrupa`) se guardan en
@@ -122,7 +126,7 @@ se comprueba); supabase-js desde jsDelivr.
 
 ## Arquitectura (web/js)
 
-- `app.js` arranque y sesión (sin config → login → registro → archivo), rutas por
+- `app.js` arranque y sesión (sin config → enlace público → login → registro → Hoy), rutas por
   hash (`#/archivo`… y `#/@alias/vista` para visitar), cabecera, teletipo, menú ⋮,
   refrescos de AniList (12 h todo; 3 h lo que se emite), sagas, avisos de arranque.
 - `anilist.js` cliente GraphQL con **cola de dos niveles** (lo de pantalla antes que lo de
@@ -141,7 +145,7 @@ se comprueba); supabase-js desde jsDelivr.
 - `ui.js` catálogos y utilidades: `TIPOS` (anime, manga, peli), `infoTipo` (también la
   vieja `serie`), `tipoDe(m)`, `formato(m)` (Manhwa/Manhua por `countryOfOrigin`),
   `totalDe`/`unidad`/`seLee` (capítulos en manga, episodios en lo demás).
-- `nube.js` cliente Supabase (supabase-js 2.118.0 de jsDelivr, flujo PKCE), perfiles,
+- `nube.js` cliente Supabase (supabase-js 2.118.0 en `vendor/`, flujo PKCE), perfiles,
   lecturas paginadas, directorio, privacidad (`misPermisos`, `concede`, `retira`, `puedoVer`).
 - `almacen.js` archivo en memoria + **cola de guardado** (agrupa, reintenta), deshacer
   por operación, importar/exportar, "sujeto" (tu archivo o el de un amigo en solo lectura).
@@ -163,7 +167,7 @@ se comprueba); supabase-js desde jsDelivr.
 ## Forma de trabajar en este repo
 
 - Commits: rama temporal → `git merge --ff-only` a `main` → push → borrar rama.
-  Solo cuando Eric lo pida. Buscar secretos antes (`grep -rIl sb_secret`).
+  Solo cuando Eric lo pida. Buscar secretos antes (`grep -rIl sb_secret`; en `vendor/supabase.js` sale porque la librería comprueba el prefijo).
 - Tras el push, esperar en segundo plano a que la web publicada sirva el cambio (suele tardar
   ~50 s, alguna vez 3 min). Ojo: en producción `/index.html` redirige (307) a `/`; para
   comprobar el HTML, pedir `/` con `curl -sL`.
@@ -395,7 +399,6 @@ Gacha de pendientes **se quita**.
 - **CSP**: imágenes solo de AniList, Discord y Google. `web/_headers` añade HSTS y COOP.
 - **Fuentes**: `js/fuentes.js` (lo hace `herramientas/fuentes.py`) pide las japonesas aparte; Dela
   solo con los kanji usados: **tras añadir un kanji a la interfaz, volver a lanzarlo**.
-- **`modulepreload`** de todos los módulos en `index.html`: **apuntar ahí los nuevos**.
 - **Archivo por tandas** (`TANDA` 120, vigía `.mas-cartas`) y `content-visibility` en `.grupo`.
 - Con la **ficha abierta** los cambios no repintan la vista hasta parar 350 ms o cerrarla (`app.js`).
 - **Brillo `foil` a saltos** (`steps`): a 60 por segundo, una EX a la vista era el 44 % de CPU.
@@ -437,8 +440,6 @@ Gacha de pendientes **se quita**.
 
 ## Pendientes menores
 
-- Servir supabase-js desde el propio sitio (hoy 9 peticiones y 69 KB de jsDelivr): quita un tercero de
-  la CSP. Hay que bajar el paquete de npm y empaquetarlo.
 - Eric debería **rotar** la secret de Supabase y el secret de Discord (se pegaron en el chat).
 - Borrar en Supabase → Authentication → Users el usuario de Discord de "Estrella" (ya sin datos).
 - Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3).

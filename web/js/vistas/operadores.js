@@ -1,11 +1,13 @@
-// 06 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
+// 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
 import { esc, aviso, fmtNota, ESTADOS, rango } from "../ui.js";
-import { yoMismo, propias, coleccionPropia } from "../almacen.js";
+import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio } from "../nube.js";
 import { calcula } from "../stats.js";
 import { cuentaTitulos } from "./archivo.js";
 import { imagenFiable } from "../sanea.js";
+import { afinidad } from "../afinidad.js";
+import { claseMarco, tituloPropio } from "../cosmeticos.js";
 
 let cache = null, cargado = 0;
 
@@ -17,17 +19,6 @@ const comoEntrada = (f) => ({
   media: f.media_id ? { episodes: f.episodes, duration: f.duration, genres: f.genres || [], studio: f.studio,
     seasonYear: f.seasonYear, status: f.status, averageScore: f.averageScore, saga: f.sagaId ? { id: f.sagaId } : null } : null,
 });
-
-// Afinidad: con al menos 3 títulos puntuados por los dos, 100 % menos 10
-// puntos por cada punto de diferencia media.
-function afinidad(mias, suyas) {
-  const mis = new Map(mias.filter((e) => e.mediaId && e.nota != null).map((e) => [e.mediaId, e.nota]));
-  const comunes = suyas.filter((e) => e.mediaId && e.nota != null && mis.has(e.mediaId));
-  const enComun = new Set(suyas.filter((e) => e.mediaId && mias.some((m) => m.mediaId === e.mediaId)).map((e) => e.mediaId)).size;
-  if (comunes.length < 3) return { pct: null, n: comunes.length, enComun };
-  const dif = comunes.reduce((a, e) => a + Math.abs(e.nota - mis.get(e.mediaId)), 0) / comunes.length;
-  return { pct: Math.max(0, Math.round(100 - dif * 10)), n: comunes.length, enComun };
-}
 
 const hace = (t) => {
   const s = (Date.now() - t) / 1000;
@@ -80,9 +71,13 @@ async function carga(caja) {
   const mia = coleccionPropia();
   colec.set(yo.id, { cartas: mia.cartas, premios: mia.gacha?.premios || [] });
 
+  const logros = new Map(cache.perfiles.map((p) => [p.id, new Set()]));
+  for (const l of cache.logros || []) logros.get(l.usuario)?.add(l.logro);
+  if (logrosPropios()) logros.set(yo.id, logrosPropios());
+
   const ops = cache.perfiles.map((p) => {
     const lista = porUsuario.get(p.id) || [];
-    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id) });
+    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id) });
     const ultima = lista.reduce((a, e) => Math.max(a, e.editado || 0), 0);
     const viendo = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
     // Privado y sin permiso: la base de datos no ha mandado sus entradas
@@ -127,9 +122,10 @@ function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
   const etiqueta = p.privado ? `<small class="opt-privado">${soyYo ? "privado" : "privado · tienes acceso"}</small>` : "";
   return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
     <div class="opt-puesto">#${i + 1}</div>
-    <div class="opt-av">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span></div>
+    <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span></div>
     <div class="opt-d">
       <h3>${esc(p.nombre)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
+      ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
       <dl class="opt-cifras"><div><dt>Títulos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
         <div><dt>Media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>

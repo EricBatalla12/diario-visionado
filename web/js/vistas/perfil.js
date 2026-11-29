@@ -1,18 +1,22 @@
-// 02 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
+// 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
 import { operador, ponOperador, sujetoActual, esPropio } from "../almacen.js";
 import { aviso } from "../ui.js";
 import { panel as panelPrivacidad } from "./privacidad.js";
 import { panel as panelRecos } from "./ajustes-recos.js";
+import { panel as panelAspecto } from "./panel-cosmeticos.js";
+import { panel as panelPublico } from "./panel-publico.js";
+import * as escaparate from "./escaparate.js";
+import { claseMarco, claseFondo, tituloPropio } from "../cosmeticos.js";
 
 export function pinta(raiz, { stats: s, abreFicha }) {
   const op = s.op;
   const quien = sujetoActual(), propio = esPropio();
   const hechos = s.logros.filter((l) => l.hecho).length;
   raiz.innerHTML = `
-  <section class="id-op panel esquinas">
-    <div class="id-avatar">
+  <section class="id-op panel esquinas ${claseFondo(quien)}">
+    <div class="id-avatar ${claseMarco(quien)}">
       ${anillo(op.k)}
       ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`
         : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}
@@ -21,6 +25,7 @@ export function pinta(raiz, { stats: s, abreFicha }) {
     <div class="id-datos">
       <span class="etq">OPERADOR · オペレーター · @${esc(quien?.alias || "")}${quien?.privado ? " · 非公開 PRIVADO" : ""}</span>
       <h2 class="id-nombre ${propio ? "editable" : ""}" id="op-nombre" ${propio ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>
+      ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       <div class="xp"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
         <small>${op.xp.toLocaleString("es-ES")} XP · faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}
@@ -32,11 +37,15 @@ export function pinta(raiz, { stats: s, abreFicha }) {
         <div><dt>Días</dt><dd>${(s.horas / 24).toFixed(1).replace(".", ",")}</dd></div>
         <div><dt>Logros</dt><dd>${hechos}/${s.logros.length}</dd></div>
       </dl>
+      <div class="id-acc"><a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio ? `<button class="btn" data-resumen><i>総集編</i>Resumen del año</button>` : ""}</div>
     </div>
     <div class="id-codigo" aria-hidden="true">${codigo(operador() + op.nivel)}</div>
   </section>
+  ${escaparate.html()}
   ${propio ? `<div class="ajustes"><section class="panel esquinas p-priv" id="privacidad"></section>
-    <section class="panel esquinas p-priv" id="ajustes-recos"></section></div>` : ""}
+    <section class="panel esquinas p-priv" id="ajustes-recos"></section>
+    <section class="panel esquinas p-priv" id="ajustes-aspecto"></section>
+    <section class="panel esquinas p-priv" id="ajustes-publico"></section></div>` : ""}
 
   <div class="paneles">
     <section class="panel esquinas p-sinc">
@@ -68,14 +77,20 @@ export function pinta(raiz, { stats: s, abreFicha }) {
   <section class="panel esquinas p-logros">
     <h2 class="p-tit"><span>Logros</span><i>実績</i><small>${hechos} de ${s.logros.length}</small></h2>
     <div class="logros">${s.logros.map((l) => `
-      <div class="logro ${l.hecho ? "hecho" : ""}" title="${esc(l.desc)}">
+      <div class="logro ${l.hecho ? "hecho" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
         <div class="logro-jp">${l.jp}</div>
         <div><b>${esc(l.nombre)}</b><small>${esc(l.desc)}</small>
         ${l.hecho ? "" : `<div class="logro-prog"><span style="width:${(l.actual / l.objetivo * 100).toFixed(1)}%"></span></div><em>${l.actual.toLocaleString("es-ES")}/${l.objetivo.toLocaleString("es-ES")}</em>`}</div>
       </div>`).join("")}</div>
   </section>`;
 
-  if (propio) { panelPrivacidad(raiz.querySelector("#privacidad")); panelRecos(raiz.querySelector("#ajustes-recos")); }
+  if (propio) { panelPrivacidad(raiz.querySelector("#privacidad")); panelRecos(raiz.querySelector("#ajustes-recos")); 
+    // Estos dos quedan más abajo: se pintan tras lo que se ve primero
+    const aspecto = raiz.querySelector("#ajustes-aspecto"), publico = raiz.querySelector("#ajustes-publico");
+    requestAnimationFrame(() => setTimeout(() => { if (aspecto.isConnected) { panelAspecto(aspecto); panelPublico(publico); } }, 30));
+  }
+  escaparate.conecta(raiz);
+  raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   const nom = raiz.querySelector("#op-nombre");
   if (propio) {
     nom.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); nom.blur(); } });

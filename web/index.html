@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- Solo se ejecuta código de aquí y de jsDelivr (supabase-js), y solo se habla
+  <!-- Solo se ejecuta código de aquí, y solo se habla
        con Supabase y AniList. Si se añade otro servicio, hay que apuntarlo. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.discordapp.com https://*.googleusercontent.com; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co wss://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.discordapp.com https://*.googleusercontent.com; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>KIROKU 記録</title>
   <meta name="description" content="Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.">
   <meta name="theme-color" content="#060609">
@@ -32,16 +32,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://graphql.anilist.co">
   <link rel="preconnect" href="https://ihxokfwwoxzrynhfoips.supabase.co" crossorigin>
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="css/kiroku.css">
-  <!-- Todos los módulos de una vez: si no, el navegador los va descubriendo en
-       cascada. Al añadir un módulo, apuntarlo aquí. -->
+  <!-- Los módulos del arranque de una vez: si no, el navegador los va
+       descubriendo en cascada. Al añadir uno que haga falta al arrancar,
+       apuntarlo aquí; el resto los carga app.js aparte. -->
   <link rel="modulepreload" href="js/app.js">
   <link rel="modulepreload" href="js/ui.js">
   <link rel="modulepreload" href="js/almacen.js">
+  <link rel="modulepreload" href="js/copia.js">
   <link rel="modulepreload" href="js/sanea.js">
   <link rel="modulepreload" href="js/nube.js">
+  <link rel="modulepreload" href="js/vendor/supabase.js">
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/stats.js">
   <link rel="modulepreload" href="js/anilist.js">
@@ -51,21 +53,18 @@
   <link rel="modulepreload" href="js/paleta.js">
   <link rel="modulepreload" href="js/recos.js">
   <link rel="modulepreload" href="js/arrastre.js">
-  <link rel="modulepreload" href="js/importar.js">
   <link rel="modulepreload" href="js/tutorial.js">
   <link rel="modulepreload" href="js/terminados.js">
   <link rel="modulepreload" href="js/parches.js">
   <link rel="modulepreload" href="js/gacha.js">
+  <link rel="modulepreload" href="js/progreso.js">
+  <link rel="modulepreload" href="js/deslizar.js">
+  <link rel="modulepreload" href="js/misiones.js">
+  <link rel="modulepreload" href="js/cosmeticos.js">
+  <link rel="modulepreload" href="js/episodios.js">
+  <link rel="modulepreload" href="js/elegir.js">
+  <link rel="modulepreload" href="js/vistas/hoy.js">
   <link rel="modulepreload" href="js/vistas/archivo.js">
-  <link rel="modulepreload" href="js/vistas/perfil.js">
-  <link rel="modulepreload" href="js/vistas/privacidad.js">
-  <link rel="modulepreload" href="js/vistas/ajustes-recos.js">
-  <link rel="modulepreload" href="js/vistas/tier.js">
-  <link rel="modulepreload" href="js/vistas/temporada.js">
-  <link rel="modulepreload" href="js/vistas/gacha.js">
-  <link rel="modulepreload" href="js/vistas/operadores.js">
-  <link rel="modulepreload" href="js/vistas/buzon.js">
-  <link rel="modulepreload" href="js/vistas/parches.js">
 </head>
 <body class="sin-sesion">
   <noscript><p style="padding:40px;color:#eeeae0;font-family:sans-serif">KIROKU necesita JavaScript para funcionar.</p></noscript>
@@ -81,7 +80,7 @@
   </div>
 
   <header class="cab">
-    <a class="logo" href="#/archivo" aria-label="KIROKU, ir al archivo">
+    <a class="logo" href="#/hoy" aria-label="KIROKU, ir a Hoy">
       <span class="logo-kanji">記録</span>
       <span class="logo-t"><b>KIROKU</b><small>Archivo de visionado · 視聴の記録</small></span>
     </a>
@@ -94,10 +93,12 @@
         <div class="menu" id="menu" hidden>
           <button data-acc="exporta"><i>↓</i>Exportar copia (JSON)</button>
           <button data-acc="importa"><i>↑</i>Importar archivo (JSON o .txt)</button>
+          <button data-acc="cuentas"><i>⇣</i>Importar de AniList o MyAnimeList</button>
           <button data-acc="lista"><i>≡</i>Importar una lista de títulos</button>
           <button data-acc="refresca"><i>↻</i>Actualizar fichas de AniList</button>
           <button data-acc="deshaz"><i>↶</i>Deshacer último cambio</button>
           <hr>
+          <button data-acc="listas"><i>☰</i>Mis listas</button>
           <button data-acc="novedades"><i>✦</i>Novedades<b class="menu-nuevo" hidden>Nuevo</b></button>
           <button data-acc="tutorial"><i>?</i>Ver el tutorial</button>
           <a data-acc="donar" data-donar href="#" target="_blank" rel="noopener" hidden><i>♥</i>Apoyar KIROKU</a>

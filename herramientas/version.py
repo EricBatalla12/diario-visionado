@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Rehace web/version.json: la lista de archivos de la web con su huella.
+
+La usa web/sw.js para guardar la copia de sin conexión. Hay que lanzarlo
+después de cambiar cualquier archivo de web/ y antes de publicar. Si se olvida
+no se rompe nada: la copia sin conexión se queda en la versión anterior.
+
+    python3 herramientas/version.py            # rehacer
+    python3 herramientas/version.py --mira     # solo decir si está al día
+"""
+import hashlib, json, pathlib, sys
+arg = [a for a in sys.argv[1:] if not a.startswith("--")]
+WEB = pathlib.Path(arg[0]) if arg else pathlib.Path(__file__).resolve().parent.parent / "web"
+FUERA = {"version.json", "sw.js", "_headers"}   # sw.js lo guarda el navegador aparte
+archivos = {}
+for p in sorted(WEB.rglob("*")):
+    ruta = p.relative_to(WEB).as_posix()
+    if not p.is_file() or ruta in FUERA or ruta.startswith("_prueba/") or p.name.startswith("."):
+        continue
+    archivos["/" if ruta == "index.html" else "/" + ruta] = hashlib.sha256(p.read_bytes()).hexdigest()[:32]
+ident = hashlib.sha256(json.dumps(archivos, sort_keys=True).encode()).hexdigest()[:16]
+texto = json.dumps({"id": ident, "archivos": archivos}, indent=1) + "\n"
+destino = WEB / "version.json"
+if "--mira" in sys.argv:
+    bien = destino.exists() and destino.read_text() == texto
+    print("al día" if bien else "SIN REHACER: python3 herramientas/version.py"); sys.exit(0 if bien else 1)
+destino.write_text(texto)
+print(len(archivos), "archivos,", ident)

@@ -1,4 +1,4 @@
-// 05 · GACHA — cartas coleccionables de anime y manga de AniList.
+// 06 · GACHA — cartas coleccionables de anime y manga de AniList.
 //
 // Los tickets se ganan viendo (por nivel y por cada título terminado), más
 // la tirada del día gratis. Cada invocación saca cartas de un pozo (anime o
@@ -53,7 +53,7 @@ const terminado = (e) => e && (e.estado === "visto" || e.estado === "revisto");
 // Como una carta de monstruos: nombre y "PS" (la nota de AniList) arriba,
 // la portada, el tipo (género principal) con su kanji, datos y número de
 // colección. Marco del color de la rareza; dorado si la has despertado.
-function carta(c, { mini = false, k = 0 } = {}) {
+export function carta(c, { mini = false, k = 0 } = {}) {
   const m = c.media, r = G.RAREZA[c.rareza], tp = G.tipoCarta(m);
   const desp = terminado(enArchivo(c.mediaId ?? c.media_id));
   const titulo = tituloApi(m);
@@ -134,6 +134,7 @@ function cuenta(t, est) {
           <div><dt>1 por título terminado</dt><dd>+${t.porTerminados}</dd></div>
           ${t.porCanjes ? `<div><dt>Canjeados con fragmentos</dt><dd>+${t.porCanjes}</dd></div>` : ""}
           ${t.porSets ? `<div><dt>Sets completos (${G.TICKETS_SET} cada uno)</dt><dd>+${t.porSets}</dd></div>` : ""}
+          ${t.porMisiones ? `<div><dt>Misiones de la semana</dt><dd>+${t.porMisiones}</dd></div>` : ""}
           <div class="menos"><dt>Gastados</dt><dd>−${t.gastados}</dd></div>
           <div class="total"><dt>Te quedan</dt><dd>${t.quedan}</dd></div>
         </dl>

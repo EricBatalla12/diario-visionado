@@ -6,48 +6,54 @@ import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras } from 
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil } from "./nube.js";
+import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
+import * as hoy from "./vistas/hoy.js";
 import * as archivo from "./vistas/archivo.js";
-import * as perfil from "./vistas/perfil.js";
-import * as tier from "./vistas/tier.js";
-import * as temporada from "./vistas/temporada.js";
-import * as gacha from "./vistas/gacha.js";
-import * as operadores from "./vistas/operadores.js";
-import * as buzon from "./vistas/buzon.js";
-import * as novedades from "./vistas/parches.js";
-import * as importar from "./importar.js";
 import * as parches from "./parches.js";
+import * as copia from "./copia.js";
+import * as misiones from "./misiones.js";
+import { claseMarco } from "./cosmeticos.js";
 import * as recos from "./recos.js";
 import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
+import { avisaEpisodios } from "./episodios.js";
 // Como espacio de nombres: si a config.js le falta DONAR (copias viejas,
 // página de pruebas) no rompe el arranque
 import * as config from "./config.js";
 
+// Al arrancar solo se cargan Hoy y Archivo. Las demás (`carga`), justo después,
+// con el navegador libre: así arranca antes y, si se abren luego, ya están y
+// son de esta misma versión.
 // `ic`: el kanji que hace de icono en la barra de abajo del móvil
 const VISTAS = {
-  archivo:    { n: "01", ic: "蔵", nombre: "Archivo",    jp: "アーカイブ", mod: archivo },
-  perfil:     { n: "02", ic: "人", nombre: "Perfil",     jp: "プロフィール", mod: perfil },
-  tier:       { n: "03", ic: "格", nombre: "Tier",       jp: "ティア", mod: tier },
-  temporada:  { n: "04", ic: "季", nombre: "Temporada",  jp: "シーズン", mod: temporada },
-  gacha:      { n: "05", ic: "運", nombre: "Gacha",      jp: "ガチャ", mod: gacha },
-  operadores: { n: "06", ic: "友", nombre: "Operadores", jp: "オペレーター", mod: operadores },
+  hoy:        { n: "01", ic: "今", nombre: "Hoy",        jp: "今日", mod: hoy },
+  archivo:    { n: "02", ic: "蔵", nombre: "Archivo",    jp: "アーカイブ", mod: archivo },
+  perfil:     { n: "03", ic: "人", nombre: "Perfil",     jp: "プロフィール", carga: () => import("./vistas/perfil.js") },
+  tier:       { n: "04", ic: "格", nombre: "Tier",       jp: "ティア", carga: () => import("./vistas/tier.js") },
+  temporada:  { n: "05", ic: "季", nombre: "Temporada",  corto: "Temp.", jp: "シーズン", carga: () => import("./vistas/temporada.js") },
+  gacha:      { n: "06", ic: "運", nombre: "Gacha",      jp: "ガチャ", carga: () => import("./vistas/gacha.js") },
+  operadores: { n: "07", ic: "友", nombre: "Operadores", corto: "Gente", jp: "オペレーター", carga: () => import("./vistas/operadores.js") },
 };
 // Vistas que no van en la barra de pestañas (se abren desde la cabecera)
 const OCULTAS = {
-  buzon: { nombre: "Buzón", jp: "受信箱", mod: buzon },
-  novedades: { nombre: "Novedades", jp: "更新", mod: novedades },
+  comparar: { ic: "比", n: "⇄", nombre: "Comparar", jp: "比較", carga: () => import("./vistas/comparar.js") },
+  listas: { nombre: "Listas", jp: "名簿", carga: () => import("./vistas/listas.js") },
+  buzon: { nombre: "Buzón", jp: "受信箱", carga: () => import("./vistas/buzon.js") },
+  novedades: { nombre: "Novedades", jp: "更新", carga: () => import("./vistas/parches.js") },
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
 // Lo que se puede mirar del archivo de otro
-const VISTAS_AJENAS = ["archivo", "perfil", "tier", "gacha"];
+const VISTAS_AJENAS = ["archivo", "perfil", "tier", "gacha", "comparar"];
+// Y sin pestaña, desde su perfil
+const AJENAS_OCULTAS = ["listas"];
 const REFRESCO_MS = 12 * 3600 * 1000;
 const REFRESCO_EMISION_MS = 3 * 3600 * 1000;
 
-let vista = "archivo";
+let vista = "hoy";
+let param = null;        // lo que va detrás de la vista: #/listas/<id>
 let stats = null;        // del archivo que se está mirando
 let mias = null;         // estadísticas propias (cabecera, niveles, logros)
 let primera = true;      // la primera vez las cifras del HUD cuentan hacia arriba
@@ -65,9 +71,9 @@ function pintaNav() {
   const visita = ajeno ? `<div class="visita">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span><small>Archivo de</small><b>${esc(s.nombre)}</b><em>@${esc(s.alias)}</em></span></div>` : "";
   $("#nav").innerHTML = (ajeno ? `<a href="#/operadores" class="pestana volver" title="Volver"><span class="pe-ic" aria-hidden="true">◀</span><span class="pe-n">◀</span><span class="pe-t">Volver</span><span class="pe-jp">戻る</span></a>
       ${visita}` : "") +
-    claves.map((k) => { const v = VISTAS[k];
+    claves.map((k) => { const v = vistaDe(k);
       return `<a href="${ruta(k)}" class="pestana ${k === vista ? "on" : ""}" ${k === vista ? 'aria-current="page"' : ""}>
-        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.nombre}</span><span class="pe-jp">${v.jp}</span></a>`; }).join("");
+        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span></a>`; }).join("");
   $("#visita-movil").innerHTML = visita;
   document.body.classList.toggle("visitando", ajeno);
 }
@@ -76,7 +82,7 @@ function pintaCabecera() {
   const op = mias.op, yo = A.yoMismo();
   $("#op").innerHTML = `
     <a class="op-enlace" href="#/perfil" title="Tu perfil">
-    <div class="op-nv">${yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>NV</small><b>${op.nivel}</b></div>
+    <div class="op-nv ${claseMarco(yo)}">${yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>NV</small><b>${op.nivel}</b></div>
     <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
       <div class="op-xp" title="${op.xp.toLocaleString("es-ES")} / ${op.hasta.toLocaleString("es-ES")} XP">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(op.k * 20) ? "on" : ""}"></i>`).join("")}</div></div></a>`;
 }
@@ -129,8 +135,8 @@ const col = (c) => ({ cartas: c.cartas, premios: c.gacha?.premios || [] });
 function pinta(anima = false) {
   document.title = `${A.esPropio() ? "" : `@${A.sujetoActual().alias} · `}${vistaDe(vista).nombre} · KIROKU 記録`;
   const foco = anima ? null : guardaFoco();
-  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()) });
-  stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()) });
+  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios() });
+  stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()), logros: A.logrosSujeto() });
   pintaNav();
   pintaCabecera();
   pintaTeletipo();
@@ -140,9 +146,25 @@ function pinta(anima = false) {
   raiz.dataset.vista = vista;
   raiz.classList.toggle("anima", anima);
   if (A.sujetoBloqueado()) pintaBloqueado(raiz);
-  else vistaDe(vista).mod.pinta(raiz, { stats, abreFicha, primera: anima && primera, propio: A.esPropio() });
+  else pintaVista(raiz, anima);
   if (anima) primera = false;
   foco?.();
+}
+
+function pintaVista(raiz, anima) {
+  const v = vistaDe(vista);
+  if (v.mod) return v.mod.pinta(raiz, { stats, abreFicha, primera: anima && primera, propio: A.esPropio(), param });
+  raiz.innerHTML = `<div class="cargando"><span></span>Abriendo…</div>`;
+  v.carga().then((m) => { v.mod = m; if (vistaDe(vista) === v) pinta(anima); })
+    .catch(() => { if (vistaDe(vista) === v) raiz.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo cargar esta sección.</p><p class="tenue">Recarga la página (puede que KIROKU se haya actualizado).</p></div>`; });
+}
+// Lo que se carga aparte, ya en segundo plano
+const APARTE = [() => import("./resumen.js"), () => import("./importar.js"), () => import("./importar-cuentas.js")];
+function cargaAparte() {
+  const libre = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  const cola = [...Object.values({ ...VISTAS, ...OCULTAS }).filter((v) => v.carga && !v.mod).map((v) => () => v.carga().then((m) => { v.mod = m; })), ...APARTE];
+  const una = () => { const f = cola.shift(); if (f) libre(() => f().catch(() => {}).then(una), { timeout: 4000 }); };
+  una();
 }
 
 // Un repintado por algo que llega solo (un refresco de AniList, otro
@@ -191,18 +213,37 @@ function vigila() {
   if (nuevos.length > 2) aviso(`${nuevos.length} logros desbloqueados: ${nuevos.map((l) => l.jp).join(" ")}`, { tipo: "logro", accion: "Ver", alPulsar: () => { location.hash = "#/perfil"; } });
   else for (const l of nuevos) aviso(`Logro desbloqueado: ${l.jp} ${l.nombre}`, { tipo: "logro" });
   try { localStorage.setItem(clave, JSON.stringify(ahora)); } catch {}
+  guardaLuego();
+  misiones.revisa();
+}
+
+// Los logros se guardan cuando llevan un rato cumplidos: marcar algo por error
+// y deshacerlo no deja un logro para siempre
+let tLogros = null;
+function guardaLuego(ms = 25000) {
+  const ya = A.logrosPropios();
+  if (!ya || A.sinRed() || !mias.logros.some((l) => l.ahora && !ya.has(l.id))) return;
+  clearTimeout(tLogros);
+  tLogros = setTimeout(async () => {
+    const guardados = A.logrosPropios(), ids = mias.logros.filter((l) => l.ahora && guardados && !guardados.has(l.id)).map((l) => l.id);
+    if (!ids.length) return;
+    try { await guardaLogros(ids); A.ponLogros(ids); } catch { /* en el próximo cambio */ }
+  }, ms);
 }
 
 // ── Navegación ───────────────────────────────────────────────────────────
-// #/vista · #/@alias · #/@alias/vista
+// #/vista · #/@alias · #/@alias/vista (sin nada, Hoy)
 let turno = 0;   // si cambias de dirección mientras llega el archivo de otro, ese ya no se pinta
 async function desdeHash() {
   const mio = ++turno;
   const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  let alias = null, v = partes[0] || "archivo";
-  if (v.startsWith("@")) { alias = v.slice(1).toLowerCase(); v = partes[1] || "perfil"; }
+  let alias = null, v = partes[0] || "hoy";
+  // Un perfil público se abre aparte, sin lo demás
+  if (v === "p") { location.reload(); return; }
+  let resto = partes.slice(1);
+  if (v.startsWith("@")) { resto = partes.slice(2); alias = v.slice(1).toLowerCase(); v = partes[1] || "perfil"; }
   if (alias && alias !== A.yoMismo().alias) {
-    if (!VISTAS_AJENAS.includes(v)) v = "perfil";
+    if (!VISTAS_AJENAS.includes(v) && !AJENAS_OCULTAS.includes(v)) v = "perfil";
     if (A.sujetoActual()?.alias !== alias) {
       $("#vista").innerHTML = `<div class="cargando"><span></span>Abriendo el archivo de @${esc(alias)}…</div>`;
       let ok = false;
@@ -212,9 +253,10 @@ async function desdeHash() {
     }
   } else {
     A.vuelve();
-    if (alias) { location.replace(`#/${partes[1] && VISTAS[partes[1]] ? partes[1] : "perfil"}`); return; }
+    if (alias) { location.replace(`#/${partes[1] && (VISTAS[partes[1]] || partes[1] === "listas") ? [partes[1], ...resto].join("/") : "perfil"}`); return; }
   }
-  vista = vistaDe(v) ? v : "archivo";
+  param = resto[0] || null;
+  vista = vistaDe(v) && !(v === "comparar" && A.esPropio()) ? v : "hoy";
   ficha.cierra();
   pinta(true);
   scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" });
@@ -232,7 +274,7 @@ async function refresca(forzar = false) {
     await A.recarga().catch(() => {});
     const n = A.aplicaFichas(fichas);
     actualizaSagas(true);
-    terminados.avisaNuevos(A.propias(), A.yoMismo().id);
+    avisosDeEmision();
     if (forzar) aviso(`${fichas.length} fichas revisadas en AniList, ${n} con cambios.`);
   } catch (err) {
     if (forzar) aviso("AniList no responde: " + err.message);
@@ -259,6 +301,12 @@ async function refrescaEmision() {
     }
     localStorage.setItem(clave, String(Date.now()));
   } catch { return; }
+  avisosDeEmision();
+}
+
+// Episodios nuevos de lo que ves y pendientes que han terminado
+function avisosDeEmision() {
+  avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha);
   terminados.avisaNuevos(A.propias(), A.yoMismo().id);
 }
 
@@ -290,12 +338,12 @@ function conectaGuardado() {
   let avisado = false;
   A.escuchaCola((estado, detalle) => {
     if (estado === "rechazada") { aviso(`No se pudo guardar ${detalle}`); return; }
-    punto.className = "estado-red " + ({ guardado: "ok", guardando: "sinc", pendiente: "sinc", error: "mal" }[estado] || "");
-    el.textContent = { guardado: "Guardado", guardando: "Guardando…", pendiente: "Guardando…", error: "Sin guardar · reintentando" }[estado] || "";
+    punto.className = "estado-red " + ({ guardado: "ok", guardando: "sinc", pendiente: "sinc", error: "mal", sinred: "mal" }[estado] || "");
+    el.textContent = { guardado: "Guardado", guardando: "Guardando…", pendiente: "Guardando…", error: "Sin guardar · reintentando", sinred: "Guardado aquí · sin conexión" }[estado] || "";
     if (estado === "error" && !avisado) { avisado = true; aviso(`No se pudo guardar (${detalle}). Se reintenta solo.`); }
     if (estado === "guardado") avisado = false;
   });
-  addEventListener("beforeunload", (ev) => { if (A.pendientes()) { A.vacia(); ev.preventDefault(); ev.returnValue = ""; } });
+  addEventListener("beforeunload", (ev) => { if (A.pendientes() && !A.sinRed()) { A.vacia(); ev.preventDefault(); ev.returnValue = ""; } });
 }
 
 // ── Menú de datos ────────────────────────────────────────────────────────
@@ -319,7 +367,8 @@ function conectaMenu() {
     const acc = b.dataset.acc;
     if (acc === "exporta") aviso(`Exportados ${A.exporta()} registros.`);
     if (acc === "importa") $("#fichero").click();
-    if (acc === "lista") importar.abre();
+    if (acc === "lista") import("./importar.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir. Recarga la página."));
+    if (acc === "cuentas") import("./importar-cuentas.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir. Recarga la página."));
     if (acc === "refresca") refresca(true);
     if (acc === "deshaz") aviso(A.deshaz() ? "Último cambio deshecho." : "No hay nada que deshacer.");
     if (acc === "privacidad") {
@@ -327,8 +376,9 @@ function conectaMenu() {
       document.getElementById("privacidad")?.scrollIntoView({ behavior: reducido() ? "auto" : "smooth", block: "start" });
     }
     if (acc === "tutorial") tutorial.arranca();
+    if (acc === "listas") location.hash = "#/listas";
     if (acc === "novedades") location.hash = "#/novedades";
-    if (acc === "sal") { await A.vacia(); await sal(); location.hash = ""; location.reload(); }
+    if (acc === "sal") { await A.vacia(); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
     if (acc === "borra-cuenta") borraCuenta();
   });
   $("#fichero").addEventListener("change", async (ev) => {
@@ -337,6 +387,7 @@ function conectaMenu() {
     if (!f) return;
     // Una lista de texto (.txt) va al importador que busca en AniList
     const texto = await f.text().catch(() => "");
+    const importar = await import("./importar.js");
     if (!importar.pareceJson(f.name, texto)) return importar.abre(texto, `Leído de ${f.name}.`);
     try {
       const r = await A.importa(f), op = A.operacion();
@@ -351,7 +402,7 @@ async function borraCuenta() {
   const escrito = prompt(`Esto borra tu perfil y TODO tu archivo (${A.propias().length} registros) para siempre. Exporta antes si quieres conservarlo.\n\nEscribe tu alias (${yo.alias}) para confirmar:`);
   if (escrito == null) return;
   if (escrito.trim().toLowerCase() !== yo.alias) { aviso("El alias no coincide; no se ha borrado nada."); return; }
-  try { await borraPerfil(yo.id); await sal(); location.hash = ""; location.reload(); }
+  try { await borraPerfil(yo.id); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
   catch (err) { aviso("No se pudo borrar: " + err.message); }
 }
 
@@ -427,23 +478,91 @@ async function arranque() {
   if (!cancelado) salta();
 }
 
+// La copia de la web para abrir sin conexión (sw.js). En la página de pruebas
+// no: el service worker mandaría sobre toda la dirección local.
+async function copiaDeLaWeb() {
+  if (!("serviceWorker" in navigator) || location.pathname.startsWith("/_prueba/")) return;
+  try {
+    await navigator.serviceWorker.register("/sw.js");
+    const r = await navigator.serviceWorker.ready;
+    if (navigator.onLine !== false) r.active?.postMessage("actualiza");
+  } catch { /* sin copia: la web va igual con conexión */ }
+}
+
 // ── Inicio ───────────────────────────────────────────────────────────────
+// Si no se puede hablar con la base de datos y en este navegador hay sesión y
+// copia de tu archivo, se abre con ella. `undefined` = no se ha podido.
+async function deLaCopia() {
+  const id = sesionGuardada();
+  if (!id || copia.ultimo() !== id) return undefined;
+  const t = await A.cargaCopia(id).catch(() => null);
+  return t ?? undefined;
+}
+const PLAZO_MS = 9000;   // con cobertura mala: lo que se espera antes de tirar de la copia
+const conPlazo = (p) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error("sin respuesta")), PLAZO_MS))]);
+
+function pintaSinRed(t) {
+  let el = $("#sin-red");
+  if (t === undefined) return el?.remove();
+  if (!el) { el = document.createElement("div"); el.id = "sin-red"; el.className = "sin-red"; el.setAttribute("role", "status"); $("#vista").before(el); }
+  el.innerHTML = `<i>断</i><span><b>Sin conexión.</b> Tu archivo como estaba el ${esc(new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}. Lo que cambies se guarda aquí y se envía al volver.</span>`;
+}
+// Qué ha pasado con los cambios que quedaron sin enviar
+function dePendientes({ aplicados: n, descartados: d }, antes = "") {
+  const t = [antes, n ? `${n} ${n === 1 ? "cambio que estaba" : "cambios que estaban"} sin enviar, enviado${n === 1 ? "" : "s"}.` : "", d ? `${d} ${d === 1 ? "se descarta" : "se descartan"}: lo cambiaste después en otro dispositivo.` : ""].filter(Boolean).join(" ");
+  if (t) aviso(t);
+}
+// Abierto desde la copia: en cuanto se puede, se lee lo de verdad y se envía lo pendiente
+let reconectando = false;
+async function reconecta() {
+  if (!A.sinRed() || reconectando || navigator.onLine === false) return;
+  reconectando = true;
+  try {
+    const s = await sesion();
+    if (!s) { location.reload(); return; }
+    const yo = await miPerfil(s.user.id);
+    if (!yo) { location.reload(); return; }
+    const r = await A.reconecta(yo, A.lee(s.user.id));
+    pintaSinRed();
+    dePendientes(r, "Conexión recuperada.");
+    refresca(); recos.lee(); misiones.arranca(); vigila();
+  } catch { /* se reintenta */ } finally { reconectando = false; }
+}
+
 async function inicio() {
   if (!configurado) return pantallaSinConfig();
-  let s, yo, lectura, nuevo = false;
+  // Perfil por enlace público: no hace falta sesión
+  const pub = /^#\/p\/([a-z0-9_]{3,20})(?:\/([0-9a-f-]{36}))?$/i.exec(location.hash);
+  if (pub) {
+    addEventListener("hashchange", () => location.reload());
+    try { await (await import("./vistas/publico.js")).abre(pub[1].toLowerCase(), pub[2]); } catch (err) { pantallaError(err.message); }
+    return;
+  }
+  let s, yo, lectura, nuevo = false, deCopia;
   try {
+    if (navigator.onLine === false) throw new Error("sin respuesta");
     const vuelta = new URLSearchParams(location.search), conCodigo = vuelta.has("code");
-    s = await sesion();
+    // Con sesión y copia en este navegador, la espera tiene un límite
+    const p = (x) => !conCodigo && sesionGuardada() && copia.ultimo() ? conPlazo(x) : x;
+    s = await p(sesion());
     // El error de la vuelta de Discord se enseña una vez y se quita de la
     // dirección: si no, seguía saliendo al recargar (y al compartir el enlace)
     const error = vuelta.get("error_description");
     if (vuelta.has("error")) history.replaceState(null, "", location.pathname + (/error=/.test(location.hash) ? "" : location.hash));
     if (!s) return pantallaEntrada(error ? explicaError(vuelta.get("error_code"), error) : conCodigo ? explicaError("sin_verificador") : null);
     lectura = A.lee(s.user.id);
-    yo = await miPerfil(s.user.id);
-  } catch (err) { return pantallaError(err.message); }
-  if (!yo) { yo = await pantallaRegistro(s.user); nuevo = true; }
-  try { await A.carga(yo, nuevo ? undefined : lectura); } catch (err) { return pantallaError(err.message); }
+    yo = await p(miPerfil(s.user.id));
+    if (yo) { await p(lectura); dePendientes(await A.carga(yo, lectura)); }
+  } catch (err) {
+    if (!esDeRed(err) && navigator.onLine !== false) return pantallaError(err.message);
+    deCopia = await deLaCopia();
+    if (deCopia === undefined) return pantallaError(navigator.onLine === false ? "No hay conexión a internet, y en este navegador aún no hay una copia de tu archivo." : err.message);
+    yo = A.yoMismo();
+  }
+  if (!yo) {
+    yo = await pantallaRegistro(s.user); nuevo = true;
+    try { await A.carga(yo); } catch (err) { return pantallaError(err.message); }
+  }
   quitaCapa();
   document.body.classList.remove("sin-sesion");
 
@@ -488,6 +607,12 @@ async function inicio() {
   recos.escucha(() => { if (mias) { pintaBuzon(); pintaTeletipo(); } });
   recos.arranca();
 
+  if (deCopia !== undefined) {
+    pintaSinRed(deCopia);
+    addEventListener("online", reconecta);
+    setInterval(reconecta, 20000);
+  }
+
   await desdeHash();
   nivelPrevio = mias.op.nivel;
   vigila();
@@ -500,16 +625,19 @@ async function inicio() {
   } else arranque();
   refresca();
   setTimeout(() => actualizaSagas(), 3000);
-  terminados.avisaNuevos(A.propias(), yo.id);
+  avisosDeEmision();
+  (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
   // Parche nuevo desde la última vez: un aviso con enlace a las notas. A una
   // cuenta recién creada no le hace falta: todo es nuevo para ella.
   if (nuevo) { parches.marcaVisto(); pintaNovedades(); }
   else if (parches.hayNuevo() && vista !== "novedades") {
     setTimeout(() => aviso(`KIROKU se ha actualizado: ${parches.ultimo().titulo}.`, { accion: "Ver novedades", alPulsar: () => { location.hash = "#/novedades"; } }), 1800);
   }
+  setTimeout(cargaAparte, 1200);
+  setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);
   setInterval(refrescaEmision, 30 * 60 * 1000);
-  setInterval(() => mias && pintaTeletipo(), 60000);
+  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
 }
 
 inicio();

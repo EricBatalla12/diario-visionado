@@ -284,8 +284,9 @@ export function tickets(stats, estado) {
   const e = estado || {};
   const porNivel = TICKETS_NIVEL * stats.op.nivel, porTerminados = stats.terminados;
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
-  const ganados = porNivel + porTerminados + porCanjes + porSets, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porCanjes, porSets, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porMisiones = e.misiones || 0;   // ya en tickets: los cuenta la base de datos
+  const ganados = porNivel + porTerminados + porCanjes + porSets + porMisiones, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porCanjes, porSets, porMisiones, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
 }
 
 // ── Tipo de la carta (como en las cartas de monstruos): el género principal ─

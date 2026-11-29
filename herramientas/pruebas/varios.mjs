@@ -1,0 +1,17 @@
+import { existsSync } from "node:fs";
+import { abre, dbBase, espera, ok, fin, ERIC, semilla, WEB } from "./lib.mjs";
+const S = process.env.S, ms = semilla.filter((e) => e.media).slice(0, 5);
+const db = dbBase(184); db.cartas = ms.map((e, i) => ({ usuario: ERIC, media_id: e.mediaId, pozo: "anime", rareza: "ssr", media: e.media, numero: i + 1, veces: 1, brillante: true, creado: "2026-11-28T10:00:00Z" })); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }];
+db.perfiles[0] = { ...db.perfiles[0], marco: "prisma", fondo: "noche", titulo: "X" };
+// CPU en reposo del perfil con 5 brillantes, antes y después
+for (const dir of [S + "/base", WEB].filter((d) => existsSync(d))) { const t = await abre({ dir, db, w: 390, h: 844, movil: true }); const c = await t.p.createCDPSession(); await c.send("Performance.enable"); await c.send("Emulation.setCPUThrottlingRate", { rate: 4 }); await t.p.waitForSelector("#vista > *"); await t.p.evaluate(() => { location.hash = "#/perfil"; }); await espera(3000); const g = async () => Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((x) => [x.name, x.value])).TaskDuration; const a = await g(); await espera(4000); console.log("  reposo en Perfil", dir.includes("base") ? "antes" : "ahora", ((await g() - a) / 4 * 100).toFixed(1) + " %"); await t.cierra(); }
+// Teclado y tutorial
+const t = await abre({ db, w: 1300, h: 900 }); const { p } = t; await p.waitForSelector(".hoy");
+const vs = ["hoy", "archivo", "perfil", "tier", "temporada", "gacha", "operadores"]; for (let i = 0; i < 7; i++) { await p.keyboard.press(String(i + 1)); await espera(350); ok(await p.evaluate(() => document.querySelector("#vista").dataset.vista) === vs[i], `tecla ${i + 1} → ${vs[i]}`); }
+await p.evaluate(() => document.querySelector('[data-acc="tutorial"]').click()); await p.waitForSelector(".tuto", { timeout: 4000 }); let n = 0; while (await p.$(".tuto:not(.fuera)") && n < 15) { await p.evaluate(() => document.querySelector("[data-tuto=sigue]").click()); await espera(250); n++; } ok(n >= 7 && n < 15, "tutorial completo", n + " pasos");
+await p.evaluate(() => { location.hash = "#/novedades"; }); await espera(400); ok(/Hoy, misiones y listas/.test(await p.evaluate(() => document.querySelector("#vista").textContent)), "Novedades");
+// Cuenta nueva con el archivo vacío
+ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra();
+const v = await abre({ db: { ...dbBase(0), entradas: [] }, w: 390, h: 844, movil: true }); await v.p.waitForSelector(".vacio-nuevo"); ok(await v.p.evaluate(() => document.querySelector("#vista").dataset.vista) === "hoy", "archivo vacío: Hoy invita a empezar"); await v.p.evaluate(() => document.querySelector('#vista [data-acc-menu]').click()); await espera(600); ok(await v.p.evaluate(() => !!document.querySelector("dialog.importar[open] .ic-form")), "y lleva a importar"); ok(!v.errores.length, "sin errores", v.errores.join("|")); await v.cierra();
+// Registro de alguien nuevo
+const r = await abre({ db: { ...dbBase(0), perfiles: [], entradas: [] } }); await r.p.waitForSelector(".ac-form"); await r.p.evaluate(() => document.querySelector(".ac-form").requestSubmit()); await espera(1500); ok(await r.p.evaluate(() => !!document.querySelector(".vacio-nuevo")), "registro de una cuenta nueva"); ok(!r.errores.length, "sin errores", r.errores.join("|")); await r.cierra(); fin();

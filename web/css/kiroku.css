@@ -163,9 +163,10 @@ kbd {
 .logo-t small { display: block; margin-top: 6px; font: 500 10.5px/1 var(--f-mono); color: var(--texto-3); letter-spacing: .14em; text-transform: uppercase; }
 
 .cab-der { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.logo-kanji { flex: none; white-space: nowrap; }
 .btn-busca {
   display: flex; align-items: center; gap: 10px;
-  height: 42px; padding: 0 10px 0 14px; min-width: 260px;
+  height: 42px; padding: 0 10px 0 14px; min-width: min(260px, 22vw);
   background: var(--panel); border: 1px solid var(--linea-2);
   color: var(--texto-3); font: 500 13px var(--f-hud);
   transition: border-color .2s, color .2s, box-shadow .2s;
@@ -234,6 +235,9 @@ kbd {
 .menu .peligro, .menu .peligro i { color: var(--rojo); }
 .menu hr { border: 0; border-top: 1px solid var(--linea); margin: 6px 0; }
 
+/* Entre el móvil y el escritorio no cabe todo: sobra el lema y los datos del nivel */
+@media (max-width: 800px) { .logo-t small, .op-d { display: none; } }
+
 /* ── Navegación ───────────────────────────────────────────────────────── */
 .nav {
   position: sticky; top: 0; z-index: 40;
@@ -258,7 +262,7 @@ kbd {
 .pestana:hover { color: var(--texto); background: var(--panel-2); }
 .pestana.on { background: var(--naranja); color: var(--negro); border-color: var(--naranja); }
 .pestana.on .pe-n, .pestana.on .pe-jp { color: rgba(6, 6, 9, .6); }
-.pe-ic, .visita-movil { display: none; }
+.pe-ic, .pe-corto, .visita-movil { display: none; }
 
 /* ── Estructura ───────────────────────────────────────────────────────── */
 .vista { max-width: var(--ancho); margin: 0 auto; padding: 10px 28px 110px; min-height: 70vh; }
@@ -661,6 +665,151 @@ kbd {
 .tier-c.tier-saga img { position: relative; }
 .tier-n { position: absolute; top: 0; left: 0; padding: 1px 4px; font: 800 9.5px var(--f-mono); color: var(--negro); background: var(--naranja); }
 .chip-sagas::before { display: none; }
+
+/* ── Hoy ──────────────────────────────────────────────────────────────── */
+.hoy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; align-items: start; }
+.hoy-col { display: grid; gap: 16px; min-width: 0; }
+.hoy-col > .panel { padding: 20px; min-width: 0; }
+.vh-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.vh { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--negro); border: 1px solid var(--linea); border-left: 3px solid var(--tinte); }
+.vh:hover { border-color: var(--linea-2); border-left-color: var(--tinte); }
+.vh-abre { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 8px 6px 6px; text-align: left; }
+.vh-img { position: relative; width: 52px; height: 72px; overflow: hidden; background: var(--panel-2); }
+.vh-img img { width: 100%; height: 100%; object-fit: cover; }
+.vh-t { display: grid; gap: 4px; min-width: 0; }
+.vh-t > b { font: 700 14px/1.2 var(--f-hud); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vh-t > small { font: 11px var(--f-mono); color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vh-t > small b { color: var(--cian); font-weight: 800; }
+.vh-prog { display: flex; align-items: center; gap: 8px; }
+.vh-barra { position: relative; flex: 1; height: 5px; background: var(--linea); }
+.vh-barra i { display: block; height: 100%; background: var(--cian); box-shadow: 0 0 8px rgba(57, 216, 255, .5); transition: width .25s; }
+/* Hasta dónde se ha emitido */
+.vh-barra u { position: absolute; top: -2px; width: 2px; height: 9px; background: var(--naranja); }
+.vh-prog em { font: 600 10.5px var(--f-mono); font-style: normal; color: var(--texto-2); }
+.vh-mas { display: grid; place-content: center; width: 54px; border-left: 1px solid var(--linea); font: 800 17px/1.1 var(--f-mono); color: var(--cian); transition: background .15s, color .15s; }
+.vh-mas small { font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
+.vh-mas:hover { background: var(--cian); color: var(--negro); }
+.vh-mas:hover small { color: var(--negro); }
+.vh-mas:active { transform: scale(.96); }
+.vh.al-dia { border-left-color: var(--linea-2); }
+.vh.al-dia .vh-mas, .vh.al-dia .vh-img { opacity: .55; }
+.vh-pista { display: none; margin: 10px 0 0; font: 11px var(--f-mono); color: var(--texto-3); }
+.hoy-viendo > .enlace { margin-top: 10px; }
+
+/* Deslizar a la derecha para sumar: la carta se aparta y asoma el +1 */
+.desliza { touch-action: pan-y pinch-zoom; }
+.deslizando { position: relative; transform: translateX(var(--desl, 0)); z-index: 3; }
+.deslizando.desl-vuelve { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.deslizando::before {
+  content: attr(data-mas) "\A" attr(data-que); white-space: pre; position: absolute; top: 0; bottom: 0; right: 100%; width: 64px;
+  display: grid; place-content: center; text-align: center; font: 800 17px/1.15 var(--f-mono); color: var(--texto-3); background: var(--panel-3);
+  transition: background .12s, color .12s;
+}
+.deslizando.desl-listo::before { background: var(--cian); color: var(--negro); }
+.vh.deslizando { grid-template-columns: minmax(0, 1fr) auto; }
+
+.qv-fila { display: grid; gap: 6px; margin-bottom: 12px; }
+.qv-fila > span { font: 600 9.5px var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--texto-3); }
+.qv-fila .chip { --c: var(--naranja); padding: 6px 10px; gap: 6px; text-transform: none; letter-spacing: .02em; }
+.qv-fila .chip::before { display: none; }
+.qv-fila .chip i { font: 700 12px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
+.qv-fila .chip.on i { color: var(--negro); }
+.qv-boton { width: 100%; }
+.qv-boton:disabled { cursor: default; }
+.qv-carta { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 10px; margin-bottom: 12px; background: var(--negro); border: 1px solid var(--tinte); }
+.qv-carta.sale { animation: qv-sale .35s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes qv-sale { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+.qv-img { position: relative; width: 96px; height: 136px; overflow: hidden; background: var(--panel-2); }
+.qv-img img { width: 100%; height: 100%; object-fit: cover; }
+.qv-d { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.qv-d h3 { margin: 0; font: 800 19px/1.1 var(--f-display); }
+.qv-d p { margin: 0; font: 11px var(--f-mono); color: var(--texto-3); }
+.qv-d ul { margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--texto-2); }
+.qv-d li::before { content: "▸ "; color: var(--naranja); }
+.qv-acc { display: flex; gap: 6px; margin-top: auto; }
+.qv-acc .btn { min-height: 34px; padding: 6px 12px; font-size: 12px; }
+
+.cal-mueve { min-height: 30px; padding: 4px 10px; font-size: 11px; align-self: center; }
+.hoy-cal .p-tit { align-items: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-eps { display: grid; gap: 6px; align-content: start; }
+.cal-dia { display: grid; align-content: start; gap: 6px; padding: 7px; background: var(--negro); border: 1px solid var(--linea); min-height: 100px; min-width: 0; }
+.cal-dia.es-hoy { border-color: var(--naranja); background: rgba(255, 107, 26, .05); }
+.cal-dia.pasado { opacity: .75; }
+.cal-dia h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-weight: 400; }
+.cal-dia h3 i { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
+.cal-dia h3 b { font: 700 10.5px var(--f-hud); letter-spacing: .08em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.cal-dia h3 small { margin-left: auto; font: 800 13px var(--f-mono); color: var(--texto-3); }
+.cal-dia.es-hoy h3 small { color: var(--naranja); }
+.cal-ep { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: center; padding: 3px; text-align: left; background: var(--panel); border-left: 2px solid var(--tinte); }
+.cal-ep:hover { background: var(--panel-3); }
+.cal-img { position: relative; width: 30px; height: 42px; overflow: hidden; }
+.cal-img img { width: 100%; height: 100%; object-fit: cover; }
+.cal-t { min-width: 0; }
+.cal-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 11.5px/1.2 var(--f-hud); }
+.cal-t small { font: 10px var(--f-mono); color: var(--texto-3); }
+.cal-ep.salio .cal-t small { color: var(--cian); font-weight: 600; }
+.cal-ep.visto { opacity: .5; }
+.cal-ep.pend { border-left-style: dashed; }
+.cal-nada { color: var(--linea-2); text-align: center; }
+@media (min-width: 901px) { .cal-ep { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; } .cal-img { width: 24px; height: 34px; } .cal-t b { font-size: 10.5px; } .cal-dia h3 b { font-size: 9.5px; letter-spacing: .02em; } }
+/* Los carteles sin AniList llevan texto: en miniatura solo queda el color */
+:is(.vh-img, .cal-img, .qv-img) .cartel-gen > :not(.cg-jp) { display: none; }
+@media (max-width: 1100px) { .hoy { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .cal { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .cal-dia { grid-template-columns: 74px minmax(0, 1fr); gap: 6px 10px; min-height: 0; }
+  .cal-dia h3 { flex-direction: column; gap: 1px; align-self: start; }
+  .cal-dia h3 small { margin: 0; }
+  .cal-dia.sin { display: none; }
+  .cal-dia.sin.es-hoy { display: grid; }
+  .cal-nada { text-align: left; }
+}
+@media (max-width: 720px) {
+  .hoy { gap: 12px; }
+  .hoy-col { gap: 12px; }
+  .hoy-col > .panel { padding: 12px; }
+  .vista .hoy-cab { margin: 10px 0 10px; }
+  .vh-lista { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .vh { overflow: visible; }
+  .vh-abre { grid-template-columns: 44px minmax(0, 1fr); }
+  .vh-img { width: 44px; height: 60px; }
+  .vh-pista { display: block; }
+  .qv-fila .chip { padding: 5px 8px; font-size: 11.5px; }
+  .hoy-cal .p-tit { flex-wrap: wrap; }
+}
+
+/* ── Marcos de avatar (el resto de los cosméticos, en aparte.css) ───────── */
+/* Sin animación a propósito: un marco que se mueva repinta en cada avatar */
+.marco { --mk: var(--naranja); }
+.marco-neon { --mk: linear-gradient(135deg, #ff6b1a, #ff2e55); }
+.marco-aurora { --mk: linear-gradient(135deg, #37f29a, #39d8ff 50%, #a77bff); }
+.marco-sakura { --mk: linear-gradient(135deg, #ffd7e8, #ff7eb6 55%, #ff4f9a); }
+.marco-abismo { --mk: linear-gradient(135deg, #0b1b4a, #2b6bff 55%, #39d8ff); }
+.marco-oro { --mk: linear-gradient(135deg, #fff3b0, #ffd23f 45%, #b57b12); }
+.marco-prisma { --mk: conic-gradient(#ff4f9a, #ffd23f, #37f29a, #39d8ff, #a77bff, #ff4f9a); }
+.op-nv.marco { border-color: transparent; background: linear-gradient(var(--panel-3), var(--panel-3)) padding-box, var(--mk) border-box; border-width: 2px; }
+
+/* ── Misiones ─────────────────────────────────────────────────────────── */
+.ms-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ms-lista li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 10px; background: var(--negro); border: 1px solid var(--linea); }
+.ms-lista i { font: 18px var(--f-jp); font-style: normal; display: grid; place-items: center; width: 36px; height: 36px; background: var(--panel-3); color: var(--naranja); }
+.ms-lista b { display: block; font: 600 13px/1.2 var(--f-hud); }
+.ms-barra { display: block; height: 4px; margin-top: 6px; background: var(--linea); }
+.ms-barra span { display: block; height: 100%; background: var(--naranja); transition: width .3s; }
+.ms-lista em { font: 800 14px var(--f-mono); font-style: normal; }
+.ms-lista small { font: 600 11px var(--f-mono); color: var(--oro); white-space: nowrap; }
+.ms-lista .hecha { border-color: rgba(55, 242, 154, .35); }
+.ms-lista .hecha i { background: var(--verde); color: var(--negro); }
+.ms-lista .hecha .ms-barra span { background: var(--verde); }
+.ms-lista .hecha em { color: var(--verde); }
+
+/* ── Sin conexión ─────────────────────────────────────────────────────── */
+.sin-red { display: flex; align-items: center; gap: 12px; max-width: calc(var(--ancho) - 56px); margin: 8px auto 0; padding: 8px 14px; font-size: 13px; color: var(--texto-2); background: rgba(255, 46, 85, .08); border: 1px solid rgba(255, 46, 85, .35); border-left: 3px solid var(--rojo); }
+.sin-red i { font: 700 18px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--rojo); }
+.sin-red b { color: var(--texto); }
+@media (max-width: 1440px) { .sin-red { margin-inline: 28px; } }
+@media (max-width: 720px) { .sin-red { margin-inline: 16px; font-size: 12px; } }
 
 /* ── Temporada ────────────────────────────────────────────────────────── */
 .selector-temp { display: flex; align-items: center; gap: 10px; margin-left: auto; }
@@ -1816,7 +1965,7 @@ body.visitando .vista { --naranja: var(--cian); }
 
 /* ── Recomendaciones ──────────────────────────────────────────────────── */
 /* Ajustes en el perfil: privacidad y recomendaciones lado a lado */
-.ajustes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: -2px 0 16px; align-items: start; }
+.ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: -2px 0 16px; align-items: start; }
 .ajustes .p-priv { margin: 0; }
 .rc-modo { grid-template-columns: repeat(3, 1fr); }
 .rc-modo button { grid-template-columns: 1fr; text-align: left; }
@@ -1886,7 +2035,7 @@ body.visitando .vista { --naranja: var(--cian); }
 .bz-nota b { font: 800 40px/1 var(--f-mono); letter-spacing: -.04em; }
 .bz-nota i { font: 800 18px var(--f-display); font-style: normal; color: var(--rc); text-shadow: 0 0 12px var(--rc); }
 
-@media (max-width: 1100px) { .ajustes { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .ajustes { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   .rc-modo { grid-template-columns: 1fr; }
   .rc-ops { grid-template-columns: 1fr; }
@@ -2023,6 +2172,8 @@ body.visitando .vista { --naranja: var(--cian); }
   }
   .pestana:hover { background: none; }
   .pe-n, .pe-jp { display: none; }
+  .pe-corto { display: inline; }
+  .pe-largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pe-ic { display: block; font: 700 19px/1 "Zen Kaku Gothic New", sans-serif; }
   .pe-t { font-size: 9px; letter-spacing: .06em; white-space: nowrap; }
   .pestana.on { background: none; color: var(--naranja); }

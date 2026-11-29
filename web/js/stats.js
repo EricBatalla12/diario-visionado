@@ -1,6 +1,6 @@
 // Estadísticas, experiencia, nivel y logros del operador. Todo se deriva del
-// archivo cada vez: no se guarda nada aparte, así que editar una nota o
-// borrar un título recalcula el nivel al momento.
+// archivo cada vez: editar una nota o borrar un título recalcula el nivel al
+// momento. Lo único guardado son los logros ya conseguidos.
 
 // Duración por defecto (min/ep) cuando el título no está en AniList
 const DURACION = { anime: 24, peli: 110, serie: 45, manga: 0 };
@@ -62,7 +62,8 @@ export function nivelDe(xp) {
 // `aciertos`: títulos que este operador recomendó y que quien los recibió
 // puntuó con 9 o más (sale de otros archivos, así que se pasa desde fuera).
 // `coleccion`: sus cartas del Gacha (ids de AniList) y los sets premiados.
-export function calcula(lista, { aciertos = 0, coleccion = null } = {}) {
+// `logros`: los que ya consiguió (Set de ids): esos no se pierden.
+export function calcula(lista, { aciertos = 0, coleccion = null, logros = null } = {}) {
   const s = {
     aciertos,
     total: lista.length, porEstado: {}, porTipo: {}, eps: 0, caps: 0, minutos: 0, notas: [], largos: 0,
@@ -141,7 +142,7 @@ export function calcula(lista, { aciertos = 0, coleccion = null } = {}) {
   s.xp = Math.round(s.eps * 10 + s.terminados * 40 + s.notas.length * 5 + s.comentarios * 5);
   s.logros = LOGROS.map((l) => {
     const [a, b] = l.mide(s);
-    return { ...l, actual: Math.min(a, b), objetivo: b, hecho: a >= b };
+    return { ...l, actual: Math.min(a, b), objetivo: b, hecho: a >= b || Boolean(logros?.has(l.id)), ahora: a >= b };
   });
   s.xp += s.logros.filter((l) => l.hecho).length * 100;
   s.op = nivelDe(s.xp);

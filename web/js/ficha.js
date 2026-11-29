@@ -8,6 +8,7 @@ import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacio
 import { detalle, sagas, refrescar, marcaSaga } from "./anilist.js";
 import { otrosDe, perfilCorto } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
+import { cambiosProgreso, celebra } from "./progreso.js";
 
 const dlg = () => $("#ficha");
 let actual = null;          // uid abierto (o null en vista previa)
@@ -43,9 +44,11 @@ export function abre(uid, previa = null) {
   d.onpointerdown = (ev) => { fueraAlPulsar = ev.target === d && fuera(d, ev); };
   d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) d.close(); };
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
-  if (m?.id) { cargaDetalle(d, m.id); cargaSaga(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); }
+  if (m?.id) { cargaDetalle(d, m.id); cargaSaga(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);
 }
+
+const enListas = (caja, m, e) => import("./vistas/listas.js").then((v) => v.enFicha(caja, m, e && esMia(e.uid) ? e.titulo : "")).catch(() => {});
 
 let fueraAlPulsar = false;
 const fuera = (d, ev) => { const r = d.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
@@ -103,7 +106,7 @@ function plantilla(e, m) {
   </header>
   ${m?.id ? `<div id="fi-saga-aviso"></div>` : ""}
   ${e && esMia(e.uid) ? registro(e) : e ? ajeno(e) + alta(m, e) : alta(m)}
-  ${m?.id ? `<div id="fi-saga"></div><div id="fi-recomienda"></div><div id="fi-otros"></div>` : ""}
+  ${m?.id ? `<div id="fi-saga"></div><div id="fi-recomienda"></div><div id="fi-listas"></div><div id="fi-otros"></div>` : ""}
   <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
 }
 
@@ -383,17 +386,10 @@ function conectaRegistro(d, e0) {
     ponProg(Math.round((ev.clientX - c.left) / c.width * total));
   });
   const ponProg = (v) => {
-    const x = e(), total = totalDe(x);
-    v = Math.max(0, Math.min(total || 100000, Math.trunc(v) || 0));
-    prog.value = v;
-    prog.style.setProperty("--d", String(v).length);
-    const cambios = { progreso: v };
-    if (x.estado === "pendiente" && v > 0) cambios.estado = "viendo";
-    // También si estaba en pendientes y se marca entero de golpe
-    if (total && v >= total && (x.estado === "viendo" || cambios.estado === "viendo")) {
-      cambios.estado = "visto"; const h = new Date(); cambios.mes = h.getMonth() + 1; cambios.anio = h.getFullYear();
-      tarjetaTitulo({ jp: "完", linea1: seLee(x) ? "LEÍDO" : "TERMINADA", linea2: x.titulo });
-    }
+    const x = e(), { cambios, termina } = cambiosProgreso(x, v);
+    prog.value = cambios.progreso;
+    prog.style.setProperty("--d", String(cambios.progreso).length);
+    if (termina) celebra(x);
     pon(cambios, { agrupa: true });
     pintaBarra();
     if (cambios.mes) pintaCuando();

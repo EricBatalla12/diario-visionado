@@ -1,0 +1,102 @@
+// COMPARAR — tu archivo frente al del operador que visitas: en qué coincidís,
+// dónde discrepáis y qué le gustó que tú aún no has visto. Todo sale de los
+// dos archivos que ya están en memoria: no se pide nada.
+import { esc, cartel, fmtNota, rango, genero, ESTADOS } from "../ui.js";
+import { propias, entradas, sujetoActual, yoMismo } from "../almacen.js";
+import { afinidad } from "../afinidad.js";
+import { generosDe } from "../stats.js";
+import { abrePrevia } from "../ficha.js";
+import { claseMarco } from "../cosmeticos.js";
+import { estilos } from "../estilos.js";
+
+await estilos();
+
+const HECHO = new Set(["visto", "revisto", "viendo", "abandonado"]);
+const media = (l) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+const n2 = (v) => v == null ? "—" : v.toFixed(2).replace(".", ",");
+const nota = (v) => { const r = rango(v); return `<b class="cp-nota ${r ? r.clase : ""}">${fmtNota(v)}</b>`; };
+
+// Parejas de lo que tenéis los dos y, de ellas, las puntuadas por ambos
+export function cruza(mias, suyas) {
+  const por = new Map(mias.filter((e) => e.mediaId).map((e) => [e.mediaId, e]));
+  const vistos = new Set(), pares = [];
+  for (const s of suyas) {
+    if (!s.mediaId || vistos.has(s.mediaId) || !por.has(s.mediaId)) continue;
+    vistos.add(s.mediaId);
+    pares.push({ m: por.get(s.mediaId), s });
+  }
+  const conNota = pares.filter((p) => p.m.nota != null && p.s.nota != null).map((p) => ({ ...p, d: p.m.nota - p.s.nota }));
+  return { pares, conNota };
+}
+
+// Tu nota media por género frente a la suya, en los géneros con 3 notas o más de cada uno
+function porGenero(mias, suyas) {
+  const de = (l) => { const m = new Map(); for (const e of l) if (e.nota != null) for (const g of generosDe(e)) { if (!m.has(g)) m.set(g, []); m.get(g).push(e.nota); } return m; };
+  const a = de(mias), b = de(suyas);
+  return [...a].filter(([g, l]) => l.length >= 3 && b.get(g)?.length >= 3).map(([g, l]) => ({ g, yo: media(l), el: media(b.get(g)), n: l.length + b.get(g).length }))
+    .sort((x, y) => y.n - x.n).slice(0, 8);
+}
+
+export function pinta(raiz, { abreFicha }) {
+  const yo = yoMismo(), el = sujetoActual(), mias = propias(), suyas = entradas();
+  const af = afinidad(mias, suyas), { pares, conNota } = cruza(mias, suyas);
+  const tengo = new Set(mias.map((e) => e.mediaId).filter(Boolean));
+  const suyos = new Set(suyas.map((e) => e.mediaId).filter(Boolean));
+  const discrepan = [...conNota].filter((p) => Math.abs(p.d) >= 0.5).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 8);
+  const coinciden = [...conNota].filter((p) => Math.abs(p.d) < 0.5 && p.m.nota >= 8).sort((a, b) => (b.m.nota + b.s.nota) - (a.m.nota + a.s.nota)).slice(0, 8);
+  const teFalta = suyas.filter((e) => e.mediaId && !tengo.has(e.mediaId) && e.nota >= 8.5).sort((a, b) => b.nota - a.nota).slice(0, 8);
+  const leFalta = mias.filter((e) => e.mediaId && !suyos.has(e.mediaId) && e.nota >= 8.5).sort((a, b) => b.nota - a.nota).slice(0, 8);
+  const pend = pares.filter((p) => p.m.estado === "pendiente" && p.s.estado === "pendiente");
+  const gs = porGenero(mias.filter((e) => HECHO.has(e.estado)), suyas.filter((e) => HECHO.has(e.estado)));
+  const mMia = media(conNota.map((p) => p.m.nota)), mSuya = media(conNota.map((p) => p.s.nota));
+  const quien = (p) => `<span class="cp-av ${claseMarco(p)}">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((p.nombre[0] || "?").toUpperCase())}</span>`}</span><b>${esc(p.nombre)}</b>`;
+
+  raiz.innerHTML = `
+  <header class="vista-cab"><h1 class="vista-tit"><span>Comparar</span><i>比較</i></h1></header>
+  <section class="panel esquinas cp-cab">
+    <div class="cp-op">${quien(yo)}<small>${mias.length} registros</small></div>
+    <div class="cp-centro"><b>${af.pct == null ? "—" : af.pct}${af.pct == null ? "" : "<small>%</small>"}</b><span>afinidad</span>
+      <em>${af.pct == null ? `faltan notas en común (${af.n} de 3)` : `${af.n} notas en común`}</em></div>
+    <div class="cp-op">${quien(el)}<small>${suyas.length} registros</small></div>
+    <dl class="cp-cifras">
+      <div><dt>En común</dt><dd>${pares.length}</dd></div>
+      <div><dt>Tu media en lo común</dt><dd>${n2(mMia)}</dd></div>
+      <div><dt>La suya</dt><dd>${n2(mSuya)}</dd></div>
+      <div><dt>Solo tuyos</dt><dd>${mias.filter((e) => e.mediaId && !suyos.has(e.mediaId)).length}</dd></div>
+      <div><dt>Solo suyos</dt><dd>${suyas.filter((e) => e.mediaId && !tengo.has(e.mediaId)).length}</dd></div>
+    </dl>
+  </section>
+  <div class="cp-rejilla">
+    ${panel("Donde más discrepáis", "対立", discrepan, parDe, "Ninguna nota se aleja medio punto.")}
+    ${panel("Os gusta a los dos", "共鳴", coinciden, parDe, "Aún no coincidís en ningún 8 o más.")}
+    ${panel("Le encantó y no lo tienes", "未見", teFalta, (e) => suelto(e, "s"), "Nada con un 8,5 o más que no tengas.")}
+    ${panel("Para recomendarle", "推薦", leFalta, (e) => suelto(e, "m"), "Todo lo que te encantó ya lo tiene.")}
+    ${gs.length ? `<section class="panel esquinas cp-panel"><h2 class="p-tit"><span>Por géneros</span><i>ジャンル</i><small>nota media</small></h2>
+      <ul class="cp-gen">${gs.map((x) => `<li><span>${esc(genero(x.g))}</span>
+        <div><i class="tu" style="width:${x.yo * 10}%"></i><em>${n2(x.yo)}</em></div><div><i class="el" style="width:${x.el * 10}%"></i><em>${n2(x.el)}</em></div></li>`).join("")}</ul>
+      <p class="cp-ley"><i class="tu"></i>Tú <i class="el"></i>${esc(el.nombre)}</p></section>` : ""}
+    ${pend.length ? panel("Pendiente de los dos", "一緒", pend.slice(0, 8), (p) => suelto(p.m, "m", false), "") : ""}
+  </div>`;
+
+  raiz.querySelectorAll("[data-cp]").forEach((b) => b.addEventListener("click", () => {
+    const [de, uid] = b.dataset.cp.split(":");
+    const e = (de === "m" ? mias : suyas).find((x) => x.uid === uid);
+    if (!e) return;
+    // Lo suyo que no tienes se abre como ficha nueva, lista para apuntarla
+    if (de === "s" && e.media) return abrePrevia(e.media);
+    abreFicha(e.uid);
+  }));
+}
+
+function panel(titulo, jp, l, fila, vacio) {
+  return `<section class="panel esquinas cp-panel"><h2 class="p-tit"><span>${titulo}</span><i>${jp}</i><small>${l.length || ""}</small></h2>
+    ${l.length ? `<ul class="cp-lista">${l.map((x) => `<li>${fila(x)}</li>`).join("")}</ul>` : `<p class="tenue">${vacio}</p>`}</section>`;
+}
+const cuerpo = (e, pie) => `<span class="cp-img">${cartel(e)}</span><span class="cp-t"><b>${esc(e.titulo)}</b><small>${pie}</small></span>`;
+function parDe({ m, s, d }) {
+  const txt = Math.abs(d) < 0.05 ? "la misma nota" : d > 0 ? `tú ${fmtNota(+d.toFixed(1)).replace(".", ",")} más` : `tú ${fmtNota(+(-d).toFixed(1)).replace(".", ",")} menos`;
+  return `<button data-cp="m:${esc(m.uid)}">${cuerpo(m, txt)}<span class="cp-notas">${nota(m.nota)}<i>vs</i>${nota(s.nota)}</span></button>`;
+}
+function suelto(e, de, conNota = true) {
+  return `<button data-cp="${de}:${esc(e.uid)}">${cuerpo(e, esc([ESTADOS[e.estado]?.nombre, e.media?.seasonYear].filter(Boolean).join(" · ")))}${conNota ? `<span class="cp-notas">${nota(e.nota)}</span>` : ""}</button>`;
+}

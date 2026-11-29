@@ -136,6 +136,7 @@ export function aviso(texto, { accion, alPulsar, tipo = "" } = {}) {
   alFrente(caja);
   setTimeout(() => a.classList.add("fuera"), 4600);
   setTimeout(() => a.remove(), 5000);
+  return a;
 }
 
 // ── Tarjeta de título a pantalla completa ────────────────────────────────

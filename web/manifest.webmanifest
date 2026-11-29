@@ -3,7 +3,7 @@
   "short_name": "KIROKU",
   "description": "Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.",
   "lang": "es",
-  "start_url": "./#/archivo",
+  "start_url": "./#/hoy",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

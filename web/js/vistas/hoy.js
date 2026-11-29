@@ -1,0 +1,210 @@
+// 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
+// episodios de la semana, qué ver si no sabes qué, y las misiones.
+import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido } from "../ui.js";
+import { propias, actualiza, deshaz, operacion, entrada } from "../almacen.js";
+import { suma, emitidos, porEpisodios } from "../progreso.js";
+import { conectaDeslizar } from "../deslizar.js";
+import { horario, deFichas, lunes, sigo } from "../episodios.js";
+import * as E from "../elegir.js";
+import * as misiones from "../misiones.js";
+import { diasACambio } from "../gacha.js";
+import { vacio, conectaVacio } from "./archivo.js";
+
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const DIAS_JP = ["月", "火", "水", "木", "金", "土", "日"];
+const VISIBLES = 9;
+
+// Dura mientras no se recarga la página
+let verTodo = false, semana = 0, horas = null, horasDe = "", reloj = null;
+let pref = { tiempo: "da", ganas: "todo" };
+try { pref = { ...pref, ...JSON.parse(localStorage.getItem("kiroku:que-veo") || "{}") }; } catch {}
+let elegido = null, salidos = [];
+
+export function pinta(raiz, { abreFicha, stats }) {
+  const lista = propias();
+  if (!lista.length) {
+    raiz.innerHTML = `<h1 class="solo-lector">Hoy</h1>${vacio(0)}`;
+    conectaVacio(raiz);
+    return;
+  }
+  raiz.innerHTML = `
+  <header class="vista-cab hoy-cab">
+    <h1 class="vista-tit"><span>Hoy</span><i>今日</i></h1>
+    <p class="vista-sub">${esc(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</p>
+    ${[11, 0].includes(new Date().getMonth()) ? `<button class="btn vista-accion" data-resumen>総集編 Tu ${new Date().getFullYear() - (new Date().getMonth() ? 0 : 1)} en una imagen</button>` : ""}
+  </header>
+  <div class="hoy">
+    <div class="hoy-col">
+      <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
+      <section class="panel esquinas hoy-cal" id="hoy-cal">${calendario(lista)}</section>
+    </div>
+    <aside class="hoy-col">
+      <section class="panel esquinas hoy-que" id="hoy-que">${queVeo(lista)}</section>
+      <section class="panel esquinas hoy-misiones" id="hoy-misiones" hidden></section>
+    </aside>
+  </div>`;
+
+  raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
+  const v = raiz.querySelector(".hoy-viendo");
+  v.addEventListener("click", (ev) => {
+    const mas = ev.target.closest("[data-mas]");
+    if (mas) { suma(mas.dataset.mas); return; }
+    if (ev.target.closest("[data-todo]")) { verTodo = !verTodo; raiz.classList.remove("anima"); return pinta(raiz, { abreFicha, stats }); }
+    const x = ev.target.closest("[data-uid]");
+    if (x) abreFicha(x.dataset.uid);
+  });
+  conectaDeslizar(v, ".vh[data-uid]");
+  pintaMisiones();
+  conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
+  conectaCal(raiz.querySelector("#hoy-cal"), abreFicha);
+
+  clearInterval(reloj);
+  reloj = setInterval(() => {
+    if (raiz.dataset.vista !== "hoy") return clearInterval(reloj);
+    raiz.querySelectorAll("[data-en]").forEach((r) => (r.textContent = cuentaAtras(+r.dataset.en - Date.now() / 1000)));
+  }, 30000);
+}
+
+// ── Viendo ───────────────────────────────────────────────────────────────
+// Primero lo que tiene episodios por ver, con lo último que tocaste delante;
+// lo que vas al día, al final, por orden del próximo episodio.
+function ordena(lista) {
+  const f = (e) => {
+    const em = emitidos(e), n = e.media?.nextAiringEpisode;
+    const alDia = em != null && (e.progreso || 0) >= em && e.media.status !== "FINISHED";
+    return { e, em, alDia, prox: n ? n.airingAt : Infinity };
+  };
+  return lista.filter((e) => e.estado === "viendo").map(f)
+    .sort((a, b) => a.alDia - b.alDia || (a.alDia ? a.prox - b.prox : b.e.editado - a.e.editado));
+}
+
+function viendo(lista) {
+  const l = ordena(lista), ver = verTodo ? l : l.slice(0, VISIBLES);
+  return `<h2 class="p-tit"><span>Viendo</span><i>視聴中</i><small>${l.length}</small></h2>
+    ${l.length ? `<div class="vh-lista">${ver.map(item).join("")}</div>
+      ${l.length > VISIBLES ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
+      <p class="vh-pista">Desliza a la derecha para sumar uno.</p>`
+      : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
+}
+
+function item({ e, em, alDia }) {
+  const total = totalDe(e), p = e.progreso || 0, n = e.media?.nextAiringEpisode, ahora = Date.now() / 1000;
+  const faltan = em != null ? em - p : null;
+  const pie = !porEpisodios(e) ? formato(e.media) || infoTipo(e.tipo).nombre
+    : alDia ? (n && n.airingAt > ahora ? `Al día · EP ${n.episode} en <b data-en="${n.airingAt}">${cuentaAtras(n.airingAt - ahora)}</b>` : "Al día")
+    : faltan > 0 && e.media.status === "RELEASING" ? `<b>${faltan}</b> por ver` : total ? `Quedan <b>${total - p}</b>` : formato(e.media) || infoTipo(e.tipo).nombre;
+  return `<article class="vh ${alDia ? "al-dia" : ""} desliza" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}">
+    <button class="vh-abre" aria-label="Abrir «${esc(e.titulo)}»"><span class="vh-img">${cartel(e)}</span>
+      <span class="vh-t"><b>${esc(e.titulo)}</b><small>${pie}</small>
+      ${porEpisodios(e) ? `<span class="vh-prog"><span class="vh-barra"><i style="width:${total ? Math.min(100, p / total * 100) : 0}%"></i>${em != null && total && em < total ? `<u style="left:${em / total * 100}%"></u>` : ""}</span><em>${p}/${total || "?"}</em></span>` : ""}</span></button>
+    <button class="vh-mas" data-mas="${esc(e.uid)}" aria-label="${porEpisodios(e) ? `Sumar un ${seLee(e) ? "capítulo" : "episodio"} a` : "Marcar como vista"} «${esc(e.titulo)}»">${porEpisodios(e) ? `+1<small>${unidad(e)}</small>` : `✓<small>vista</small>`}</button>
+  </article>`;
+}
+
+// ── Calendario ───────────────────────────────────────────────────────────
+function calendario(lista) {
+  const ini = lunes(), desde = new Date(ini);
+  desde.setDate(desde.getDate() + semana * 7);
+  const a = desde.getTime(), fin = new Date(desde); fin.setDate(fin.getDate() + 7);
+  const b = fin.getTime(), ahora = Date.now() / 1000;
+  const por = new Map(lista.filter((e) => e.mediaId).map((e) => [e.mediaId, e]));
+  const eps = (horas || deFichas(lista, ini, ini + 14 * 864e5)).filter((x) => x.t * 1000 >= a && x.t * 1000 < b && por.has(x.id));
+  const hoyDia = semana === 0 ? (new Date().getDay() + 6) % 7 : -1;
+  const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(desde); d.setDate(d.getDate() + i); return { d, items: [] }; });
+  for (const x of eps) dias[(new Date(x.t * 1000).getDay() + 6) % 7].items.push(x);
+  return `<h2 class="p-tit"><span>${semana ? "La semana que viene" : "Esta semana"}</span><i>放送</i><small>${eps.length} episodio${eps.length === 1 ? "" : "s"}</small>
+      <button class="btn cal-mueve" data-semana="${semana ? 0 : 1}">${semana ? "◀ Esta semana" : "La que viene ▶"}</button></h2>
+    ${sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
+      <h3><i>${DIAS_JP[i]}</i><b>${DIAS[i]}</b><small>${x.d.getDate()}</small></h3>
+      <div class="cal-eps">${x.items.map((it) => { const e = por.get(it.id), salio = it.t <= ahora, visto = (e.progreso || 0) >= it.ep;
+        return `<button class="cal-ep ${visto ? "visto" : salio ? "salio" : ""} ${e.estado === "pendiente" ? "pend" : ""}" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}" title="${esc(e.titulo)} · episodio ${it.ep}${e.estado === "pendiente" ? " · en pendientes" : ""}">
+          <span class="cal-img">${cartel(e)}</span><span class="cal-t"><b>${esc(e.titulo)}</b><small>EP ${it.ep} · ${visto ? "visto" : salio ? "ya está" : new Date(it.t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</small></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
+    </div>`).join("")}</div>` : `<p class="tenue">Nada de lo que tienes en Viendo o Pendiente está en emisión. En <a href="#/temporada">Temporada</a> está lo que se emite ahora.</p>`}`;
+}
+
+function conectaCal(caja, abreFicha) {
+  caja.onclick = (ev) => {
+    const s = ev.target.closest("[data-semana]");
+    if (s) { semana = +s.dataset.semana; caja.innerHTML = calendario(propias()); return; }
+    const x = ev.target.closest("[data-uid]");
+    if (x) abreFicha(x.dataset.uid);
+  };
+  // El horario llega aparte: se pide una vez por lo que sigues y semana
+  const lista = propias(), clave = lunes() + ":" + sigo(lista).map((e) => e.mediaId).sort().join(".");
+  if (clave === horasDe) return;
+  horasDe = clave; horas = null;
+  horario(lista).then((h) => {
+    if (horasDe !== clave) return;
+    horas = h;
+    const ahora = document.getElementById("hoy-cal");   // la vista puede haberse repintado entretanto
+    if (ahora) ahora.innerHTML = calendario(propias());
+  }).catch(() => { if (horasDe === clave) horasDe = ""; });
+}
+
+// ── Misiones de la semana ────────────────────────────────────────────────
+function pintaMisiones() {
+  const caja = document.getElementById("hoy-misiones"), l = misiones.lista();
+  if (!caja) return;
+  caja.hidden = !l;
+  if (!l) return;
+  const d = diasACambio();
+  caja.innerHTML = `<h2 class="p-tit"><span>Misiones</span><i>任務</i><small>${d === 1 ? "acaban hoy" : `${d} días`}</small></h2>
+    <ul class="ms-lista">${l.map((m) => `<li class="${m.cobrada ? "hecha" : ""}"><i>${m.jp}</i><div><b>${esc(m.nombre)}</b>
+      <span class="ms-barra"><span style="width:${m.hecho / m.meta * 100}%"></span></span></div>
+      <em>${m.cobrada ? "✓" : `${m.hecho}/${m.meta}`}</em><small>+${misiones.TICKETS_MISION} 券</small></li>`).join("")}</ul>`;
+}
+misiones.escucha(pintaMisiones);
+
+// ── ¿Qué veo hoy? ────────────────────────────────────────────────────────
+function queVeo(lista) {
+  const pool = E.candidatos(lista, pref.tiempo, pref.ganas);
+  const chip = (k, x, n) => `<button class="chip ${pref[k] === x.id ? "on" : ""}" data-q="${k}" data-v="${x.id}" aria-pressed="${pref[k] === x.id}" ${x.desc ? `title="${esc(x.desc)}"` : ""}>${x.jp ? `<i>${x.jp}</i>` : ""}${x.nombre}</button>`;
+  const e = elegido && entrada(elegido);
+  return `<h2 class="p-tit"><span>¿Qué veo hoy?</span><i>何見る</i><small>${pool.length} pendiente${pool.length === 1 ? "" : "s"}</small></h2>
+    <div class="qv-fila"><span>Tengo</span><div class="chips">${E.TIEMPOS.map((x) => chip("tiempo", x)).join("")}</div></div>
+    <div class="qv-fila"><span>Me apetece</span><div class="chips">${E.GANAS.map((x) => chip("ganas", x)).join("")}</div></div>
+    ${e && e.estado === "pendiente" ? tarjetaElegido(lista, e) : ""}
+    <button class="btn primario qv-boton" data-elige ${pool.length ? "" : "disabled"}>${!pool.length ? "Nada con eso en pendientes" : e ? "Otro ↻" : "Elige por mí"}</button>`;
+}
+
+function tarjetaElegido(lista, e) {
+  const total = totalDe(e), m = e.media;
+  return `<div class="qv-carta" style="--tinte:${esc(m?.coverImage?.color || "var(--naranja)")}">
+    <button class="qv-img" data-abre="${esc(e.uid)}" aria-label="Abrir la ficha de «${esc(e.titulo)}»">${cartel(e)}</button>
+    <div class="qv-d"><h3>${esc(e.titulo)}</h3>
+      <p>${esc([formato(m) || infoTipo(e.tipo).nombre, m?.seasonYear, total ? `${total} ${unidad(e)}` : null, m?.averageScore ? `★ ${fmtNota(m.averageScore / 10)}` : null].filter(Boolean).join(" · "))}</p>
+      <ul>${E.razones(lista, e).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <div class="qv-acc"><button class="btn primario" data-empieza="${esc(e.uid)}">▶ Empezar</button><button class="btn" data-abre="${esc(e.uid)}">Ficha</button></div></div></div>`;
+}
+
+function conectaQue(caja, abreFicha) {
+  const repinta = () => { caja.innerHTML = queVeo(propias()); };
+  caja.onclick = (ev) => {
+    const q = ev.target.closest("[data-q]");
+    if (q) {
+      pref[q.dataset.q] = q.dataset.v; elegido = null;
+      try { localStorage.setItem("kiroku:que-veo", JSON.stringify(pref)); } catch {}
+      return repinta();
+    }
+    if (ev.target.closest("[data-elige]")) {
+      const pool = E.candidatos(propias(), pref.tiempo, pref.ganas);
+      const e = E.elige(propias(), pool, salidos);
+      if (!e) return;
+      elegido = e.uid;
+      salidos = [...salidos, e.uid].slice(-Math.min(12, Math.max(1, pool.length - 1)));
+      repinta();
+      if (!reducido()) caja.querySelector(".qv-carta")?.classList.add("sale");
+      return;
+    }
+    const em = ev.target.closest("[data-empieza]");
+    if (em) {
+      const h = new Date();
+      elegido = null;
+      const e = actualiza(em.dataset.empieza, { estado: "viendo", mes: h.getMonth() + 1, anio: h.getFullYear() }), op = operacion();
+      aviso(`«${e?.titulo || "Título"}» a viendo. ¡A por él!`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Deshecho."); } });
+      return;
+    }
+    const a = ev.target.closest("[data-abre]");
+    if (a) abreFicha(a.dataset.abre);
+  };
+}

@@ -1,7 +1,7 @@
 // Conexión con Supabase: sesión (Discord y Google), perfiles y lectura de
 // archivos. La escritura de entradas vive en almacen.js, que es quien lleva la
 // cola de guardado.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm";
+import { createClient } from "./vendor/supabase.js";   // hecho por herramientas/supabase.sh
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 export const configurado = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
@@ -20,6 +20,20 @@ export async function sesion() {
   if (location.search.includes("code=")) history.replaceState(null, "", location.pathname + location.hash);
   return data.session;
 }
+
+// De quién es la sesión guardada en este navegador, sin hablar con nadie (para
+// abrir sin conexión). Está donde la guarda supabase-js: sb-<proyecto>-auth-token
+export function sesionGuardada() {
+  try {
+    for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token$/.test(k)) {
+      const id = JSON.parse(localStorage.getItem(k))?.user?.id;
+      if (id) return id;
+    }
+  } catch {}
+  return null;
+}
+// ¿Es un fallo de red (y no un «no» de la base de datos)?
+export const esDeRed = (err) => /failed to fetch|networkerror|load failed|network request|fetch failed|sin respuesta/i.test(err?.message || "") || err?.name === "AuthRetryableFetchError";
 
 export function entra(proveedor) {
   return sb.auth.signInWithOAuth({
@@ -55,16 +69,29 @@ export function datosProveedor(user) {
 }
 
 // ── Perfiles ─────────────────────────────────────────────────────────────
-const COLS_PERFIL = "id, alias, nombre, avatar_url, privado, recibe_recos, recos_max, creado";
+const COLS_PERFIL_BASE = "id, alias, nombre, avatar_url, privado, recibe_recos, recos_max, creado";
+const COLS_PERFIL_MAS = ", marco, fondo, titulo, escaparate, publico";
+
+// Lo de la migración 2026-11-30-fase2: si aún no se ha ejecutado, la base de
+// datos no tiene esas columnas y se pide lo de siempre.
+const sinColumna = (error) => error?.code === "42703" || /column .* does not exist/.test(error?.message || "");
+let conMas = true;
+export const hayFase2 = () => conMas;
+async function conCols(base, mas, consulta) {
+  let r = await consulta(conMas ? base + mas : base);
+  if (r.error && conMas && sinColumna(r.error)) { conMas = false; r = await consulta(base); }
+  return r;
+}
+const conPerfil = (consulta) => conCols(COLS_PERFIL_BASE, COLS_PERFIL_MAS, consulta);
 
 export async function miPerfil(id) {
-  const { data, error } = await sb.from("perfiles").select(COLS_PERFIL).eq("id", id).maybeSingle();
+  const { data, error } = await conPerfil((c) => sb.from("perfiles").select(c).eq("id", id).maybeSingle());
   if (error) throw error;
   return data;
 }
 
 export async function perfilPorAlias(alias) {
-  const { data, error } = await sb.from("perfiles").select(COLS_PERFIL).eq("alias", alias.toLowerCase()).maybeSingle();
+  const { data, error } = await conPerfil((c) => sb.from("perfiles").select(c).eq("alias", alias.toLowerCase()).maybeSingle());
   if (error) throw error;
   return data;
 }
@@ -76,13 +103,13 @@ export async function aliasLibre(alias, miId) {
 }
 
 export async function creaPerfil(p) {
-  const { data, error } = await sb.from("perfiles").insert(p).select(COLS_PERFIL).single();
+  const { data, error } = await conPerfil((c) => sb.from("perfiles").insert(p).select(c).single());
   if (error) throw traduce(error);
   return data;
 }
 
 export async function cambiaPerfil(id, cambios) {
-  const { data, error } = await sb.from("perfiles").update(cambios).eq("id", id).select(COLS_PERFIL).single();
+  const { data, error } = await conPerfil((c) => sb.from("perfiles").update(cambios).eq("id", id).select(c).single());
   if (error) throw traduce(error);
   return data;
 }
@@ -117,7 +144,7 @@ export async function directorio(yo) {
   const [perfiles, filas, recibidos] = await Promise.all([
     // Los perfiles se ven todos; las entradas de un perfil privado solo llegan
     // si te ha dado permiso (lo filtra la base de datos)
-    todas(() => sb.from("perfiles").select(COLS_PERFIL).order("creado")),
+    todas(() => sb.from("perfiles").select(conMas ? COLS_PERFIL_BASE + COLS_PERFIL_MAS : COLS_PERFIL_BASE).order("creado")),
     todas(() => sb.from("entradas").select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
       episodes:media->episodes, duration:media->duration, genres:media->genres, studio:media->>studio, seasonYear:media->seasonYear,
       status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false })),
@@ -125,11 +152,12 @@ export async function directorio(yo) {
   ]);
   // Cartas del Gacha (para los logros y el nivel): si aún no existen las
   // tablas, sin ellas
-  const [cartas, gachas] = await Promise.all([
+  const [cartas, gachas, logros] = await Promise.all([
     todas(() => sb.from("cartas").select("usuario, media_id")).catch(() => []),
     todas(() => sb.from("gacha").select("usuario, premios")).catch(() => []),
+    todas(() => sb.from("logros").select("usuario, logro")).catch(() => []),
   ]);
-  return { perfiles, filas, recibidos, cartas, gachas };
+  return { perfiles, filas, recibidos, cartas, gachas, logros };
 }
 
 // Ojo clínico: cuántas entradas de otros, con 9 o más, vienen de una
@@ -283,14 +311,17 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
+let conMisiones = true;
 
 export const cartasDe = (usuario) =>
   todas(() => sb.from("cartas").select(COLS_CARTA).eq("usuario", usuario).order("numero"));
 
 export async function gachaDe(usuario) {
-  const { data, error } = await sb.from("gacha").select(COLS_GACHA).eq("usuario", usuario).maybeSingle();
-  if (error) throw error;
-  return data;
+  const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
+  let r = await pide(conMisiones ? COLS_GACHA + ", misiones" : COLS_GACHA);
+  if (r.error && conMisiones && sinColumna(r.error)) { conMisiones = false; r = await pide(COLS_GACHA); }
+  if (r.error) throw r.error;
+  return r.data;
 }
 
 async function llama(nombre, args) {
@@ -302,8 +333,61 @@ export const invoca = (pozo, cartas, diaria = null) => llama("kiroku_invoca", { 
 export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: tickets });
 export const premia = (set) => llama("kiroku_premio", { p_set: set });
 
+// ── Logros guardados y misiones ──────────────────────────────────────────
+// Conjunto de ids, o null si la base de datos aún no tiene la tabla
+export async function logrosDe(usuario) {
+  const { data, error } = await sb.from("logros").select("logro").eq("usuario", usuario);
+  return error ? null : new Set(data.map((r) => r.logro));
+}
+export async function guardaLogros(ids) {
+  const { error } = await sb.from("logros").upsert(ids.map((logro) => ({ logro })), { onConflict: "usuario,logro", ignoreDuplicates: true });
+  if (error) throw traduce(error);
+}
+export const misionesDe = (semana, base) => llama("kiroku_misiones", { p_semana: semana, p_base: base });
+export const cobraMision = (semana, mision) => llama("kiroku_mision_cobra", { p_semana: semana, p_mision: mision });
+
+// ── Cosméticos, listas y enlace público ──────────────────────────────────
+export const cosmeticos = (marco, fondo, titulo) => llama("kiroku_cosmeticos", { p_marco: marco, p_fondo: fondo, p_titulo: titulo });
+
+const COLS_LISTA = "id, usuario, nombre, descripcion, numerada, ve, items, editado";
+export async function listasDe(usuario) {
+  const { data, error } = await sb.from("listas").select(COLS_LISTA).eq("usuario", usuario).order("editado", { ascending: false });
+  if (error) throw /PGRST205|42P01|does not exist|Could not find the table/.test((error.code || "") + error.message) ? new Error("Falta actualizar la base de datos para las listas.") : traduce(error);
+  return data;
+}
+export async function creaLista(l) {
+  const { data, error } = await sb.from("listas").insert(l).select(COLS_LISTA).single();
+  if (error) throw traduceLista(error);
+  return data;
+}
+export async function cambiaLista(id, cambios) {
+  const { data, error } = await sb.from("listas").update(cambios).eq("id", id).select(COLS_LISTA).single();
+  if (error) throw traduceLista(error);
+  return data;
+}
+export async function borraLista(id) {
+  const { error } = await sb.from("listas").delete().eq("id", id);
+  if (error) throw traduceLista(error);
+}
+function traduceLista(error) {
+  const m = error?.message || "";
+  if (/kiroku_listas_tope/.test(m)) return new Error("Has llegado al límite de 40 listas.");
+  if (/listas_items_check/.test(m)) return new Error("Una lista admite hasta 100 títulos.");
+  if (/listas_nombre_check/.test(m)) return new Error("El nombre va de 1 a 60 caracteres.");
+  return traduce(error);
+}
+
+// El resumen que ve cualquiera con el enlace (null si no está activado)
+export async function publico(alias) {
+  const { data, error } = await sb.rpc("kiroku_publico", { p_alias: alias });
+  if (error) throw /PGRST202|Could not find the function/.test((error.code || "") + error.message) ? new Error("Los enlaces públicos aún no están disponibles.") : traduce(error);
+  return data;
+}
+
 function traduceGacha(error) {
   const m = error?.message || String(error);
+  if (/kiroku_cosmetico: /.test(m)) return new Error(m.split("kiroku_cosmetico: ")[1].replace(/^./, (c) => c.toUpperCase()) + ".");
+  if (/perfiles_titulo_check/.test(m)) return new Error("El título va de 1 a 28 caracteres.");
   if (/kiroku_gacha_diaria: la tirada de hoy/.test(m)) return new Error("La tirada de hoy ya está hecha.");
   if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_gacha_canje/.test(m)) return new Error("No tienes fragmentos suficientes.");

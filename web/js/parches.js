@@ -33,6 +33,8 @@ export const PARCHES = [
         "**Trae tu lista de AniList** con tu nombre de usuario, **o la de MyAnimeList** con el archivo que da su página. En el menú ⋮.",
       ] },
       { titulo: "Cambios", ico: "⚙", items: [
+        "**Dónde verlo**: la ficha de un anime dice en qué plataformas está, con su enlace. Las que no suelen funcionar en España quedan tras **＋**.",
+        "En la ficha, **Otros operadores** enseña estado y nota, sin los comentarios. **Listas** va junto a Recomendar.",
         "En el Gacha, el set **Manhwa** pasa a 50 cartas y **Manhua**, a 40. Si ya lo habías completado, conservas el premio.",
         "**La semana de Hoy** luce las portadas grandes. En el móvil es una tira que se desliza y empieza en hoy.",
         "**¿Qué veo hoy?** ocupa una sola fila, con dos desplegables.",

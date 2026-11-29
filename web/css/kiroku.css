@@ -1916,7 +1916,6 @@ body.visitando .vista { --naranja: var(--cian); }
 .fo-av img, .fo-av span { width: 38px; height: 38px; object-fit: cover; display: grid; place-items: center; background: var(--panel-3); font: 16px var(--f-jp); color: var(--naranja); }
 .fo-d { min-width: 0; font-size: 13px; }
 .fo-d b { font: 700 13.5px var(--f-hud); }
-.fo-d p { margin: 3px 0 0; color: var(--texto-2); font-style: italic; font-size: 12.5px; }
 :where(.fo-nota) { --rc: var(--texto-3); }
 .fo-nota { font: 800 20px var(--f-mono); }
 .fo-nota i { font: 800 11px var(--f-hud); font-style: normal; color: var(--rc); margin-left: 4px; }
@@ -2006,7 +2005,34 @@ body.visitando .vista { --naranja: var(--cian); }
 
 /* Ficha: "Recomendar a…" y "te lo recomendó" */
 .fi-reco.panel { padding: 18px 20px; background: var(--negro); }
-.rc-ico { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
+/* Recomendar, Listas y dónde verlo, en una fila. Las cajas de cada uno no
+   pintan nada (contents): lo que se despliega ocupa su propia línea debajo y
+   los botones no se mueven de sitio. */
+.fi-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.fi-fila > #fi-recomienda, .fi-fila > #fi-listas, .fi-fila .ls-ficha { display: contents; }
+.fi-fila .fi-sec { margin: 0; }
+.fi-fila .fi-sec:not(.panel) { padding: 0; }
+.fi-fila .fi-reco.abierta, .fi-fila .ls-ops { flex: 1 0 100%; order: 1; margin: 0; min-width: 0; }
+.fi-donde { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 260px; min-width: 0; min-height: 40px; }
+.fd-rot, .fd-nada { font: 600 10.5px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); margin-right: 4px; }
+.fd-nada { letter-spacing: .02em; text-transform: none; margin: 0; }
+.fd-p, .fd-mas { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; font: 700 12.5px var(--f-hud); color: var(--texto); text-decoration: none; background: var(--panel); border: 1px solid var(--linea-2); transition: border-color .15s, background .15s; }
+.fd-p[hidden] { display: none; }
+.fd-p::before { content: ""; width: 8px; height: 8px; background: var(--p, var(--texto-3)); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.fd-p.fuera { color: var(--texto-2); border-style: dashed; }
+.fd-mas { color: var(--texto-2); font-family: var(--f-mono); }
+.fd-p:hover, .fd-mas:hover { border-color: var(--p, var(--naranja)); background: color-mix(in srgb, var(--p, var(--naranja)) 14%, var(--panel)); }
+/* En el móvil, los dos botones a medias y dónde verlo en una tira que se
+   desliza: siempre ocupa lo mismo, haya una plataforma o siete. */
+@media (max-width: 720px) {
+  .fi-fila { gap: 8px; }
+  .fi-fila .btn { justify-content: center; }
+  .fi-fila .fi-reco:not(.abierta), .fi-fila .ls-ficha > .btn { flex: 1 1 0; }
+  .fi-fila .fi-reco:not(.abierta) .btn { width: 100%; }
+  .fi-donde { flex: 1 0 100%; max-width: 100%; min-height: 34px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .fd-rot, .fd-nada, .fd-p, .fd-mas { flex: none; white-space: nowrap; }
+}
+.rc-ico { font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
 .rc-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin-bottom: 14px; }
 .rc-op { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; padding: 6px 10px 6px 6px; text-align: left; background: var(--panel); border: 1px solid var(--linea-2); transition: border-color .15s, background .15s; }
 .rc-op:not([disabled]):hover { border-color: var(--naranja); }

@@ -67,6 +67,10 @@ de la auditoría entra **solo supabase-js propio**.
   llamar anon; las tablas siguen cerradas. Todo lo que devuelve se limpia antes de pintar.
 - **Saga al momento** (`anilist.js`, ver Arquitectura): de 3-6 s a menos de 1 s. A las de 9 o más les
   faltaba la última: solo cuentan las rondas que piden algo.
+- **Ficha, fila de botones** (`.fi-fila`): Recomendar, Listas y, en anime, **dónde verlo** (`plataformas()` en
+  `ficha.js`). Los enlaces (`externalLinks`) vienen en la petición de `detalle()` y el hueco está desde que se
+  abre, para que no salte nada. AniList no separa por país: delante, las de `EN_ESPANA`; el resto, tras ＋N.
+  «Otros operadores» enseña estado y nota, **sin comentarios** (decisión de Eric). Prueba: `donde.mjs`.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
   animación salía fuera de la pantalla.

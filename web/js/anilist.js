@@ -125,7 +125,8 @@ const detalles = new Map();
 export async function detalle(id) {
   if (detalles.has(id)) return detalles.get(id);
   const guardada = cache.lee(`det:${id}`, { dura: DURA_DETALLE,
-    vale: (m) => cache.sinEmitidos(m, (m.relations?.edges || []).map((r) => r.node)) });
+    // Las guardadas antes del 29-11 no traen dónde verlo: con red, se vuelven a pedir
+    vale: (m) => ("externalLinks" in m || navigator.onLine === false) && cache.sinEmitidos(m, (m.relations?.edges || []).map((r) => r.node)) });
   if (guardada) { const p = Promise.resolve(guardada); detalles.set(id, p); return p; }
   const p = gql(`query($id: Int) { Media(id: $id) { ${CAMPOS}
       description(asHtml: true)
@@ -136,6 +137,7 @@ export async function detalle(id) {
       characters(sort: [ROLE, RELEVANCE], perPage: 10) {
         edges { role node { name { full } image { medium } } } }
       trailer { id site }
+      externalLinks { site url type color notes isDisabled }
     } }`, { id }).then((d) => { if (d?.Media) cache.guarda(`det:${id}`, d.Media, { max: 40 }); return d?.Media || null; });
   detalles.set(id, p);
   p.catch(() => detalles.delete(id));

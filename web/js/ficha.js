@@ -106,7 +106,7 @@ function plantilla(e, m) {
   </header>
   ${m?.id ? `<div id="fi-saga-aviso"></div>` : ""}
   ${e && esMia(e.uid) ? registro(e) : e ? ajeno(e) + alta(m, e) : alta(m)}
-  ${m?.id ? `<div id="fi-saga"></div><div id="fi-recomienda"></div><div id="fi-listas"></div><div id="fi-otros"></div>` : ""}
+  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
   <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
 }
 
@@ -466,11 +466,12 @@ function conectaRegistro(d, e0) {
 }
 
 async function cargaDetalle(d, id) {
-  const caja = d.querySelector("#fi-det");
+  const caja = d.querySelector("#fi-det"), donde = d.querySelector("#fi-donde");
   let x;
   try { x = await detalle(id); }
-  catch (err) { if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(err.message)}).</p>`; return; }
+  catch (err) { donde?.remove(); if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(err.message)}).</p>`; return; }
   if (!caja.isConnected || !d.open) return;
+  if (donde) pintaDonde(donde, x);
   if (!x) { caja.innerHTML = `<p class="tenue fi-error">AniList ya no tiene este título.</p>`; return; }
   const tags = (x.tags || []).filter((t) => !t.isMediaSpoiler && t.rank >= 60).slice(0, 10);
   const ranks = (x.rankings || []).filter((r) => r.allTime || r.rank <= 50).slice(0, 3);
@@ -495,6 +496,47 @@ async function cargaDetalle(d, id) {
     const { studios, ...resto } = n;
     abre(ya ? ya.uid : null, ya ? null : { ...resto, studio: studios?.nodes?.[0]?.name || null });
   }));
+}
+
+// Dónde verlo. Los enlaces vienen en la misma petición que la sinopsis (no
+// cuesta ninguna más) y el hueco está puesto desde que se abre la ficha, así
+// que al llegar no se mueve nada. AniList no dice en qué países vale cada
+// enlace: delante van las plataformas que funcionan en España y el resto
+// (Hulu, Bilibili TV, los canales de YouTube para Asia…) se queda tras «＋N».
+const EN_ESPANA = new Map([["Crunchyroll", "Crunchyroll"], ["Netflix", "Netflix"], ["Amazon Prime Video", "Prime Video"], ["Prime Video", "Prime Video"],
+  ["Disney Plus", "Disney+"], ["Max", "HBO Max"], ["Apple TV+", "Apple TV+"], ["YouTube", "YouTube"]]);
+const OTRA_ZONA = /asia|india|\b(?:jp|us|gb|in)\b/i;
+export function plataformas(x) {
+  const aqui = new Map(), fuera = new Map();
+  for (const l of x?.externalLinks || []) {
+    if (l.type !== "STREAMING" || l.isDisabled || !l.site) continue;
+    const url = String(l.url || "").replace(/^http:/i, "https:");
+    if (!/^https:\/\//i.test(url)) continue;
+    const nombre = EN_ESPANA.get(l.site), grupo = nombre && !OTRA_ZONA.test(l.notes || "") ? aqui : fuera;
+    const clave = nombre || l.site;
+    // Un enlace por plataforma; el del canal entero, solo si no hay otro
+    const canal = /channel/i.test(l.notes || "");
+    if (grupo.has(clave) && (canal || !grupo.get(clave).canal)) continue;
+    grupo.set(clave, { nombre: clave, url, nota: l.notes || "", canal, color: /^#[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "" });
+  }
+  // Las que ya están delante no se repiten detrás
+  for (const k of aqui.keys()) fuera.delete(k);
+  const orden = [...new Set(EN_ESPANA.values())];
+  return { aqui: [...aqui.values()].sort((a, b) => orden.indexOf(a.nombre) - orden.indexOf(b.nombre)), fuera: [...fuera.values()] };
+}
+
+function pintaDonde(caja, x) {
+  const { aqui, fuera } = plataformas(x);
+  const chip = (p, oculto) => `<a class="fd-p" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" ${oculto ? "hidden" : ""} title="${esc(`Ver en ${p.nombre}${p.nota ? ` (${p.nota})` : ""}`)}"${p.color ? ` style="--p:${p.color}"` : ""}>${esc(p.nombre)}</a>`;
+  if (!aqui.length && !fuera.length) { caja.innerHTML = `<span class="fd-nada">AniList no tiene dónde verlo</span>`; return; }
+  caja.innerHTML = `<span class="fd-rot">${aqui.length ? "Ver en" : "Solo fuera de España"}</span>${aqui.map((p) => chip(p)).join("")}${
+    fuera.length ? `<button class="fd-mas" aria-expanded="false" title="Otras que da AniList: no suelen funcionar en España">＋${fuera.length}</button>${fuera.map((p) => chip(p, true)).join("")}` : ""}`;
+  caja.querySelector(".fd-mas")?.addEventListener("click", (ev) => {
+    ev.currentTarget.remove();
+    const otras = [...caja.querySelectorAll(".fd-p[hidden]")];
+    otras.forEach((a) => { a.hidden = false; a.classList.add("fuera"); });
+    otras[0]?.focus({ preventScroll: true });
+  });
 }
 
 // Temporadas: la saga entera en orden, con lo que tienes de cada una. Lo que
@@ -786,7 +828,8 @@ async function quienRecomendo(d, id) {
   caja.querySelector("a").addEventListener("click", () => d.close());
 }
 
-// Lo que el resto de operadores ha registrado de este título
+// Lo que el resto de operadores ha registrado de este título: estado y nota.
+// Sin sus comentarios (Eric los quitó el 29-11): se leen visitando su archivo.
 async function cargaOtros(d, mediaId, e) {
   const caja = d.querySelector("#fi-otros");
   if (!caja) return;
@@ -799,8 +842,7 @@ async function cargaOtros(d, mediaId, e) {
       <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}</small></h3>
     <ul class="fi-otros">${filas.map((f) => { const r = f.nota != null ? rango(+f.nota) : null; const es = ESTADOS[f.estado]; const p = f.perfiles;
       return `<li><a href="#/@${esc(p.alias)}" class="fo-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(p.nombre[0] || "?")}</span>`}</a>
-        <div class="fo-d"><b>${esc(p.nombre)}</b> <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
-        ${f.comentario ? `<p>«${esc(f.comentario)}»</p>` : ""}</div>
+        <div class="fo-d"><b>${esc(p.nombre)}</b> <span style="color:${es.color}">${es.nombre.toLowerCase()}</span></div>
         <span class="fo-nota ${r ? r.clase : ""}">${r ? `${fmtNota(+f.nota)}<i>${r.r}</i>` : "—"}</span></li>`; }).join("")}</ul></section>`;
   caja.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => d.close()));
 }

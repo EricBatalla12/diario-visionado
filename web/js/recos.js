@@ -145,7 +145,7 @@ export function boton(caja, m) {
 }
 
 async function formulario(caja, m) {
-  caja.innerHTML = `<section class="fi-sec fi-reco"><div class="cargando"><span></span>Buscando operadores…</div></section>`;
+  caja.innerHTML = `<section class="fi-sec fi-reco abierta"><div class="cargando"><span></span>Buscando operadores…</div></section>`;
   let datos, suyos;
   try {
     const [d, otros] = await Promise.all([destinatarios(yoMismo().id), otrosDe(m.id, yoMismo().id).catch(() => [])]);
@@ -159,7 +159,7 @@ async function formulario(caja, m) {
   const elegidos = new Set();
   const r = mia?.nota != null ? rango(mia.nota) : null;
 
-  caja.innerHTML = `<section class="fi-sec fi-reco panel esquinas">
+  caja.innerHTML = `<section class="fi-sec fi-reco abierta panel esquinas">
     <h3 class="p-tit"><span>Recomendar</span><i>推薦</i></h3>
     ${ops.length ? `<div class="rc-ops" role="group" aria-label="Operadores">${ops.map((p) => `
       <button class="rc-op" data-para="${esc(p.id)}" ${p.motivo ? `disabled title="${esc(p.motivo)}"` : ""} aria-pressed="false">

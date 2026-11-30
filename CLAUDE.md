@@ -1,12 +1,14 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 30-11-2026: **todo lo hecho está publicado** (último commit con cambios
-de web, `0ea6d3d`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada). Todas las
-de `supabase/migraciones/` están ejecutadas; seguridad, fase2, banner y recuerdos, comprobadas con
-la clave publishable (lo nuevo existe y sin sesión está cerrado); banner-dos la dio por ejecutada Eric y ya da igual: la cambia recuerdos.
+Lee esto antes de nada. Estado al 30-11-2026: **todo lo hecho está publicado** (último commit con cambios de
+web, `87a71e6`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada).
 
-**Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; Recuerdo, despertar, regalos
-e intercambio con cuentas reales.
+**Migraciones**: todas ejecutadas. `2026-12-04-recuerdos.sql`, comprobada con la clave publishable (columnas y tabla
+nuevas, sin `gacha.semanal`, todo cerrado sin sesión). `2026-12-05-pulir.sql` la confirmó Eric (`listo = true`): solo
+cambia el cuerpo de `kiroku_pule` y desde fuera no se puede comprobar.
+
+**Sin probar**: deslizar, sin conexión y compartir en un **iPhone**; un XML de MAL de verdad; Recuerdo, despertar,
+regalos e intercambio con cuentas reales.
 **Pendiente de Eric**: desactivar el proveedor **Email** en Supabase → Authentication → Providers (el
 29-11 seguía activo: deja crear cuentas por correo llamando a la API).
 **Sin hacer, a propósito**: personajes y openings (`docs/ideas/musica-y-personajes.md`; Eric los dejó fuera
@@ -19,12 +21,66 @@ para quien elijas y que además lo haya activado; portadas difuminadas; fuera la
 mirar antes las condiciones de AniList, Supabase y Cloudflare. No empezarla sin que lo pida.
 
 **Antes de publicar**: `python3 herramientas/fuentes.py`, `python3 herramientas/version.py` (siempre lo
-último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh` (varios minutos).
+último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh` (23 pruebas, unos 15 minutos: no cabe en una llamada de 10; lanzarla
+por tandas, `todo.sh nombre…`, o de fondo).
 
 **Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML →
 copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; campo nuevo en `media` →
 `CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; columna nueva →
-que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`.
+que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`; clase CSS nueva → que no
+exista ya (chocaron `wg-logros`, `rz`).
+
+## Publicado el 30-11-2026 (parche «Tu perfil, a tu manera», `2026-11-30`)
+
+- **Perfil**: los ajustes no van en el perfil sino en **Editar perfil** (`vistas/editar.js`, `#/perfil/editar-<pestaña>`:
+  aspecto, escaparate, privacidad, recos, publico; cada una se pinta al abrirla). **Escaparate** (`vistas/escaparate.js`):
+  widgets en `perfiles.escaparate.w` (orden), más `favoritos`, `cartas`, `resena` (media_id) y `lista` (id); cabe en los
+  1000 bytes de la base. Se guarda solo (500 ms). Al añadir un widget: `WIDGETS` y `cuerpo()`. Las clases `wg-<id>` son
+  de la sección: no reutilizarlas dentro. `favoritos()` y `vitrina()` las usa también el enlace público. Prueba: `perfil.mjs`.
+- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): qué pide cada cosa, en «Recuerdos»; lo impone
+  `kiroku_cosmeticos` (4 parámetros). El banner tiene su fila (no depende de brillantes): `perfiles.fondo = 'banner'`
+  + `perfiles.banner`, solo direcciones de banner de AniList (`bannerFiable`). Sin animación a propósito (CPU).
+- **Reposo en Perfil** (móvil, CPU ×4): 3,5 → 3,9 %; casi todo es la barra de XP (`rayas`), que ya estaba.
+
+## Publicado el 29-11-2026 por la noche (parche «Recuerdos», `2026-11-29b`)
+
+Migración `2026-12-04-recuerdos.sql`; idea y números en `docs/ideas/brillantes-y-cartas.md` (local). Decisiones de
+Eric: sin tienda ni moneda nueva, sin temas por título (los vio en maqueta y los descartó: solo la minifoto); la
+tirada de la semana se quitó el mismo día que salió.
+
+- **Recuerdo del día** (`recuerdos()` y `tira({ recuerdo })` en `gacha.js`): la tirada gratis sale de lo
+  terminado de ese pozo (lo que falta ×4; brillante 1/50; sin pedir nada a AniList). Con todas, o sin nada
+  terminado, del pozo con 15 % de SSR. Sin usar → exclamación en la pestaña (`exclama()` en `app.js`).
+- **Cosméticos**: marcos, fondos y **minifoto** (`perfiles.emblema`, personaje de un título del que tienes la
+  brillante; `kiroku_emblema`, `emblemaFiable`) con 1 brillante; título con 5. **Banner = carta despertada**
+  (carta + entrada vista con ese `bannerImage`; lo comprueba `kiroku_cosmeticos`). El que ya llevaban, se queda.
+- **Despertar** (`despertar.js`, `cartas.despierta`): al terminar un título cuya carta ya tenías; espera 6 s y a
+  que no haya diálogos; 1/5 brillante, una vez por carta (`kiroku_despierta`). Lo que sale ya visto nace
+  despierto, sin sorteo. Más de 4 de golpe, un aviso.
+- **Pulir** (`PULIR` en `gacha.js` y también en `kiroku_pule`): 50 fragmentos desde el 30-11 (salió con 60; 5-6 al año
+  según la simulación de entonces). En el Gacha sale siempre «✦ Brillante n/50» (pulsarlo dice cuántos faltan), y
+  canjear pide confirmación y dice lo que queda para la brillante (`canjear()` en `vistas/gacha.js`).
+- **Regalo** (`recomendaciones.regalo`): la copia sale al mandarla (trigger) y vuelve al borrarla sin recibir;
+  `kiroku_recibe_regalo` la entrega. Al despertarla, ticket para quien regaló (`gacha.regalos`).
+- **Intercambio** (`cambios.js`, tabla `intercambios`): repetida por repetida, misma rareza, 3 por semana; se
+  propone en el álbum del otro y se contesta en el buzón. La copia nunca es brillante. «La busco» en
+  `gacha.busca` (12, limpiar con `limpiaBusca`).
+- Pruebas: `recuerdos.mjs`, `cambios.mjs` y `pg_recuerdos.sql`. `fake-sinrecuerdos` imita la base sin migrar.
+- **Animaciones** (`ui.js`, menú ⋮): sistema / siempre / nunca, en `localStorage` (`kiroku:animaciones`) y
+  `<html data-anima>`. Salió de un usuario de Brave con las de Windows quitadas. Todo lo que anime por JS debe
+  mirar `reducido()`. **Filtro de Hoy** (`hoy.js`, `que`): el manga no tiene horario en AniList. **Tutorial**:
+  siete capítulos, 27 pasos (al añadir uno, cambiar la cuenta en `varios.mjs`); cambia de sección solo y vuelve a
+  donde estabas. Pruebas: `ajustes.mjs` y `tutorial.mjs`.
+
+## Publicado el 29-11-2026, arreglos sueltos (dentro de `2026-11-29`)
+
+- **Ficha, fila de botones** (`.fi-fila`): Recomendar, Listas y, en anime, **dónde verlo** (`plataformas()` en
+  `ficha.js`). Los enlaces (`externalLinks`) vienen en la petición de `detalle()` y el hueco está desde que se
+  abre, para que no salte nada. AniList no separa por país: delante, las de `EN_ESPANA`; el resto, tras ＋N.
+  «Otros operadores» enseña estado y nota, **sin comentarios** (decisión de Eric). Prueba: `donde.mjs`.
+- **Operadores**: dos franjas alargadas por fila (una a ≤ 820 px; la actividad, debajo a ≤ 1320), todas iguales; detrás, el banner que cada uno lleve puesto en su perfil (sin
+  banner, nada). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Eric quitó un
+  podio de peldaños (demasiado) y unas tarjetas altas con portada de relleno. Prueba: `operadores.mjs`.
 
 ## Publicado el 29-11-2026 (parche «Hoy, misiones y listas», `2026-11-29`)
 
@@ -54,56 +110,16 @@ de la auditoría entra **solo supabase-js propio**.
   `l.hecho` = ahora o guardado. **Misiones** (`misiones.js`): tres por semana, 2 tickets; miden lo que
   suben las cifras desde `misiones.base`; **al añadir una, también en `kiroku_mision_cobra`**. Los
   tickets van en `gacha.misiones`, que suman `G.tickets` y `kiroku_techo_tickets`.
-- **Aspecto** (`cosmeticos.js`, `vistas/panel-cosmeticos.js`): ver «Recuerdos» para lo que pide cada cosa; lo impone
-  `kiroku_cosmeticos` (4 parámetros). Sin animación a propósito (CPU). El fondo puede ser el **banner de
-  un título** de tu archivo (`perfiles.fondo = 'banner'` + `perfiles.banner`; solo direcciones de banner
-  de AniList, lo exigen la base de datos y `bannerFiable`). **Escaparate** (`vistas/escaparate.js`): solo
-  ids en `perfiles.escaparate`; sin elegir, lo mejor.
-- **Perfil**: los ajustes no van en el perfil sino en **Editar perfil** (`vistas/editar.js`, `#/perfil/editar-<pestaña>`:
-  aspecto, escaparate, privacidad, recos, publico; cada una se pinta al abrirla). **Escaparate** (`vistas/escaparate.js`):
-  widgets en `perfiles.escaparate.w` (orden), más `favoritos`, `cartas`, `resena` (media_id) y `lista` (id); cabe en los
-  1000 bytes de la base. Se guarda solo (500 ms). Al añadir un widget: `WIDGETS` y `cuerpo()`. Las clases `wg-<id>` son
-  de la sección: no reutilizarlas dentro. `favoritos()` y `vitrina()` las usa también el enlace público. Prueba: `perfil.mjs`.
 - **Listas** (`listas.js`, `vistas/listas.js`, `#/listas/<id>`): `ve` = yo / operadores / enlace; los
   ítems van dentro de la fila y se limpian con `saneaItems`.
 - **Enlace público** (`#/p/alias`, `vistas/publico.js`): `kiroku_publico` es lo **único** que puede
   llamar anon; las tablas siguen cerradas. Todo lo que devuelve se limpia antes de pintar.
 - **Saga al momento** (`anilist.js`, ver Arquitectura): de 3-6 s a menos de 1 s. A las de 9 o más les
   faltaba la última: solo cuentan las rondas que piden algo.
-- **Ficha, fila de botones** (`.fi-fila`): Recomendar, Listas y, en anime, **dónde verlo** (`plataformas()` en
-  `ficha.js`). Los enlaces (`externalLinks`) vienen en la petición de `detalle()` y el hueco está desde que se
-  abre, para que no salte nada. AniList no separa por país: delante, las de `EN_ESPANA`; el resto, tras ＋N.
-  «Otros operadores» enseña estado y nota, **sin comentarios** (decisión de Eric). Prueba: `donde.mjs`.
-- **Operadores**: dos franjas alargadas por fila (una a ≤ 820 px; la actividad, debajo a ≤ 1320), todas iguales; detrás, el banner que cada uno lleve puesto en su perfil (sin
-  banner, nada). Los tres primeros, solo su metal (`.metal-1/2/3`, al final de `aparte.css`). Eric quitó un
-  podio de peldaños (demasiado) y unas tarjetas altas con portada de relleno. Prueba: `operadores.mjs`.
-- **Recuerdos** (migración `2026-12-04-recuerdos.sql`; idea y números en `docs/ideas/brillantes-y-cartas.md`,
-  local). Decisiones de Eric: sin tienda ni moneda nueva, sin temas, la semanal fuera el mismo día que salió.
-  - **Recuerdo del día** (`recuerdos()` y `tira({ recuerdo })` en `gacha.js`): la tirada gratis sale de lo
-    terminado de ese pozo (lo que falta ×4; brillante 1/50; sin pedir nada a AniList). Con todas, o sin nada
-    terminado, del pozo con 15 % de SSR. Sin usar → exclamación en la pestaña (`exclama()` en `app.js`).
-  - **Cosméticos**: marcos, fondos y **minifoto** (`perfiles.emblema`, personaje de un título del que tienes la
-    brillante; `kiroku_emblema`, `emblemaFiable`) con 1 brillante; título con 5. **Banner = carta despertada**
-    (carta + entrada vista con ese `bannerImage`; lo comprueba `kiroku_cosmeticos`). El que ya llevaban, se queda.
-  - **Despertar** (`despertar.js`, `cartas.despierta`): al terminar un título cuya carta ya tenías; espera 6 s y a
-    que no haya diálogos; 1/5 brillante, una vez por carta (`kiroku_despierta`). Lo que sale ya visto nace
-    despierto, sin sorteo. Más de 4 de golpe, un aviso.
-  - **Pulir** (`PULIR` = 60 fragmentos; calibrado a 5-6 al año): está también en `kiroku_pule`.
-  - **Regalo** (`recomendaciones.regalo`): la copia sale al mandarla (trigger) y vuelve al borrarla sin recibir;
-    `kiroku_recibe_regalo` la entrega. Al despertarla, ticket para quien regaló (`gacha.regalos`).
-  - **Intercambio** (`cambios.js`, tabla `intercambios`): repetida por repetida, misma rareza, 3 por semana; se
-    propone en el álbum del otro y se contesta en el buzón. La copia nunca es brillante. «La busco» en
-    `gacha.busca` (12, limpiar con `limpiaBusca`).
-  - Pruebas: `recuerdos.mjs`, `cambios.mjs` y `pg_recuerdos.sql`. `fake-sinrecuerdos` imita la base sin migrar.
-- **Animaciones** (`ui.js`, menú ⋮): sistema / siempre / nunca, en `localStorage` (`kiroku:animaciones`) y
-  `<html data-anima>`. Salió de un usuario de Brave con las de Windows quitadas. Todo lo que anime por JS debe
-  mirar `reducido()`. **Filtro de Hoy** (`hoy.js`, `que`): el manga no tiene horario en AniList. **Tutorial**:
-  siete capítulos, 27 pasos (al añadir uno, cambiar la cuenta en `varios.mjs`); cambia de sección solo y vuelve a
-  donde estabas. Pruebas: `ajustes.mjs` y `tutorial.mjs`.
 - **Gacha**: sets Manhwa (50) y Manhua (40), con el tamaño en la clave de caché (`gst:id:n`). `alAltar()`
   lleva la página al portal al invocar y al abrir una carta: en el móvil los botones quedan debajo y la
   animación salía fuera de la pantalla.
-- **Carga**: al arrancar solo Hoy y Archivo (con `modulepreload`); lo demás, `import()` 1,2 s después
+- **Carga**: al arrancar solo Hoy y Archivo (con `modulepreload`; también `despertar.js` y `cambios.js`); lo demás, `import()` 1,2 s después
   (`cargaAparte` en `app.js`). Estilos de lo secundario en `css/aparte.css` (va después de `kiroku.css`):
   el módulo que los use, `await estilos()` al principio.
 - **Rendimiento medido** (móvil, CPU ×4, antes → después): entrar 767 → 699 ms; Archivo directo 764 →
@@ -155,11 +171,13 @@ de la auditoría entra **solo supabase-js propio**.
 - **`herramientas/pruebas/`** (versionadas): Chrome sin cabeza (el de `~/.cache/hyperframes/chrome` y el
   `puppeteer-core` de `~/.npm/_npx`) con la página de pruebas. `todo.sh [nombre…]` las lanza; las capturas y
   registros van a `$S`. Contestan por AniList (o con `REAL=1` usan la de verdad) y simulan el dedo, la red
-  caída y otro dispositivo. Un cambio de comportamiento lleva su prueba aquí. `medir.mjs` y `arranque.mjs`
+  caída y otro dispositivo. Un cambio de comportamiento lleva su prueba aquí. Las
+  que miran el calendario dependen del día (la de `hoy` falló un lunes a las 00:20): no dar por hecho que hoy hay episodios. `medir.mjs` y `arranque.mjs`
   comparan con una copia de la web en `$S/base` (`git archive` de un commit + `_prueba/`). Lo que esté en
   el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
-- En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` imitan la base
-  de datos sin esas migraciones.
+- En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` o
+  `["fake-sinrecuerdos"]="1"` imitan la base de datos sin esas migraciones. Para enseñarle algo a Eric ahí, poner los
+  datos con `window.__fakeReset(db)` y recargar (escribir `fake-sb-db` a mano no vale: la página lo pisa con lo suyo).
 - Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_recuerdos.sql` (permisos y abusos; `pg_banner.sql` es de las reglas de antes).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
@@ -213,18 +231,21 @@ de la auditoría entra **solo supabase-js propio**.
   y `actualizaVarios(cambios)`.
 - `acceso.js` pantallas de login/registro. `ficha.js`, `paleta.js` (buscador).
 - `recos.js` recomendaciones: buzón, sondeo, envío y resolución.
+- `despertar.js` (ceremonia al terminar un título con carta) y `cambios.js` (intercambios y «La busco»): ver «Recuerdos».
 - Lo del 29-11 (`progreso`, `deslizar`, `episodios`, `elegir`, `misiones`, `copia`, `cosmeticos`, `listas`,
   `resumen`, `importar-cuentas`, `estilos`, `afinidad`): ver «Publicado el 29-11».
 - `terminados.js` pendientes en emisión recién terminados; `tutorial.js` recorrido guiado;
   `parches.js` notas de cada parche (datos).
-- `vistas/`: hoy, archivo, perfil (+ `escaparate`, `privacidad`, `ajustes-recos`, `panel-publico` y
-  `panel-cosmeticos`), tier, temporada, gacha y operadores; fuera de la barra, `buzon` (`#/buzon`),
+- `vistas/`: hoy, archivo, perfil (+ `escaparate` y `editar`, que monta `privacidad`, `ajustes-recos`,
+  `panel-publico` y `panel-cosmeticos`), tier, temporada, gacha y operadores; fuera de la barra, `buzon` (`#/buzon`),
   `parches` (`#/novedades`), `listas`, `comparar` (solo al visitar) y `publico` (sin sesión).
 - `supabase/esquema.sql` estado completo e idempotente; cambios nuevos además en
   `supabase/migraciones/AAAA-MM-DD-nombre.sql`. **El usuario ejecuta la migración en
   el SQL Editor ANTES de publicar** la web que la usa; luego comprobarla desde aquí
   (RPC/tabla/columna nueva con la clave publishable: `42501 permission denied` = existe,
-  `PGRST202/PGRST205/42703` = no existe). Todas las de `migraciones/` están ejecutadas.
+  `PGRST202/PGRST205/42703` = no existe). **Comprobarla siempre antes de publicar, aunque Eric diga que está** (la
+  de la semana no lo estaba). Si solo cambia el cuerpo de una función, desde fuera no se ve: acabar la migración con un
+  `select … as listo` que tenga que dar `true`.
 
 ## Forma de trabajar en este repo
 
@@ -378,7 +399,8 @@ tras 30 s y cada 3 min a la vista), sin tiempo real.
 Rediseño pedido por Eric: el Gacha deja de sacar pendientes y saca **cartas coleccionables** de
 AniList para descubrir títulos. Decisiones de Eric: tickets por nivel + terminados + diaria; **dos
 pozos** (anime y manga, cada uno con su álbum); lo ya visto puede salir y sale **despertado**; el
-Gacha de pendientes **se quita**.
+Gacha de pendientes **se quita**. La tirada del día es desde el 29-11 el **Recuerdo** y las cartas se regalan y se
+cambian: lo que aquí no cuadre con «Recuerdos», manda «Recuerdos».
 
 - **Base de datos** (`supabase/migraciones/2026-11-28-gacha-cartas.sql`, también en `esquema.sql`):
   tablas `cartas` (PK usuario+media_id, `numero` por pozo, `veces`, `brillante`) y `gacha`
@@ -387,8 +409,8 @@ Gacha de pendientes **se quita**.
   `kiroku_canjea` y `kiroku_premio` (security definer, cerrojo por usuario, la piedad la cuenta la
   base de datos). Probado en Docker (instalación nueva ×2 y actualización = misma estructura).
   Los tickets **ganados** los calcula la web (no se pueden comprobar en el servidor).
-- **Lógica** en `web/js/gacha.js`: tasas fijas (SSR 3 / SR 12 / R 35 / N 50; diaria 8/22/40/30),
-  rareza por nota de AniList, `PIEDAD` 30, ×10 con SR o más, brillante 1/200 (antes 1/50), `PESO_FALTA` 4 en
+- **Lógica** en `web/js/gacha.js`: tasas fijas (SSR 3 / SR 12 / R 35 / N 50; Recuerdo cuando sale del pozo, 15/25/35/25),
+  rareza por nota de AniList, `PIEDAD` 30, ×10 con SR o más, brillante 1/200 (Recuerdo 1/50, despertar 1/5), `PESO_FALTA` 4 en
   sets, `RACHA_PREMIO` 7. Pozo anime = popularidad > 20 000 (~3200 títulos), manga > 5000 (~2800);
   tamaño por rareza medido el 28-11 y corregido solo (`kiroku:gacha:tam`). Una tirada pide como
   mucho una página de 50 por rareza, todas en **una** petición con alias; páginas en caché 7 días
@@ -413,7 +435,7 @@ Gacha de pendientes **se quita**.
   Probadas congelando fotogramas (`getAnimations()` + `currentTime`) y forzando una brillante
   con `Math.random = () => 0.001` durante la tirada en la página de pruebas.
 - **Fragmentos**: 1 por cada carta repetida (sin importar la rareza); 5 = 1 ticket con
-  `kiroku_canjea` (canjea todos los posibles de golpe).
+  `kiroku_canjea` (canjea todos los posibles de golpe, con confirmación: decisión de Eric).
 - **Piedad a 30** (decisión de Eric): con 10 y SSR al 3 % salía una SSR de cada ~8,6 tiradas
   (11,5 % medido en 100 000), demasiadas. Con 30 queda en torno al 5 %.
 
@@ -466,7 +488,8 @@ Gacha de pendientes **se quita**.
   acaso. Eric se quedó con la original.
 - `docs/ideas/` (local, sin versionar): `red-social.md`, `musica-y-personajes.md`
   (AnimeThemes para OP/ED: sin comprobar, no respondía el 22-11), `temporadas.md` (hecho),
-  `aviso-terminados.md` (hecho salvo notificaciones push), `nota-parche-pendiente.md` (ya usada).
+  `aviso-terminados.md` (hecho salvo notificaciones push), `nota-parche-pendiente.md` (ya usada),
+  `brillantes-y-cartas.md` (hecho lo de la segunda propuesta, salvo los temas) y `titulos-pasados.md`.
 
 ## Vídeos promocionales (`video/`, local y sin versionar)
 
@@ -486,6 +509,8 @@ Gacha de pendientes **se quita**.
 
 ## Ideas aparcadas
 
+- **Títulos pasados** (Eric, 30-11): elegir en Aspecto entre títulos que ya has llevado o rangos ya superados (por
+  aclarar cuál). Ver `docs/ideas/titulos-pasados.md`. No empezarla sin que lo pida.
 - **Gacha** (lo que queda tras las cartas): banner de operador (lo que otro puntuó con 9+ y tú
   no has visto), animación especial de SSR.
 - **Red social** (seguir perfiles, feed de actividad, publicaciones estilo Twitter):

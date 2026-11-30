@@ -1007,6 +1007,14 @@ kbd {
 .gch-tk small, .gch-frag small { font: 600 10.5px var(--f-mono); color: var(--texto-3); }
 .gch-frag { cursor: default; border-color: var(--linea-2); background: var(--negro); align-items: center; }
 .gch-frag i { color: var(--violeta); } .gch-frag b { color: var(--violeta); }
+/* Cuánto falta para hacer brillante una carta: la barra va dentro del botón */
+.gch-frag .gch-pule { color: var(--oro); border-color: rgba(255, 210, 63, .4); background: linear-gradient(90deg, rgba(255, 210, 63, .28) var(--k), transparent var(--k)), var(--panel); white-space: nowrap; }
+.gch-frag .gch-pule.listo { color: var(--negro); border-color: transparent; background: linear-gradient(90deg, #ff4f9a, #ffd23f 50%, #39d8ff); }
+dialog.gch-canje { width: min(440px, 100vw - 24px); }
+.gch-canje-r { margin: 0; font-size: 17px; } .gch-canje-r b { color: var(--violeta); } .gch-canje-r b + b { color: var(--oro); }
+.gch-canje-r small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--texto-3); }
+.gch-canje-b { margin: 0; padding: 9px 12px; border-left: 2px solid var(--oro); background: rgba(255, 210, 63, .08); font-size: 13.5px; line-height: 1.5; }
+.gch-tk-i { margin-left: 4px; font: 700 10px "Zen Kaku Gothic New", sans-serif; color: var(--oro); }
 .gch-frag .btn { align-self: center; height: 24px; min-height: 0; margin-left: 4px; padding: 0 9px; font-size: 10px; }
 .gch-tk-det { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 290px; padding: 14px 16px; background: var(--panel-2); border: 1px solid var(--linea-2); box-shadow: var(--sombra); }
 .gch-tk-det dl { margin: 0 0 10px; display: grid; gap: 4px; }
@@ -2474,7 +2482,9 @@ body.visitando .vista { --naranja: var(--cian); }
   .gch-modos { width: 100%; }
   .gch-modo { flex: 1; justify-content: center; margin-right: 0; padding: 6px 4px 10px; font-size: 13px; letter-spacing: .1em; }
   .gch-modo::after { right: 0; }
-  .gch-cuenta { width: 100%; margin-bottom: 10px; }
+  .gch-cuenta { width: 100%; flex-wrap: wrap; margin-bottom: 10px; }
+  .gch-frag { flex: 0 1 auto; flex-wrap: wrap; height: auto; min-height: 36px; padding-block: 2px; }
+  .gch-frag .btn { height: 30px; margin-left: 0; }
   .gch-tk { flex: 1; } .gch-tk summary { justify-content: center; }
   .gch-pozos { margin-bottom: 10px; }
   .gch-interruptor { flex: 1; }

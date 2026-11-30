@@ -22,6 +22,7 @@ export const PARCHES = [
         "**Los favoritos** lucen el primero a lo grande sobre su banner, y **las cartas** van en abanico. Pulsa cualquiera para abrir su ficha.",
       ] },
       { titulo: "Y además", ico: "⚙", items: [
+        "**Pulir** una carta baja a **50 fragmentos** (antes 60), y en el Gacha se ve cuántos te faltan. **Canjear** fragmentos pregunta antes.",
         "La cabecera enseña tu **nota media**, y al visitar a otro tienes a mano **Comparar** y **Cartas**.",
         "Tu **enlace público** luce los mismos favoritos y el abanico.",
       ] },

@@ -144,9 +144,9 @@ function cuenta(t, est) {
       </div>
     </details>
     <div class="gch-frag" title="Fragmentos: uno por cada carta repetida">
-      <i>欠片</i><b>${frag}</b><small>/${G.FRAG_TICKET}</small>
-      ${frag >= G.FRAG_TICKET ? `<button class="btn" data-canjea>Canjear ${Math.floor(frag / G.FRAG_TICKET)}</button>` : ""}
-      ${hayRecuerdos() && frag >= G.PULIR ? `<button class="btn" data-pule title="Haz brillante una carta despertada">✦ Pulir</button>` : ""}
+      <i>欠片</i><b>${frag}</b>${frag >= G.FRAG_TICKET ? "" : `<small>/${G.FRAG_TICKET}</small>`}
+      ${frag >= G.FRAG_TICKET ? `<button class="btn" data-canjea title="Cambiar ${Math.floor(frag / G.FRAG_TICKET) * G.FRAG_TICKET} fragmentos por tickets">Canjear ${Math.floor(frag / G.FRAG_TICKET)}<span class="gch-tk-i">券</span></button>` : ""}
+      ${hayRecuerdos() ? `<button class="btn gch-pule ${frag >= G.PULIR ? "listo" : ""}" data-pule style="--k:${Math.min(100, frag / G.PULIR * 100).toFixed(0)}%" title="Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante">✦ ${frag >= G.PULIR ? "Hacer brillante" : `Brillante ${frag}/${G.PULIR}`}</button>` : ""}
     </div>
   </div>`;
 }
@@ -544,6 +544,40 @@ function pulir() {
     } });
 }
 
+// Canjear se lleva todos los que puede de golpe: antes se pregunta, y se dice
+// lo que les queda para la brillante a quien esté ahorrando
+let dlgCanje = null;
+function canjear() {
+  const frag = coleccionPropia().gacha?.fragmentos || 0, n = Math.floor(frag / G.FRAG_TICKET), gasta = n * G.FRAG_TICKET, quedan = frag - gasta;
+  if (!n) return;
+  if (!dlgCanje) {
+    dlgCanje = document.createElement("dialog");
+    dlgCanje.className = "importar gch-canje";
+    dlgCanje.setAttribute("aria-label", "Canjear fragmentos");
+    document.body.append(dlgCanje);
+    dlgCanje.addEventListener("click", (ev) => { if (ev.target === dlgCanje) dlgCanje.close(); });
+  }
+  const faltan = (x) => `${G.PULIR - x === 1 ? "te falta" : "te faltan"} ${G.PULIR - x}`, faltaran = (x) => `te faltarán ${G.PULIR - x}`;
+  const brillo = !hayRecuerdos() ? "" : frag >= G.PULIR
+    ? `Ya tienes los ${G.PULIR} para hacer brillante una carta. Si canjeas, dejarás de tenerlos: ${faltaran(quedan)}.`
+    : `Para hacer brillante una carta ahora ${faltan(frag)}; si canjeas, ${faltaran(quedan)}.`;
+  dlgCanje.innerHTML = `<div class="imp-caja panel">
+    <header class="imp-cab"><h2 class="p-tit"><span>Canjear</span><i>欠片</i></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
+    <p class="gch-canje-r"><b>${plural(gasta, "fragmento", "fragmentos")}</b> → <b>${plural(n, "ticket", "tickets")}</b><small>${quedan ? `Te ${quedan === 1 ? "quedará" : "quedarán"} ${plural(quedan, "fragmento", "fragmentos")}.` : "No te quedará ninguno."}</small></p>
+    ${brillo ? `<p class="gch-canje-b">✦ ${brillo}</p>` : ""}
+    <div class="fi-acc"><button class="btn primario" data-si>Canjear ${n}</button><button class="btn" data-cierra>Cancelar</button></div></div>`;
+  dlgCanje.querySelectorAll("[data-cierra]").forEach((b) => b.addEventListener("click", () => dlgCanje.close()));
+  dlgCanje.querySelector("[data-si]").addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
+    try {
+      aplicaGacha({ gacha: await canjea(n) });
+      aviso(`${plural(gasta, "fragmento", "fragmentos")} → ${plural(n, "ticket", "tickets")}`);
+    } catch (err) { aviso(err.message); recarga().catch(() => {}); }
+    dlgCanje.close();
+  });
+  dlgCanje.showModal();
+}
+
 // ── Eventos ──────────────────────────────────────────────────────────────
 function conecta(raiz, propio) {
   const repinta = () => { if (!aLaVista()) return; raiz.classList.remove("anima"); pinta(raiz, { ...ctx, propio: esPropio() }); };
@@ -556,12 +590,7 @@ function conecta(raiz, propio) {
   }));
   raiz.querySelectorAll("[data-invoca]").forEach((b) => b.addEventListener("click", () => invoca(+b.dataset.invoca)));
   raiz.querySelector("[data-diaria]")?.addEventListener("click", () => invoca(1, { diaria: true }));
-  raiz.querySelector("[data-canjea]")?.addEventListener("click", async (ev) => {
-    const n = Math.floor((coleccionPropia().gacha?.fragmentos || 0) / G.FRAG_TICKET);
-    ev.currentTarget.disabled = true;
-    try { aplicaGacha({ gacha: await canjea(n) }); aviso(`${plural(n * G.FRAG_TICKET, "fragmento", "fragmentos")} → ${plural(n, "ticket", "tickets")}`); }
-    catch (err) { aviso(err.message); repinta(); }
-  });
+  raiz.querySelector("[data-canjea]")?.addEventListener("click", canjear);
   raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
   raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });
   raiz.querySelectorAll("[data-hist]").forEach((b) => b.addEventListener("click", () => {
@@ -586,7 +615,11 @@ function conecta(raiz, propio) {
       aviso(`«${e.titulo}» a pendientes.`);
     } catch (err) { aviso("No se pudo añadir: " + err.message); b.disabled = false; }
   });
-  raiz.querySelector("[data-pule]")?.addEventListener("click", pulir);
+  raiz.querySelector("[data-pule]")?.addEventListener("click", () => {
+    const n = coleccionPropia().gacha?.fragmentos || 0;
+    if (n < G.PULIR) return aviso(`✦ Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante. Te faltan ${G.PULIR - n}: cada repetida da uno.`);
+    pulir();
+  });
   raiz.querySelectorAll("[data-cambia]").forEach((b) => b.addEventListener("click", () => {
     const c = coleccionSujeto().cartas.find((x) => x.mediaId === +b.dataset.cambia);
     if (c) cambios.proponer(sujetoActual(), c);

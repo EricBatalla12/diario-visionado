@@ -45,10 +45,10 @@ select t_ok('y solo una vez', kiroku_despierta(array[11]) = '[]');
 select t_ok('no las de otro', kiroku_despierta(array[20]) = '[]');
 \echo -- Pulir
 select t_ok('sin fragmentos, no', t_err('select kiroku_pule(10)') like '%fragmentos suficientes%');
-reset role; update gacha set fragmentos = 91 where usuario = :A; set role authenticated;
+reset role; update gacha set fragmentos = 81 where usuario = :A; set role authenticated;
 select t_ok('sin despertar, no', t_err('select kiroku_pule(12)') like '%solo se pule%');
 select t_ok('pulir', (kiroku_pule(10)->'cartas'->0->>'brillante')::boolean);
-select t_ok('cuesta 60', (select fragmentos from gacha where usuario = auth.uid()) = 31);
+select t_ok('cuesta 50', (select fragmentos from gacha where usuario = auth.uid()) = 31);
 select t_ok('una brillante no se pule', t_err('select kiroku_pule(10)') like '%solo se pule%');
 \echo -- Regalos
 select t_ok('sin repetida no se regala', t_err(format('insert into recomendaciones (para, media_id, media, regalo) values (%L, 11, ''{}'', true)', :B)) like '%repetida%');

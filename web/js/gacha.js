@@ -39,7 +39,7 @@ export const RACHA_PREMIO = 7;     // cada 7 días seguidos, la del día es SR o
 // La que cuenta la sortea kiroku_invoca; esta solo vale sin la migración del 29-11.
 const BRILLO = 1 / 200;
 const BRILLO_RECUERDO = 1 / 50;     // el Recuerdo del día
-export const PULIR = 60;            // fragmentos por hacer brillante una despertada (kiroku_pule)
+export const PULIR = 50;            // fragmentos por hacer brillante una despertada (kiroku_pule)
 export const BRILLO_DESPERTAR = 5;  // 1 de cada 5 al despertar viendo (kiroku_despierta)
 
 // ── Pozos ────────────────────────────────────────────────────────────────

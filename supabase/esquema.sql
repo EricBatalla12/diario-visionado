@@ -990,7 +990,7 @@ begin
   return salida;
 end $$;
 
--- Pulir: 60 fragmentos hacen brillante una carta despertada
+-- Pulir: 50 fragmentos hacen brillante una carta despertada
 create or replace function public.kiroku_pule(p_media integer)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -1006,7 +1006,7 @@ begin
   if not found or fila.brillante or fila.despierta is null or not public.kiroku_visto(yo, p_media) then
     raise exception 'kiroku_pule: solo se pule una carta despertada que no sea ya brillante';
   end if;
-  update public.gacha set fragmentos = fragmentos - 60, editado = now() where usuario = yo and fragmentos >= 60 returning * into est;
+  update public.gacha set fragmentos = fragmentos - 50, editado = now() where usuario = yo and fragmentos >= 50 returning * into est;
   if not found then raise exception 'kiroku_gacha_canje: no tienes fragmentos suficientes'; end if;
   update public.cartas set brillante = true, editado = now() where usuario = yo and media_id = p_media returning * into fila;
   return jsonb_build_object('gacha', to_jsonb(est), 'cartas', jsonb_build_array(to_jsonb(fila)));

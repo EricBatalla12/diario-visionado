@@ -1,8 +1,8 @@
 // 02 · ARCHIVO — la colección: cifras del HUD, filtros y cartas holográficas
 // (o la vista "dossier", en filas).
 import { esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, subtitulo, tinte, cuenta, genero, formato, totalDe, unidad, seLee, infoTipo } from "../ui.js";
-import { entradas, esPropio, sujetoActual } from "../almacen.js";
-import { episodios, generosDe } from "../stats.js";
+import { entradas, esPropio, sujetoActual, propias } from "../almacen.js";
+import { episodios, generosDe, titulos, titulosPorEstado, estadoSaga } from "../stats.js";
 import { esReciente } from "../terminados.js";
 import { conectaArrastre } from "../arrastre.js";
 import { conectaDeslizar } from "../deslizar.js";
@@ -11,6 +11,9 @@ import { sumable } from "../progreso.js";
 const CLAVE_F = "kiroku:filtros";
 const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true };
 let f = { ...def };
+// Al visitar a otro: solo lo que tú no has terminado (Eric, 3-12). No se guarda:
+// es de cada visita
+let noVisto = false;
 try { f = { ...def, ...JSON.parse(localStorage.getItem(CLAVE_F) || "{}"), texto: "" }; } catch {}
 const guardaF = () => { try { localStorage.setItem(CLAVE_F, JSON.stringify({ ...f, texto: "" })); } catch {} };
 
@@ -40,8 +43,8 @@ function agrupa(l) {
   }
   return out.map((x) => x.saga && x.miembros.length < 2 ? { e: x.e } : x);
 }
-// Títulos distintos: una saga cuenta como uno
-export const cuentaTitulos = (l) => new Set(l.map((e) => sagaDe(e) ? "s" + sagaDe(e) : e.uid)).size;
+// Títulos distintos: una saga cuenta como uno (las reglas, en stats.js)
+export const cuentaTitulos = (l) => titulos(l).size;
 
 const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -50,8 +53,14 @@ const clave = (e) => (e.anio || 0) * 100 + (e.mes || 0);
 
 function filtra(lista) {
   const q = norm(f.texto);
-  return lista.filter((e) =>
-    (f.estado === "todos" || e.estado === f.estado) &&
+  // Con ⧉ Sagas, el estado es el de la saga entera (como en los chips): con
+  // «Viendo» sale la saga de la que vas por la segunda, con todas sus temporadas
+  const deSaga = f.estado !== "todos" && f.agrupa && f.modo === "cartas" ? new Set() : null;
+  if (deSaga) for (const t of titulos(lista).values()) if (t.estado === f.estado) t.miembros.forEach((e) => deSaga.add(e));
+  // Visitando, «No lo he visto»: fuera lo que ya terminaste tú
+  const yaVisto = noVisto && !esPropio() ? new Set(propias().filter((e) => e.mediaId && (e.estado === "visto" || e.estado === "revisto")).map((e) => e.mediaId)) : null;
+  return lista.filter((e) => (!yaVisto || !yaVisto.has(e.mediaId)) &&
+    (f.estado === "todos" || (deSaga ? deSaga.has(e) : e.estado === f.estado)) &&
     (f.tipo === "todos" || e.tipo === f.tipo) &&
     (f.anio === "todos" || (f.anio === "sin" ? !e.anio : String(e.anio) === f.anio)) &&
     (f.genero === "todos" || generosDe(e).includes(f.genero)) &&
@@ -60,7 +69,7 @@ function filtra(lista) {
 
 const ORDENES = {
   fecha:   { nombre: "Más reciente",      fn: (a, b) => clave(b) - clave(a) || b.creado - a.creado },
-  nota:    { nombre: "Tu nota",           fn: (a, b) => (b.nota ?? -1) - (a.nota ?? -1) },
+  nota:    { nombre: "Nota",           fn: (a, b) => (b.nota ?? -1) - (a.nota ?? -1) },
   anilist: { nombre: "Nota de AniList",   fn: (a, b) => (b.media?.averageScore ?? -1) - (a.media?.averageScore ?? -1) },
   delta:   { nombre: "Discrepancia",      fn: (a, b) => dif(b) - dif(a) },
   titulo:  { nombre: "Título (A-Z)",      fn: (a, b) => a.titulo.localeCompare(b.titulo, "es") },
@@ -104,7 +113,8 @@ function cartaSaga(g, indice) {
   const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : null;
   const r = rango(media);
   const vistas = ms.filter((e) => e.estado === "visto" || e.estado === "revisto").length;
-  const estado = ms.some((e) => e.estado === "viendo") ? "viendo" : vistas === ms.length ? "visto" : rep.estado;
+  // El mismo estado con el que cuenta en los chips (stats.js)
+  const estado = estadoSaga(ms);
   const es = ESTADOS[estado];
   const abierta = abiertas.has(g.saga);
   const titulo = sg.t || rep.titulo;
@@ -143,6 +153,12 @@ function fila(e) {
 
 export function pinta(raiz, { stats, primera }) {
   if (raiz.classList.contains("anima")) tope = TANDA;   // al entrar, desde el principio
+  // Cada mes (.grupo) lleva content-visibility con una altura estimada de
+  // 620 px. Al repintar, los de arriba volvían a esa estimación y la página se
+  // movía (más de 1000 px bajando por un archivo grande). Se guarda la altura
+  // que tenía cada uno y se le pone de estimación a su sustituto.
+  const alturas = raiz.classList.contains("anima") ? null
+    : new Map([...raiz.querySelectorAll("#coleccion .grupo[data-k]")].map((g) => [g.dataset.k, g.getBoundingClientRect().height]));
   const todas = entradas();
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
   const generos = [...stats.generos.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
@@ -154,18 +170,19 @@ export function pinta(raiz, { stats, primera }) {
   if (f.estado !== "todos" && !ESTADOS[f.estado]) f.estado = "todos";
   if (!ORDENES[f.orden]) f.orden = "fecha";
   const lista = filtra(todas).sort(ORDENES[f.orden].fn);
-  // Con ⧉ Sagas, los chips cuentan como las cartas: una saga es uno (si sus
-  // temporadas están en estados distintos, cuenta en cada uno de ellos)
+  // Con ⧉ Sagas, los chips cuentan como las cartas: una saga es uno y está en
+  // un solo estado (stats.js), así que los estados suman el total
   const porSagas = f.agrupa && f.modo === "cartas";
+  const porEstadoSaga = porSagas ? titulosPorEstado(todas) : null;
   const nActivos = ["tipo", "anio", "genero"].filter((k) => f[k] !== "todos").length + (f.orden !== "fecha" ? 1 : 0);
-  const cuentaEst = (k) => { const l = todas.filter((e) => k === "todos" || e.estado === k); return porSagas ? cuentaTitulos(l) : l.length; };
+  const cuentaEst = (k) => porSagas ? (k === "todos" ? cuentaTitulos(todas) : porEstadoSaga[k] || 0) : todas.filter((e) => k === "todos" || e.estado === k).length;
 
   raiz.innerHTML = `
   <h1 class="solo-lector">Archivo${esPropio() ? "" : ` de ${esc(sujetoActual().nombre)}`}</h1>
   <section class="hud-cifras">
-    ${cifra("TÍTULOS", "作品数", cuentaTitulos(todas), 0, "")}
+    ${cifra("VISTOS", "視聴済", stats.titulosVistos, 0, "")}
     ${cifra("EPISODIOS", "話数", stats.eps, 0, "")}
-    ${cifra("HORAS DE VIDA", "時間", stats.horas, 0, "h")}
+    ${cifra("HORAS", "時間", stats.horas, 0, "h")}
     ${cifra("NOTA MEDIA", "平均", stats.media ?? 0, 2, "")}
   </section>
 
@@ -176,7 +193,8 @@ export function pinta(raiz, { stats, primera }) {
     </div>
     <div class="filtros-fila">
       <label class="campo-busca"><span>⌕</span><input id="f-texto" type="search" placeholder="Filtrar…" value="${esc(f.texto)}" autocomplete="off"></label>
-      ${sel("tipo", "Tipo", [["todos", "Todo"], ...Object.entries(TIPOS).map(([k, v]) => [k, v.nombre])])}
+      <div class="sel sel-chips"><span>Tipo</span><div class="chips-mini" role="group" aria-label="Tipo">${[["todos", "Todo"], ...Object.entries(TIPOS).map(([k, v]) => [k, v.nombre])]
+        .map(([k, n]) => `<button class="${f.tipo === k ? "on" : ""}" data-f="tipo" data-v="${k}" aria-pressed="${f.tipo === k}">${esc(n)}</button>`).join("")}</div></div>
       ${sel("anio", "Año", [["todos", "Siempre"], ...anios.map((a) => [String(a), String(a)]), ...(todas.some((e) => !e.anio) ? [["sin", "∞ Atemporal"]] : [])])}
       ${sel("genero", "Género", [["todos", "Cualquiera"], ...generos.map((g) => [g, genero(g)])])}
       ${sel("orden", "Orden", Object.entries(ORDENES).map(([k, v]) => [k, v.nombre]))}
@@ -185,6 +203,7 @@ export function pinta(raiz, { stats, primera }) {
         <button class="${f.modo === "dossier" ? "on" : ""}" data-f="modo" data-v="dossier" title="Dossier">☰</button>
       </div>
       ${f.modo === "cartas" ? `<button class="btn-sagas ${f.agrupa ? "on" : ""}" data-agrupa aria-pressed="${f.agrupa}" title="Agrupar las temporadas de un mismo anime en una carta">⧉ Sagas</button>` : ""}
+      ${esPropio() ? "" : `<button class="btn-sagas btn-novisto ${noVisto ? "on" : ""}" data-novisto aria-pressed="${noVisto}" title="Solo lo que tú aún no has terminado">◌ No lo he visto</button>`}
       <button class="btn-filtros ${filtrosAbiertos ? "on" : ""}" data-filtros aria-expanded="${filtrosAbiertos}" aria-label="Tipo, año, género y orden" title="Tipo, año, género y orden">⚙${nActivos ? `<b>${nActivos}</b>` : ""}</button>
     </div>
   </section>
@@ -195,6 +214,7 @@ export function pinta(raiz, { stats, primera }) {
   const monta = (l) => {
     const c = raiz.querySelector("#coleccion");
     c.innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
+    if (alturas?.size) for (const g of c.querySelectorAll(".grupo[data-k]")) { const h = alturas.get(g.dataset.k); if (h) g.style.containIntrinsicSize = `auto ${Math.round(h)}px`; }
     vigila(c, l);
   };
   // El vigía está tras la última carta: cuando se acerca a la pantalla, la
@@ -240,6 +260,7 @@ export function pinta(raiz, { stats, primera }) {
     ev.currentTarget.setAttribute("aria-expanded", filtrosAbiertos);
   });
   raiz.querySelector("[data-agrupa]")?.addEventListener("click", () => { f.agrupa = !f.agrupa; guardaF(); repinta(); });
+  raiz.querySelector("[data-novisto]")?.addEventListener("click", () => { noVisto = !noVisto; repinta(); });
   // Desplegar o plegar una saga: sus temporadas salen detrás de la carta
   const col = raiz.querySelector("#coleccion");
   // Se tocan solo esa carta y sus temporadas: repintar la colección entera
@@ -322,8 +343,10 @@ function resultado(n, total) {
 }
 
 function sel(k, etiqueta, ops) {
+  // «Tu nota» en tu archivo; «Su nota» en el de otro
+  const nombre = (v, n) => k === "orden" && v === "nota" ? (esPropio() ? "Tu nota" : "Su nota") : n;
   return `<label class="sel"><span>${etiqueta}</span><select data-sel="${k}">${ops.map(([v, n]) =>
-    `<option value="${esc(v)}" ${f[k] === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+    `<option value="${esc(v)}" ${f[k] === v ? "selected" : ""}>${esc(nombre(v, n))}</option>`).join("")}</select></label>`;
 }
 function cifra(et, jp, n, d, suf) {
   return `<div class="cifra panel"><span class="cifra-et">${et}<i>${jp}</i></span><b data-n="${n}" data-d="${d}">0</b><em>${suf}</em></div>`;

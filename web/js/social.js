@@ -1,0 +1,179 @@
+// Lo social de los comentarios (0.9.4): normas (D2), me gusta (B20),
+// reportes de spoiler (D3), avisos del admin y el contador de reportes que
+// ve el admin en el menú ⋮. Todo lo impone la base de datos; aquí se pinta.
+import { esc, aviso } from "./ui.js";
+import { yoMismo, ponPerfil } from "./almacen.js";
+import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos } from "./nube.js";
+
+const oyentes = new Set();
+export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
+const avisa = () => oyentes.forEach((fn) => fn());
+
+// ── Baneo ────────────────────────────────────────────────────────────────
+// `hasta` puede ser "infinity" (para siempre)
+export const hastaBaneo = (p = yoMismo()) => {
+  const h = p?.baneado_hasta;
+  if (!h) return null;
+  const t = h === "infinity" ? Infinity : Date.parse(h);
+  return t > Date.now() ? t : null;
+};
+export const baneado = (p) => hastaBaneo(p) != null;
+export const fechaBaneo = (t) => t === Infinity ? "para siempre" : `hasta el ${new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`;
+
+// ── Normas (D2): una vez por cuenta, también a quien ya la tenía ─────────
+const CLAVE_NORMAS = () => `kiroku:normas:${yoMismo().id}`;
+export function normasVistas() {
+  const yo = yoMismo();
+  if (yo.normas) return true;
+  try { return Boolean(localStorage.getItem(CLAVE_NORMAS())); } catch { return false; }
+}
+// Devuelve una promesa que se cumple al cerrar el aviso (o al momento si ya se vio)
+export function normas() {
+  if (normasVistas() || document.querySelector(".normas")) return Promise.resolve();
+  return new Promise((listo) => {
+    const d = document.createElement("dialog");
+    d.className = "normas aviso-modal";
+    d.setAttribute("aria-labelledby", "normas-tit");
+    d.innerHTML = `<div class="am-cab"><i aria-hidden="true">規則</i><h2 id="normas-tit">Una norma antes de seguir</h2></div>
+      <p class="normas-grande"><b>Nada de spoilers en los comentarios.</b></p>
+      <p>Lo que escribes en tus registros lo leen otros operadores que quizá aún no lo han visto. Cuenta qué te pareció, no qué pasa.</p>
+      <ul class="normas-l">
+        <li><i>⚑</i><span>Cualquiera puede reportar un comentario como spoiler.</span></li>
+        <li><i>隠</i><span>El admin puede ocultarlo, avisarte o <b>banearte</b>: mientras dure, tus comentarios no se ven y no puedes comentar, recomendar, dar me gusta ni pedir amistad.</span></li>
+        <li><i>蔵</i><span>Tu archivo y tu Gacha nunca se tocan.</span></li>
+      </ul>
+      <div class="fi-acc"><button class="btn primario" data-ok>Entendido</button></div>`;
+    document.body.append(d);
+    d.addEventListener("cancel", (ev) => ev.preventDefault());
+    d.querySelector("[data-ok]").addEventListener("click", async () => {
+      try { localStorage.setItem(CLAVE_NORMAS(), new Date().toISOString()); } catch {}
+      d.close(); d.remove(); listo();
+      if (hay094()) ponPerfil({ normas: new Date().toISOString() }).catch(() => {});
+    });
+    d.showModal();
+    d.querySelector("[data-ok]").focus();
+  });
+}
+
+// ── Avisos del admin ─────────────────────────────────────────────────────
+function textoAviso(a) {
+  const t = a.titulo ? `«${esc(a.titulo)}»` : "un título";
+  const motivo = a.texto ? `<blockquote class="am-motivo">${esc(a.texto)}</blockquote>` : "";
+  if (a.tipo === "baneo") {
+    const h = a.hasta === "infinity" ? Infinity : Date.parse(a.hasta);
+    return `<h3><i>禁</i>Estás baneado ${esc(fechaBaneo(h))}</h3><p>Por un spoiler en tu comentario de ${t}, que se ha ocultado.</p>${motivo}
+      <p class="tenue">Mientras dure, tus comentarios no los ve nadie más y no puedes escribir comentarios, recomendar, dar me gusta, reportar ni pedir amistad. Tu archivo y tu Gacha siguen igual.</p>`;
+  }
+  if (a.tipo === "aviso") return `<h3><i>警</i>Aviso del admin</h3><p>Se ha ocultado tu comentario de ${t} por spoiler.</p>${motivo}
+      <p class="tenue">Si vuelve a pasar, te puede banear. Si lo reescribes sin destripar nada, vuelve a verse.</p>`;
+  return `<h3><i>隠</i>Comentario ocultado</h3><p>Se ha ocultado tu comentario de ${t} por spoiler.</p>${motivo}<p class="tenue">Si lo reescribes sin destripar nada, vuelve a verse.</p>`;
+}
+let mostrando = false;
+export async function avisosDelAdmin() {
+  if (!hay094() || mostrando) return;
+  let l;
+  try { l = await misAvisos(yoMismo().id); } catch { return; }
+  if (!l.length || document.querySelector(".avisos-admin")) return;
+  mostrando = true;
+  const d = document.createElement("dialog");
+  d.className = "avisos-admin aviso-modal";
+  d.setAttribute("aria-label", "Avisos del admin");
+  d.innerHTML = `<div class="am-cab"><i aria-hidden="true">通知</i><h2>Del admin de KIROKU</h2></div>
+    ${l.map((a) => `<section class="am-uno am-${esc(a.tipo)}">${textoAviso(a)}</section>`).join("")}
+    <div class="fi-acc"><button class="btn primario" data-ok>Entendido</button></div>`;
+  document.body.append(d);
+  d.addEventListener("cancel", (ev) => ev.preventDefault());
+  d.querySelector("[data-ok]").addEventListener("click", async () => {
+    d.close(); d.remove(); mostrando = false;
+    try { await borraAvisos(l.map((a) => a.id)); } catch {}
+  });
+  d.showModal();
+}
+
+// ── Admin: el número de comentarios reportados ───────────────────────────
+let admin = false, abiertos = 0;
+export const esAdmin = () => admin;
+export const reportesSinMirar = () => abiertos;
+export async function leeAdmin() {
+  if (!hay094()) return;
+  if (!admin) admin = await soyAdmin();
+  if (!admin) return;
+  const n = await reportesAbiertos();
+  if (n !== abiertos) { abiertos = n; avisa(); }
+}
+export const ponAbiertos = (n) => { abiertos = n; avisa(); };
+
+// ── Me gusta ─────────────────────────────────────────────────────────────
+// Por dueño de los comentarios: Map entrada → [{ usuario, quien }]. Se guarda
+// 2 minutos; dar o quitar uno lo cambia aquí al momento.
+const cache = new Map();
+const agrupa = (filas) => { const m = new Map(); for (const f of filas) { if (!m.has(f.entrada)) m.set(f.entrada, []); m.get(f.entrada).push(f); } return m; };
+export async function deDueno(dueno, { fuerza = false } = {}) {
+  if (!hay094()) return null;
+  const c = cache.get(dueno);
+  if (c && !fuerza && Date.now() - c.en < 120000) return c.mapa;
+  const filas = await megustaDe(dueno).catch(() => null);
+  if (!filas) return null;
+  const mapa = agrupa(filas);
+  cache.set(dueno, { en: Date.now(), mapa });
+  return mapa;
+}
+// Para entradas sueltas de varios dueños (la actividad de Gente)
+export async function deEntradas(ids) {
+  if (!hay094() || !ids.length) return new Map();
+  const filas = await megustaEnEntradas(ids).catch(() => null);
+  return filas ? agrupa(filas) : new Map();
+}
+export const deMemoria = (dueno, entrada) => cache.get(dueno)?.mapa.get(entrada) || [];
+export async function alterna(dueno, entrada, si) {
+  const yo = yoMismo();
+  await ponMegusta(yo.id, entrada, si);
+  const c = cache.get(dueno);
+  if (c) {
+    const l = (c.mapa.get(entrada) || []).filter((x) => x.usuario !== yo.id);
+    if (si) l.unshift({ entrada, usuario: yo.id, quien: { id: yo.id, alias: yo.alias, nombre: yo.nombre, avatar_url: yo.avatar_url } });
+    c.mapa.set(entrada, l);
+  }
+}
+// «♥ 3» que se pulsa para dar o quitar (en lo de otro)
+export function botonMegusta(dueno, entrada, lista) {
+  const yo = yoMismo().id, mio = lista.some((x) => x.usuario === yo), n = lista.length;
+  return `<button class="mg-boton ${mio ? "on" : ""}" data-megusta="${esc(entrada)}" data-dueno="${esc(dueno)}" aria-pressed="${mio}" title="${mio ? "Quitar tu me gusta" : "Me gusta"}">
+    <i aria-hidden="true">${mio ? "♥" : "♡"}</i><span>${n || ""}</span><span class="solo-lector">${n} me gusta</span></button>`;
+}
+// Quién (en lo tuyo): «♥ 3 · Kai, Maza y 1 más»
+export function quienes(lista) {
+  if (!lista.length) return "";
+  const n = lista.length, nombres = lista.slice(0, 2).map((x) => esc(x.quien?.nombre || "alguien"));
+  const resto = n > 2 ? ` y ${n - 2} más` : "";
+  return `<p class="mg-quien" title="${esc(lista.map((x) => x.quien?.nombre || "").join(", "))}"><i aria-hidden="true">♥</i> ${n} · ${nombres.join(", ")}${resto}</p>`;
+}
+export function conectaMegusta(raiz, despues = () => {}) {
+  raiz.querySelectorAll("[data-megusta]").forEach((b) => b.addEventListener("click", async (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    if (b.disabled) return;
+    const si = b.getAttribute("aria-pressed") !== "true";
+    b.disabled = true;
+    let ok = true;
+    try { await alterna(b.dataset.dueno, b.dataset.megusta, si); } catch (err) { ok = false; aviso(err.message); }
+    b.disabled = false;
+    despues(b, ok, si);
+  }));
+}
+
+// ── Reportes ─────────────────────────────────────────────────────────────
+let reportados = null;
+export async function yaReportados() {
+  if (!hay094()) return new Set();
+  if (!reportados) reportados = await misReportes();
+  return reportados;
+}
+export async function reportaSpoiler(entrada) {
+  if (!confirm("¿Reportar este comentario como spoiler? Lo verá el admin, que decidirá si lo oculta.")) return false;
+  try {
+    await reporta(entrada);
+    (await yaReportados()).add(entrada);
+    aviso("Reportado. Gracias: el admin lo revisará.");
+    return true;
+  } catch (err) { aviso(err.message); return false; }
+}

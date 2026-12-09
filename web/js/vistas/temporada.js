@@ -1,31 +1,32 @@
 // 05 · TEMPORADA — lo que sigues en emisión con la cuenta atrás al próximo
 // episodio, y el catálogo de la temporada de AniList para apuntarte cosas.
-import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe } from "../ui.js";
+// Desde la 0.9.3 (B14), la pestaña «Explorar»: todo AniList con filtros.
+import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES } from "../ui.js";
 import { entradas, porMedia, anade, actualiza } from "../almacen.js";
 import { recientes, haceDias } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
-import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar } from "../anilist.js";
+import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar, explorar, ORDENES } from "../anilist.js";
 
 let sel = temporadaActual();
 let cache = new Map();    // "FALL-2026" → { media, hayMas, pagina }
 let reloj = null;
+// Pestaña y filtros de Explorar, recordados en este navegador
+const CLAVE_MODO = "kiroku:temporada-modo", CLAVE_EXP = "kiroku:explora";
+let modo = "temporada", filtros = {};
+try { modo = localStorage.getItem(CLAVE_MODO) === "explorar" ? "explorar" : "temporada"; filtros = JSON.parse(localStorage.getItem(CLAVE_EXP) || "{}") || {}; } catch {}
 
-// "En emisión en tu archivo" se puede plegar para ir directo al catálogo; se
-// recuerda en este navegador (en el móvil ocupa casi toda la pantalla)
-const CLAVE_PLIEGUE = "kiroku:emision-plegada";
-let plegada = false;
-try { plegada = localStorage.getItem(CLAVE_PLIEGUE) === "1"; } catch {}
 
 export function pinta(raiz, { abreFicha }) {
+  if (modo === "explorar") return pintaExplorar(raiz, { abreFicha });
   const t = TEMPORADAS[sel.i];
-  const siguiendo = entradas().filter((e) => (e.estado === "viendo" || e.estado === "pendiente") && e.media?.nextAiringEpisode)
-    .sort((a, b) => a.media.nextAiringEpisode.airingAt - b.media.nextAiringEpisode.airingAt);
+  // «En emisión en tu archivo» se quitó (auditoría R4, 3-12): lo tuyo que se emite está en Hoy
 
   const acabados = recientes(entradas());
 
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Temporada</span><i>${t.jp}</i></h1>
+    ${pestanas()}
     <div class="selector-temp">
       <button class="btn-icono" data-mueve="-1" aria-label="Temporada anterior">◀</button>
       <div class="st-actual"><b>${t.nombre}</b><span>${sel.anio}</span></div>
@@ -46,35 +47,17 @@ export function pinta(raiz, { abreFicha }) {
       </div>`).join("")}</div>
   </section>` : ""}
 
-  ${siguiendo.length ? `<section class="panel esquinas emision ${plegada ? "plegada" : ""}">
-    <h2 class="p-tit"><button class="em-pliega" data-pliega aria-expanded="${!plegada}" aria-controls="emision-lista">
-      <span>En emisión en tu archivo</span><i>放送中</i><small>${siguiendo.length}</small><b aria-hidden="true">▾</b></button></h2>
-    <div class="emision-lista" id="emision-lista" ${plegada ? "hidden" : ""}>${siguiendo.map((e) => {
-      const n = e.media.nextAiringEpisode;
-      return `<button class="em-item" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media.coverImage?.color || "var(--naranja)")}">
-        <div class="em-img">${cartel(e)}</div>
-        <div class="em-t"><b>${esc(e.titulo)}</b><small>Episodio ${n.episode}${e.media.episodes ? " de " + e.media.episodes : ""}</small></div>
-        <div class="em-reloj" data-en="${n.airingAt}">${cuentaAtras(n.airingAt - Date.now() / 1000)}</div>
-      </button>`; }).join("")}</div>
-  </section>` : ""}
 
   <div id="continua"></div>
 
   <section id="catalogo"><div class="cargando"><span></span>Consultando AniList…</div></section>`;
 
+  conectaPestanas(raiz, abreFicha);
   raiz.querySelectorAll("[data-mueve]").forEach((b) => b.addEventListener("click", () => {
     let i = sel.i + +b.dataset.mueve, anio = sel.anio;
     if (i < 0) { i = 3; anio--; } if (i > 3) { i = 0; anio++; }
     sel = { i, anio }; pinta(raiz, { abreFicha });
   }));
-  raiz.querySelector("[data-pliega]")?.addEventListener("click", (ev) => {
-    plegada = !plegada;
-    try { localStorage.setItem(CLAVE_PLIEGUE, plegada ? "1" : "0"); } catch {}
-    const sec = ev.currentTarget.closest(".emision");
-    sec.classList.toggle("plegada", plegada);
-    sec.querySelector(".emision-lista").hidden = plegada;
-    ev.currentTarget.setAttribute("aria-expanded", !plegada);
-  });
   raiz.querySelectorAll("button.em-item, .tm-item [data-uid]").forEach((b) => b.addEventListener("click", () => abreFicha(b.dataset.uid)));
   raiz.querySelectorAll("[data-empieza]").forEach((b) => b.addEventListener("click", () => {
     const h = new Date();
@@ -227,7 +210,7 @@ async function catalogo(caja, abreFicha) {
 
 function tarjeta(m) {
   const ya = porMedia(m.id);
-  const falso = { titulo: tituloApi(m), media: m, tipo: "anime" };
+  const falso = { titulo: tituloApi(m), media: m, tipo: tipoDe(m) };
   const sig = m.nextAiringEpisode;
   // AniList solo da `episodes` cuando el total está anunciado: si no, no se inventa
   const total = m.format !== "MOVIE" ? m.episodes : null;
@@ -244,4 +227,96 @@ function tarjeta(m) {
     </div>
     ${ya ? `<button class="t-ya" data-anade="${m.id}">✓ En el archivo</button>` : `<button class="t-anade" data-anade="${m.id}">＋ Pendiente</button>`}
   </article>`;
+}
+
+// ── Explorar (0.9.3, B14) ────────────────────────────────────────────────
+const pestanas = () => `<div class="tm-modos" role="tablist" aria-label="Qué ver">${[["temporada", "Temporada"], ["explorar", "Explorar"]]
+  .map(([k, t]) => `<button role="tab" data-modo="${k}" aria-selected="${modo === k}">${t}</button>`).join("")}</div>`;
+function conectaPestanas(raiz, abreFicha) {
+  raiz.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.modo === modo) return;
+    modo = b.dataset.modo;
+    try { localStorage.setItem(CLAVE_MODO, modo); } catch {}
+    pinta(raiz, { abreFicha });
+  }));
+}
+const FORMATOS_DE = { ANIME: ["TV", "MOVIE", "OVA", "ONA", "SPECIAL", "TV_SHORT"], MANGA: ["MANGA", "NOVEL", "ONE_SHOT"] };
+const ESTADOS_AL = { RELEASING: "En emisión", FINISHED: "Terminado", NOT_YET_RELEASED: "Próximamente", HIATUS: "En pausa" };
+const PAISES = { JP: "Japón", KR: "Corea (manhwa)", CN: "China (manhua)", TW: "Taiwán" };
+const ANIO_MAX = new Date().getFullYear() + 1;
+const opciones = (k, todas, etiqueta, v) => `<label class="sel"><span>${etiqueta}</span><select data-f="${k}"><option value="">${k === "orden" ? "Popularidad" : "Cualquiera"}</option>${
+  Object.entries(todas).filter(([x]) => !(k === "orden" && x === "POPULARITY_DESC")).map(([x, t]) => `<option value="${esc(x)}" ${String(v || "") === x ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+let explora = { clave: null, media: [], hayMas: false, pagina: 0 };
+function pintaExplorar(raiz, { abreFicha }) {
+  const tipo = filtros.tipo === "MANGA" ? "MANGA" : "ANIME";
+  const anios = Object.fromEntries(Array.from({ length: ANIO_MAX - 1959 }, (_, i) => [String(ANIO_MAX - i), String(ANIO_MAX - i)]));
+  raiz.innerHTML = `
+  <header class="vista-cab">
+    <h1 class="vista-tit"><span>Explorar</span><i>探索</i></h1>
+    ${pestanas()}
+  </header>
+  <section class="panel ex-filtros" aria-label="Filtros">
+    <div class="chips ex-tipo" role="group" aria-label="Tipo">${[["ANIME", "Anime"], ["MANGA", "Manga"]].map(([k, t]) => `<button class="chip ${tipo === k ? "on" : ""}" data-tipo="${k}" aria-pressed="${tipo === k}">${t}</button>`).join("")}</div>
+    ${opciones("genero", GENEROS_ES, "Género", filtros.genero)}
+    ${opciones("anio", anios, "Año", filtros.anio)}
+    ${opciones("formato", Object.fromEntries(FORMATOS_DE[tipo].map((f) => [f, FORMATOS[f]])), "Formato", filtros.formato)}
+    ${opciones("estado", ESTADOS_AL, "Estado", filtros.estado)}
+    ${tipo === "MANGA" ? opciones("pais", PAISES, "País", filtros.pais) : ""}
+    ${opciones("orden", ORDENES, "Orden", filtros.orden)}
+    <label class="ex-ocultar"><input type="checkbox" data-ocultar ${filtros.ocultar ? "checked" : ""}> Ocultar lo que ya tengo</label>
+    ${Object.keys(filtros).some((k) => k !== "tipo" && filtros[k]) ? `<button class="btn ex-limpia" data-limpia>✕ Quitar filtros</button>` : ""}
+  </section>
+  <section id="catalogo" class="ex-res"><div class="cargando"><span></span>Consultando AniList…</div></section>`;
+  conectaPestanas(raiz, abreFicha);
+  const cambia = (c) => {
+    filtros = Object.fromEntries(Object.entries({ ...filtros, ...c }).filter(([, v]) => v));
+    try { localStorage.setItem(CLAVE_EXP, JSON.stringify(filtros)); } catch {}
+    pintaExplorar(raiz, { abreFicha });
+  };
+  raiz.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.tipo === tipo) return;
+    // El formato y el país dependen del tipo
+    cambia({ tipo: b.dataset.tipo === "MANGA" ? "MANGA" : "", formato: "", pais: "" });
+  }));
+  raiz.querySelectorAll("[data-f]").forEach((s) => s.addEventListener("change", () => cambia({ [s.dataset.f]: s.value })));
+  raiz.querySelector("[data-ocultar]").addEventListener("change", (ev) => cambia({ ocultar: ev.target.checked }));
+  raiz.querySelector("[data-limpia]")?.addEventListener("click", () => cambia({ genero: "", anio: "", formato: "", estado: "", pais: "", orden: "", ocultar: false }));
+  resultados(raiz.querySelector("#catalogo"), abreFicha);
+}
+async function resultados(caja, abreFicha) {
+  const f = { ...filtros }, clave = JSON.stringify({ ...f, ocultar: undefined });
+  if (explora.clave !== clave) explora = { clave, media: [], hayMas: false, pagina: 0 };
+  try {
+    if (!explora.pagina) { const r = await explorar(f, 1); if (explora.clave !== clave) return; explora.media = r.media; explora.hayMas = r.hayMas; explora.pagina = 1; }
+  } catch (err) {
+    if (!caja.isConnected) return;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.querySelector("[data-reintenta]").addEventListener("click", () => { caja.innerHTML = `<div class="cargando"><span></span>Consultando AniList…</div>`; resultados(caja, abreFicha); });
+    return;
+  }
+  if (!caja.isConnected) return;
+  const l = filtros.ocultar ? explora.media.filter((m) => !porMedia(m.id)) : explora.media;
+  caja.innerHTML = `${l.length ? `<div class="rejilla temp">${l.map(tarjeta).join("")}</div>` : `<p class="tenue ex-nada">${explora.media.length ? "Ya tienes todo lo de esta página." : "AniList no tiene nada con estos filtros."}</p>`}
+    ${explora.hayMas ? `<div class="cargar-mas"><button class="btn" data-mas>Cargar más</button></div>` : ""}`;
+  caja.onclick = async (ev) => {
+    const mas = ev.target.closest("[data-mas]");
+    if (mas) {
+      mas.disabled = true; mas.textContent = "Cargando…";
+      const yo = explora;
+      try { const r = await explorar(f, yo.pagina + 1); if (explora !== yo) return; yo.media.push(...r.media.filter((m) => !yo.media.some((x) => x.id === m.id))); yo.hayMas = r.hayMas; yo.pagina++; }
+      catch (err) { aviso("AniList no respondió: " + err.message); }
+      return resultados(caja, abreFicha);
+    }
+    const b = ev.target.closest("[data-anade]");
+    if (b) {
+      const m = explora.media.find((x) => x.id === +b.dataset.anade), ya = porMedia(m.id);
+      if (ya) return abreFicha(ya.uid);
+      const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
+      aviso(`«${e.titulo}» a pendientes.`);
+      b.outerHTML = `<button class="t-ya" data-anade="${m.id}">✓ En el archivo</button>`;
+      return;
+    }
+    const t = ev.target.closest("[data-abre]");
+    if (t) { const ya = porMedia(+t.dataset.abre); ya ? abreFicha(ya.uid) : abreFicha(null, explora.media.find((x) => x.id === +t.dataset.abre)); }
+  };
 }

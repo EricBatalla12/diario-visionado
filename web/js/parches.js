@@ -5,7 +5,122 @@
 //
 // En los textos, **así** va en negrita; el resto se escapa al pintar.
 
+// Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
+// Sale en el arranque, en el pie y en Novedades.
+export const VERSION = "0.9.4";
+
 export const PARCHES = [
+  {
+    id: "2026-12-10",
+    version: "0.9.4",
+    fecha: "diciembre de 2026",
+    titulo: "Amigos",
+    jp: "友",
+    secciones: [
+      { titulo: "Amigos", ico: "友", items: [
+        "**Amigos**: pide amistad desde el perfil de cualquiera. Cuando la acepte, os veis lo que solo enseñáis a los amigos. Las solicitudes y tu lista están en el **Buzón**, y la lista solo la ves tú.",
+        "**Privacidad nueva**: tu archivo, tus comentarios, quién te recomienda y tus fotos, cada uno para **todos**, solo tus **amigos** o **solo tú** (Editar perfil → Privacidad).",
+        "Las listas de antes («pueden ver mi archivo» y «pueden recomendarme») se han convertido en **solicitudes de amistad**. Hasta que se respondan, todo sigue como estaba.",
+        "**Editar perfil → Cuenta**: con qué entras. Cuando se active Google, desde ahí podrás enlazarlo a tu cuenta y entrar con cualquiera de los dos.",
+      ] },
+      { titulo: "Comentarios", ico: "筆", items: [
+        "**Me gusta** en los comentarios, en la ficha de otro y en la actividad de Gente. En los tuyos ves cuántos y de quién.",
+        "**Sin spoilers**: cualquier comentario se puede reportar (⚑ Spoiler). Si lo es, se oculta y quien lo escribió recibe un aviso o un baneo: mientras dure, sin comentarios, recomendaciones, me gusta ni amigos. Al entrar te lo recordamos una vez.",
+      ] },
+      { titulo: "Gente", ico: "比", items: [
+        "**Afinidad** que dice algo: antes casi todos salíais entre el 86 y el 98 %. Ahora mide si os gustan **más las mismas cosas**, aunque uno puntúe más alto: 50 % es ni fu ni fa, y con pocas notas en común se queda cerca del 50 %.",
+      ] },
+    ],
+  },
+  {
+    id: "2026-12-08b",
+    version: "0.9.3",
+    fecha: "diciembre de 2026",
+    titulo: "Explorar, fotos y ayuda",
+    jp: "探索",
+    secciones: [
+      { titulo: "Encontrar", ico: "探", items: [
+        "**Explorar**, en Temporada: todo AniList con filtros (anime o manga, género, año, formato, estado, país y orden), de 24 en 24 y con «Ocultar lo que ya tengo».",
+        "**Buscador** más listo: primero lo que mejor coincide con lo que escribes y, entre eso, lo mejor valorado. Tu archivo sale al momento, AniList a partir de 2 letras, y lo ya buscado no se vuelve a pedir.",
+        "En la ficha, **JustWatch**: te dice dónde verlo en España, también lo que AniList no sabe.",
+      ] },
+      { titulo: "Perfil", ico: "写", items: [
+        "**Fotos de eventos**: hasta 3, con su pie, en Editar perfil → Fotos. Se reducen antes de subirlas y pierden los datos de la cámara (también la ubicación). Tú eliges quién las ve, y salen en tu escaparate como polaroids.",
+      ] },
+      { titulo: "Ayuda", ico: "質", items: [
+        "**Preguntas frecuentes** en el menú ⋮, con buscador: cómo subir de nivel, cómo se consiguen tickets, qué es cada carta, quién ve tu archivo…",
+        "La carta **Eclipse** brilla a su manera: corona de oro que gira, destello y halo.",
+      ] },
+    ],
+  },
+  {
+    id: "2026-12-08",
+    version: "0.9.2",
+    fecha: "diciembre de 2026",
+    titulo: "Perfil y Gacha",
+    jp: "蝕",
+    secciones: [
+      { titulo: "Gacha", ico: "運", items: [
+        "**Carta Eclipse** (蝕): 1 de cada 1000. Sale a pantalla completa y te da **insignia** junto a tu nombre, **aura** en Gente, una **entrada** al visitar tu perfil y un **pedestal** en tu vitrina.",
+        "**Calendario**: un ticket al día y, el séptimo, 5 tickets y 10 fragmentos. No se pierde por saltarte días.",
+        "**Más tickets**: 2 por título terminado (antes 1), 3 por saga completa, 1 por logro y 1 por cada 10 notas.",
+        "**Intercambio** sin repetidas: puedes dar tu única copia (y si es brillante, va brillante). Al proponer salen primero las que el otro busca y las que no tiene. La Eclipse única no se cambia.",
+        "**Buscar una carta** para «La busco», con la rareza que tendría.",
+      ] },
+      { titulo: "Perfil", ico: "人", items: [
+        "**Ocho vitrinas** para tus cartas: abanico, rejilla, expositor, carrusel, podio, mesa, escalera y cascada.",
+        "Los **carruseles giran solos**, en 3D, y se paran al pasar el ratón (con las animaciones quitadas, quietos).",
+        "**Favoritos** con cuatro estilos: número uno, carrusel, estantería y ranking.",
+        "Widget nuevo: **Personajes**, tus favoritos de las cartas despertadas, con su **ficha** (papel, de qué título, edad, cumpleaños y cuántos lo tienen de favorito en AniList) o en carrusel, galería o medallas.",
+        "Tu **minifoto** puede ser también tu **foto de perfil**.",
+        "**Editar perfil** más corto: Aspecto, Escaparate y Privacidad (que junta quién te ve, quién te recomienda y el enlace público).",
+        "Fuera los **fondos** de perfil: se queda el banner.",
+        "El **resumen del año** ahora son **historias**: una pantalla por cifra (horas, títulos, género, mes, estudio, tu top 5, tu nota y tu carta más rara) que se pasan tocando o deslizando, y al final la imagen para compartir. Sale en diciembre y la primera semana de enero, a lo grande en Hoy.",
+        "El **buscador** de arriba vuelve a ser de una línea.",
+      ] },
+    ],
+  },
+  {
+    id: "2026-12-03",
+    version: "0.9.1",
+    fecha: "diciembre de 2026",
+    titulo: "Arreglos y móvil",
+    jp: "調整",
+    secciones: [
+      { titulo: "Cuentas claras", ico: "数", items: [
+        "**Una saga cuenta como un título** en todas partes: en el Archivo los estados ya suman el total, y una saga de la que vas por la segunda temporada está en Viendo.",
+        "Lo terminado se llama **Vistos** en todas partes (Archivo, Perfil, Gente y enlace público), y en Gente sale cuántos ha visto cada uno, en vez del total.",
+        "Menos cifras repetidas: fuera **Días** y **Reparto** del Perfil (está en el Archivo) y «En emisión en tu archivo» de Temporada (está en Hoy).",
+        "**Visto es visto entero**: al marcarlo se completan los episodios, si le quitas uno vuelve a Viendo, y lo que aún se emite se queda en Viendo, al día.",
+        "**Doraemon y Shin-chan** (las series) siguen en tu archivo, pero ya no suman horas, experiencia ni logros. Sus películas, sí.",
+        "**Hallyu** pide ahora 5 manhwa terminados. Quien ya lo tenía, lo conserva.",
+      ] },
+      { titulo: "Más a mano", ico: "手", items: [
+        "**⏭ Al día**: en Hoy y en la ficha, marca de golpe todo lo que ya ha salido.",
+        "Se puede **añadir directamente como Abandonado**, y los botones de añadir llevan el color de cada estado.",
+        "**Borrar** está arriba, junto a «Tu registro», y pide confirmación.",
+        "Al añadir una saga entera, cada temporada puede llevar **su nota y su comentario**.",
+        "La caja del **comentario** es más grande, crece al escribir y cuenta los caracteres.",
+        "En el móvil, **bajar por la ficha ya no cambia la nota**: se pone tocando la barra o arrastrando en horizontal.",
+        "Al añadir algo desde el archivo de otro, **la página ya no salta** arriba.",
+        "Al visitar a alguien: filtro **«No lo he visto»** y el orden dice «Su nota».",
+      ] },
+      { titulo: "Más bonito", ico: "飾", items: [
+        "**Desplegables** propios en toda la web, en vez de los del navegador.",
+        "Cabecera nueva: el **buscador** se ve más y tu **perfil** destaca, con el porcentaje del nivel.",
+        "Menú ⋮ más corto: lo de cada día arriba e importar y exportar plegado.",
+        "La pestaña de los demás se llama **Gente** también en el PC; al visitar a alguien, sus **Cartas**; en tu Perfil, **Tus meses**; y en el Archivo el tipo se elige con botones, como en Hoy.",
+        "Tier list con fila **Sin nota** y filtros que se deslizan en el móvil.",
+        "En el móvil, el **perfil** ocupa menos y en **Operadores** el banner se ve entero.",
+        "El aviso de **episodio nuevo** sale con su portada y dura más. En Hoy, lo que tienes por ver se ve mejor.",
+      ] },
+      { titulo: "Por dentro", ico: "⚙", items: [
+        "Si la hora de tu dispositivo va desfasada, la sesión se renueva sola y te avisa, en vez de fallar con «JWT expired».",
+        "Si tienes las animaciones quitadas en el sistema, KIROKU te pregunta si quieres verlas.",
+        "KIROKU pasa a ser la **beta 0.9.1**: aún quedan cambios grandes por llegar.",
+      ] },
+    ],
+  },
   {
     id: "2026-11-30",
     fecha: "30 de noviembre de 2026",

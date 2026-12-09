@@ -8,7 +8,8 @@ import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacio
 import { detalle, sagas, refrescar, marcaSaga } from "./anilist.js";
 import { otrosDe, perfilCorto } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
-import { cambiosProgreso, celebra } from "./progreso.js";
+import * as social from "./social.js";
+import { cambiosProgreso, celebra, reglaEstado, emitidos, seEmite } from "./progreso.js";
 
 const dlg = () => $("#ficha");
 let actual = null;          // uid abierto (o null en vista previa)
@@ -46,6 +47,28 @@ export function abre(uid, previa = null) {
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
   if (m?.id) { cargaSaga(d, m.id); cargaDetalle(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);
+  if (e) cargaSocial(d, e);
+}
+
+// Me gusta y reportes del comentario (0.9.4). En lo tuyo: quién te ha dado me
+// gusta, y si está oculto por spoiler. En lo de otro: dar me gusta y reportar.
+async function cargaSocial(d, e) {
+  const caja = d.querySelector("#fi-com-social");
+  if (!caja || !e.comentario?.trim() || e.oculto) return;
+  const mia = esMia(e.uid), dueno = mia ? yoMismo().id : sujetoActual()?.id;
+  if (!dueno) return;
+  const [mapa, rep] = await Promise.all([social.deDueno(dueno), mia ? null : social.yaReportados()]);
+  if (!mapa || !caja.isConnected || actual !== e.uid) return;
+  const pinta = () => {
+    const l = social.deMemoria(dueno, e.uid);
+    if (mia) { caja.innerHTML = social.quienes(l); return; }
+    caja.innerHTML = social.botonMegusta(dueno, e.uid, l)
+      + (rep.has(e.uid) ? `<span class="fa-reportado" title="Ya lo reportaste">⚑ Reportado</span>`
+        : `<button class="fa-reporta" data-reporta title="Reportar este comentario como spoiler">⚑ Spoiler</button>`);
+    social.conectaMegusta(caja, pinta);
+    caja.querySelector("[data-reporta]")?.addEventListener("click", async () => { if (await social.reportaSpoiler(e.uid)) pinta(); });
+  };
+  pinta();
 }
 
 const enListas = (caja, m, e) => import("./vistas/listas.js").then((v) => v.enFicha(caja, m, e && esMia(e.uid) ? e.titulo : "")).catch(() => {});
@@ -106,7 +129,7 @@ function plantilla(e, m) {
   </header>
   ${m?.id ? `<div id="fi-saga-aviso"></div>` : ""}
   ${e && esMia(e.uid) ? registro(e) : e ? ajeno(e) + alta(m, e) : alta(m)}
-  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
+  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
   <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
 }
 
@@ -124,7 +147,8 @@ function registro(e) {
   const claves = Object.keys(ESTADOS), es = ESTADOS[e.estado];
   const hechos = e.progreso || 0;
   return `<section class="fi-reg reg" style="--ce:${es.color}" data-jp="${esc(es.jp)}">
-    <h3 class="p-tit"><span>Tu registro</span><i>記録</i><small class="fi-guardado" aria-live="polite"></small></h3>
+    <h3 class="p-tit"><span>Tu registro</span><i>記録</i><small class="fi-guardado" aria-live="polite"></small>
+      <button class="fi-borra" data-borra title="Borrar del archivo" aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar</button></h3>
     ${e.recomendadoPor ? `<p class="fi-recomendado" hidden></p>` : ""}
     <div class="reg-estados" role="radiogroup" aria-label="Estado" style="--i:${claves.indexOf(e.estado)};--c:${es.color}">
       <span class="reg-luz" aria-hidden="true"></span>
@@ -154,6 +178,7 @@ function registro(e) {
       ${conProg ? `<div class="reg-prog">
         <div class="reg-prog-cab">
           <span class="reg-etq">${seLee(e) ? "Capítulos" : "Episodios"}</span>
+          <button class="reg-aldia" data-aldia ${seEmite(e) && (emitidos(e) ?? 0) > hechos ? "" : "hidden"} title="Hasta el último que ha salido">⏭ Al día</button>
           <div class="reg-paso"><button data-ep="-1" aria-label="Un ${cosa} menos">−</button>
             <input id="fi-prog" type="number" min="0" ${total ? `max="${total}"` : ""} value="${hechos}" style="--d:${String(hechos).length}" aria-label="${seLee(e) ? "Capítulos" : "Episodios"} hechos">
             <em>/ ${total || "?"}</em><button data-ep="1" aria-label="Un ${cosa} más">＋</button></div>
@@ -166,12 +191,13 @@ function registro(e) {
       <label class="campo reg-titulo"><span>Tu título</span><input id="fi-titulo" value="${esc(e.titulo)}" maxlength="120"></label>
       <div class="reg-cuando">${cuando(e)}</div>
     </div>
-    <label class="reg-log"><span class="reg-etq">› Comentario<i>_</i></span><textarea id="fi-com" rows="3" maxlength="600" placeholder="Lo que te pareció, sin spoilers… o con.">${esc(e.comentario || "")}</textarea></label>
+    <label class="reg-log"><span class="reg-etq">› Comentario<i>_</i><small class="reg-cuenta" id="fi-com-n">${(e.comentario || "").length}/600</small></span><textarea id="fi-com" rows="5" maxlength="600" placeholder="Lo que te pareció, sin spoilers." ${social.baneado() ? "readonly" : ""}>${esc(e.comentario || "")}</textarea></label>
+    ${social.baneado() ? `<p class="fi-com-aviso">禁 Estás baneado ${esc(social.fechaBaneo(social.hastaBaneo()))}: no puedes escribir comentarios.</p>`
+      : e.oculto ? `<p class="fi-com-aviso" id="fi-com-oculto">隠 Este comentario está <b>oculto por spoiler</b>: solo lo ves tú. Si lo reescribes sin destripar nada, vuelve a verse.</p>` : ""}
+    <div class="fi-com-social" id="fi-com-social"></div>
     <div class="fi-acc">
       <button class="btn" data-vincula>${m ? `↺ <span class="largo">Cambiar vínculo de AniList</span><span class="corto">Vínculo</span>` : `⌁ <span class="largo">Vincular con AniList</span><span class="corto">Vincular</span>`}</button>
       ${m?.siteUrl ? `<a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener"><span class="largo">Abrir en AniList</span><span class="corto">AniList</span> ↗</a>` : ""}
-      <span class="hueco"></span>
-      <button class="btn peligro" data-borra><span class="largo">Borrar del archivo</span><span class="corto">Borrar</span></button>
     </div>
   </section>`;
 }
@@ -211,7 +237,7 @@ function ajeno(e) {
         <small>${[total ? `${e.progreso || 0}/${total} ${unidad(e)}` : null, e.anio && e.mes ? MESES[e.mes - 1] : null, e.anio || "∞ Atemporal"].filter(Boolean).join(" · ")}</small>
       </div>
     </div>
-    ${e.comentario ? `<blockquote class="fa-com">${esc(e.comentario)}</blockquote>` : ""}
+    ${e.comentario ? `<blockquote class="fa-com">${esc(e.comentario)}</blockquote><div class="fa-social" id="fi-com-social"></div>` : ""}
   </section>`;
 }
 
@@ -221,7 +247,7 @@ function alta(m, ajena = null) {
     <div class="fi-acc"><button class="btn primario" data-mio="${esc(mia.uid)}">Ya lo tienes · abrir tu registro ▸</button></div></section>`;
   return `<section class="fi-reg panel esquinas fi-alta">
     <h3 class="p-tit"><span>${ajena ? "Añadir a tu archivo" : "Añadir al archivo"}</span><i>登録</i></h3>
-    <div class="fi-estados">${["pendiente", "viendo", "visto"].map((k) => `<button data-alta="${k}" style="--c:${ESTADOS[k].color}"><i>${ESTADOS[k].jp}</i>Como ${ESTADO_AL[k].toLowerCase()}</button>`).join("")}</div>
+    <div class="fi-estados">${["pendiente", "viendo", "visto", "abandonado"].map((k) => `<button data-alta="${k}" style="--c:${ESTADOS[k].color}" aria-label="Como ${ESTADO_AL[k].toLowerCase()}"><i>${ESTADOS[k].jp}</i><span><small class="fi-como">Como </small>${ESTADO_AL[k].toLowerCase()}</span></button>`).join("")}</div>
     ${m?.siteUrl ? `<div class="fi-acc"><a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener">Abrir en AniList ↗</a></div>` : ""}
   </section>`;
 }
@@ -230,18 +256,46 @@ function conectaAlta(d, m, ajena = null) {
   d.querySelectorAll("[data-alta]").forEach((b) => b.addEventListener("click", () => {
     const ya = m?.id ? porMedia(m.id) : null;
     if (ya) return abre(ya.uid);
-    const estado = b.dataset.alta;
+    // Visto = todos los episodios; lo que aún se emite entra en Viendo, al día (progreso.js)
+    const base = m ? { mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), progreso: 0 } : null;
+    const r = base ? reglaEstado(base, { estado: b.dataset.alta }) : { cambios: { estado: b.dataset.alta }, aviso: null };
+    if (r.aviso) aviso(r.aviso);
     // Sin ficha de AniList (algo que AniList no tiene) se copia su título y tipo
-    const e = m ? anade({ mediaId: m.id, media: m, titulo: tituloApi(m), estado,
-      tipo: tipoDe(m),
-      progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0 })
-      : anade({ titulo: ajena.titulo, tipo: TIPOS[ajena.tipo] ? ajena.tipo : "anime", estado });
+    const e = m ? anade({ ...base, estado: r.cambios.estado || "viendo", progreso: r.cambios.progreso || 0 })
+      : anade({ titulo: ajena.titulo, tipo: TIPOS[ajena.tipo] ? ajena.tipo : "anime", estado: b.dataset.alta });
     // Desde una saga o una carta del Gacha solo se tiene la ficha corta (sin
     // géneros, estudio ni duración): se completa por detrás
     if (m?.id && !m.genres) refrescar([m.id]).then((l) => aplicaFichas(l, { marca: false })).catch(() => {});
     aviso(`«${e.titulo}» entra en el archivo.`);
     abre(e.uid);
   }));
+}
+
+// La barra de nota. Con el ratón responde al pulsar y arrastrar; con el dedo,
+// solo a un toque (sin moverse) o a un arrastre en horizontal: bajar por la
+// ficha pasando por encima ponía nota sin querer (Eric, 3-12). Va con
+// `touch-action: pan-y`, así que el desplazamiento vertical lo hace el
+// navegador y aquí llega como `pointercancel`.
+function gestoDial(dial, { mueve, suelta, cancela }) {
+  let ini = null, activo = false;
+  const captura = (ev) => { try { dial.setPointerCapture(ev.pointerId); } catch {} };
+  dial.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    if (ev.pointerType === "touch") { ini = { x: ev.clientX, y: ev.clientY, id: ev.pointerId }; return; }
+    ev.preventDefault(); captura(ev); activo = true; mueve(ev);
+  });
+  dial.addEventListener("pointermove", (ev) => {
+    if (activo) return mueve(ev);
+    if (!ini || ev.pointerId !== ini.id) return;
+    const dx = Math.abs(ev.clientX - ini.x), dy = Math.abs(ev.clientY - ini.y);
+    if (dx > 8 && dx > dy * 1.5) { activo = true; captura(ev); mueve(ev); }
+    else if (dy > 8) ini = null;   // está bajando por la ficha
+  });
+  dial.addEventListener("pointerup", (ev) => {
+    if (activo) { activo = false; ini = null; return suelta(ev); }
+    if (ini && ev.pointerId === ini.id) { ini = null; mueve(ev); suelta(ev); }   // un toque
+  });
+  dial.addEventListener("pointercancel", () => { const era = activo; activo = false; ini = null; if (era) cancela(); });
 }
 
 function conectaRegistro(d, e0) {
@@ -263,13 +317,15 @@ function conectaRegistro(d, e0) {
     reg.dataset.jp = ESTADOS[k].jp;
   }
   d.querySelectorAll("[data-estado]").forEach((b) => b.addEventListener("click", () => {
-    const estado = b.dataset.estado, x = e();
-    const cambios = { estado };
-    const total = totalDe(x);
-    if ((estado === "visto" || estado === "revisto") && total && (x.progreso || 0) < total) cambios.progreso = total;
-    if (estado === "visto" && x.estado !== "visto") { const h = new Date(); cambios.mes = h.getMonth() + 1; cambios.anio = h.getFullYear(); }
-    pon(cambios);
-    pintaEstado(estado);
+    const x = e();
+    let cambios = { estado: b.dataset.estado };
+    if (cambios.estado === "visto" && x.estado !== "visto") { const h = new Date(); cambios.mes = h.getMonth() + 1; cambios.anio = h.getFullYear(); }
+    // Visto = todos los episodios; lo que aún se emite se queda en Viendo (progreso.js)
+    const r = reglaEstado(x, cambios);
+    cambios = r.cambios;
+    if (r.aviso) aviso(r.aviso);
+    if (Object.keys(cambios).length) pon(cambios);
+    pintaEstado(e().estado);
     if (cambios.progreso != null) { const p = d.querySelector("#fi-prog"); if (p) { p.value = cambios.progreso; p.style.setProperty("--d", String(cambios.progreso).length); } }
     pintaBarra();
     if (cambios.mes) pintaCuando();
@@ -305,23 +361,11 @@ function conectaRegistro(d, e0) {
     const c = dial.getBoundingClientRect();
     return redondea(Math.max(0, Math.min(1, (ev.clientX - c.left) / c.width)) * 10);
   };
-  dial.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    try { dial.setPointerCapture(ev.pointerId); } catch {}
-    arrastrando = true;
-    pintaNota(notaDe(ev));
+  gestoDial(dial, {
+    mueve: (ev) => { arrastrando = true; pintaNota(notaDe(ev)); },
+    suelta: (ev) => { arrastrando = false; const n = notaDe(ev); pintaNota(n); guardaNota(n); },
+    cancela: () => { arrastrando = false; pintaNota(e().nota); },
   });
-  dial.addEventListener("pointermove", (ev) => { if (arrastrando) pintaNota(notaDe(ev)); });
-  const sueltaDial = (ev) => {
-    if (!arrastrando) return;
-    arrastrando = false;
-    const n = notaDe(ev);
-    pintaNota(n);
-    guardaNota(n);
-  };
-  dial.addEventListener("pointerup", sueltaDial);
-  dial.addEventListener("pointercancel", () => { arrastrando = false; pintaNota(e().nota); });
   rg.addEventListener("change", () => guardaNota(redondea(+rg.value)));
   d.querySelector("[data-sin-nota]").addEventListener("click", () => { if (e().nota != null) { pon({ nota: null }); pintaNota(null); } });
 
@@ -394,9 +438,14 @@ function conectaRegistro(d, e0) {
     pintaBarra();
     if (cambios.mes) pintaCuando();
     if (cambios.estado) pintaEstado(cambios.estado);
+    pintaAlDia?.();
   };
   d.querySelectorAll("[data-ep]").forEach((b) => b.addEventListener("click", () => ponProg((+prog.value || 0) + +b.dataset.ep)));
   prog?.addEventListener("change", () => ponProg(+prog.value || 0));
+  // Al día: hasta el último episodio emitido (solo se ve si vas por detrás)
+  const ad = d.querySelector("[data-aldia]");
+  const pintaAlDia = () => { if (ad) ad.hidden = !(seEmite(e()) && (emitidos(e()) ?? 0) > (e().progreso || 0)); };
+  ad?.addEventListener("click", () => { const em = emitidos(e()); if (em != null) ponProg(em); pintaAlDia(); });
   // El campo mide lo que el número, para que "12 / 222" quede centrado
   prog?.addEventListener("input", () => prog.style.setProperty("--d", Math.max(1, prog.value.length)));
 
@@ -454,10 +503,28 @@ function conectaRegistro(d, e0) {
     addEventListener("pagehide", ya, { once: true, capture: true });   // antes que el guardado de almacen.js
   };
   alTeclear(d.querySelector("#fi-titulo"), 400, (v) => { v = v.trim(); if (v) { pon({ titulo: v }, { agrupa: true }); h2.textContent = v; } });
-  alTeclear(d.querySelector("#fi-com"), 500, (v) => pon({ comentario: v }, { agrupa: true }));
+  // El comentario: la caja crece con lo que escribes (hasta media pantalla) y
+  // cuenta los caracteres sobre 600, el límite de la base de datos
+  const com = d.querySelector("#fi-com"), comN = d.querySelector("#fi-com-n");
+  const ajustaCom = () => { com.style.height = "auto"; com.style.height = Math.min(com.scrollHeight + 2, innerHeight * .5) + "px"; comN.textContent = `${com.value.length}/600`; comN.classList.toggle("casi", com.value.length >= 550); };
+  com.addEventListener("input", ajustaCom);
+  requestAnimationFrame(ajustaCom);
+  // Reescribirlo quita el «oculto por spoiler» (lo hace también la base de datos)
+  alTeclear(com, 500, (v) => { pon({ comentario: v, ...(e().oculto ? { oculto: false } : {}) }, { agrupa: true }); d.querySelector("#fi-com-oculto")?.remove(); });
 
   d.querySelector("[data-vincula]").addEventListener("click", () => alAbrirPaleta?.({ revincula: uid, texto: e().media ? tituloApi(e().media) : e().titulo }));
-  d.querySelector("[data-borra]").addEventListener("click", () => {
+  // Borrar está arriba, junto al título del registro (Eric, 3-12: abajo no se
+  // encontraba). El primer toque pide confirmación; luego, Deshacer en el aviso
+  const bb = d.querySelector("[data-borra]");
+  let tConfirma = null;
+  bb.addEventListener("click", () => {
+    if (!bb.classList.contains("confirma")) {
+      bb.classList.add("confirma"); bb.textContent = "¿Seguro? Borrar";
+      clearTimeout(tConfirma);
+      tConfirma = setTimeout(() => { bb.classList.remove("confirma"); bb.textContent = "✕ Borrar"; }, 3500);
+      return;
+    }
+    clearTimeout(tConfirma);
     const t = e().titulo;
     borra(uid); d.close();
     const op = operacion();
@@ -528,9 +595,14 @@ export function plataformas(x) {
 function pintaDonde(caja, x) {
   const { aqui, fuera } = plataformas(x);
   const chip = (p, oculto) => `<a class="fd-p" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" ${oculto ? "hidden" : ""} title="${esc(`Ver en ${p.nombre}${p.nota ? ` (${p.nota})` : ""}`)}"${p.color ? ` style="--p:${p.color}"` : ""}>${esc(p.nombre)}</a>`;
-  if (!aqui.length && !fuera.length) { caja.innerHTML = `<span class="fd-nada">AniList no tiene dónde verlo</span>`; return; }
+  // JustWatch (0.9.3, B17) no tiene API pública: un enlace a su buscador de
+  // España con el título, que sí dice dónde está aquí (también para lo que
+  // AniList no sabe)
+  const t = x?.title?.english || x?.title?.romaji || caja.dataset.t || "";
+  const jw = t ? `<a class="fd-p fd-jw" href="https://www.justwatch.com/es/buscar?q=${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer" title="Buscar «${esc(t)}» en JustWatch (España)">JustWatch ↗</a>` : "";
+  if (!aqui.length && !fuera.length) { caja.innerHTML = `<span class="fd-nada">AniList no tiene dónde verlo</span>${jw}`; return; }
   caja.innerHTML = `<span class="fd-rot">${aqui.length ? "Ver en" : "Solo fuera de España"}</span>${aqui.map((p) => chip(p)).join("")}${
-    fuera.length ? `<button class="fd-mas" aria-expanded="false" title="Otras que da AniList: no suelen funcionar en España">＋${fuera.length}</button>${fuera.map((p) => chip(p, true)).join("")}` : ""}`;
+    fuera.length ? `<button class="fd-mas" aria-expanded="false" title="Otras que da AniList: no suelen funcionar en España">＋${fuera.length}</button>${fuera.map((p) => chip(p, true)).join("")}` : ""}${jw}`;
   caja.querySelector(".fd-mas")?.addEventListener("click", (ev) => {
     ev.currentTarget.remove();
     const otras = [...caja.querySelectorAll(".fd-p[hidden]")];
@@ -648,6 +720,8 @@ function formSaga(d, id, s, f) {
   const titulo = (n) => n.title.english || n.title.romaji || n.title.native || "";
   const hoy = new Date().getFullYear();
   let estado = faltan.length ? "visto" : null, nota = null, anio = null;
+  // Nota y comentario de cada temporada (opcional; Eric, 3-12): pisan la de la saga
+  const cada = new Map();   // id → { nota, com }
   const marcadas = new Set(faltan.filter((n) => n.status !== "NOT_YET_RELEASED").map((n) => n.id));
   // Cómo entra cada una según lo elegido
   const comoEntra = (n) => estado === "pendiente" || n.status === "NOT_YET_RELEASED" ? "pendiente" : n.status === "RELEASING" ? "viendo" : "visto";
@@ -680,6 +754,10 @@ function formSaga(d, id, s, f) {
         ${faltan.length ? "También a" : "A"} ${tuyas.length === 1 ? "la que ya tienes vista" : `las ${tuyas.length} que ya tienes vistas`}
         <small>(${tuyas.map((e) => fmtNota(e.nota)).join(" · ")})</small></label>` : ""}
     </div>
+    ${faltan.length ? `<div class="sgf-fila" data-sgf-solo-visto>
+      <details class="sgf-cada"><summary>Nota y comentario por temporada <small>(si no, vale la de la saga)</small></summary>
+        <div class="sgf-cada-l" data-sgf-cada></div></details>
+    </div>` : ""}
     ${faltan.length ? `<div class="sgf-fila" data-sgf-solo-visto>
       <span class="sgf-etq">Cuándo las viste</span>
       <div class="cuando ${anio ? "" : "atemporal"}"><div class="cu-cab">
@@ -717,11 +795,34 @@ function formSaga(d, id, s, f) {
       $f("#sgf-anio").value = anio || "";
       const at = $f("[data-sgf-atemporal]"); at.classList.toggle("on", !anio); at.setAttribute("aria-pressed", !anio);
     }
+    pintaCada();
     const ok = $f("[data-sgf-ok]");
     const nTambien = conVisto && nota != null && tambien() ? tuyas.length : 0;
     ok.disabled = !nSel && !nTambien;
     ok.textContent = nSel ? `Añadir ${nSel === 1 ? "1 temporada" : nSel + " temporadas"}${nTambien ? ` · nota a ${nTambien} más` : ""}` : nTambien ? `Poner ${fmtNota(nota)} a ${nTambien === 1 ? "1 temporada" : nTambien + " temporadas"}` : faltan.length ? "Marca alguna temporada" : "Elige una nota";
   };
+  // Una fila por cada temporada marcada que no entra como pendiente. Solo se
+  // rehace si cambia cuáles son (si no, se perdería lo que estás escribiendo)
+  let firmaCada = "";
+  function pintaCada() {
+    const caja = $f("[data-sgf-cada]");
+    if (!caja) return;
+    const l = faltan.filter((n) => marcadas.has(n.id) && comoEntra(n) !== "pendiente");
+    const firma = l.map((n) => n.id).join() + "|" + (nota ?? "");
+    if (firma === firmaCada) return;
+    firmaCada = firma;
+    caja.innerHTML = l.length ? l.map((n) => { const x = cada.get(n.id) || {};
+      return `<div class="sgf-c"><b>${s.cadena.indexOf(n) + 1}</b><span class="sgf-nom">${esc(titulo(n))}</span>
+        <input data-sgf-cn="${n.id}" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="${nota == null ? "—" : fmtNota(nota)}" value="${x.nota == null ? "" : fmtNota(x.nota)}" aria-label="Nota de la temporada ${s.cadena.indexOf(n) + 1}">
+        <textarea data-sgf-cc="${n.id}" rows="2" maxlength="600" placeholder="Comentario (opcional)" aria-label="Comentario de la temporada ${s.cadena.indexOf(n) + 1}">${esc(x.com || "")}</textarea></div>`; }).join("")
+      : `<p class="tenue">Marca alguna temporada que entre como vista.</p>`;
+    caja.querySelectorAll("[data-sgf-cn]").forEach((i) => i.addEventListener("change", () => {
+      const t = i.value.trim().replace(",", "."), v = t && Number.isFinite(+t) ? Math.min(10, Math.max(0, Math.round(+t * 10) / 10)) : null;
+      i.value = v == null ? "" : fmtNota(v);
+      cada.set(+i.dataset.sgfCn, { ...cada.get(+i.dataset.sgfCn), nota: v });
+    }));
+    caja.querySelectorAll("[data-sgf-cc]").forEach((t) => t.addEventListener("input", () => cada.set(+t.dataset.sgfCc, { ...cada.get(+t.dataset.sgfCc), com: t.value.slice(0, 600) })));
+  }
   const num = $f("#sgf-num");
   let arrastrando = false;
   const redondea = (n) => Math.min(10, Math.max(0, Math.round(n * 10) / 10));
@@ -743,17 +844,11 @@ function formSaga(d, id, s, f) {
   // Arrastrar la barra: la posición a lo ancho da la nota
   const dial = $f("[data-sgf-dial]");
   const notaDe = (ev) => { const c = dial.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - c.left) / c.width)) * 10; };
-  dial.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    try { dial.setPointerCapture(ev.pointerId); } catch {}
-    arrastrando = true;
-    ponNota(notaDe(ev));
+  gestoDial(dial, {
+    mueve: (ev) => { arrastrando = true; ponNota(notaDe(ev)); },
+    suelta: (ev) => { arrastrando = false; ponNota(notaDe(ev)); },
+    cancela: () => { arrastrando = false; pinta(); },
   });
-  dial.addEventListener("pointermove", (ev) => { if (arrastrando) ponNota(notaDe(ev)); });
-  const suelta = (ev) => { if (!arrastrando) return; arrastrando = false; ponNota(notaDe(ev)); };
-  dial.addEventListener("pointerup", suelta);
-  dial.addEventListener("pointercancel", () => { arrastrando = false; pinta(); });
   $f("[data-sgf-sin-nota]").addEventListener("click", () => { if (nota != null) ponNota(null); });
   num.addEventListener("focus", () => num.select());
   num.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); num.blur(); } });
@@ -796,7 +891,11 @@ function formSaga(d, id, s, f) {
       const alta = { mediaId: m.id, media, titulo: tituloApi(m), tipo: tipoDe(m), estado: como,
         progreso: como === "visto" ? total : como === "viendo" ? Math.max(0, (m.nextAiringEpisode?.episode || 1) - 1) : 0 };
       // La nota vale para lo visto y lo que estás viendo; el año, solo para lo visto
-      if (como !== "pendiente" && conVisto) alta.nota = nota;
+      if (como !== "pendiente" && conVisto) {
+        const x = cada.get(nid);
+        alta.nota = x?.nota ?? nota;
+        if (x?.com?.trim()) alta.comentario = x.com.trim();
+      }
       if (como === "visto") Object.assign(alta, { anio, mes: null });
       lista.push(alta);
     }
@@ -807,7 +906,7 @@ function formSaga(d, id, s, f) {
     const partes = [nuevas.length ? `${nuevas.length} ${nuevas.length === 1 ? "temporada" : "temporadas"} al archivo` : null,
       nC ? `nota ${fmtNota(nota)} a ${nC === 1 ? "1 que ya tenías" : nC + " que ya tenías"}` : null].filter(Boolean);
     aviso(`«${serie}»: ${partes.join(" y ")}.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Deshecho."); } });
-    if (nota >= 10 && (nuevas.some((e) => e.nota >= 10) || nC)) tarjetaTitulo({ jp: "傑作", linea1: "OBRA MAESTRA", linea2: serie, clase: "oro" });
+    if (nuevas.some((e) => e.nota >= 10) || nota >= 10 && nC) tarjetaTitulo({ jp: "傑作", linea1: "OBRA MAESTRA", linea2: serie, clase: "oro" });
     // Repinta la ficha: si la que estaba abierta es tuya ahora, con su registro
     const abierta = porMedia(id);
     if (abierta) { const y = d.scrollTop; abre(abierta.uid); d.scrollTop = y; }

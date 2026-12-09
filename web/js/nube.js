@@ -10,7 +10,40 @@ export const configurado = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 // que así no choca con las rutas por hash de la web (#/archivo, #/@alias…).
 export const sb = configurado ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+  global: { fetch: conReintento },
 }) : null;
+
+// ── Reloj desfasado ──────────────────────────────────────────────────────
+// supabase-js decide cuándo renovar la sesión con la hora del dispositivo. Si
+// va atrasada, cree que el permiso aún vale cuando el servidor ya lo da por
+// caducado, y salía «JWT expired» (Eric, 3-12). Dos remedios: si una consulta
+// vuelve con la sesión caducada, se renueva y se repite una vez; y se mide el
+// desfase con la hora a la que el servidor firmó el permiso (iat), para
+// explicarlo si pasa de 2 minutos.
+let desfase = 0;   // segundos que va adelantado el dispositivo (negativo: atrasado)
+const avisosReloj = new Set();
+export const alDesfase = (fn) => { avisosReloj.add(fn); if (Math.abs(desfase) > 120) fn(desfase); };
+function midePermiso(token) {
+  try {
+    const iat = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iat;
+    if (!iat) return;
+    desfase = Math.round(Date.now() / 1000 - iat);
+    if (Math.abs(desfase) > 120) avisosReloj.forEach((fn) => fn(desfase));
+  } catch {}
+}
+export const desfaseReloj = () => desfase;
+async function conReintento(url, opc = {}) {
+  const r = await fetch(url, opc);
+  if (r.status !== 401 || !sb || !/\/(rest|storage)\/v1\//.test(String(url))) return r;
+  const txt = await r.clone().text().catch(() => "");
+  if (!/JWT expired|PGRST30[13]/i.test(txt)) return r;
+  const { data, error } = await sb.auth.refreshSession();
+  if (error || !data?.session) return r;
+  const h = new Headers(opc.headers);
+  h.set("Authorization", `Bearer ${data.session.access_token}`);
+  return fetch(url, { ...opc, headers: h });
+}
+sb?.auth.onAuthStateChange((ev, s) => { if (s?.access_token && (ev === "SIGNED_IN" || ev === "TOKEN_REFRESHED" || ev === "INITIAL_SESSION")) midePermiso(s.access_token); });
 
 // ── Sesión ───────────────────────────────────────────────────────────────
 export async function sesion() {
@@ -46,6 +79,7 @@ export function entra(proveedor) {
 // botón que acabaría en "provider is not enabled". Si la consulta falla se
 // devuelve null y la pantalla de acceso enseña todos.
 export async function proveedoresActivos() {
+  if (sb?.proveedores) return sb.proveedores();   // la página de pruebas
   try {
     // Con límite de tiempo: si la red va lenta, mejor todos los botones que una pantalla vacía
     const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(3000) });
@@ -68,17 +102,27 @@ export function datosProveedor(user) {
   return { nombre: nombre.slice(0, 24), alias: alias.length >= 3 ? alias : (alias + "_op").slice(0, 20), avatar: avatar && avatar.startsWith("https://") ? avatar : null };
 }
 
+// La foto que da Discord o Google (para volver a ella tras usar la minifoto)
+export async function avatarProveedor() {
+  const { data } = await sb.auth.getUser();
+  return datosProveedor(data?.user).avatar;
+}
+
 // ── Perfiles ─────────────────────────────────────────────────────────────
 const COLS_PERFIL_BASE = "id, alias, nombre, avatar_url, privado, recibe_recos, recos_max, creado";
 // Lo que añaden 2026-11-30-fase2, 2026-12-01-banner y 2026-12-04-recuerdos: si aún
 // no se han ejecutado, la base de datos no tiene esas columnas y se pide lo de antes.
-const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema"];
+// 0.9.4 (2026-12-10-amigos): privacidad por amistad, normas y baneo
+const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema",
+  COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema, ve_archivo, ve_comentarios, normas, baneado_hasta"];
 const sinColumna = (error) => error?.code === "42703" || /column .* does not exist/.test(error?.message || "");
 let nivel = COLS_PERFIL.length - 1;
 export const hayFase2 = () => nivel >= 1;
 export const hayBanner = () => nivel >= 2;
 // Despertar, pulir, regalos, intercambio y minifoto
 export const hayRecuerdos = () => nivel >= 3;
+// Amigos, comentarios privados, me gusta, normas y reportes (0.9.4)
+export const hay094 = () => nivel >= 4;
 async function conPerfil(consulta) {
   for (;;) {
     const n = nivel, r = await consulta(COLS_PERFIL[n]);
@@ -138,8 +182,32 @@ async function todas(consulta) {
 
 export const COLS_ENTRADA = "id, usuario, media_id, media, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, recomendado_por, creado, editado";
 
+// 0.9.4: las entradas se leen con la vista `entradas_ver`, que trae vacíos los
+// comentarios que no te dejan ver (y `oculto` en los tuyos), y se guardan con
+// kiroku_guarda (en almacen.js). Sin la migración, de la tabla, como antes.
+let conVista = true;
+const sinRelacion = (error) => ["PGRST205", "42P01", "PGRST202"].includes(error?.code) || /Could not find the (table|function)|does not exist/.test(error?.message || "");
+async function deEntradas(consulta) {
+  if (conVista) {
+    try { return await consulta("entradas_ver", ", oculto"); }
+    catch (err) { if (!sinRelacion(err)) throw err; conVista = false; }
+  }
+  return consulta("entradas", "");
+}
 export const entradasDe = (usuario) =>
-  todas(() => sb.from("entradas").select(COLS_ENTRADA).eq("usuario", usuario).order("creado"));
+  deEntradas((t, mas) => todas(() => sb.from(t).select(COLS_ENTRADA + mas).eq("usuario", usuario).order("creado")));
+
+// Guardar filas propias: kiroku_guarda (0.9.4) o, sin la migración, el upsert
+// de siempre. Devuelve { data: [{ id, editado }], error } como supabase-js.
+let conGuarda = true;
+export async function guardaFilas(filas) {
+  if (conGuarda) {
+    const r = await sb.rpc("kiroku_guarda", { p_filas: filas });
+    if (!r.error || !sinRelacion(r.error)) return r;
+    conGuarda = false;
+  }
+  return sb.from("entradas").upsert(filas, { onConflict: "id" }).select("id, editado");
+}
 
 // Para el directorio de operadores basta una versión ligera: sin la ficha
 // entera de AniList, solo los campos que usan las estadísticas.
@@ -148,18 +216,21 @@ export async function directorio(yo) {
     // Los perfiles se ven todos; las entradas de un perfil privado solo llegan
     // si te ha dado permiso (lo filtra la base de datos)
     todas(() => sb.from("perfiles").select(COLS_PERFIL[nivel]).order("creado")),
-    todas(() => sb.from("entradas").select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
+    deEntradas((t) => todas(() => sb.from(t).select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
       episodes:media->episodes, duration:media->duration, genres:media->genres, studio:media->>studio, seasonYear:media->seasonYear,
-      status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false })),
+      status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false }))),
     permisosRecibidos(yo),
   ]);
   // Cartas del Gacha (para los logros y el nivel): si aún no existen las
   // tablas, sin ellas
   const [cartas, gachas, logros] = await Promise.all([
-    todas(() => sb.from("cartas").select("usuario, media_id")).catch(() => []),
+    // Con la 0.9.2, también si es Eclipse (insignia y aura en Gente)
+    todas(() => sb.from("cartas").select("usuario, media_id, eclipse")).catch(() => todas(() => sb.from("cartas").select("usuario, media_id"))).catch(() => []),
     todas(() => sb.from("gacha").select("usuario, premios")).catch(() => []),
     todas(() => sb.from("logros").select("usuario, logro")).catch(() => []),
   ]);
+  // 0.9.4: tus amigos también te dejan ver lo suyo (si no lo tienen en «nadie»)
+  if (nivel >= 4) for (const f of (await amistades().catch(() => null)) || []) if (f.aceptada) recibidos.add(f.de === yo ? f.para : f.de);
   return { perfiles, filas, recibidos, cartas, gachas, logros };
 }
 
@@ -194,7 +265,26 @@ export function traduce(error) {
   if (/kiroku_recos_total/.test(m)) return new Error("Tienes 200 recomendaciones pendientes: espera a que las resuelvan.");
   if (/recomendaciones_de_para_media_id_key/.test(m)) return new Error("Ya se lo habías recomendado.");
   if (/recomendaciones_mensaje_check/.test(m)) return new Error("El mensaje va hasta 280 caracteres.");
-  if (/JWT|session|401/.test(m)) return new Error("La sesión ha caducado: vuelve a entrar.");
+  if (/kiroku_fotos_tope|row-level security.*(fotos|objects)/.test(m)) return new Error("Como mucho 3 fotos: quita alguna antes.");
+  if (/fotos_pie_check/.test(m)) return new Error("El pie va hasta 140 caracteres.");
+  if (/exceeded the maximum allowed size|Payload too large|413/.test(m)) return new Error("La foto pesa demasiado incluso reducida.");
+  if (/mime type .* is not supported|invalid_mime_type/i.test(m)) return new Error("Ese formato de imagen no se admite.");
+  // 0.9.4
+  if (/kiroku_baneado/.test(m)) return new Error("Estás baneado: mientras dure, no puedes escribir comentarios, recomendar, dar me gusta, reportar ni pedir amistad.");
+  if (/kiroku_amistad_tope/.test(m)) return new Error("Tienes 50 solicitudes de amistad sin responder: cancela alguna.");
+  if (/kiroku_amistad_max/.test(m)) return new Error("Has llegado al máximo de 500 amigos.");
+  if (/kiroku_amistad_id/.test(m)) return new Error("Esa solicitud ya no está.");
+  if (/kiroku_amistad_quien/.test(m)) return new Error("Ese operador ya no existe.");
+  if (/kiroku_reporte_tope/.test(m)) return new Error("Tienes 30 reportes sin resolver: espera a que los revisen.");
+  if (/kiroku_reporte_id|kiroku_megusta|row-level security.*megusta/.test(m)) return new Error("Ese comentario ya no se puede ver.");
+  if (/megusta_pkey/.test(m)) return new Error("Ya le habías dado me gusta.");
+  if (/kiroku_admin/.test(m)) return new Error("Eso solo lo puede hacer el admin.");
+  if (/already linked|identity_already_exists/i.test(m)) return new Error("Esa cuenta ya es de otro operador de KIROKU. Si quieres enlazarla aquí, entra con ella y borra aquella cuenta primero.");
+  if (/manual linking|manual_linking_disabled/i.test(m)) return new Error("Enlazar cuentas aún no está activado en el servidor de KIROKU.");
+  if (/single identity|single_identity_not_deletable/i.test(m)) return new Error("No puedes quitar la única forma de entrar que tienes.");
+  if (/JWT|session|401/.test(m)) return new Error(Math.abs(desfase) > 120
+    ? `La sesión ha caducado antes de tiempo: la hora de tu dispositivo va ${Math.round(Math.abs(desfase) / 60)} min ${desfase > 0 ? "adelantada" : "atrasada"}. Pon la hora automática y vuelve a entrar.`
+    : "La sesión ha caducado: vuelve a entrar.");
   return new Error(m);
 }
 
@@ -229,6 +319,11 @@ export async function retira(yo, invitado) {
 // esto solo sirve para enseñar "perfil privado" en vez de un archivo vacío)
 export async function puedoVer(perfil, yo) {
   if (!perfil.privado || perfil.id === yo) return true;
+  // 0.9.4: amigos (o la lista de antes, mientras su solicitud esté sin responder)
+  if (perfil.ve_archivo) {
+    const { data, error } = await sb.rpc("kiroku_puede_ver", { objetivo: perfil.id });
+    if (!error) return data === true;
+  }
   const { data, error } = await sb.from("permisos").select("dueno").eq("dueno", perfil.id).eq("invitado", yo).maybeSingle();
   if (error) throw traduce(error);
   return Boolean(data);
@@ -315,18 +410,25 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
-let conMisiones = true, conRegalos = true;   // lo que tiene la base de datos
+let conMisiones = true, conRegalos = true, con092 = true;   // lo que tiene la base de datos
+// 0.9.2 (2026-12-08-perfil-gacha.sql): Eclipse, calendario y brillante en el intercambio
+export const hay092 = () => con092;
 
 export async function cartasDe(usuario) {
   const pide = (c) => todas(() => sb.from("cartas").select(c).eq("usuario", usuario).order("numero"));
   if (!conRegalos) return pide(COLS_CARTA);
+  if (con092) {
+    try { return await pide(COLS_CARTA + ", despierta, eclipse"); }
+    catch (err) { if (!sinColumna(err)) throw err; con092 = false; }
+  }
   try { return await pide(COLS_CARTA + ", despierta"); }
   catch (err) { if (!sinColumna(err)) throw err; conRegalos = false; return pide(COLS_CARTA); }
 }
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
-  let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : ""));
+  let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : "") + (conMisiones && conRegalos && con092 ? ", calendario, cal_dia, cal_tickets" : ""));
+  if (r.error && con092 && sinColumna(r.error)) { con092 = false; r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : "")); }
   if (r.error && conRegalos && sinColumna(r.error)) { conRegalos = false; r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "")); }
   if (r.error && conMisiones && sinColumna(r.error)) { conMisiones = false; r = await pide(COLS_GACHA); }
   if (r.error) throw r.error;
@@ -340,6 +442,8 @@ async function llama(nombre, args) {
 }
 export const invoca = (pozo, cartas, diaria = null) => llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria });
 export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: tickets });
+// Calendario (0.9.2): `dia` es la fecha de hoy del navegador
+export const calendario = (dia) => llama("kiroku_calendario", { p_dia: dia });
 export const premia = (set) => llama("kiroku_premio", { p_set: set });
 export const despierta = (ids) => llama("kiroku_despierta", { p_ids: ids });
 export const pule = (id) => llama("kiroku_pule", { p_media: id });
@@ -350,8 +454,9 @@ export const ponEmblema = (url, id) => llama("kiroku_emblema", { p_url: url, p_m
 // Intercambios: las propuestas que me hacen y las que hago (sin hacer)
 const COLS_CAMBIO = "id, de, para, da, pide, rareza, da_media, pide_media, hecho, creado";
 export async function intercambiosDe(yo) {
-  const pide = (col, otro) => sb.from("intercambios").select(`${COLS_CAMBIO}, otro:perfiles!intercambios_${otro}_fkey(${PERFIL_CORTO})`).eq(col, yo).is("hecho", null).order("creado", { ascending: false });
-  const [a, b] = await Promise.all([pide("para", "de"), pide("de", "para")]);
+  const pide = (col, otro) => sb.from("intercambios").select(`${COLS_CAMBIO}${con092 ? ", da_brilla, pide_brilla" : ""}, otro:perfiles!intercambios_${otro}_fkey(${PERFIL_CORTO})`).eq(col, yo).is("hecho", null).order("creado", { ascending: false });
+  let [a, b] = await Promise.all([pide("para", "de"), pide("de", "para")]);
+  if (con092 && (sinColumna(a.error) || sinColumna(b.error))) { con092 = false; [a, b] = await Promise.all([pide("para", "de"), pide("de", "para")]); }
   if (a.error || b.error) throw traduceGacha(a.error || b.error);
   return { recibidos: a.data, enviados: b.data };
 }
@@ -424,7 +529,10 @@ function traduceGacha(error) {
   if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_pule/.test(m)) return new Error("Solo se puede pulir una carta despertada que no sea ya brillante.");
   if (/kiroku_regalo/.test(m)) return new Error("Ese regalo ya no está.");
-  if (/kiroku_cambio_repetida/.test(m)) return new Error("Una de las dos cartas ya no está repetida.");
+  if (/kiroku_cambio_repetida/.test(m)) return new Error("Una de las dos cartas ya no está (o ya no es brillante).");
+  if (/kiroku_cambio_eclipse/.test(m)) return new Error("La carta Eclipse no se cambia.");
+  if (/kiroku_calendario: el de hoy/.test(m)) return new Error("El calendario de hoy ya está recogido.");
+  if (/kiroku_calendario: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_cambio_rareza/.test(m)) return new Error("Las dos tienen que ser de la misma rareza.");
   if (/kiroku_cambio_semana/.test(m)) return new Error("Ya se han hecho tres intercambios esta semana.");
   if (/kiroku_cambio_tope/.test(m)) return new Error("Tienes 10 propuestas sin respuesta: retira alguna.");
@@ -437,4 +545,193 @@ function traduceGacha(error) {
   if (/kiroku_gacha_tickets/.test(m)) return new Error("No tienes tickets suficientes.");
   if (/PGRST202|Could not find the function/.test(m)) return new Error("Falta actualizar la base de datos para el Gacha.");
   return traduce(error);
+}
+
+// ── Fotos de eventos (0.9.3, punto 29) ───────────────────────────────────
+// Los ficheros van en el cajón privado «fotos» de Storage (carpeta = tu id) y
+// cada foto tiene su fila en `fotos` (pie, tamaño). El supabase-js propio no
+// trae Storage (herramientas/supabase.sh): son cuatro llamadas a su API con
+// fetch. La página de pruebas trae su imitación (sb.cajon). Para verlas se
+// firman direcciones que duran una hora (el cajón no es público).
+const CAJON = "fotos";
+export const MAX_FOTOS = 3;
+const sinTabla = (error) => ["PGRST205", "42P01"].includes(error?.code) || /Could not find the table/.test(error?.message || "");
+let fotosSi = true;
+export const hayFotos = () => fotosSi;
+async function cabeceras(mas = {}) {
+  const { data } = await sb.auth.getSession();
+  const t = data?.session?.access_token;
+  if (!t) throw new Error("La sesión ha caducado: vuelve a entrar.");
+  return { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${t}`, ...mas };
+}
+async function pide(ruta, opciones) {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/${ruta}`, opciones);
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw traduce({ message: j?.message || j?.error || `Storage respondió ${r.status}` });
+  return j;
+}
+const cajon = () => sb.cajon ? sb.cajon(CAJON) : {
+  sube: async (ruta, blob) => pide(`object/${CAJON}/${ruta}`, { method: "POST", headers: await cabeceras({ "Content-Type": blob.type, "x-upsert": "false", "cache-control": "max-age=31536000" }), body: blob }),
+  borra: async (rutas) => pide(`object/${CAJON}`, { method: "DELETE", headers: await cabeceras({ "Content-Type": "application/json" }), body: JSON.stringify({ prefixes: rutas }) }),
+  firma: async (rutas, segundos) => (await pide(`object/sign/${CAJON}`, { method: "POST", headers: await cabeceras({ "Content-Type": "application/json" }), body: JSON.stringify({ expiresIn: segundos, paths: rutas }) }))
+    .map((x) => ({ ruta: x.path, url: x.signedURL ? `${SUPABASE_URL}/storage/v1${x.signedURL}` : null })),
+  lista: async (prefijo) => (await pide(`object/list/${CAJON}`, { method: "POST", headers: await cabeceras({ "Content-Type": "application/json" }), body: JSON.stringify({ prefix: prefijo, limit: 100 }) }))
+    .map((x) => `${prefijo}/${x.name}`),
+};
+// Direcciones firmadas: una hora; se piden otra vez a los 50 minutos
+const firmadas = new Map();
+async function conUrl(filas) {
+  const faltan = filas.map((f) => f.ruta).filter((r) => !(firmadas.get(r)?.hasta > Date.now()));
+  if (faltan.length) {
+    const l = await cajon().firma(faltan, 3600);
+    for (const x of l) if (x.url) firmadas.set(x.ruta, { url: x.url, hasta: Date.now() + 50 * 60e3 });
+  }
+  return filas.map((f) => ({ ...f, url: firmadas.get(f.ruta)?.url || null }));
+}
+// Las fotos de alguien, si te deja verlas (si no, ninguna: lo decide la base de datos)
+export async function fotosDe(usuario) {
+  const { data, error } = await sb.from("fotos").select("id, usuario, ruta, pie, ancho, alto, creado").eq("usuario", usuario).order("creado");
+  if (error) { if (sinTabla(error)) { fotosSi = false; return []; } throw traduce(error); }
+  fotosSi = true;
+  return data.length ? conUrl(data) : [];
+}
+// `foto`: lo que da fotos.js (blob ya reducido). Primero el fichero y luego la
+// fila; si la fila falla, se borra el fichero.
+export async function subeFoto(yo, foto, pie = "") {
+  const ruta = `${yo}/${crypto.randomUUID()}.${foto.ext}`;
+  try { await cajon().sube(ruta, foto.blob); } catch (err) { throw traduce(err); }
+  const { data, error } = await sb.from("fotos").insert({ usuario: yo, ruta, pie: pie.slice(0, 140), ancho: foto.ancho, alto: foto.alto }).select("id, usuario, ruta, pie, ancho, alto, creado").single();
+  if (error) { await cajon().borra([ruta]).catch(() => {}); throw traduce(error); }
+  return (await conUrl([data]))[0];
+}
+export async function borraFoto(foto) {
+  await cajon().borra([foto.ruta]);
+  const { error } = await sb.from("fotos").delete().eq("id", foto.id);
+  if (error) throw traduce(error);
+  firmadas.delete(foto.ruta);
+}
+export async function pieFoto(id, pie) {
+  const { error } = await sb.from("fotos").update({ pie: pie.slice(0, 140) }).eq("id", id);
+  if (error) throw traduce(error);
+}
+// Quién las ve: 'todos', 'archivo' (lo de serie) o 'nadie'
+export async function fotosVe(yo) {
+  const { data, error } = await sb.from("perfiles").select("fotos_ve").eq("id", yo).maybeSingle();
+  if (error) { if (sinColumna(error)) { fotosSi = false; return null; } throw traduce(error); }
+  return data?.fotos_ve || "archivo";
+}
+export async function ponFotosVe(yo, v) {
+  const { error } = await sb.from("perfiles").update({ fotos_ve: v }).eq("id", yo);
+  if (error) throw traduce(error);
+}
+// Ficheros sin fila (una subida que se cortó a medias): se borran, que si no
+// ocupan sitio y cuentan para el tope de 3
+export async function limpiaFotos(yo, filas) {
+  const quedan = new Set(filas.map((f) => f.ruta));
+  const sobran = (await cajon().lista(yo)).filter((r) => !quedan.has(r));
+  if (sobran.length) await cajon().borra(sobran);
+  return sobran.length;
+}
+// Al borrar la cuenta: los ficheros no se van solos con el perfil
+export async function borraTodasFotos(yo) {
+  if (!fotosSi) return;
+  const l = await cajon().lista(yo).catch(() => []);
+  if (l.length) await cajon().borra(l);
+}
+
+// ── Amigos (0.9.4) ───────────────────────────────────────────────────────
+// Las solicitudes y amistades en las que estás tú (null si la base de datos
+// aún no tiene la tabla). Cada fila trae los dos perfiles.
+const COLS_AMISTAD = `de, para, aceptada, creado, perfil_de:perfiles!amistades_de_fkey(${PERFIL_CORTO}), perfil_para:perfiles!amistades_para_fkey(${PERFIL_CORTO})`;
+export async function amistades() {
+  const { data, error } = await sb.from("amistades").select(COLS_AMISTAD).order("creado", { ascending: false });
+  if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+  return data;
+}
+async function rpc(nombre, args) {
+  const { data, error } = await sb.rpc(nombre, args);
+  if (error) throw traduce(error);
+  return data;
+}
+// 'pedida' o 'amigos' (si el otro ya te la había pedido)
+export const pideAmistad = (id) => rpc("kiroku_pide_amistad", { p_para: id });
+export const aceptaAmistad = (id) => rpc("kiroku_acepta_amistad", { p_de: id });
+// Rechazar, cancelar o dejar de ser amigos: la fila, esté en el sentido que esté
+export async function quitaAmistad(yo, otro) {
+  const [a, b] = await Promise.all([
+    sb.from("amistades").delete().eq("de", yo).eq("para", otro),
+    sb.from("amistades").delete().eq("de", otro).eq("para", yo),
+  ]);
+  if (a.error || b.error) throw traduce(a.error || b.error);
+}
+
+// ── Me gusta en los comentarios (0.9.4) ──────────────────────────────────
+// Los de los comentarios de `dueno` (los que te deja ver), con quién los dio
+export async function megustaDe(dueno) {
+  const { data, error } = await sb.from("megusta").select(`entrada, usuario, creado, quien:perfiles!megusta_usuario_fkey(${PERFIL_CORTO})`).eq("dueno", dueno).order("creado", { ascending: false });
+  if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+  return data;
+}
+// Los de unas entradas sueltas (la actividad de Gente), de 100 en 100
+export async function megustaEnEntradas(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from("megusta").select("entrada, usuario").in("entrada", ids.slice(i, i + 100));
+    if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+    out.push(...data);
+  }
+  return out;
+}
+export async function ponMegusta(yo, entrada, si) {
+  const { error } = si ? await sb.from("megusta").insert({ entrada }) : await sb.from("megusta").delete().eq("entrada", entrada).eq("usuario", yo);
+  if (error && !(si && /megusta_pkey|duplicate key/.test(error.message))) throw traduce(error);
+}
+
+// ── Normas, reportes, avisos y admin (0.9.4) ─────────────────────────────
+export const reporta = (entrada) => rpc("kiroku_reporta", { p_entrada: entrada });
+// Lo que ya has reportado (para no ofrecerlo otra vez): conjunto de ids
+export async function misReportes() {
+  const { data, error } = await sb.from("reportes").select("entrada");
+  return error ? new Set() : new Set(data.map((r) => r.entrada));
+}
+// Lo que te ha llegado del admin: comentario ocultado, aviso o baneo
+export async function misAvisos(yo) {
+  const { data, error } = await sb.from("avisos").select("id, tipo, texto, titulo, hasta, creado").eq("para", yo).order("creado");
+  if (error) { if (sinRelacion(error)) return []; throw traduce(error); }
+  return data;
+}
+export async function borraAvisos(ids) {
+  const { error } = await sb.from("avisos").delete().in("id", ids);
+  if (error) throw traduce(error);
+}
+export async function soyAdmin() {
+  const { data, error } = await sb.rpc("kiroku_soy_admin");
+  return !error && data === true;
+}
+export async function reportesAbiertos() {
+  const { data, error } = await sb.rpc("kiroku_reportes_abiertos");
+  return error ? 0 : data || 0;
+}
+export const reportes = () => rpc("kiroku_reportes", {});
+// accion: 'descarta' | 'oculta' | 'avisa' | 'banea' (dias: 0 = para siempre)
+export const modera = (entrada, accion, texto = null, dias = null) => rpc("kiroku_modera", { p_entrada: entrada, p_accion: accion, p_texto: texto, p_dias: dias });
+export const desbanea = (usuario) => rpc("kiroku_desbanea", { p_usuario: usuario });
+
+// ── Cuentas enlazadas (0.9.4, B2) ────────────────────────────────────────
+// Para enlazar, Supabase tiene que tener activado «manual linking»
+export async function identidades() {
+  const { data, error } = await sb.auth.getUserIdentities();
+  if (error) throw traduce(error);
+  return data?.identities || [];
+}
+// Vuelve a la misma dirección que el login (la que admite Supabase) y, al
+// arrancar, app.js lleva a la pestaña Cuenta
+export async function enlaza(proveedor) {
+  try { sessionStorage.setItem("kiroku:enlazando", proveedor); } catch {}
+  const { error } = await sb.auth.linkIdentity({ provider: proveedor, options: { redirectTo: location.origin + location.pathname } });
+  if (error) { try { sessionStorage.removeItem("kiroku:enlazando"); } catch {} throw traduce(error); }
+}
+export async function desenlaza(identidad) {
+  const { error } = await sb.auth.unlinkIdentity(identidad);
+  if (error) throw traduce(error);
 }

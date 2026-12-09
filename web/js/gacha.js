@@ -308,13 +308,29 @@ async function delPozo(pozo, rs, intento = 0) {
 // ── Tickets ──────────────────────────────────────────────────────────────
 // Se ganan con el archivo (como la experiencia, se recalculan siempre) y con
 // lo guardado en la base de datos (canjes y sets). Solo se guardan los gastados.
+// 0.9.2 (Eric, 3-12): 2 por terminado, 3 por saga completa, 1 por logro y 1
+// por cada 10 notas; y el calendario. Lo mismo, como techo, en kiroku_techo_tickets.
+export const TICKETS_TERMINADO = 2, TICKETS_SAGA = 3, NOTAS_TICKET = 10;
 export function tickets(stats, estado) {
   const e = estado || {};
-  const porNivel = TICKETS_NIVEL * stats.op.nivel, porTerminados = stats.terminados;
+  const porNivel = TICKETS_NIVEL * stats.op.nivel, porTerminados = TICKETS_TERMINADO * stats.terminados;
+  const porSagas = TICKETS_SAGA * (stats.sagasCompletas || 0), porLogros = (stats.logros || []).filter((l) => l.hecho).length;
+  const porNotas = Math.floor((stats.notas?.length || 0) / NOTAS_TICKET);
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
-  const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0;   // ya en tickets: los cuenta la base de datos
-  const ganados = porNivel + porTerminados + porCanjes + porSets + porMisiones + porRegalos, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porCanjes, porSets, porMisiones, porRegalos, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0, porCalendario = e.cal_tickets || 0;   // ya en tickets: los cuenta la base de datos
+  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+}
+
+// ── Calendario (0.9.2) ───────────────────────────────────────────────────
+// Del 1 al 6, un ticket; el séptimo, 5 tickets y 10 fragmentos. Cuenta los días
+// recogidos (no hace falta que sean seguidos). Lo apunta kiroku_calendario.
+export const CALENDARIO = [1, 1, 1, 1, 1, 1, 5];
+export function calendario(estado, hoy = fechaClave()) {
+  const n = estado?.calendario || 0, hecho = Boolean(estado?.cal_dia && estado.cal_dia >= hoy);
+  // El día que toca: si hoy ya está, el que se recogió; si no, el siguiente
+  const dia = hecho ? ((n - 1) % 7 + 7) % 7 : n % 7;
+  return { dia, hecho, premio: CALENDARIO[dia] };
 }
 
 // ── Tipo de la carta (como en las cartas de monstruos): el género principal ─

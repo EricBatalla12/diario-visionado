@@ -5,14 +5,41 @@ import { entrada, actualiza, deshaz, operacion } from "./almacen.js";
 
 const hoy = () => { const h = new Date(); return { mes: h.getMonth() + 1, anio: h.getFullYear() }; };
 
+const terminado = (k) => k === "visto" || k === "revisto";
+// Lo que aún se emite (o no ha empezado) no se puede dar por visto. Lo que se
+// lee sí: un manga en curso se puede llevar al día.
+export const seEmite = (e) => !seLee(e) && ["RELEASING", "NOT_YET_RELEASED"].includes(e.media?.status);
+
+// Visto = todos los episodios (decisión de Eric, 3-12). Se aplica a los
+// cambios de estado que se piden desde cualquier sitio (ficha, arrastrar,
+// añadir): Visto o Revisto llenan el progreso, y lo que aún se emite se queda
+// en Viendo, al día. Devuelve los cambios corregidos y, si hubo que corregir
+// algo que se pidió, el aviso para explicarlo.
+export function reglaEstado(e, cambios) {
+  if (!terminado(cambios.estado)) return { cambios, aviso: null };
+  const x = { ...e, ...cambios };
+  if (seEmite(x)) {
+    const em = emitidos(x), c = { ...cambios, estado: "viendo" };
+    delete c.mes; delete c.anio;
+    if (em != null && em > (x.progreso || 0)) c.progreso = em;
+    if (e.estado === "viendo" && c.progreso == null) return { cambios: {}, aviso: `«${e.titulo}» aún se emite: sigue en Viendo.` };
+    return { cambios: c, aviso: `«${e.titulo}» aún se emite: queda en Viendo${em != null ? ", al día" : ""}.` };
+  }
+  const total = totalDe(x);
+  if (total && (x.progreso || 0) < total) return { cambios: { ...cambios, progreso: total }, aviso: null };
+  return { cambios, aviso: null };
+}
+
 // Qué cambia al poner el progreso de `e` en `v`:
 // - un pendiente con algo visto pasa a Viendo,
-// - y al llegar al total pasa a Visto con la fecha de hoy.
+// - al llegar al total pasa a Visto con la fecha de hoy,
+// - y algo terminado al que se le quita un episodio vuelve a Viendo.
 export function cambiosProgreso(e, v) {
   const total = totalDe(e);
   v = Math.max(0, Math.min(total || 100000, Math.trunc(v) || 0));
   const cambios = { progreso: v };
   if (e.estado === "pendiente" && v > 0) cambios.estado = "viendo";
+  if (terminado(e.estado) && total && v < total) cambios.estado = "viendo";
   // También si estaba en pendientes y se marca entero de golpe
   const termina = Boolean(total && v >= total && (e.estado === "viendo" || cambios.estado === "viendo"));
   if (termina) Object.assign(cambios, { estado: "visto", ...hoy() });
@@ -43,7 +70,9 @@ export function suma(uid, n = 1) {
   const e = entrada(uid);
   if (!sumable(e)) return null;
   if (!porEpisodios(e)) {
-    actualiza(uid, { estado: "visto", ...(e.media?.episodes ? { progreso: e.media.episodes } : {}), ...hoy() });
+    const { cambios, aviso: corrige } = reglaEstado(e, { estado: "visto", ...hoy() });
+    if (corrige) { if (Object.keys(cambios).length) actualiza(uid, cambios); aviso(corrige); return null; }
+    actualiza(uid, cambios);
     celebra(e);
     avisa(e, `«${e.titulo}» vista.`);
     return e;
@@ -55,6 +84,13 @@ export function suma(uid, n = 1) {
   const total = totalDe(e);
   avisa(e, `«${e.titulo}»: ${unidad(e)} ${cambios.progreso}${total ? ` de ${total}` : ""}${termina ? (seLee(e) ? " · leído" : " · terminada") : ""}`);
   return e;
+}
+
+// Ponerse al día: el progreso, hasta el último episodio que ya ha salido
+export function alDia(uid) {
+  const e = entrada(uid), em = e && emitidos(e);
+  if (!sumable(e) || em == null || em <= (e.progreso || 0)) return null;
+  return suma(uid, em - (e.progreso || 0));
 }
 
 function avisa(e, texto) {

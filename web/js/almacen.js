@@ -6,7 +6,7 @@
 // También lleva el "sujeto": de quién es el archivo que se está mirando. Por
 // defecto el tuyo; al visitar a un amigo, el suyo, en solo lectura.
 
-import { sb, entradasDe, perfilPorAlias, cambiaPerfil, traduce, puedoVer, aciertosDe, cartasDe, gachaDe, logrosDe } from "./nube.js";
+import { sb, entradasDe, guardaFilas, perfilPorAlias, cambiaPerfil, traduce, puedoVer, aciertosDe, cartasDe, gachaDe, logrosDe } from "./nube.js";
 import { saneaMedia, mismaFicha, igual, entero, enRango } from "./sanea.js";
 import * as copiaLocal from "./copia.js";
 
@@ -32,17 +32,19 @@ const aciertos = (id) => aciertosDe(id).catch(() => 0);
 // `listo: false` hace que el Gacha avise en vez de dejar tirar.
 let miColeccion = { cartas: [], gacha: null, listo: false };
 const deCarta = (r) => ({ mediaId: r.media_id, pozo: r.pozo, rareza: r.rareza, media: saneaMedia(r.media), numero: r.numero,
-  veces: r.veces, brillante: Boolean(r.brillante), despierta: r.despierta ? Date.parse(r.despierta) || 0 : null, creado: Date.parse(r.creado) || Date.now() });
+  veces: r.veces, brillante: Boolean(r.brillante), eclipse: Boolean(r.eclipse), despierta: r.despierta ? Date.parse(r.despierta) || 0 : null, creado: Date.parse(r.creado) || Date.now() });
 const coleccion = (id) => Promise.all([cartasDe(id), gachaDe(id)])
   .then(([c, g]) => ({ cartas: c.map(deCarta).filter((x) => x.media), gacha: g, listo: true }))
   .catch(() => ({ cartas: [], gacha: null, listo: false }));
-const firmaCol = (c) => JSON.stringify([c.listo, c.gacha, c.cartas.map((x) => x.mediaId + ":" + x.veces + (x.brillante ? "b" : "") + (x.despierta ? "d" : ""))]);
+const firmaCol = (c) => JSON.stringify([c.listo, c.gacha, c.cartas.map((x) => x.mediaId + ":" + x.veces + (x.brillante ? "b" : "") + (x.eclipse ? "e" : "") + (x.despierta ? "d" : ""))]);
 
 // ── Filas de la base de datos ↔ entradas de la web ───────────────────────
 const deFila = (r) => { const editado = Date.parse(r.editado) || 0; return {
   uid: r.id, usuario: r.usuario, mediaId: r.media_id, media: saneaMedia(r.media), titulo: r.titulo, tipo: r.tipo,
   estado: r.estado, nota: r.nota == null ? null : +r.nota, comentario: r.comentario || "", progreso: r.progreso || 0,
   anio: r.anio, mes: r.mes, generos: r.generos || [], recomendadoPor: r.recomendado_por || null,
+  // 0.9.4: comentario ocultado por el admin (solo llega en los tuyos)
+  oculto: Boolean(r.oculto),
   creado: Date.parse(r.creado) || 0, editado,
   // Cuándo la tocó alguien por última vez según la base de datos: dice si otro
   // dispositivo la ha cambiado desde que la leímos (null = aún no está allí)
@@ -215,8 +217,10 @@ export const coleccionSujeto = () => sujeto ? sujeto.coleccion : miColeccion;
 
 // Lo que devuelve la base de datos tras invocar, canjear o cobrar un premio:
 // se aplica a la copia en memoria y se repinta
-export function aplicaGacha({ gacha, cartas = [] }) {
+// `sale`: la carta que ya no está en tu álbum (la diste en un intercambio, 0.9.2)
+export function aplicaGacha({ gacha, cartas = [], sale = null }) {
   if (gacha) miColeccion.gacha = gacha;
+  if (sale != null) miColeccion.cartas = miColeccion.cartas.filter((x) => x.mediaId !== sale);
   for (const r of cartas) {
     const c = deCarta(r), i = miColeccion.cartas.findIndex((x) => x.mediaId === c.mediaId);
     if (i < 0) miColeccion.cartas.push(c); else miColeccion.cartas[i] = { ...c, creado: miColeccion.cartas[i].creado };
@@ -273,7 +277,7 @@ const ponBase = (filas) => { for (const f of filas || []) { const e = mias.find(
 const esDeDatos = (error) => /^(22|23|P0)/.test(error?.code || "");
 async function unaAUna(filas) {
   for (const f of filas) {
-    const { data, error } = await sb.from("entradas").upsert([f], { onConflict: "id" }).select("id, editado");
+    const { data, error } = await guardaFilas([f]);
     ponBase(data);
     if (error && !esDeDatos(error)) throw error;
     if (error) avisaCola("rechazada", `«${f.titulo}»: ${traduce(error).message}`);
@@ -293,7 +297,7 @@ export async function vacia() {
     for (let i = 0; i < guardar.length; i += 200) {
       const filas = guardar.slice(i, i + 200).map(aFila);
       for (const f of filas) enviados.set(f.id, Object.fromEntries(MISMO.map((k) => [k, f[k]])));
-      const { data, error } = await sb.from("entradas").upsert(filas, { onConflict: "id" }).select("id, editado");
+      const { data, error } = await guardaFilas(filas);
       if (error && esDeDatos(error)) await unaAUna(filas);
       else if (error) throw error;
       else ponBase(data);

@@ -39,7 +39,7 @@ export function entradas(usuario, n = semilla.length, mod = (e) => e) {
 }
 export const dbBase = (n, mod) => ({ perfiles: [perfil(ERIC, "eric", "Eric"), perfil(KAI, "kai", "Kai"), perfil(MIO, "mio", "Mio")], entradas: [...entradas(ERIC, n, mod), ...entradas(KAI, 60, (e, i) => ({ ...e, nota: e.nota == null ? null : Math.max(0, Math.min(10, e.nota + ((i % 5) - 2))) }))], cartas: [], gacha: [], permisos: [], permisos_reco: [], recomendaciones: [] });
 const PIX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false } = {}) {
+export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false, imagenes = false } = {}) {
   const srv = await sirve(dir);
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: mkdtempSync(join(tmpdir(), "kt-")), args: ["--no-sandbox", "--hide-scrollbars", "--enable-precise-memory-info"] });
   const p = await b.newPage();
@@ -61,6 +61,7 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
         const cuerpo = d.__errors ? { errors: d.__errors, data: null } : { data: { Page: { media: [], airingSchedules: [], pageInfo: { hasNextPage: false } }, Media: null, ...d } };
         return r.respond({ status: d.__status || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(cuerpo) });
       }
+      if (r.resourceType() === "image" && imagenes && /^https:\/\/s\d\.anilist\.co\//.test(u)) return r.continue();   // portadas de verdad, para las capturas
       if (r.resourceType() === "image") return r.respond({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: PIX });
       return r.abort();
     } catch {}
@@ -71,6 +72,8 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
     localStorage.setItem("fake-sb-db", JSON.stringify(db));
     if (ses) localStorage.setItem("fake-sb-sesion", JSON.stringify({ user: { id: ses, user_metadata: { full_name: "Eric" } }, access_token: "falso" }));
     localStorage.setItem("kiroku:tutorial", "1"); localStorage.setItem("kiroku:parche-visto", parche);
+    // Las normas de la 0.9.4 (sale una vez por cuenta): vistas, salvo que la prueba diga otra cosa en `ls`
+    for (const id of [ses, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]) if (id) localStorage.setItem("kiroku:normas:" + id, "1");
     localStorage.setItem("kiroku:sinc:" + ses, String(Date.now())); localStorage.setItem("kiroku:sinc-emision:" + ses, String(Date.now()));
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
   }, db, ses, ls, PARCHE);

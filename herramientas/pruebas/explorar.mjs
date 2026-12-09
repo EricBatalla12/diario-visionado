@@ -1,0 +1,54 @@
+// Explorar (0.9.3, B14): pestaña en Temporada con todo AniList y filtros,
+// de 24 en 24 con «Cargar más», caché de 7 días y «ocultar lo que ya tengo».
+import { abre, dbBase, espera, ok, fin, semilla, ERIC } from "./lib.mjs";
+const S = process.env.S || "/tmp", base = semilla.find((e) => e.media?.type === "ANIME").media;
+const M = (id, tipo) => ({ ...base, id, type: tipo, title: { english: `Título ${id}`, romaji: `Titulo ${id}` }, averageScore: 70, studios: { nodes: [] }, nextAiringEpisode: null });
+let pedidas = [];
+const anilist = async (q) => {
+  if (/startDate_greater/.test(q.query)) { const v = q.variables; pedidas.push(v); const desde = (v.p - 1) * 24 + (v.t === "MANGA" ? 50000 : 10000); return { Page: { pageInfo: { hasNextPage: v.p < 2 }, media: Array.from({ length: 24 }, (_, i) => M(desde + i, v.t)) } }; }
+  if (/season: \$s/.test(q.query)) return { Page: { pageInfo: { hasNextPage: false }, media: [] } };
+  return {};
+};
+for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
+  pedidas = [];
+  const db = dbBase(30); db.entradas.push({ ...db.entradas[0], id: "11111111-0000-4000-8000-999999999999", media_id: 10001, media: M(10001, "ANIME"), titulo: "Título 10001", estado: "pendiente" });
+  const t = await abre({ db, w, h, movil, anilist }), { p } = t;
+  await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector("[data-modo]"); await espera(400);
+  await p.evaluate(() => document.querySelector('[data-modo="explorar"]').click()); await p.waitForSelector(".ex-filtros"); await espera(500);
+  ok(pedidas.length === 1 && pedidas[0].t === "ANIME" && pedidas[0].g === null && pedidas[0].o[0] === "POPULARITY_DESC", `${w}: Explorar pide anime por popularidad`, JSON.stringify(pedidas[0]));
+  ok(await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 24, `${w}: 24 títulos`);
+  // Filtros: género, año, orden
+  const pon = (k, v) => p.evaluate((k, v) => { const s = document.querySelector(`[data-f="${k}"]`); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, k, v);
+  await pon("genero", "Romance"); await espera(300); await pon("anio", "2024"); await espera(300); await pon("orden", "SCORE_DESC"); await espera(500);
+  const u = pedidas.at(-1);
+  ok(u.g?.[0] === "Romance" && u.d1 === 20240000 && u.d2 === 20250000 && u.o[0] === "SCORE_DESC", `${w}: filtros en la petición`, JSON.stringify(u));
+  // Cargar más
+  const n0 = pedidas.length; await p.evaluate(() => document.querySelector("[data-mas]").click()); await espera(600);
+  ok(pedidas.length === n0 + 1 && pedidas.at(-1).p === 2 && await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 48 && !await p.evaluate(() => document.querySelector("[data-mas]")), `${w}: cargar más (página 2) y se acaba`);
+  // Manga: formato de manga y país
+  await p.evaluate(() => document.querySelector('[data-tipo="MANGA"]').click()); await espera(500);
+  ok(pedidas.at(-1).t === "MANGA" && await p.evaluate(() => !!document.querySelector('[data-f="pais"]') && [...document.querySelector('[data-f="formato"]').options].some((o) => o.value === "NOVEL")), `${w}: en manga, formatos de manga y país`);
+  await pon("pais", "KR"); await espera(400); ok(pedidas.at(-1).c === "KR", `${w}: país (manhwa)`);
+  // Caché: volver a anime con los mismos filtros no pide nada
+  await p.evaluate(() => document.querySelector('[data-tipo="ANIME"]').click()); await espera(400);
+  const n1 = pedidas.length; await p.evaluate(() => document.querySelector('[data-tipo="MANGA"]').click()); await espera(300); await p.evaluate(() => document.querySelector('[data-tipo="ANIME"]').click()); await espera(400);
+  ok(pedidas.length === n1, `${w}: lo ya visto sale de la caché, sin pedir nada`, `${n1} → ${pedidas.length}`);
+  // Quitar filtros y ocultar lo que ya tengo
+  await p.evaluate(() => document.querySelector("[data-limpia]").click()); await espera(500);
+  ok(await p.evaluate(() => [...document.querySelectorAll("[data-f]")].every((s) => !s.value)), `${w}: quitar filtros`);
+  const con = await p.evaluate(() => !!document.querySelector('#catalogo [data-abre="10001"]'));
+  await p.evaluate(() => document.querySelector("[data-ocultar]").click()); await espera(400);
+  ok(con && await p.evaluate(() => !document.querySelector('#catalogo [data-abre="10001"]') && document.querySelectorAll("#catalogo .t-carta").length === 23), `${w}: ocultar lo que ya tengo`);
+  // ＋ Pendiente
+  const id = await p.evaluate(() => { const b = document.querySelector("#catalogo .t-anade"); b.click(); return +b.dataset.anade; }); await espera(800);
+  ok(await p.evaluate((id) => window.__fakeDb().entradas.some((e) => e.media_id === id && e.estado === "pendiente") && !document.querySelector(`#catalogo [data-abre="${id}"]`), id), `${w}: ＋ Pendiente (y, al ocultar lo que tienes, se va)`);
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}: nada se sale a lo ancho`);
+  await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${S}/explorar-${w}.png` });
+  // Recuerda la pestaña
+  await p.evaluate(() => { location.hash = "#/hoy"; }); await espera(400); await p.evaluate(() => { location.hash = "#/temporada"; }); await espera(600);
+  ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && document.querySelector("[data-ocultar]").checked), `${w}: recuerda la pestaña y los filtros`);
+  await p.evaluate(() => document.querySelector('[data-modo="temporada"]').click()); await espera(400);
+  ok(await p.evaluate(() => !!document.querySelector(".selector-temp") && !document.querySelector(".ex-filtros")), `${w}: y vuelve a Temporada`);
+  ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
+}
+fin();

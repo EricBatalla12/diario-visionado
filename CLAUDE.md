@@ -1,9 +1,32 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. Estado al 30-11-2026: **todo lo hecho está publicado** (último commit con cambios de
-web, `87a71e6`) y no hay nada a medias ni ramas abiertas (`diseno-limpio`, aparcada).
+Lee esto antes de nada. **Estado al 9-12-2026**:
 
-**Migraciones**: todas ejecutadas. `2026-12-04-recuerdos.sql`, comprobada con la clave publishable (columnas y tabla
+- **Publicado** hasta el 30-11 (último commit con cambios de web, `87a71e6`; parche «Tu perfil, a tu manera»).
+- **Sin publicar, en la rama `pruebas` y sin commit**: las 0.9.1, 0.9.2, 0.9.3 y **0.9.4 «Amigos»** juntas (la web dice
+  v0.9.4; notas en `parches.js`: `2026-12-03`, `2026-12-08`, `2026-12-08b` y `2026-12-10`). Detalle en «Sin publicar».
+- **Migraciones de la 0.9.1-0.9.3, ejecutadas por Eric el 9-12** (`2026-12-06-cuentas.sql`, `2026-12-08-perfil-gacha.sql`,
+  `2026-12-09-fotos.sql`) y comprobadas desde fuera. Las fotos, probadas por Eric contra el Storage de verdad (9-12).
+- **0.9.4, sin ejecutar**: `2026-12-10-amigos.sql` va **antes** de publicar; `2026-12-10-comentarios-cerrados.sql`,
+  **después** (cierra la lectura directa de `entradas.comentario` y el upsert: la web 0.9.3 dejaría de guardar).
+  Comprobar la primera desde fuera (tablas `amistades`, `megusta`, `reportes`, `avisos`, vista `entradas_ver` y
+  `kiroku_guarda` → 42501) y terminar con su `listo`.
+- **Antes de publicar la 0.9.4, Eric**: configurar **Google** en Supabase (guía en `docs/puesta-en-marcha.md`, paso 3) y
+  activar **«Allow manual linking»** en Authentication (sitio exacto sin comprobar). Si no, la pestaña Cuenta dice «Aún no
+  disponible» para Google y la nota del parche promete algo que no está.
+- Ficheros nuevos sin seguimiento que tienen que entrar en el commit: `web/js/desplegable.js`, `carrusel.js`, `fotos.js`,
+  `amigos.js`, `social.js`, `vistas/ayuda.js`, `vistas/panel-fotos.js`, `vistas/admin.js`, `vistas/panel-cuenta.js`, las
+  cinco migraciones y las pruebas `cuentas`, `gacha092`, `escaparate`, `demo`, `buscador`, `explorar`, `ayuda`,
+  `amigos` (`.mjs`; `fotos.mjs` ya está en git), `pg_092.sql`, `pg_fotos.sql`, `pg_094.sql` y `pg.sh`. **No** `docs/ideas/` (local), `video/` ni
+  `kiroku-icono.png`, ni la línea de `.gitignore` de `video/.chrome-perfil/`.
+- Decisiones de la 0.9.4 tomadas por Claude (para que Eric las vea): en `docs/ideas/parche-0.9.4.md`.
+- Última batería (9-12, con la 0.9.4): las **32** pruebas de `todo.sh` en verde (`gacha092`, `comparar`, `perfil` y
+  `fotos` adaptadas a la privacidad y la afinidad nuevas) y `pg.sh` con `pg_094`, `pg_recuerdos`, `pg_092` y `pg_fotos`
+  (429 ✓ entre las dos bases). Fuentes (348 caracteres) y huellas (`3ddd6e4606c323e3`) al día.
+- **Siguiente**: que Eric vea la 0.9.4 en el modo demo (grupo «Amigos y comentarios») y diga si se publica todo.
+- Para enseñarle cosas a Eric: **modo demo** de la página de pruebas (botón DEMO, ver abajo).
+
+**Migraciones anteriores**: todas ejecutadas. `2026-12-04-recuerdos.sql`, comprobada con la clave publishable (columnas y tabla
 nuevas, sin `gacha.semanal`, todo cerrado sin sesión). `2026-12-05-pulir.sql` la confirmó Eric (`listo = true`): solo
 cambia el cuerpo de `kiroku_pule` y desde fuera no se puede comprobar.
 
@@ -21,7 +44,7 @@ para quien elijas y que además lo haya activado; portadas difuminadas; fuera la
 mirar antes las condiciones de AniList, Supabase y Cloudflare. No empezarla sin que lo pida.
 
 **Antes de publicar**: `python3 herramientas/fuentes.py`, `python3 herramientas/version.py` (siempre lo
-último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh` (23 pruebas, unos 15 minutos: no cabe en una llamada de 10; lanzarla
+último: huellas para la copia sin conexión) y `bash herramientas/pruebas/todo.sh` (32 pruebas; `arranque` y `medir` van aparte, unos 20 minutos: no cabe en una llamada de 10; lanzarla
 por tandas, `todo.sh nombre…`, o de fondo).
 
 **Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML →
@@ -29,6 +52,113 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
 `CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; columna nueva →
 que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`; clase CSS nueva → que no
 exista ya (chocaron `wg-logros`, `rz`).
+
+## Sin publicar (rama `pruebas`)
+
+### 0.9.4 «Amigos»
+
+Hecha el 9-12 (`VERSION` 0.9.4, parche `2026-12-10`). Diseño, decisiones y números en `docs/ideas/parche-0.9.4.md`.
+Respuestas de Eric: el admin puede ocultar, avisar y banear; las normas salen la primera vez (una por cuenta); la imagen
+del resumen, a criterio de Claude.
+- **Privacidad por amistad** (B10): `perfiles.ve_archivo` y `ve_comentarios` (todos / amigos / nadie); `recibe_recos` y
+  `fotos_ve` admiten `amigos` (`lista` y `archivo` siguen valiendo para la web vieja). `privado` va a la par de
+  `ve_archivo` (trigger `kiroku_sincroniza_privado`). Los permisos de antes (`permisos`, `permisos_reco`) se
+  convirtieron en solicitudes de su dueño y valen hasta que se responden (`kiroku_amistad_limpia`). Web:
+  `vistas/privacidad.js` (`panel094`), con la migración el panel de recomendaciones va dentro.
+- **Amigos**: tabla `amistades` (una fila por pareja), `kiroku_pide_amistad` (si el otro ya la pidió, acepta),
+  `kiroku_acepta_amistad`; se borra para rechazar o quitar. Web: `amigos.js` (estado, `boton()`, `conecta()`), pestaña
+  Amigos del buzón (`#/buzon/amigos`), botón en el perfil de otro y en el archivo cerrado (`pintaBloqueado` en `app.js`).
+- **Comentarios cerrados**: la vista `entradas_ver` (de su dueño: repite la regla de lectura) da vacíos los comentarios
+  que no puedes ver; `kiroku_guarda(filas)` sustituye al upsert (el upsert necesita leer la columna). `nube.js`:
+  `entradasDe`/`directorio` con `deEntradas` y `guardaFilas` (sin migración, como antes).
+- **Me gusta** (B20): tabla `megusta` (`dueno` lo pone un trigger; se van si el comentario se borra). `social.js`
+  (`deDueno`, `botonMegusta`, `quienes`) en la ficha y en la actividad de Gente.
+- **Normas, reportes, admin** (D2, D3): `perfiles.normas` (y `kiroku:normas:<id>` en el navegador), `admins` (la migración
+  mete a `@ratixx_batalla`), `reportes` + `kiroku_reporta`, `kiroku_reportes`, `kiroku_modera` (descarta / oculta / avisa
+  / banea N días o para siempre), `kiroku_desbanea`, `avisos` (se ven al entrar y se borran con «Entendido»),
+  `entradas.oculto` (lo quita reescribir el comentario) y `perfiles.baneado_hasta` (sin parte social: ni comentar, ni
+  recomendar, ni me gusta, ni reportar, ni pedir amistad). Vista `#/admin` (`vistas/admin.js`) y punto en el ⋮.
+- **Cuentas** (B2): Editar perfil → Cuenta (`vistas/panel-cuenta.js`), `linkIdentity`/`unlinkIdentity`; tras enlazar,
+  `sessionStorage["kiroku:enlazando"]` lleva de vuelta a la pestaña.
+- **Afinidad** (D1): correlación de las notas en común, encogida hacia 50 % con pocas (`afinidad.js`; medido en el doc).
+- **Imagen del resumen**: muro de portadas, personalidad (`personalidad()` en `resumen.js`), top numerado y días.
+- Pruebas: `amigos.mjs` (con `fake-sin094` para la base sin migrar) y `pg_094.sql` con `pg.sh`
+  (`bash herramientas/pruebas/pg.sh "migraciones…" prueba.sql…`). En `lib.mjs`, las normas van vistas salvo que la prueba
+  las quite en `ls`. Modo demo: grupo «Amigos y comentarios (0.9.4)».
+
+### 0.9.3 «Explorar, fotos y ayuda»
+
+Hecha el 8-12 (`VERSION` 0.9.3, parche `2026-12-08b`). Todo lo del plan de la 0.9.3 (17, 26, 29, B8, B14, B17):
+- JustWatch en la ficha (`.fd-jw`, enlace a `justwatch.com/es/buscar?q=`; prueba `donde.mjs`). El 17 (donar) ya estaba.
+- Buscador B8: `ordena`/`coincide` en `paleta.js` (igual > empieza > palabra > todas las palabras; luego nota), 2 letras
+  y 500 ms para AniList, `buscar()` con caché `bus:` 1 día. Prueba `buscador.mjs`.
+- Explorar B14: pestaña en Temporada (`kiroku:temporada-modo`, filtros en `kiroku:explora`), `explorar()` y `ORDENES`
+  en `anilist.js` (24 por página, caché `exp:` 7 días). Prueba `explorar.mjs`.
+- Preguntas frecuentes 26: `vistas/ayuda.js` (`#/ayuda`, ⋮ → Preguntas frecuentes); las cifras salen de las constantes
+  de `gacha.js`/`stats.js`: si cambian, la ayuda cambia sola, pero **el texto de cada respuesta hay que repasarlo** si
+  cambia una regla. Prueba `ayuda.mjs`.
+- **Fotos 29**: migración `2026-12-09-fotos.sql` (también en `esquema.sql`): tabla `fotos` (tope 3 con trigger, pie
+  ≤ 140, ruta `<uid>/<uuid>.webp|jpg`), `perfiles.fotos_ve` (todos / archivo / nadie), `kiroku_ve_fotos`, cajón privado
+  `fotos` (600 KB, WebP o JPEG) y tres reglas en `storage.objects`. Probada en Docker (`pg_fotos.sql`, 23; nueva ×2 y
+  actualización desde `main` dan la misma estructura; `pg_prep.sql` imita `storage`). Web: `fotos.js` (reduce a 1600 px
+  y ≤ 580 KB; volver a dibujar quita el EXIF), Storage con `fetch` en `nube.js` (`subeFoto`, `borraFoto`, `pieFoto`,
+  `fotosDe` con direcciones firmadas de 1 h, `limpiaFotos` para ficheros sin fila, `borraTodasFotos` al borrar la
+  cuenta); `vistas/panel-fotos.js` (pestaña Fotos de Editar perfil); widget `fotos` del escaparate (polaroids y en
+  grande); `img-src` con la URL de Supabase. En la página de pruebas, `sb.cajon` imita Storage en
+  `localStorage["fake-sb-cajon"]` y `fake-sinfotos` la base de datos sin migrar. Prueba `fotos.mjs` (43). Probadas por Eric
+  contra el Storage de verdad el 9-12: funcionan.
+- Arreglos del 8-12 tras la captura de Eric: portadas del resumen (el CDN de AniList solo manda CORS si hay `Origin`:
+  `conCors` añade `?cors=1`), perfiles viejos de la página de pruebas sin `recibe_recos` (`completaPerfiles` en
+  `fake-sb.js`) y efecto de la carta Eclipse (corona que gira, destello y halo; CSS `.kc.eclipse`).
+- **Migraciones**: Eric ejecutó el 9-12 `2026-12-06-cuentas.sql`, `2026-12-08-perfil-gacha.sql` y `2026-12-09-fotos.sql`;
+  comprobado desde fuera (todo lo nuevo da 42501, no 42703/PGRST205). Eric probó a subir fotos en local
+  con su cuenta: funciona.
+- Botón Borrar de la ficha en rojo desde el principio y latiendo al pedir confirmación (Eric, 9-12; `.fi-borra`).
+
+
+### Tanda del 8-12 dentro de la 0.9.2 (lo que pidió Eric tras ver la 0.9.2)
+
+Hecho el 8-12, en la misma nota de parche (`2026-12-08`). Eric lo vio con el modo demo; sus correcciones (portadas del
+resumen, Eclipse, Borrar) ya están arriba:
+1. **Resumen del año como historias** (`resumen.js`: `pantallas()` y el visor de `abre()`; CSS `.wr-*`/`.wp-*` en
+   `aparte.css`): portada, horas, títulos (muro de portadas), género, mes, estudio (si 2+), top 5, nota media (con la
+   de AniList: «Corazón blando / Juez justo / Crítico implacable»), carta más rara y la imagen. Toque (30 % izquierdo
+   vuelve), deslizar de lado, hacia abajo cierra, mantener pausa, ← →, espacio; teclas en `document` (el foco puede
+   no estar en el diálogo). Marco 9:16 en PC (cqw) y pantalla completa ≤ 600 px. La imagen (`dibuja`) no ha cambiado:
+   **preguntar a Eric qué quiere ver en ella**. Prueba `resumen.mjs` (36 comprobaciones).
+2. **Buscador**: una línea, «Buscar en AniList» y `/` (fuera `.bb-mas` y el `<small>`).
+3-5. **Escaparate** (`vistas/escaparate.js`, `carrusel.js`): `MODELOS_VT` con 8 (+ podio, mesa, escalera, cascada);
+   `ESTILOS_FAV` (`escaparate.fs`: podio, carrusel, estanteria, ranking); `ESTILOS_PJ` (`escaparate.ps`: ficha,
+   carrusel, galeria, medallas). Lo de serie no se guarda. `pj` = `[archivo, nombre, id, mediaId, papel M/S/B]` (los de
+   la 0.9.2 solo traen los dos primeros: salen sin datos); la ficha pide edad, cumpleaños y ♥ con `personajes()` de
+   `anilist.js` (caché `pj:` 7 días); `detalle()` trae ahora el `id` de cada personaje. El escaparate más lleno mide
+   821 bytes en JSON. **Carrusel 3D** (`carrusel3d`, `activa`): cada cara a su ángulo `--a` con
+   `rotateY(a) translateZ(r) rotateY(-.75a)` (interpolado función a función = se mueve en círculo); gira cada 3,4 s
+   con una transición; quieto con el ratón encima, foco dentro, fuera de pantalla, pestaña oculta o `reducido()`;
+   tocar una de atrás la trae (no abre la ficha). **Medido** (móvil, CPU ×4, Chrome sin cabeza): reposo del perfil con
+   la vitrina en carrusel 7-10 % frente a 3-4 % de las otras (el 3D por software y el brillo de las brillantes; el de
+   las de atrás va parado). En un móvil de verdad sin medir. Prueba `escaparate.mjs` (con `IMG=1`, portadas reales).
+6. **Modo demo** (`web/_prueba/demo.js`, local como todo `_prueba`): botón DEMO abajo a la izquierda; carga
+   `demo.json` + lo nuevo (escaparate, personajes de Euphonium y Bebop, calendario en el 6, 48 fragmentos) y fuerza
+   Eclipse, brillante (Math.random bajo hasta la fiesta), día 7, Recuerdo, 49 fragmentos, despertar (Spice and Wolf),
+   intercambio y regalo de Kai, resumen, enlace público, aviso de novedades y cada estilo del escaparate. En las pruebas
+   automáticas no sale salvo `localStorage["demo:pruebas"]`. Prueba `demo.mjs`.
+   `lib.mjs` admite `imagenes: true` (deja pasar las imágenes de `s*.anilist.co`, para capturas).
+7. Apuntados el 8-12 para la 0.9.4 (detalle en `docs/ideas/parche-0.9.1.md`, D1-D3): revisar las afinidades; aviso de
+   spoilers al entrar; reportar comentarios como spoiler, con **cuenta de admin** para Eric y punto en el ⋮ si hay
+   reportes. Por preguntar: qué puede hacer el admin (ocultar, avisar, banear) y si el aviso sale una vez por cuenta.
+
+
+### 0.9.1 y 0.9.2
+
+Hechas el 3-12 y el 8-12; migraciones ejecutadas el 9-12. 0.9.2: Eclipse (`cartas.eclipse`, `ceremoniaEclipse` en `vistas/gacha.js`, `insignia` en `cosmeticos.js`), calendario (`kiroku_calendario`, `G.calendario`), tickets nuevos (`G.tickets` y `kiroku_techo_tickets`), intercambio sin repetidas (`kiroku_cambia_saca/pon`, `da_brilla`/`pide_brilla`), vitrinas (`MODELOS_VT`), personajes (`escaparate.pj`), foto = minifoto (`kiroku_avatar` lo deja si es igual al emblema), sin fondos, Privacidad en una pestaña (`editar.js`, `ANTES`), resumen solo 1-12 a 7-1 (`anioResumen` en `ui.js`). Pruebas: `gacha092.mjs`, `pg_092.sql`. B4 (openings) bloqueado: AnimeThemes da 503. Plan de cuatro parches (0.9.1 a 0.9.4), lo
+decidido y lo hecho, en `docs/ideas/parche-0.9.1.md` (local). Auditorías 4 y 16 aplicadas (`docs/ideas/auditoria-0.9.1.md`; C7 y C8 en la 0.9.2). Piezas nuevas: `estadoSaga`,
+`titulos()` y `CONTEMPLATIVOS` en `stats.js`; `reglaEstado` y `alDia` en `progreso.js` (Visto = todos los episodios,
+desde cualquier sitio); `gestoDial` en `ficha.js` (nota con el dedo); `desplegable.js` (todos los `<select>` llevan un
+botón propio delante y siguen en el DOM, ocultos: el código y las pruebas los leen igual); en `archivo.js`, las alturas
+de `.grupo` se guardan al repintar (si no, `content-visibility` movía la página >1000 px); `conReintento` y
+`alDesfase` en `nube.js` (reloj desfasado). Prueba: `cuentas.mjs`.
+
 
 ## Publicado el 30-11-2026 (parche «Tu perfil, a tu manera», `2026-11-30`)
 
@@ -199,8 +329,27 @@ de la auditoría entra **solo supabase-js propio**.
   (para forzar una petición, borrar las claves `kiroku:c:*` y `kiroku:nodos-saga:v2`). En la página de pruebas los filtros (p. ej. `agrupa`) se guardan en
   `localStorage` (`kiroku:filtros`) y pueden haberse quedado cambiados.
 - Validar una consulta de PostgREST sin sesión: `42501` = se ha entendido, `PGRST100` = sintaxis mal.
+- **Modo demo** (`web/_prueba/demo.js`, se carga antes que la web): botón verde DEMO abajo a la izquierda. «Cargar
+  datos de demo» = `demo.json` + escaparate, personajes, calendario en el 6, 48 fragmentos; luego un botón por novedad
+  (Eclipse, brillante, día 7, Recuerdo, 49 fragmentos, despertar, intercambio y regalo de Kai, resumen, enlace público,
+  aviso de novedades) y por estilo del escaparate. Cambia la base de imitación y recarga; lo que hay que hacer tras
+  recargar va en `sessionStorage["demo:*"]`. En puppeteer está oculto salvo `localStorage["demo:pruebas"]`.
+  **Al añadir una novedad que cueste provocar, añadirle su botón aquí.**
+- La imitación (`fake-sb.js`) también hace Storage: `sb.cajon("fotos")` (sube, borra, firma, lista) en
+  `localStorage["fake-sb-cajon"]`, con las mismas reglas que `storage.objects`; `fake-sinfotos` imita la base sin la
+  migración de fotos. Rellena las columnas nuevas de perfiles viejos (`completaPerfiles`) como haría Postgres.
+- `lib.mjs`: `imagenes: true` deja pasar las imágenes de `s*.anilist.co` (capturas con portadas de verdad; con `IMG=1`
+  en `escaparate.mjs` y `resumen.mjs`). `pg_prep.sql` imita lo justo de Storage (`storage.buckets`, `storage.objects`,
+  `storage.foldername`).
+- **Trampa de portadas y canvas**: el CDN de AniList solo manda `Access-Control-Allow-Origin` (y `Vary: Origin`) si la
+  petición lleva `Origin`. Una portada ya en caché sin CORS no vale para un canvas: pedirla con `?cors=1` (`conCors` en
+  `resumen.js`). En las pruebas no se ve (empiezan sin caché).
 
 ## Arquitectura (web/js)
+
+- **Sin publicar (0.9.1-0.9.3)**: `desplegable.js` (los `<select>`), `carrusel.js` (carrusel 3D del escaparate),
+  `fotos.js` (reducir fotos), `vistas/ayuda.js` (preguntas frecuentes), `vistas/panel-fotos.js` (Editar perfil →
+  Fotos); Storage con `fetch` al final de `nube.js` (el `vendor/supabase.js` propio no trae Storage).
 
 - `app.js` arranque y sesión (sin config → enlace público → login → registro → Hoy), rutas por
   hash (`#/archivo`… y `#/@alias/vista` para visitar), cabecera, teletipo, menú ⋮,
@@ -214,7 +363,7 @@ de la auditoría entra **solo supabase-js propio**.
   por respuesta (`kiroku:c:det:ID`, `kiroku:c:tmp:FALL-2026:1`) y un índice con las fechas.
   `detalle()` 3 días (máx. 40), `temporada()` 7 días si ya pasó / 3 h si no (máx. 16 páginas),
   nodos de saga en `kiroku:nodos-saga:v2` 3 días (12 h los que emiten). Todo deja de valer si ya
-  salió un episodio que anunciaba (`sinEmitidos`). `refrescar()` y `buscar()` no se cachean.
+  salió un episodio que anunciaba (`sinEmitidos`). `refrescar()` no se cachea; `buscar()` sí desde la 0.9.3 (`bus:`, 1 día).
 - `stats.js` estadísticas del archivo (`calcula`), experiencia, niveles (`RANGOS_OP`) y
   logros (`LOGROS`, cada uno con `mide(s) → [actual, objetivo]`). Se recalcula siempre desde
   el archivo; lo único guardado son los logros ya conseguidos (tabla `logros`).
@@ -523,6 +672,20 @@ cambian: lo que aquí no cuadre con «Recuerdos», manda «Recuerdos».
 - Usuario «Estrella»: se iba a borrar por no tener datos, pero el 29-11 tenía sesión y registros en local.
   Preguntar a Eric antes de tocarlo.
 - Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3).
+- **AniList con muchos usuarios (decidido el 2-12, sin hacer)**: hoy cada navegador llama a AniList desde su IP, y
+  el límite (30/min cuando está degradado) es, hasta donde se sabe, **por IP** (la página de límites de AniList dio 403:
+  sin comprobar). Pasarlo todo por un Worker juntaría a todos en las IPs de Cloudflare, con **un solo** límite: peor.
+  La solución acordada, para cuando haya usuarios (o fallos al cargar Gacha/Temporada): **primero dominio propio**
+  (la Cache API de Workers solo la garantizan en dominios propios, no en `workers.dev`) y luego un Worker como
+  **caché compartida con salida**: rutas concretas (`/api/ficha/123`, `/api/temporada/…`, `/api/gacha/…`; nunca un
+  proxy abierto), responde de caché; si falta, pide a AniList solo si `X-RateLimit-Remaining` deja margen; si no, o si
+  falla, contesta «pregunta tú» y el navegador va directo como ahora (nunca peor que hoy). De paso devuelve el 429 con
+  CORS. Solo Gacha, sets, temporada, sagas y fichas por id (las búsquedas casi no se repiten; importar, nada).
+  Límites leídos el 2-12: Cache API local a cada centro de datos y sin garantía de duración; KV gratis 100 000
+  lecturas y **1000 escrituras al día**; Workers gratis 100 000 peticiones/día y 10 ms de CPU, los estáticos gratis e
+  ilimitados (salvo los que pasen por `run_worker_first`), 5 Cron; al pasarse, error 1027, sin cobro. Montarlo:
+  `wrangler.jsonc` (`main`, `assets.directory ./web`, `run_worker_first: ["/api/*"]`) y deploy command
+  `npx wrangler deploy`; las pruebas, con `wrangler dev`.
 - Dominio propio: `kiroku.com` está cogido; libres `kirokuanime.com`, `getkiroku.com`,
   `kiroku.club`, `kiroku.fan`, `kiroku.watch` (RDAP, 21-11-2026). Recomendado comprar en
   Cloudflare y añadirlo como Custom domain del Worker + actualizar URL Configuration.

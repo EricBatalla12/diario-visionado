@@ -2,11 +2,13 @@
 // la busco, viendo…). En la base de datos (perfiles.escaparate) van solo
 // identificadores: { favoritos: [ids], cartas: [ids], w: [widgets], resena, lista }.
 // Sin elegir nada, salen tus mejores notas y tus cartas más raras.
-import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato } from "../ui.js";
+import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, MESES } from "../ui.js";
+import { detalle, personajes as datosPj } from "../anilist.js";
+import { carrusel3d, activa as activaCarruseles } from "../carrusel.js";
 import { entradas, propias, coleccionPropia, coleccionSujeto, esPropio, sujetoActual, yoMismo, ponPerfil } from "../almacen.js";
-import { hayFase2 } from "../nube.js";
+import { hayFase2, hayFotos, fotosDe } from "../nube.js";
 import { carta } from "./gacha.js";
-import { limpiaBusca } from "../cambios.js";
+import { limpiaBusca, sePuedeDar } from "../cambios.js";
 import { RAREZAS } from "../gacha.js";
 import { bannerFiable } from "../cosmeticos.js";
 import { LOGROS } from "../stats.js";
@@ -25,8 +27,8 @@ const VISTO = (e) => e.estado === "visto" || e.estado === "revisto";
 // ── Los widgets ──────────────────────────────────────────────────────────
 // `elige`: lo que se puede elegir de él al editar
 export const WIDGETS = {
-  favoritos: { nombre: "Favoritos", jp: "殿堂", desc: "Tus 5 títulos, con el primero a lo grande", elige: "dialogo" },
-  cartas:    { nombre: "Vitrina", jp: "札", desc: "Tus 5 cartas, en abanico", elige: "dialogo" },
+  favoritos: { nombre: "Favoritos", jp: "殿堂", desc: "Tus 5 títulos: número uno, carrusel, estantería o ranking", elige: "dialogo" },
+  cartas:    { nombre: "Vitrina", jp: "札", desc: "Tus 5 cartas, en ocho vitrinas distintas", elige: "dialogo" },
   busco:     { nombre: "La busco", jp: "探", desc: "Las cartas que buscas, para que te las cambien" },
   viendo:    { nombre: "Viendo ahora", jp: "視聴中", desc: "Lo que tienes a medias" },
   ultimos:   { nombre: "Lo último", jp: "最近", desc: "Lo último que has terminado" },
@@ -34,7 +36,77 @@ export const WIDGETS = {
   album:     { nombre: "Colección", jp: "図鑑", desc: "Tu álbum en cifras" },
   logros:    { nombre: "Logros", jp: "実績", desc: "Los más difíciles que has conseguido" },
   lista:     { nombre: "Una lista", jp: "名簿", desc: "Una de tus listas", elige: "lista" },
+  fotos:     { nombre: "Fotos", jp: "写真", desc: "Hasta 3 fotos de eventos, con su pie", elige: "fotos" },
+  personajes: { nombre: "Personajes", jp: "推し", desc: "Tus personajes favoritos: ficha, carrusel, galería o medallas", elige: "personajes" },
 };
+// Personajes (0.9.2, B3): en `escaparate.pj` va [archivo, nombre] de cada uno
+// (cabe en los 1000 bytes); la imagen se rehace con la dirección de AniList.
+// Desde la 0.9.2 también [.., id del personaje, id del título, papel] (los
+// elegidos antes no lo tienen: salen sin datos), y se pueden ver de cuatro
+// maneras (`escaparate.ps`). La edad, el cumpleaños y los ♥ se piden a
+// AniList al pintar (`datosPj`, 7 días en caché).
+export const MAX_PJ = 6;
+const BASE_PJ = "https://s4.anilist.co/file/anilistcdn/character/large/";
+export const ESTILOS_PJ = { ficha: "Ficha", carrusel: "Carrusel", galeria: "Galería", medallas: "Medallas" };
+const ROL = { M: "Protagonista", S: "Secundario", B: "De fondo" };
+const entero = (v) => Number.isInteger(v) && v > 0 && v < 1e8 ? v : null;
+const pjDe = (e) => (Array.isArray(e?.pj) ? e.pj : []).filter((x) => Array.isArray(x) && /^[\w.-]{1,80}$/.test(x[0] || "")).slice(0, MAX_PJ)
+  .map(([f, n, id, m, r]) => ({ u: BASE_PJ + f, n: String(n || "").slice(0, 24), id: entero(id), m: entero(m), r: ROL[r] ? r : null }));
+const aGuardar = (l) => l.length ? l.map((x) => [x.u.slice(BASE_PJ.length), x.n, ...(x.id ? [x.id, x.m || 0, x.r || ""] : [])]) : undefined;
+function deTitulo(m, col, lista) {
+  if (!m) return "";
+  const c = col.cartas.find((x) => x.mediaId === m);
+  return c ? tituloApi(c.media) : lista.find((x) => x.mediaId === m)?.titulo || "";
+}
+const imgPj = (x, mas = "") => `<img src="${esc(x.u)}" alt="" loading="lazy" ${mas}>`;
+function personajes(perfil, col, lista) {
+  const l = pjDe(perfil?.escaparate).map((x) => ({ ...x, t: deTitulo(x.m, col, lista) }));
+  if (!l.length) return "";
+  const estilo = ESTILOS_PJ[perfil.escaparate.ps] ? perfil.escaparate.ps : "ficha";
+  const pie = (x) => `<b>${esc(x.n)}</b>${x.t ? `<small>${esc(x.t)}</small>` : ""}`;
+  if (estilo === "medallas") return `<div class="wg-pj">${l.map((x) => `<figure title="${esc(x.n)}">${imgPj(x)}<figcaption>${esc(x.n)}</figcaption></figure>`).join("")}</div>`;
+  if (estilo === "galeria") return `<div class="pj-galeria">${l.map((x, i) => `<figure class="${i ? "" : "pj-g1"}">${imgPj(x)}<figcaption>${x.r ? `<em>${ROL[x.r]}</em>` : ""}${pie(x)}</figcaption></figure>`).join("")}</div>`;
+  if (estilo === "carrusel") return carrusel3d(l.map((x) => `<figure class="pj-c3">${imgPj(x)}<figcaption>${pie(x)}</figcaption></figure>`), { clase: "c3-pj", etiqueta: "Personajes" });
+  // Ficha: uno a lo grande con sus datos; los demás, debajo, para cambiarlo
+  return `<div class="pj-ficha" data-pj-ficha='${esc(JSON.stringify(l))}'>${fichaPj(l[0])}
+    ${l.length > 1 ? `<div class="pj-otros" role="group" aria-label="Elegir personaje">${l.map((x, i) => `<button class="pj-otro" data-pj-i="${i}" aria-pressed="${!i}" title="${esc(x.n)}">${imgPj(x)}</button>`).join("")}</div>` : ""}</div>`;
+}
+function fichaPj(x, d = null) {
+  const datos = d ? [
+    d.age ? ["Edad", String(d.age).replace(/-$/, "").slice(0, 24)] : null,   // AniList pone «17-»
+    d.dateOfBirth?.day && d.dateOfBirth?.month >= 1 && d.dateOfBirth.month <= 12 ? ["Cumpleaños", `${d.dateOfBirth.day} de ${MESES[d.dateOfBirth.month - 1].toLowerCase()}`] : null,
+    d.favourites ? ["En AniList", `♥ ${Number(d.favourites).toLocaleString("es-ES")}`] : null,
+  ].filter(Boolean) : [];
+  const nativo = d?.name?.native && d.name.native !== x.n ? String(d.name.native).slice(0, 40) : "";
+  return `<div class="pj-uno" data-pj-uno="${x.id || ""}">
+    <figure class="pj-retrato">${imgPj(x, 'loading="eager"')}</figure>
+    <div class="pj-info">
+      <em>${x.r ? ROL[x.r] : "Personaje favorito"}</em>
+      <b>${esc(x.n)}</b>${nativo ? `<span class="pj-nativo" lang="ja">${esc(nativo)}</span>` : ""}
+      ${x.t ? `<span class="pj-de">de <i>${esc(x.t)}</i></span>` : ""}
+      ${datos.length ? `<dl class="pj-datos">${datos.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : !d && x.id ? `<dl class="pj-datos pj-cargando" aria-hidden="true"><div><dt>…</dt><dd>&nbsp;</dd></div></dl>` : ""}
+    </div></div>`;
+}
+// Rellena la ficha con lo de AniList y deja cambiar de personaje
+async function conectaPj(caja) {
+  let l = [];
+  try { l = JSON.parse(caja.dataset.pjFicha); } catch { return; }
+  let datos = new Map(), actual = 0;
+  const pinta = () => { caja.querySelector(".pj-uno").outerHTML = fichaPj(l[actual], datos.get(l[actual].id) || null); };
+  caja.querySelector(".pj-otros")?.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-pj-i]");
+    if (!b) return;
+    actual = +b.dataset.pjI;
+    caja.querySelectorAll("[data-pj-i]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pinta();
+  });
+  const ids = l.map((x) => x.id).filter(Boolean);
+  if (!ids.length) return;
+  let r = [];
+  try { r = await datosPj(ids); } catch { /* sin datos: se quedan sin ellos */ }
+  datos = new Map(ids.map((id) => [id, r.find((d) => d?.id === id) || {}]));
+  if (caja.isConnected) pinta();
+}
 const DE_SERIE = ["favoritos", "cartas", "busco", "viendo", "ultimos"];
 export const puestos = (perfil) => { const w = perfil?.escaparate?.w; return Array.isArray(w) ? [...new Set(w)].filter((k) => WIDGETS[k]) : DE_SERIE; };
 
@@ -51,9 +123,16 @@ export function elegidos(perfil, lista, cartas) {
 const boton = (e, dentro, clase = "") => `<button class="${clase} ${rango(e.nota)?.clase || ""}" ${e.uid ? `data-uid="${esc(e.uid)}"` : "disabled"} title="${esc(e.titulo)}">${dentro}</button>`;
 
 // Favoritos: el primero a lo grande sobre su banner; los demás, en fila y a
-// distinta altura
-export function favoritos(l) {
+// distinta altura. Desde la 0.9.2 hay más estilos (`escaparate.fs`).
+export const ESTILOS_FAV = { podio: "Número uno", carrusel: "Carrusel", estanteria: "Estantería", ranking: "Ranking" };
+export function favoritos(l, { estilo = "podio" } = {}) {
   if (!l.length) return "";
+  if (estilo === "carrusel") return carrusel3d(l.map((e, i) => { const r = rango(e.nota);
+    return boton(e, `<span class="ep-img">${cartel(e, { grande: true })}</span><b class="ep-n">${i + 1}</b>${r ? `<span class="ep-nota">${fmtNota(e.nota)}</span>` : ""}<small>${esc(e.titulo)}</small>`, "ep-fav fc3"); }), { clase: "c3-fav", etiqueta: "Favoritos" });
+  if (estilo === "estanteria") return `<div class="fv-balda">${l.map((e, i) => { const r = rango(e.nota);
+    return boton(e, `<span class="ep-img">${cartel(e)}</span><span class="fb-placa"><b>${i + 1}</b>${r ? `<i>${fmtNota(e.nota)}</i>` : ""}</span>`, "fb-libro"); }).join("")}<i class="fv-tabla" aria-hidden="true"></i></div>`;
+  if (estilo === "ranking") return `<ol class="fv-ranking">${l.map((e, i) => { const r = rango(e.nota), sub = [e.media ? formato(e.media) : null, e.media?.seasonYear, e.media?.studio].filter(Boolean).join(" · ");
+    return `<li>${boton(e, `<em>${i + 1}</em><span class="ep-img">${cartel(e)}</span><span class="fr-t"><b>${esc(e.titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${r ? `<span class="fr-nota"><b>${fmtNota(e.nota)}</b><i>${r.r}</i></span>` : ""}`, "fr-fila")}</li>`; }).join("")}</ol>`;
   const [a, ...resto] = l, r = rango(a.nota), b = bannerFiable(a.media?.bannerImage);
   const sub = [a.media ? formato(a.media) : null, a.media?.seasonYear, a.media?.studio].filter(Boolean).join(" · ");
   return `<div class="ep-favs fv ${resto.length ? "" : "fv-solo"}" style="--tinte:${esc(/^#[0-9a-f]{3,8}$/i.test(a.media?.coverImage?.color || "") ? a.media.coverImage.color : "#ff6b1a")}">
@@ -65,10 +144,30 @@ export function favoritos(l) {
 
 // Vitrina: las cartas en abanico; la de en medio, delante. Al pasar por encima
 // de una, sube y se endereza.
-export function vitrina(l) {
-  if (!l.length) return "";
+// Modelos (0.9.2, Eric): abanico (el de siempre), rejilla, expositor (la
+// primera grande y las demás al lado) y carrusel. Con una carta Eclipse, esa va
+// sola en su pedestal, encima.
+// Desde la 0.9.2 el carrusel gira de verdad (carrusel.js) y hay cuatro más:
+// podio (la primera en el centro, en lo más alto), mesa (tumbadas en
+// perspectiva), escalera y cascada (apiladas; al pasar, se abren).
+export const MODELOS_VT = { abanico: "Abanico", rejilla: "Rejilla", expositor: "Expositor", carrusel: "Carrusel", podio: "Podio", mesa: "Mesa", escalera: "Escalera", cascada: "Cascada" };
+const PODIO = [3, 1, 0, 2, 4];   // de izquierda a derecha: 4.º, 2.º, 1.º, 3.º, 5.º
+const vtBoton = (x, clase = "", estilo = "") => `<button class="vt-c ${clase} ${x.brillante ? "brilla" : ""}" data-carta-ep="${x.mediaId}" ${estilo} title="${esc(tituloApi(x.media))}">${carta(x, { mini: true })}</button>`;
+export function vitrina(l, { modelo = "abanico", eclipse = null } = {}) {
+  l = eclipse ? l.filter((x) => x.mediaId !== eclipse.mediaId) : l;
+  if (!l.length && !eclipse) return "";
+  const pedestal = eclipse ? `<div class="vt-pedestal"><span class="vt-ped-et">蝕 Eclipse</span>${vtBoton(eclipse, "vt-eclipse")}<i class="vt-ped-base" aria-hidden="true"></i></div>` : "";
+  if (!l.length) return pedestal;
+  if (!MODELOS_VT[modelo]) modelo = "abanico";
+  if (modelo === "rejilla") return pedestal + `<div class="ep-cartas vt-rejilla">${l.map((x) => vtBoton(x)).join("")}</div>`;
+  if (modelo === "carrusel") return pedestal + carrusel3d(l.map((x) => vtBoton(x)), { clase: "c3-vt", etiqueta: "Vitrina" });
+  if (modelo === "podio") return pedestal + `<div class="ep-cartas vt-podio">${PODIO.filter((i) => i < l.length).map((i) => `<div class="vt-pod" style="--p:${i};--pc:${["var(--oro)", "#cfd3e0", "#d6955a", "var(--naranja)", "var(--naranja)"][i]}">${vtBoton(l[i])}<i class="vt-pod-base"><b>${i + 1}</b></i></div>`).join("")}</div>`;
+  if (modelo === "mesa") return pedestal + `<div class="ep-cartas vt-mesa"><div class="vt-tapete">${l.map((x, i) => vtBoton(x, "", `style="--g:${[-7, 4, -2, 6, -5][i]}deg;--y:${[6, -4, 8, -6, 2][i]}px"`)).join("")}</div></div>`;
+  if (modelo === "escalera") return pedestal + `<div class="ep-cartas vt-escalera" style="--n:${l.length}">${l.map((x, i) => vtBoton(x, "", `style="--i:${i};z-index:${10 - i}"`)).join("")}</div>`;
+  if (modelo === "cascada") return pedestal + `<div class="ep-cartas vt-cascada" style="--n:${l.length}">${l.map((x, i) => vtBoton(x, "", `style="--i:${i};z-index:${10 - i}"`)).join("")}</div>`;
+  if (modelo === "expositor") { const [a, ...r] = l; return pedestal + `<div class="ep-cartas vt-expositor">${vtBoton(a, "vt-grande")}${r.length ? `<div class="vt-resto">${r.map((x) => vtBoton(x)).join("")}</div>` : ""}</div>`; }
   const n = l.length, c = (n - 1) / 2;
-  return `<div class="ep-cartas vt" style="--n:${n}">${l.map((x, i) => { const d = i - c; return `<button class="vt-c ${x.brillante ? "brilla" : ""}" data-carta-ep="${x.mediaId}" style="--d:${d};--ad:${Math.abs(d)};z-index:${10 - Math.round(Math.abs(d) * 2)}" title="${esc(tituloApi(x.media))}">${carta(x, { mini: true })}</button>`; }).join("")}<i class="vt-suelo" aria-hidden="true"></i></div>`;
+  return pedestal + `<div class="ep-cartas vt" style="--n:${n}">${l.map((x, i) => { const d = i - c; return vtBoton(x, "", `style="--d:${d};--ad:${Math.abs(d)};z-index:${10 - Math.round(Math.abs(d) * 2)}"`); }).join("")}<i class="vt-suelo" aria-hidden="true"></i></div>`;
 }
 
 // ── El resto ─────────────────────────────────────────────────────────────
@@ -107,16 +206,16 @@ function busco(col) {
   const tengo = new Map(coleccionPropia().cartas.map((c) => [c.mediaId, c])), propio = esPropio();
   const l = limpiaBusca(col.gacha?.busca).filter((x) => !propio || !tengo.has(x.id));
   if (!l.length) return "";
-  const puedo = propio ? 0 : l.filter((x) => tengo.get(x.id)?.veces > 1).length;
-  return `<div class="cm-fila">${l.map((x) => { const sobra = !propio && tengo.get(x.id)?.veces > 1;
+  const puedo = propio ? 0 : l.filter((x) => sePuedeDar(tengo.get(x.id))).length;
+  return `<div class="cm-fila">${l.map((x) => { const sobra = !propio && sePuedeDar(tengo.get(x.id));
     return `<div class="cm-item r-${x.r} ${sobra ? "sobra" : ""}" title="${esc(x.t)}">${x.c ? `<img src="${esc(x.c)}" alt="" loading="lazy">` : `<span>？</span>`}<small>${esc(x.t)}</small>${sobra ? `<b>la tienes ×${tengo.get(x.id).veces}</b>` : ""}</div>`; }).join("")}</div>
     ${propio ? "" : `<a class="enlace" href="#/@${esc(sujetoActual().alias)}/gacha">${puedo ? `Le puedes dar ${puedo}: propónle un cambio ▸` : "Ver sus cartas ▸"}</a>`}`;
 }
 const hueco = () => `<div data-wg-lista><div class="cargando"><span></span>Leyendo la lista…</div></div>`;
 
 function cuerpo(k, { perfil, lista, col, x, stats }) {
-  if (k === "favoritos") return favoritos(x.favoritos);
-  if (k === "cartas") return vitrina(x.cartas);
+  if (k === "favoritos") return favoritos(x.favoritos, { estilo: perfil?.escaparate?.fs });
+  if (k === "cartas") return vitrina(x.cartas, { modelo: perfil?.escaparate?.vt, eclipse: col.cartas.find((c) => c.eclipse) || null });
   if (k === "busco") return busco(col);
   if (k === "viendo") return viendo(lista);
   if (k === "ultimos") return ultimos(lista);
@@ -124,6 +223,8 @@ function cuerpo(k, { perfil, lista, col, x, stats }) {
   if (k === "album") return album(col, lista);
   if (k === "logros") return stats ? logros(stats) : "";
   if (k === "lista") return L.hay() ? hueco() : "";
+  if (k === "fotos") return hayFotos() ? `<div data-wg-fotos><div class="cargando"><span></span>Revelando…</div></div>` : "";
+  if (k === "personajes") return personajes(perfil, col, lista);
   return "";
 }
 
@@ -147,6 +248,10 @@ export function conecta(raiz, abreFicha) {
   }));
   const caja = raiz.querySelector("[data-wg-lista]");
   if (caja) pintaLista(caja);
+  raiz.querySelectorAll("[data-pj-ficha]").forEach(conectaPj);
+  const ft = raiz.querySelector("[data-wg-fotos]");
+  if (ft) pintaFotos(ft);
+  activaCarruseles(raiz);
 }
 
 async function pintaLista(caja) {
@@ -159,6 +264,43 @@ async function pintaLista(caja) {
   const base = esPropio() ? "#/listas" : `#/@${esc(perfil.alias)}/listas`;
   caja.innerHTML = `<a class="wg-l-cab" href="${base}/${esc(x.id)}"><b>${esc(x.nombre)}</b><small>${x.items.length} título${x.items.length === 1 ? "" : "s"} ▸</small></a>
     <div class="cm-fila">${x.items.slice(0, 12).map((it, i) => `<div class="cm-item" title="${esc(it.t)}">${it.c ? `<img src="${esc(it.c)}" alt="" loading="lazy">` : `<span>？</span>`}${x.numerada ? `<b class="ep-n">${i + 1}</b>` : ""}<small>${esc(it.t)}</small></div>`).join("")}</div>`;
+}
+
+// ── Fotos (0.9.3, punto 29) ──────────────────────────────────────────────
+// Se leen al pintar: si no las hay (o no te deja verlas), el widget se quita.
+// Como polaroids, y al tocar una, en grande.
+async function pintaFotos(caja) {
+  const quien = sujetoActual();
+  let l = [];
+  try { l = (await fotosDe(quien.id)).filter((f) => f.url); } catch { /* sin fotos, sin widget */ }
+  if (!caja.isConnected) return;
+  if (!l.length) {
+    if (esPropio()) { caja.innerHTML = `<p class="tenue ft-vacio">Aún no tienes fotos. <a href="#/perfil/editar-fotos">Sube hasta 3</a>.</p>`; return; }
+    caja.closest(".wg")?.remove(); return;
+  }
+  caja.innerHTML = `<div class="ft-galeria" style="--n:${l.length}">${l.map((f, i) => `<button class="ft-pola" data-ft="${i}" style="--g:${[-2.5, 1.8, -1.2][i]}deg" title="${esc(f.pie || "Ver la foto")}">
+      <span class="ft-marco"><img src="${esc(f.url)}" alt="${esc(f.pie)}" loading="lazy"></span>${f.pie ? `<span class="ft-pie">${esc(f.pie)}</span>` : ""}</button>`).join("")}</div>`;
+  caja.onclick = (ev) => { const b = ev.target.closest("[data-ft]"); if (b) amplia(l, +b.dataset.ft); };
+}
+let dlgF = null;
+function amplia(l, i) {
+  if (!dlgF) {
+    dlgF = document.createElement("dialog");
+    dlgF.className = "ft-caja";
+    dlgF.setAttribute("aria-label", "Foto");
+    document.body.append(dlgF);
+    dlgF.addEventListener("click", (ev) => { if (ev.target === dlgF || ev.target.closest("[data-ft-x]")) dlgF.close(); });
+  }
+  const pinta = () => {
+    const f = l[i];
+    dlgF.innerHTML = `<figure><img src="${esc(f.url)}" alt="${esc(f.pie)}">${f.pie ? `<figcaption>${esc(f.pie)}</figcaption>` : ""}</figure>
+      <button class="imp-x" data-ft-x aria-label="Cerrar">✕</button>
+      ${l.length > 1 ? `<button class="ft-paso ant" data-paso="-1" aria-label="Anterior">‹</button><button class="ft-paso sig" data-paso="1" aria-label="Siguiente">›</button>` : ""}`;
+    dlgF.querySelectorAll("[data-paso]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); i = (i + +b.dataset.paso + l.length) % l.length; pinta(); }));
+  };
+  pinta();
+  dlgF.onkeydown = (ev) => { if (l.length > 1 && /Arrow(Left|Right)/.test(ev.key)) { i = (i + (ev.key === "ArrowRight" ? 1 : -1) + l.length) % l.length; pinta(); } };
+  if (!dlgF.open) dlgF.showModal();
 }
 
 // ── Editar (pestaña de «Editar perfil») ──────────────────────────────────
@@ -174,6 +316,9 @@ async function guarda() {
 const cambia = (c) => { borrador = { ...(borrador || yoMismo().escaparate || {}), ...c }; clearTimeout(tGuarda); tGuarda = setTimeout(guarda, 500); };
 export const alSalir = () => { if (tGuarda) guarda(); };
 
+const opciones = (clave, todas, v) => `<select data-estilo="${clave}" aria-label="Cómo se ven">${Object.entries(todas).map(([k, t]) => `<option value="${k}" ${v === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+// Lo de serie no se guarda (los 1000 bytes)
+const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV], ps: ["ficha", ESTILOS_PJ] };
 export async function editor(caja, stats) {
   const act = () => borrador || yoMismo().escaparate || {};
   const pinta = () => {
@@ -181,12 +326,15 @@ export async function editor(caja, stats) {
     const col = coleccionPropia(), x = elegidos({ escaparate: e }, propias(), col.cartas);
     const pie = (k) => {
       const w = WIDGETS[k];
-      if (w.elige === "dialogo") { const n = ids(e[k]).length; return `<button class="btn" data-elige="${k}">${n ? `${n} de ${MAX}` : "Elegir"}</button>`; }
+      if (w.elige === "dialogo") { const n = ids(e[k]).length;
+        return `<button class="btn" data-elige="${k}">${n ? `${n} de ${MAX}` : "Elegir"}</button>${k === "cartas" ? opciones("vt", MODELOS_VT, e.vt || "abanico") : opciones("fs", ESTILOS_FAV, e.fs || "podio")}`; }
       if (w.elige === "resena") { const l = conTexto(propias()).filter((y) => y.mediaId).sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1)).slice(0, 200); return l.length ? `<select data-resena aria-label="Qué reseña">${[`<option value="">La mejor nota</option>`, ...l.map((y) => `<option value="${y.mediaId}" ${y.mediaId === e.resena ? "selected" : ""}>${esc(y.titulo)}</option>`)].join("")}</select>` : `<small>No tienes comentarios</small>`; }
+      if (w.elige === "fotos") return `<a class="btn" href="#/perfil/editar-fotos">Subir o quitar</a>`;
+      if (w.elige === "personajes") { const n = pjDe(e).length; return `<button class="btn" data-pj>${n ? `${n} de ${MAX_PJ}` : "Elegir"}</button>${opciones("ps", ESTILOS_PJ, e.ps || "ficha")}`; }
       if (w.elige === "lista") { const l = L.enMemoria(); return l?.length ? `<select data-lista-ep aria-label="Qué lista">${[`<option value="">La última</option>`, ...l.map((y) => `<option value="${esc(y.id)}" ${y.id === e.lista ? "selected" : ""}>${esc(y.nombre)}</option>`)].join("")}</select>` : `<small>${l ? "No tienes listas" : "Leyendo…"}</small>`; }
       return "";
     };
-    const vacio = (k) => !["lista"].includes(k) && !cuerpo(k, { perfil: { escaparate: e }, lista: propias(), col, stats, x });
+    const vacio = (k) => !["lista", "fotos"].includes(k) && !cuerpo(k, { perfil: { escaparate: e }, lista: propias(), col, stats, x });
     caja.innerHTML = `<h2 class="p-tit"><span>Widgets</span><i>陳列</i><small>${on.length} puestos</small></h2>
       <p class="priv-nota cs-nota">Elige qué se ve en tu perfil y en qué orden. Se guarda solo.</p>
       <ol class="ed-wgs">${orden.map((k, i) => { const w = WIDGETS[k], si = on.includes(k), p = on.indexOf(k);
@@ -199,9 +347,11 @@ export async function editor(caja, stats) {
     if (p) { const k = p.dataset.pone; cambia({ w: on.includes(k) ? on.filter((y) => y !== k) : [...on, k] }); pinta(); caja.querySelector(`[data-pone="${k}"]`)?.focus({ preventScroll: true }); }
     if (m) { const k = m.dataset.mueve, i = on.indexOf(k), j = i + +m.dataset.a; [on[i], on[j]] = [on[j], on[i]]; cambia({ w: on }); pinta(); }
     if (d) edita(d.dataset.elige, act(), (l) => { cambia({ [d.dataset.elige]: l }); pinta(); });
+    if (ev.target.closest("[data-pj]")) eligePersonajes(pjDe(act()), (l) => { cambia({ pj: aGuardar(l) }); pinta(); });
   };
   caja.onchange = (ev) => {
     if (ev.target.matches("[data-resena]")) cambia({ resena: +ev.target.value || null });
+    if (ev.target.matches("[data-estilo]")) { const c = ev.target.dataset.estilo, [base, todas] = DE_SERIE_ESTILO[c], v = ev.target.value; cambia({ [c]: todas[v] && v !== base ? v : undefined }); pinta(); }
     if (ev.target.matches("[data-lista-ep]")) cambia({ lista: ev.target.value || null });
   };
   if (L.hay() && !L.enMemoria()) L.propias().then(() => { if (caja.isConnected) pinta(); }).catch(() => {});
@@ -252,4 +402,58 @@ function edita(cual, e, alGuardar) {
   $("[data-guarda]").addEventListener("click", () => { alGuardar([...sel]); dlg.close(); });
   pinta();
   dlg.showModal();
+}
+
+// ── Elegir personajes (0.9.2) ────────────────────────────────────────────
+// De los títulos de tus cartas despertadas: eliges el título y vas marcando
+// personajes, hasta 6, por orden de pulsación
+let dlgP = null;
+function eligePersonajes(actuales, alGuardar) {
+  if (!dlgP) {
+    dlgP = document.createElement("dialog");
+    dlgP.className = "importar";
+    dlgP.setAttribute("aria-label", "Elegir personajes");
+    document.body.append(dlgP);
+    dlgP.addEventListener("click", (ev) => { if (ev.target === dlgP) dlgP.close(); });
+  }
+  const l = coleccionPropia().cartas.filter((c) => c.despierta != null).sort((a, b) => tituloApi(a.media).localeCompare(tituloApi(b.media), "es"));
+  let elegidos = [...actuales], turno = 0;
+  dlgP.innerHTML = `<div class="imp-caja panel">
+    <header class="imp-cab"><h2 class="p-tit"><span>Personajes</span><i>推し</i><small data-pj-n></small></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
+    ${l.length ? `<label class="sel"><span>De tus cartas despertadas</span><select>${l.map((c) => `<option value="${c.mediaId}">${esc(tituloApi(c.media))}</option>`).join("")}</select></label>
+    <div class="cs-caras" role="group" aria-label="Personajes"></div>` : `<p class="tenue">Aún no tienes cartas despertadas: termina algo de lo que tengas carta.</p>`}
+    <div class="wg-pj wg-pj-sel" data-pj-sel></div>
+    <div class="fi-acc"><button class="btn primario" data-pj-ok>Guardar</button><button class="btn" data-cierra>Cancelar</button></div></div>`;
+  const caras = dlgP.querySelector(".cs-caras"), sel = dlgP.querySelector("select");
+  const pintaSel = () => {
+    dlgP.querySelector("[data-pj-n]").textContent = `${elegidos.length} de ${MAX_PJ}`;
+    dlgP.querySelector("[data-pj-sel]").innerHTML = elegidos.map((x, i) => `<figure title="Quitar a ${esc(x.n)}" data-quita="${i}"><img src="${esc(x.u)}" alt=""><figcaption>${esc(x.n)}</figcaption></figure>`).join("");
+    caras?.querySelectorAll("[data-u]").forEach((b) => { const on = elegidos.some((x) => x.u === b.dataset.u); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  };
+  const carga = async () => {
+    const id = +sel.value, mio = ++turno;
+    caras.innerHTML = `<div class="cargando"><span></span>Buscando personajes…</div>`;
+    let x;
+    try { x = await detalle(id); } catch (err) { if (mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(err.message)}).</p>`; return; }
+    if (mio !== turno) return;
+    const p = (x?.characters?.edges || []).map((e) => ({ n: e.node.name.full, u: e.node.image?.large, id: entero(e.node.id), r: { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" }[e.role] || "" })).filter((c) => typeof c.u === "string" && c.u.startsWith(BASE_PJ) && /^[\w.-]{1,80}$/.test(c.u.slice(BASE_PJ.length)));
+    caras.innerHTML = p.length ? p.map((c) => `<button class="cs-cara" data-u="${esc(c.u)}" data-n="${esc(c.n)}" data-id="${c.id || ""}" data-r="${c.r}" title="${esc(c.n)}"><img src="${esc(c.u)}" alt="" loading="lazy"><small>${esc(c.n)}</small></button>`).join("") : `<p class="tenue">AniList no tiene personajes de este título.</p>`;
+    pintaSel();
+  };
+  sel?.addEventListener("change", carga);
+  caras?.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-u]");
+    if (!b) return;
+    const i = elegidos.findIndex((x) => x.u === b.dataset.u);
+    if (i >= 0) elegidos.splice(i, 1);
+    else if (elegidos.length < MAX_PJ) elegidos.push({ u: b.dataset.u, n: b.dataset.n.slice(0, 24), id: entero(+b.dataset.id), m: entero(+sel.value), r: b.dataset.r || null });
+    else return aviso(`Como mucho ${MAX_PJ}: quita alguno de abajo.`);
+    pintaSel();
+  });
+  dlgP.querySelector("[data-pj-sel]").addEventListener("click", (ev) => { const f = ev.target.closest("[data-quita]"); if (f) { elegidos.splice(+f.dataset.quita, 1); pintaSel(); } });
+  dlgP.querySelector("[data-pj-ok]").addEventListener("click", () => { alGuardar(elegidos); dlgP.close(); });
+  dlgP.querySelectorAll("[data-cierra]").forEach((b) => b.addEventListener("click", () => dlgP.close()));
+  pintaSel();
+  if (sel) carga();
+  dlgP.showModal();
 }

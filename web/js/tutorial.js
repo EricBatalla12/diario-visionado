@@ -70,7 +70,7 @@ const CAPITULOS = [
       texto: "Todas tus cartas. Si terminas un título del que tienes carta, despierta 覚醒: su banner es tuyo y 1 de cada 5 sale brillante ✦. Las repetidas dan fragmentos y se pueden regalar al recomendar o cambiar con otros." },
   ] },
   { jp: "友", nombre: "Los demás", ruta: "operadores", pasos: [
-    { sel: ".ops-lista", titulo: "Operadores", jp: "友",
+    { sel: ".ops-lista", titulo: "Gente", jp: "友",
       texto: "Los demás que usan KIROKU, con vuestra afinidad. Entra en uno para ver su archivo y comparar lo que habéis visto los dos." },
     { sel: "#btn-buzon", titulo: "Buzón", jp: "受",
       texto: "Las recomendaciones y los intercambios que te proponen. Tú recomiendas desde la ficha de cualquier título." },

@@ -1,8 +1,8 @@
 // 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
 // episodios de la semana, qué ver si no sabes qué, y las misiones.
-import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido } from "../ui.js";
+import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen } from "../ui.js";
 import { propias, actualiza, deshaz, operacion, entrada } from "../almacen.js";
-import { suma, emitidos, porEpisodios } from "../progreso.js";
+import { suma, alDia, emitidos, porEpisodios } from "../progreso.js";
 import { conectaDeslizar } from "../deslizar.js";
 import { horario, deFichas, lunes, sigo } from "../episodios.js";
 import * as E from "../elegir.js";
@@ -38,8 +38,8 @@ export function pinta(raiz, { abreFicha, stats }) {
     <h1 class="vista-tit"><span>Hoy</span><i>今日</i></h1>
     <p class="vista-sub">${esc(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</p>
     <div class="chips hoy-que-es" role="group" aria-label="Qué enseñar en Viendo y Esta semana">${Object.entries(QUE).map(([k, n]) => `<button class="chip ${que === k ? "on" : ""}" data-que-es="${k}" aria-pressed="${que === k}">${n}</button>`).join("")}</div>
-    ${[11, 0].includes(new Date().getMonth()) ? `<button class="btn vista-accion" data-resumen>総集編 Tu ${new Date().getFullYear() - (new Date().getMonth() ? 0 : 1)} en una imagen</button>` : ""}
   </header>
+  ${heroResumen(lista)}
   <div class="hoy">
     <div class="hoy-col">
       <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
@@ -68,6 +68,8 @@ export function pinta(raiz, { abreFicha, stats }) {
   v.addEventListener("click", (ev) => {
     const mas = ev.target.closest("[data-mas]");
     if (mas) { suma(mas.dataset.mas); return; }
+    const ad = ev.target.closest("[data-aldia]");
+    if (ad) { alDia(ad.dataset.aldia); return; }
     if (ev.target.closest("[data-todo]")) { verTodo = !verTodo; raiz.classList.remove("anima"); return pinta(raiz, { abreFicha, stats }); }
     const x = ev.target.closest("[data-uid]");
     if (x) abreFicha(x.dataset.uid);
@@ -83,6 +85,20 @@ export function pinta(raiz, { abreFicha, stats }) {
     if (raiz.dataset.vista !== "hoy") return clearInterval(reloj);
     raiz.querySelectorAll("[data-en]").forEach((r) => (r.textContent = cuentaAtras(+r.dataset.en - Date.now() / 1000)));
   }, 30000);
+}
+
+// ── Resumen del año (0.9.2) ──────────────────────────────────────────────
+// En diciembre y la primera semana de enero, arriba del todo y a lo grande
+function heroResumen(lista) {
+  const anio = anioResumen();
+  if (!anio) return "";
+  const l = lista.filter((e) => e.anio === anio && e.estado !== "pendiente"), vistos = l.filter((e) => e.estado === "visto" || e.estado === "revisto").length;
+  return `<button class="hoy-resumen" data-resumen>
+    <span class="hr-jp" aria-hidden="true">総集編</span>
+    <span class="hr-t"><small>Tu año en KIROKU</small><b>${anio}</b></span>
+    <span class="hr-cifras">${l.length ? `<span><b>${vistos}</b> vistos</span><span><b>${l.length}</b> registros</span>` : `<span>Aún no tienes nada de ${anio}</span>`}</span>
+    <span class="hr-btn">Ver tu resumen ▸</span>
+  </button>`;
 }
 
 // ── Viendo ───────────────────────────────────────────────────────────────
@@ -112,12 +128,17 @@ function item({ e, em, alDia }) {
   const faltan = em != null ? em - p : null;
   const pie = !porEpisodios(e) ? formato(e.media) || infoTipo(e.tipo).nombre
     : alDia ? (n && n.airingAt > ahora ? `Al día · EP ${n.episode} en <b data-en="${n.airingAt}">${cuentaAtras(n.airingAt - ahora)}</b>` : "Al día")
-    : faltan > 0 && e.media.status === "RELEASING" ? `<b>${faltan}</b> por ver` : total ? `Quedan <b>${total - p}</b>` : formato(e.media) || infoTipo(e.tipo).nombre;
+    : faltan > 0 && e.media.status === "RELEASING" ? `<span class="vh-faltan">${faltan} por ver</span>` : total ? `Quedan <b>${total - p}</b>` : formato(e.media) || infoTipo(e.tipo).nombre;
+  // Ponerse al día de golpe: en lo que se emite, cuando falta más de uno de lo ya emitido
+  const aldia = porEpisodios(e) && faltan > 1 && e.media?.status === "RELEASING";
   return `<article class="vh ${alDia ? "al-dia" : ""} desliza" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}">
     <button class="vh-abre" aria-label="Abrir «${esc(e.titulo)}»"><span class="vh-img">${cartel(e)}</span>
       <span class="vh-t"><b>${esc(e.titulo)}</b><small>${pie}</small>
       ${porEpisodios(e) ? `<span class="vh-prog"><span class="vh-barra"><i style="width:${total ? Math.min(100, p / total * 100) : 0}%"></i>${em != null && total && em < total ? `<u style="left:${em / total * 100}%"></u>` : ""}</span><em>${p}/${total || "?"}</em></span>` : ""}</span></button>
-    <button class="vh-mas" data-mas="${esc(e.uid)}" aria-label="${porEpisodios(e) ? `Sumar un ${seLee(e) ? "capítulo" : "episodio"} a` : "Marcar como vista"} «${esc(e.titulo)}»">${porEpisodios(e) ? `+1<small>${unidad(e)}</small>` : `✓<small>vista</small>`}</button>
+    <div class="vh-acc ${aldia ? "doble" : ""}">
+      <button class="vh-mas" data-mas="${esc(e.uid)}" aria-label="${porEpisodios(e) ? `Sumar un ${seLee(e) ? "capítulo" : "episodio"} a` : "Marcar como vista"} «${esc(e.titulo)}»">${porEpisodios(e) ? `+1<small>${unidad(e)}</small>` : `✓<small>vista</small>`}</button>
+      ${aldia ? `<button class="vh-aldia" data-aldia="${esc(e.uid)}" title="Marcar los ${faltan} que ya han salido" aria-label="Ponerse al día con «${esc(e.titulo)}»: ${faltan} episodios">⏭<small>al día</small></button>` : ""}
+    </div>
   </article>`;
 }
 

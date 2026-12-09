@@ -2,13 +2,14 @@
 // notas contigo y lo último que han registrado.
 import { esc, aviso, fmtNota, ESTADOS, rango } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
-import { directorio } from "../nube.js";
+import { directorio, hay094 } from "../nube.js";
 import { calcula } from "../stats.js";
-import { cuentaTitulos } from "./archivo.js";
 import { imagenFiable } from "../sanea.js";
 import { afinidad } from "../afinidad.js";
-import { claseMarco, tituloPropio, bannerFiable, emblema } from "../cosmeticos.js";
+import { claseMarco, tituloPropio, bannerFiable, emblema, insignia } from "../cosmeticos.js";
 import { estilos } from "../estilos.js";
+import * as amigos from "../amigos.js";
+import * as social from "../social.js";
 
 await estilos();
 
@@ -35,7 +36,7 @@ const hace = (t) => {
 export function pinta(raiz) {
   raiz.innerHTML = `
   <header class="vista-cab">
-    <h1 class="vista-tit"><span>Operadores</span><i>オペレーター</i></h1>
+    <h1 class="vista-tit"><span>Gente</span><i>仲間</i></h1>
     <p class="vista-sub">Todos los que usan KIROKU. Pulsa a alguien para ver su archivo.</p>
     <button class="btn vista-accion" data-copia>⧉ Copiar enlace para invitar</button>
   </header>
@@ -69,7 +70,7 @@ async function carga(caja) {
 
   // Colección del Gacha de cada uno (la tuya, de memoria)
   const colec = new Map(cache.perfiles.map((p) => [p.id, { cartas: [], premios: [] }]));
-  for (const c of cache.cartas) colec.get(c.usuario)?.cartas.push({ mediaId: c.media_id });
+  for (const c of cache.cartas) colec.get(c.usuario)?.cartas.push({ mediaId: c.media_id, eclipse: Boolean(c.eclipse) });
   for (const g of cache.gachas) if (colec.has(g.usuario)) colec.get(g.usuario).premios = g.premios || [];
   const mia = coleccionPropia();
   colec.set(yo.id, { cartas: mia.cartas, premios: mia.gacha?.premios || [] });
@@ -84,10 +85,11 @@ async function carga(caja) {
     const ultima = lista.reduce((a, e) => Math.max(a, e.editado || 0), 0);
     const viendo = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
     // Privado y sin permiso: la base de datos no ha mandado sus entradas
-    const bloqueado = p.id !== yo.id && p.privado && !cache.recibidos.has(p.id);
-    // Títulos como en el Archivo: cada saga cuenta como uno
-    const titulos = p.id === yo.id ? cuentaTitulos(propias()) : cuentaTitulos(lista);
-    return { p, s, titulos, ultima, viendo, bloqueado, af: p.id === yo.id || bloqueado ? null : afinidad(propias(), lista), soyYo: p.id === yo.id };
+    // (0.9.4: «nadie» = cerrado también a los amigos)
+    const bloqueado = p.id !== yo.id && p.privado && (p.ve_archivo === "nadie" || !cache.recibidos.has(p.id));
+    // Vistos (decisión de Eric, 3-12): títulos terminados, cada saga como uno
+    const eclipse = (p.id === yo.id ? coleccionPropia() : colec.get(p.id))?.cartas.some((c) => c.eclipse) || false;
+    return { p, s, eclipse, titulos: s.titulosVistos, ultima, viendo, bloqueado, af: p.id === yo.id || bloqueado ? null : afinidad(propias(), lista), soyYo: p.id === yo.id };
   }).sort((a, b) => (a.bloqueado - b.bloqueado) || (b.s.op.xp - a.s.op.xp));
 
   const nombres = new Map(cache.perfiles.map((p) => [p.id, p]));
@@ -102,11 +104,29 @@ async function carga(caja) {
         return `<li><a href="#/@${esc(p.alias)}" class="feed-av">${avatar(p)}</a>
           <div><p><a href="#/@${esc(p.alias)}">${esc(p.nombre)}</a> · <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
           ${f.nota != null ? `<b class="${rango(+f.nota).clase}">${fmtNota(+f.nota)}</b>` : ""}</p>
-          <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p>` : ""}
+          <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p><span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
           <small>${hace(Date.parse(f.editado))}</small></div></li>`; }).join("")}</ol>`
         : `<p class="tenue">Aún no hay actividad de otros operadores. Pásales el enlace.</p>`}
     </aside>
   </div>`;
+  megustaFeed(caja);
+}
+
+// Me gusta en los comentarios de la actividad (0.9.4): llegan después
+async function megustaFeed(caja) {
+  const huecos = [...caja.querySelectorAll("[data-feed-mg]")];
+  if (!huecos.length || !hay094()) return;
+  const mapa = await social.deEntradas(huecos.map((h) => h.dataset.feedMg));
+  for (const h of huecos) if (h.isConnected) megustaFeed1(h, mapa);
+}
+function megustaFeed1(h, mapa) {
+  h.innerHTML = social.botonMegusta(h.dataset.dueno, h.dataset.feedMg, mapa.get(h.dataset.feedMg) || []);
+  social.conectaMegusta(h, (b, ok, si) => {
+    if (!ok) return;
+    const l = mapa.get(h.dataset.feedMg) || [], yo = yoMismo();
+    mapa.set(h.dataset.feedMg, si ? [{ usuario: yo.id }, ...l] : l.filter((x) => x.usuario !== yo.id));
+    megustaFeed1(h, mapa);
+  });
 }
 
 // El banner que lleve puesto en su perfil; si no lleva, nada
@@ -119,22 +139,30 @@ function avatar(p) {
   return p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="av-ini">${esc((p.nombre[0] || "?").toUpperCase())}</span>`;
 }
 
-function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
+// Por qué no se ve (0.9.4: amigos; antes, la lista de privacidad)
+function privTexto(p) {
+  if (p.ve_archivo === "nadie") return `<b>Archivo cerrado</b>@${esc(p.alias)} no enseña su archivo a nadie.`;
+  if (!amigos.hayAmigos()) return `<b>Perfil privado</b>Solo pueden verlo los operadores que @${esc(p.alias)} añada. Pídele acceso.`;
+  const r = amigos.relacion(p.id);
+  return `<b>Solo sus amigos</b>${r === "enviada" ? "Ya le has pedido amistad: falta que acepte." : r === "recibida" ? "Te ha pedido amistad: acéptala en el Buzón." : "Pídele amistad desde su perfil."}`;
+}
+
+function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
   if (bloqueado) return `<a class="op-tarjeta panel bloqueado" href="#/@${esc(p.alias)}" style="--i:${i}">
     <div class="opt-av">${avatar(p)}<span class="opt-nv opt-candado">非公開</span></div>
     <div class="opt-d">
       <h3>${esc(p.nombre)}</h3>
       <p class="opt-alias">@${esc(p.alias)}</p>
-      <p class="opt-priv"><b>Perfil privado</b>Solo pueden verlo los operadores que @${esc(p.alias)} añada. Pídele acceso.</p>
+      <p class="opt-priv">${privTexto(p)}</p>
     </div>
   </a>`;
-  const etiqueta = p.privado ? `<small class="opt-privado">${soyYo ? "privado" : "privado · tienes acceso"}</small>` : "";
-  return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${METAL[i] ? `metal metal-${i + 1}` : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
+  const etiqueta = p.privado ? `<small class="opt-privado">${soyYo ? (p.ve_archivo === "nadie" ? "solo tú" : p.ve_archivo === "amigos" ? "solo amigos" : "privado") : amigos.esAmigo(p.id) ? "solo amigos · sois amigos" : "privado · tienes acceso"}</small>` : "";
+  return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${eclipse ? "aura-eclipse" : ""} ${bannerDe(p) ? "con-banner" : ""} ${METAL[i] ? `metal metal-${i + 1}` : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
     ${bannerDe(p) ? `<div class="opt-banner"><img src="${esc(bannerDe(p))}" alt="" loading="lazy"></div>` : ""}
     <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
     <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span>${emblema(p)}</div>
     <div class="opt-d">
-      <h3>${esc(p.nombre)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
+      <h3>${esc(p.nombre)} ${insignia(eclipse)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
       ${af ? `<div class="opt-af"><span>Afinidad</span>${af.pct == null
@@ -142,7 +170,7 @@ function tarjeta({ p, s, titulos, ultima, viendo, af, soyYo, bloqueado }, i) {
         : `<div class="opt-af-b"><span style="width:${af.pct}%"></span></div><b>${af.pct}%</b><em>${af.n} notas en común</em>`}</div>` : ""}
     </div>
     <div class="opt-resto">
-      <dl class="opt-cifras"><div><dt>Títulos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
+      <dl class="opt-cifras"><div><dt>Vistos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
         <div><dt>Media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>
       ${viendo.length ? `<div class="opt-viendo"><span>Viendo</span>${viendo.map((e) => (e.cover || e.media?.coverImage?.large) ? `<img src="${esc(e.cover || e.media.coverImage.large)}" alt="" title="${esc(e.titulo)}" loading="lazy">` : `<i title="${esc(e.titulo)}">${esc(e.titulo[0])}</i>`).join("")}</div>` : ""}
       <small class="opt-ult" title="Última actividad">${ultima ? hace(ultima) : "Sin actividad"}</small>

@@ -22,7 +22,7 @@ insert into cartas (usuario, media_id, pozo, rareza, media, numero, veces, brill
 set role authenticated; set request.jwt.claim.sub = :A;
 \echo -- Cosméticos (A tiene 1 brillante)
 select t_ok('marco con 1', t_err($$select kiroku_cosmeticos('oro', null, null)$$) = 'bien');
-select t_ok('fondo con 1', t_err($$select kiroku_cosmeticos(null, 'noche', null)$$) = 'bien');
+select t_ok('los fondos ya no existen (0.9.2)', t_err($$select kiroku_cosmeticos(null, 'noche', null)$$) like '%ya no existe%');
 select t_ok('título pide 5', t_err($$select kiroku_cosmeticos(null, null, 'Rey')$$) like '%título propio pide 5%');
 select t_ok('banner de carta despertada', t_err(format('select kiroku_cosmeticos(null, ''banner'', null, %L)', :BAN)) = 'bien');
 select t_ok('banner de un título visto sin carta, no', t_err($$select kiroku_cosmeticos(null, 'banner', null, 'https://s4.anilist.co/file/anilistcdn/media/anime/banner/14-x.jpg')$$) like '%carta despertada%');
@@ -39,7 +39,8 @@ select t_ok('lo que sale ya visto nace despierto', (kiroku_invoca('anime', '[{"m
 select t_ok('una vez al día', t_err($$select kiroku_invoca('anime', '[{"media_id":14,"rareza":"r","media":{"id":14}}]', current_date)$$) like '%ya está hecha%');
 select t_ok('lo que no has visto, no', (kiroku_invoca('anime', '[{"media_id":15,"rareza":"r","media":{"id":15}}]')->'cartas'->0->>'despierta') is null);
 select t_ok('sin terminarlo no despierta', kiroku_despierta(array[11]) = '[]');
-insert into entradas (usuario, media_id, titulo, estado) values (:A, 11, 'Once', 'visto');
+-- 0.9.4: con sesión, las entradas se guardan con kiroku_guarda
+select id as x from kiroku_guarda('[{"media_id": 11, "titulo": "Once", "estado": "visto"}]') \gset
 select t_ok('al terminarlo, sí', jsonb_array_length(kiroku_despierta(array[11, 10, 99])) = 1);
 select t_ok('y solo una vez', kiroku_despierta(array[11]) = '[]');
 select t_ok('no las de otro', kiroku_despierta(array[20]) = '[]');
@@ -65,14 +66,15 @@ select t_ok('recibirlo', (kiroku_recibe_regalo((select id from recomendaciones w
 select t_ok('dos veces, no', t_err(format('select kiroku_recibe_regalo(%L)', (select id from recomendaciones where media_id = 12))) like '%ya no está%');
 delete from recomendaciones where media_id = 12;
 select t_ok('resuelta, no vuelve a quien regaló', (select veces from cartas where usuario = :A and media_id = 12) = 2);
-insert into entradas (usuario, media_id, titulo, estado) values (:B, 12, 'Doce', 'visto');
+select id as x from kiroku_guarda('[{"media_id": 12, "titulo": "Doce", "estado": "visto"}]') \gset
 select t_ok('al terminarla despierta', jsonb_array_length(kiroku_despierta(array[12])) = 1);
 select t_ok('y quien regaló gana un ticket', (select regalos from gacha where usuario = :A) = 1);
 reset role; update cartas set brillante = false where usuario = :B; set role authenticated;
 \echo -- Intercambio
 set request.jwt.claim.sub = :A;
 select t_ok('rareza distinta, no', t_err(format('select kiroku_propone(%L, 12, 21)', :B)) like '%misma rareza%');
-select t_ok('sin repetida, no', t_err(format('select kiroku_propone(%L, 10, 20)', :B)) like '%repetida%');
+select t_ok('la única copia también se puede proponer (0.9.2)', t_err(format('select kiroku_propone(%L, 10, 20)', :B)) = 'bien');
+reset role; delete from intercambios; set role authenticated; set request.jwt.claim.sub = :A;
 select t_ok('con quien no puedes ver, no', t_err(format('select kiroku_propone(%L, 12, 30)', :C)) like '%no se puede%');
 select t_ok('conmigo, no', t_err(format('select kiroku_propone(%L, 12, 20)', :A)) like '%no se puede%');
 select t_ok('proponer', t_err(format('select kiroku_propone(%L, 12, 20)', :B)) = 'bien');
@@ -91,10 +93,11 @@ update cartas set veces = 2, rareza = 'sr' where usuario = :A and media_id = 13;
 set role authenticated; set request.jwt.claim.sub = :A; select kiroku_propone(:B, 13, 20) as x \gset
 set request.jwt.claim.sub = :B; select kiroku_intercambia(:'x') is null as nada \gset
 select t_ok('la copia de una brillante no lo es, y quien la da la conserva', not (select brillante from cartas where usuario = :B and media_id = 13)); reset role; select t_ok('…', (select brillante from cartas where usuario = :A and media_id = 13));
--- Si ya no está repetida al aceptar, no se mueve nada
+-- Si al aceptar ya no se puede (aquí, otra rareza), no se mueve nada
 update cartas set veces = 2 where usuario in (:A, :B) and media_id in (12, 20); set role authenticated; set request.jwt.claim.sub = :A; select kiroku_propone(:B, 12, 20) as x \gset
-reset role; update cartas set veces = 1 where usuario = :A and media_id = 12; set role authenticated; set request.jwt.claim.sub = :B;
-select t_ok('si ya no está repetida, no se hace', t_err(format('select kiroku_intercambia(%L)', :'x')) like '%repetida%' and (select veces from cartas where usuario = :B and media_id = 20) = 2);
+reset role; update cartas set rareza = 'r' where usuario = :A and media_id = 12; set role authenticated; set request.jwt.claim.sub = :B;
+select t_ok('si ya no se puede, no se hace', t_err(format('select kiroku_intercambia(%L)', :'x')) like '%misma rareza%' and (select veces from cartas where usuario = :B and media_id = 20) = 2);
+reset role; update cartas set rareza = 'sr' where usuario = :A and media_id = 12; set role authenticated; set request.jwt.claim.sub = :B;
 select kiroku_retira(:'x');
 select t_ok('rechazar', (select count(*) from intercambios where hecho is null) = 0);
 reset role; update cartas set veces = 9 where usuario in (:A, :B); set role authenticated; set request.jwt.claim.sub = :A; select kiroku_propone(:B, 12, 20) as x \gset

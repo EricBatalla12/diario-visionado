@@ -32,7 +32,9 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(antes.y === luego.y && hueco.h === don.h, "al llegar no se mueve nada", `${antes.y} → ${luego.y}, alto ${hueco.h} → ${don.h}`);
   ok(rec.y === lis.y && rec.h === lis.h && lis.x > rec.d, "Recomendar y Listas en la misma fila", `${JSON.stringify(rec)} ${JSON.stringify(lis)}`);
   if (!movil) ok(Math.abs((don.y + don.b) / 2 - (rec.y + rec.b) / 2) <= 2, "y dónde verlo a su lado"); else ok(don.y >= rec.b && don.y - rec.b <= 12, "y dónde verlo debajo", don.y - rec.b);
-  const r = await p.evaluate(() => [...document.querySelectorAll(".fd-p")].map((a) => ({ t: a.textContent, u: a.href, o: a.hidden, r: a.rel, b: a.target })));
+  const jw = await p.evaluate(() => { const a = document.querySelector(".fd-jw"); return a && [a.href, a.rel, a.target]; });
+  ok(jw && /^https:\/\/www\.justwatch\.com\/es\/buscar\?q=/.test(jw[0]) && /noopener/.test(jw[1]) && jw[2] === "_blank", "JustWatch, con el título y en pestaña nueva", jw?.[0]);
+  const r = await p.evaluate(() => [...document.querySelectorAll(".fd-p:not(.fd-jw)")].map((a) => ({ t: a.textContent, u: a.href, o: a.hidden, r: a.rel, b: a.target })));
   ok(r.filter((x) => !x.o).map((x) => x.t).join() === "Crunchyroll,Netflix,YouTube", "delante, las de España, sin repetir y en orden", r.map((x) => x.t + (x.o ? "*" : "")).join());
   ok(r.filter((x) => x.o).map((x) => x.t).join().startsWith("Hulu,Bilibili TV") && r.filter((x) => x.o).length === 3, "el resto, detrás de ＋N");
   ok(r.every((x) => x.u.startsWith("https://") && /noopener/.test(x.r) && x.b === "_blank"), "solo https y en pestaña nueva"); ok(!await p.evaluate(() => document.querySelector("#fi-donde img, #fi-donde b, #fi-donde [onclick]")), "se escapa");
@@ -48,8 +50,8 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => document.querySelector("[data-ls-abre]").click()); await p.evaluate(() => document.querySelector("[data-abre-reco]").click()); await espera(700);
   const pan = await caja(".fi-reco.panel"), l3 = await caja("[data-ls-abre]"); ok(pan && pan.y >= l3.b && pan.d <= w, "Recomendar se abre debajo, a lo ancho", JSON.stringify(pan)); await p.screenshot({ path: `${S}/donde-reco-${w}.png` }); await p.evaluate(() => document.querySelector("[data-cancela]").click()); await espera(100); ok(await p.evaluate(() => !!document.querySelector("[data-abre-reco]")), "y Cancelar vuelve al botón");
   ok(await p.evaluate(() => document.querySelector("#ficha").scrollWidth <= document.querySelector("#ficha").clientWidth), "nada se sale a lo ancho");
-  const van = pedidas.length; await ficha(ms[0], 300); ok(pedidas.length === van && await p.evaluate(() => document.querySelectorAll(".fd-p").length === 6), "al volver a abrirla, ninguna y al momento");
-  await ficha(ms[1], 1300); ok(/no tiene dónde/.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)), "sin enlaces: lo dice");
+  const van = pedidas.length; await ficha(ms[0], 300); ok(pedidas.length === van && await p.evaluate(() => document.querySelectorAll(".fd-p:not(.fd-jw)").length === 6), "al volver a abrirla, ninguna y al momento");
+  await ficha(ms[1], 1300); ok(/no tiene dónde/.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)) && await p.evaluate(() => !!document.querySelector("#fi-donde .fd-jw")), "sin enlaces: lo dice, y queda JustWatch");
   await ficha(ms[2], 1300); ok(/Solo fuera/i.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)), "solo de fuera: lo dice");
   await ficha(ms[3], 1300); ok(pedidas.includes(ms[3].id), "la ficha guardada de antes se vuelve a pedir");
   caida = true; await ficha(ms[4], 1300); ok(!await p.evaluate(() => document.querySelector("#fi-donde")), "si AniList falla, el hueco se quita"); caida = false;

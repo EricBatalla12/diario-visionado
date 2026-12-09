@@ -11,6 +11,8 @@ import { esc, aviso, fmtNota, tituloApi, rango, tipoDe } from "./ui.js";
 import { yoMismo, porMedia, anade, coleccionPropia, aplicaGacha, recarga } from "./almacen.js";
 import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe, recibeRegalo, hayRecuerdos } from "./nube.js";
 import { refrescar } from "./anilist.js";
+import * as amigos from "./amigos.js";
+import { baneado } from "./social.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
 
 const SONDEO_MS = 3 * 60 * 1000;
@@ -29,7 +31,7 @@ export const cuenta = () => lista().length;
 // ── Sondeo ───────────────────────────────────────────────────────────────
 let enCurso = null;
 export function lee() {
-  extra?.();
+  extras.forEach((f) => f());
   if (enCurso) return enCurso;
   enCurso = (async () => {
     const antes = recibidas ? new Set(recibidas.map((r) => r.id)) : null;
@@ -47,9 +49,9 @@ export function lee() {
   return enCurso;
 }
 
-// Lo que se mira a la vez que el buzón (los intercambios)
-let extra = null;
-export const alLeer = (fn) => { extra = fn; };
+// Lo que se mira a la vez que el buzón (intercambios, amigos, avisos del admin)
+const extras = new Set();
+export const alLeer = (fn) => { extras.add(fn); };
 export function arranca() {
   lee();
   setInterval(() => { if (document.visibilityState === "visible") lee(); }, SONDEO_MS);
@@ -140,7 +142,9 @@ function motivo(p, { meAceptan, enviadas }, mediaId, suyo) {
   const modo = p.recibe_recos || "todos";
   if (suyo && YA[suyo.estado]) return YA[suyo.estado] + (suyo.nota != null ? ` · ${fmtNota(suyo.nota)}` : "");
   if (modo === "nadie") return "No acepta recomendaciones";
-  if (modo === "lista" && !meAceptan.has(p.id)) return "Solo de su lista";
+  // 0.9.4: «amigos» (y la lista de antes, que vale mientras su solicitud esté sin responder)
+  if ((modo === "lista" || modo === "amigos") && !meAceptan.has(p.id) && !amigos.esAmigo(p.id)) return modo === "amigos" ? "Solo de sus amigos" : "Solo de su lista";
+  if (baneado()) return "Estás baneado";
   if (enviadas.some((x) => x.para === p.id && x.media_id === mediaId)) return "Ya se lo has recomendado";
   const n = enviadas.filter((x) => x.para === p.id).length;
   if (n >= (p.recos_max || 3)) return `Ya tiene ${n} tuya${n === 1 ? "" : "s"} sin resolver (su máximo)`;

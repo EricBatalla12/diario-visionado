@@ -17,7 +17,7 @@ const parche = (p, i) => `
     <article class="parche panel esquinas ${i === 0 ? "ultimo" : ""}">
       <header class="pc-cab">
         <span class="pc-jp" aria-hidden="true">${esc(p.jp)}</span>
-        <div><small>${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
+        <div><small>${p.version ? `v${esc(p.version)} β · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
       </header>
       ${p.secciones.map((s) => `<section class="pc-sec">
         <h3><i aria-hidden="true">${esc(s.ico)}</i>${esc(s.titulo)}</h3>

@@ -1,11 +1,27 @@
 // 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
-import { operador, ponOperador, sujetoActual, esPropio } from "../almacen.js";
-import { aviso } from "../ui.js";
+import { operador, ponOperador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto } from "../almacen.js";
+import { aviso, reducido, anioResumen } from "../ui.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
-import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio } from "../cosmeticos.js";
+import * as amigos from "../amigos.js";
+import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia } from "../cosmeticos.js";
+
+const conEclipse = () => (esPropio() ? coleccionPropia() : coleccionSujeto()).cartas.some((c) => c.eclipse);
+
+// Entrada de eclipse al visitar a quien tiene una (0.9.2): medio segundo, una
+// vez por perfil y sesión, y nada sin animaciones
+function entradaEclipse(alias) {
+  const k = "kiroku:entrada-eclipse:" + alias;
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
+  if (reducido()) return;
+  const capa = document.createElement("div");
+  capa.className = "ecl-entrada"; capa.setAttribute("aria-hidden", "true");
+  capa.innerHTML = `<div class="ece-disco"></div><b>蝕</b>`;
+  document.body.append(capa);
+  setTimeout(() => capa.remove(), 1300);
+}
 
 // La tarjeta de operador, también en «Editar perfil» (`previa`: sin botones)
 function identidad(s, { previa = false } = {}) {
@@ -20,22 +36,21 @@ function identidad(s, { previa = false } = {}) {
     </div>
     <div class="id-datos">
       <div class="id-cab">
-      <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? " · 非公開 PRIVADO" : ""}</span>
-      <h2 class="id-nombre ${propio && !previa ? "editable" : ""}" ${previa ? "" : `id="op-nombre"`} ${propio && !previa ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>
+      <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
+      <h2 class="id-nombre ${propio && !previa ? "editable" : ""}" ${previa ? "" : `id="op-nombre"`} ${propio && !previa ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>${insignia(conEclipse())}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>
       <div class="xp"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
         <small><span>${op.xp.toLocaleString("es-ES")} XP</span><span>faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}</span>${op.siguiente ? `<span>rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}</span>` : ""}</small></div>
       <dl class="id-cifras">
-        <div><dt>Terminados</dt><dd>${s.terminados}</dd></div>
+        <div><dt>Vistos</dt><dd>${s.titulosVistos}</dd></div>
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
-        <div><dt>Días</dt><dd>${(s.horas / 24).toFixed(1).replace(".", ",")}</dd></div>
         <div><dt>Nota media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div>
         <div><dt>Logros</dt><dd>${hechos}/${s.logros.length}</dd></div>
       </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
     </div>
     <div class="id-codigo" aria-hidden="true">${codigo(operador() + op.nivel)}</div>
   </section>`;
@@ -45,6 +60,7 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   const propio = esPropio();
   if (propio && editar.esEditar(param)) { editar.pinta(raiz, { param, previa: identidad(s, { previa: true }), stats: s }); escaparate.conecta(raiz, abreFicha); return; }
   escaparate.alSalir();
+  if (!propio && conEclipse()) entradaEclipse(sujetoActual().alias);
   const hechos = s.logros.filter((l) => l.hecho).length;
   raiz.innerHTML = `
   ${identidad(s)}
@@ -68,12 +84,8 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
       ${estudios(s)}
     </section>
     <section class="panel esquinas p-meses">
-      <h2 class="p-tit"><span>Actividad</span><i>記録</i></h2>
+      <h2 class="p-tit"><span>${esPropio() ? "Tus meses" : "Sus meses"}</span><i>記録</i></h2>
       ${meses(s)}
-    </section>
-    <section class="panel esquinas p-estados">
-      <h2 class="p-tit"><span>Reparto</span><i>状態</i></h2>
-      ${estados(s)}
     </section>
   </div>
 
@@ -88,6 +100,7 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   </section>`;
 
   escaparate.conecta(raiz, abreFicha);
+  amigos.conecta(raiz, () => { if (raiz.isConnected && raiz.dataset.vista === "perfil") pinta(raiz, { stats: s, abreFicha, param }); });
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   const nom = raiz.querySelector("#op-nombre");
   if (propio) {
@@ -190,8 +203,3 @@ function meses(s) {
     <p class="histo-pie">Últimos 12 meses · ${[...s.porAnio.entries()].sort((a, b) => b[0] - a[0]).map(([a, n]) => `${a}: <b>${n}</b>`).join(" · ")}</p>`;
 }
 
-function estados(s) {
-  const tot = s.total || 1;
-  return `<div class="reparto">${Object.entries(ESTADOS).map(([k, v]) => `<span style="flex:${s.porEstado[k] || 0};--c:${v.color}" title="${v.nombre}: ${s.porEstado[k] || 0}"></span>`).join("")}</div>
-    <ul class="leyenda">${Object.entries(ESTADOS).map(([k, v]) => `<li style="--c:${v.color}"><i></i>${v.nombre}<b>${s.porEstado[k] || 0}</b><small>${Math.round((s.porEstado[k] || 0) / tot * 100)}%</small></li>`).join("")}</ul>`;
-}

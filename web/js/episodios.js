@@ -4,6 +4,7 @@
 import { gql } from "./anilist.js";
 import * as cache from "./cache.js";
 import { aviso, hash } from "./ui.js";
+import { imagenFiable } from "./sanea.js";
 import { emitidos } from "./progreso.js";
 
 const DIA = 86400;
@@ -64,6 +65,7 @@ export function avisaEpisodios(lista, usuario, abre) {
   }
   if (JSON.stringify(ahora) !== JSON.stringify(sabia)) try { localStorage.setItem(clave, JSON.stringify(ahora)); } catch {}
   if (nuevos.length > 2) aviso(`Han salido episodios de ${nuevos.length} series que sigues.`, { tipo: "logro", accion: "Ver", alPulsar: () => { location.hash = "#/hoy"; } });
-  else for (const { e, n } of nuevos) aviso(`Ya ha salido el episodio ${n} de «${e.titulo}».`, { tipo: "logro", accion: "Ficha", alPulsar: () => abre(e.uid) });
+  // Uno a uno, con su portada y más rato en pantalla (Eric, 3-12: pasaba desapercibido)
+  else for (const { e, n } of nuevos) aviso(e.titulo, { tipo: "episodio", cabecera: `新着 · Ya ha salido el episodio ${n}`, img: imagenFiable(e.media?.coverImage?.large), accion: "Ficha", alPulsar: () => abre(e.uid), dura: 9000 });
   return nuevos.length;
 }

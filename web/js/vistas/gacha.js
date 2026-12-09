@@ -11,7 +11,7 @@
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
-import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos } from "../nube.js";
+import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube } from "../nube.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
 import * as G from "../gacha.js";
@@ -60,7 +60,7 @@ export function carta(c, { mini = false, k = 0 } = {}) {
   const titulo = tituloApi(m);
   const datos = [m.studio, m.type === "MANGA" ? (m.chapters ? m.chapters + " cap" : null) : (m.episodes ? m.episodes + " ep" : null)].filter(Boolean).join(" · ");
   const num = String(c.numero).padStart(4, "0");
-  return `<article class="kc holo r-${r.id} ${c.brillante ? "brilla" : ""} ${desp ? "despierta" : ""} ${mini ? "kc-mini" : ""}"
+  return `<article class="kc holo r-${r.id} ${c.brillante ? "brilla" : ""} ${c.eclipse ? "eclipse" : ""} ${desp ? "despierta" : ""} ${mini ? "kc-mini" : ""}"
       style="--tp:${tp.c};--tinte:${esc(m.coverImage?.color || tp.c)};--k:${k}" data-carta="${c.mediaId ?? c.media_id}">
     <div class="kc-marco">
       <header class="kc-cab"><b class="kc-tit">${esc(titulo)}</b><span class="kc-ps"><small>PS</small>${m.averageScore ?? "—"}</span></header>
@@ -85,7 +85,7 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   const modo = propio ? pref.modo : "album", pozo = pref.pozo;
   const dePozo = col.cartas.filter((c) => c.pozo === pozo);
   const cab = `<header class="vista-cab">
-    <h1 class="vista-tit"><span>${modo === "invocar" ? "Invocación" : "Álbum"}</span><i>${modo === "invocar" ? "召喚" : "図鑑"}</i></h1>
+    <h1 class="vista-tit"><span>${modo === "invocar" ? "Invocación" : propio ? "Álbum" : "Cartas"}</span><i>${modo === "invocar" ? "召喚" : "図鑑"}</i></h1>
     <p class="vista-sub">${propio ? "Cartas de anime y manga. Se ganan viendo y te descubren lo que aún no conoces." : `Las cartas de ${esc(sujetoActual().nombre)}.`}</p>
   </header>`;
   if (propio && !col.listo) {
@@ -132,7 +132,11 @@ function cuenta(t, est) {
         <p class="p-tit"><span>Tus tickets</span><i>券</i></p>
         <dl>
           <div><dt>${G.TICKETS_NIVEL} por nivel</dt><dd>+${t.porNivel}</dd></div>
-          <div><dt>1 por título terminado</dt><dd>+${t.porTerminados}</dd></div>
+          <div><dt>${G.TICKETS_TERMINADO} por título terminado</dt><dd>+${t.porTerminados}</dd></div>
+          ${t.porSagas ? `<div><dt>${G.TICKETS_SAGA} por saga completa</dt><dd>+${t.porSagas}</dd></div>` : ""}
+          ${t.porLogros ? `<div><dt>1 por logro</dt><dd>+${t.porLogros}</dd></div>` : ""}
+          ${t.porNotas ? `<div><dt>1 por cada ${G.NOTAS_TICKET} notas</dt><dd>+${t.porNotas}</dd></div>` : ""}
+          ${t.porCalendario ? `<div><dt>Calendario</dt><dd>+${t.porCalendario}</dd></div>` : ""}
           ${t.porRegalos ? `<div><dt>Regalos que han terminado</dt><dd>+${t.porRegalos}</dd></div>` : ""}
           ${t.porCanjes ? `<div><dt>Canjeados con fragmentos</dt><dd>+${t.porCanjes}</dd></div>` : ""}
           ${t.porSets ? `<div><dt>Sets completos (${G.TICKETS_SET} cada uno)</dt><dd>+${t.porSets}</dd></div>` : ""}
@@ -211,6 +215,7 @@ function invocar(pozo, col, t, stats) {
         <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
         ${diariaHecha ? "" : EXCLAMA}
       </button>
+      ${calendarioHTML(est)}
       ${banner ? "" : `<h2 class="p-tit"><span>Tasas</span><i>確率</i></h2>
       <ul class="tasas">${G.RAREZAS.map((r) => `<li class="r-${r.id}"><b>${r.nombre}</b><span>${"★".repeat(r.estrellas)}</span>
         <small>${r.desc}</small><em>${r.tasa}%</em></li>`).join("")}</ul>`}
@@ -218,6 +223,58 @@ function invocar(pozo, col, t, stats) {
         <ol class="historial">${historial.slice(0, 10).map((c) => `<li class="r-${c.rareza}"><button data-hist="${c.media_id}">${esc(tituloApi(c.media))}</button>${c.nueva ? `<em>NUEVA</em>` : ""}<b>${G.RAREZA[c.rareza].nombre}</b></li>`).join("")}</ol>` : ""}
     </aside>
   </div>`;
+}
+
+// ── Calendario (0.9.2) ───────────────────────────────────────────────────
+// Sin la migración, la fila del Gacha no trae `calendario`: no se enseña
+function calendarioHTML(est) {
+  if (est && Object.keys(est).length && !("calendario" in est)) return "";
+  const cal = G.calendario(est);
+  return `<div class="calendario ${cal.hecho ? "hecho" : ""}">
+    <div class="cal-cab"><b>Calendario <i>暦</i></b><small>${cal.hecho ? `Vuelve en ${hastaManana()}` : `Día ${cal.dia + 1} de 7`}</small></div>
+    <ol class="cal-dias">${G.CALENDARIO.map((t, i) => {
+      const cogido = i < cal.dia || (cal.hecho && i === cal.dia);
+      return `<li class="${cogido ? "cogido" : ""} ${i === cal.dia ? "hoy" : ""} ${i === 6 ? "gordo" : ""}" title="Día ${i + 1}: ${t} ${t === 1 ? "ticket" : "tickets"}${i === 6 ? " y 10 fragmentos" : ""}">
+        <small>${cogido ? "✓" : i + 1}</small><b>${t}<i>券</i></b>${i === 6 ? `<em>+10欠片</em>` : ""}</li>`; }).join("")}</ol>
+    ${cal.hecho ? "" : `<button class="btn primario cal-recoge" data-calendario>Recoger ${cal.premio === 1 ? "1 ticket" : `${cal.premio} tickets y 10 fragmentos`}</button>`}
+  </div>`;
+}
+async function recogeCalendario(b) {
+  b.disabled = true;
+  try {
+    const r = await recogeNube(G.fechaClave());
+    aplicaGacha({ gacha: r.gacha });
+    aviso(r.fragmentos ? `暦 Séptimo día: ${r.tickets} tickets y ${r.fragmentos} fragmentos.` : `暦 Calendario: +${r.tickets} ticket.`, { tipo: "logro" });
+  } catch (err) { aviso(err.message); b.disabled = false; }
+}
+
+// ── Eclipse (0.9.2) ──────────────────────────────────────────────────────
+// 1 de cada 1000 cartas. La luna tapa el sol, sale la corona y aparece la
+// carta. Ocupa toda la pantalla; se cierra sola o al tocar. Sin animaciones,
+// lo mismo quieto.
+function ceremoniaEclipse(c) {
+  const m = c.media, img = m?.coverImage?.extraLarge || m?.coverImage?.large;
+  const capa = document.createElement("div");
+  capa.className = "eclipse-capa" + (reducido() ? " quieto" : "");
+  capa.setAttribute("role", "dialog");
+  capa.setAttribute("aria-label", `Carta Eclipse: ${tituloApi(m)}`);
+  capa.innerHTML = `<div class="ec-cielo">${Array.from({ length: 60 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;--t:${Math.round(Math.random() * 2000)}ms"></i>`).join("")}</div>
+    <div class="ec-astro"><div class="ec-corona"></div><div class="ec-sol"></div><div class="ec-luna"></div><div class="ec-diamante"></div></div>
+    <div class="ec-texto"><b>蝕</b><span>Eclipse</span><small>1 de cada 1000 cartas</small></div>
+    <div class="ec-carta">${img ? `<img src="${esc(img)}" alt="">` : ""}<em>${esc(tituloApi(m))}</em></div>
+    <p class="ec-pie">Toca para seguir</p>`;
+  document.body.append(capa);
+  // El aviso, al cerrar: encima de la ceremonia la tapaba
+  let cerrada = false;
+  const cierra = () => {
+    if (cerrada) return;
+    cerrada = true;
+    capa.classList.add("fuera"); setTimeout(() => capa.remove(), 500);
+    aviso(`蝕 ¡Carta Eclipse! «${tituloApi(m)}». Tu perfil ya lo luce.`, { tipo: "logro", dura: 8000 });
+  };
+  capa.addEventListener("click", cierra);
+  addEventListener("keydown", cierra, { once: true });
+  setTimeout(cierra, reducido() ? 6000 : 9000);
 }
 
 const ORDEN_R = { ssr: 0, sr: 1, r: 2, n: 3 };
@@ -229,6 +286,7 @@ function revela(c, rev) {
   const estado = e ? { visto: "Vista", revisto: "Revista", viendo: "Viéndola", pendiente: "En pendientes", abandonado: "Abandonada" }[e.estado] : null;
   const etiquetas = [
     c.nueva ? `<span class="gc-etq nueva">NUEVA</span>` : `<span class="gc-etq repe">Repetida · +1 欠片</span>`,
+    c.eclipse ? `<span class="gc-etq eclipse">蝕 Eclipse</span>` : "",
     c.brillante ? `<span class="gc-etq brilla">✦ Brillante</span>` : "",
     terminado(e) ? `<span class="gc-etq desp">覚醒 Despertada${bannerFiable(e.media?.bannerImage) ? " · banner tuyo" : ""}</span>` : !e ? `<span class="gc-etq descubre">Sin ver</span>` : "",
     rev.diaria ? `<span class="gc-etq dia">憶 Recuerdo</span>` : "",
@@ -409,6 +467,9 @@ async function invoca(n, { diaria = false } = {}) {
     girando = false;
     aplicaGacha(res);   // repinta la vista
     alAltar();
+    // Eclipse (0.9.2): a pantalla completa, cuando ya ha salido la carta
+    const ecl = res.cartas.find((c) => c.eclipsa);
+    if (ecl) setTimeout(() => ceremoniaEclipse(ecl), anima ? 900 : 0);
     if (diaria && res.gacha.racha > 1) aviso(`Recuerdo del día: llevas ${res.gacha.racha} días seguidos 🔥`);
     // Los sets, cuando ya se han visto las cartas
     setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos(res.cartas).fin);
@@ -490,7 +551,7 @@ function celda(c, propio, mias) {
   const mia = mias.has(c.mediaId), busco = cambios.laBusco(c.mediaId);
   return `<div class="album-celda ${mia ? "" : "falta"}">${btn}
     ${mia ? "" : `<button class="kc-busca ${busco ? "on" : ""}" data-busca="${c.mediaId}" aria-pressed="${busco}" title="${busco ? "Dejar de buscarla" : "La busco: los demás lo verán"}">${busco ? "★" : "☆"}</button>`}
-    ${c.veces > 1 ? `<button class="kc-cambia" data-cambia="${c.mediaId}" title="Proponer un intercambio">⇄</button>` : ""}</div>`;
+    ${c.eclipse && c.veces < 2 ? "" : `<button class="kc-cambia" data-cambia="${c.mediaId}" title="Proponer un intercambio">⇄</button>`}</div>`;
 }
 
 // Las cartas de un set: las tuyas y, de las que faltan, solo la silueta y la rareza
@@ -590,6 +651,7 @@ function conecta(raiz, propio) {
   }));
   raiz.querySelectorAll("[data-invoca]").forEach((b) => b.addEventListener("click", () => invoca(+b.dataset.invoca)));
   raiz.querySelector("[data-diaria]")?.addEventListener("click", () => invoca(1, { diaria: true }));
+  raiz.querySelector("[data-calendario]")?.addEventListener("click", (ev) => recogeCalendario(ev.currentTarget));
   raiz.querySelector("[data-canjea]")?.addEventListener("click", canjear);
   raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
   raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });

@@ -110,11 +110,21 @@ export function ficha(m) {
   return { ...resto, studio: studios?.nodes?.[0]?.name || resto.studio || null };
 }
 
+// Búsqueda (0.9.3, B8): la misma búsqueda se repite mucho mientras se escribe y
+// se borra; se guarda un día en el navegador (máx. 30) y en memoria
+const busquedas = new Map();
 export async function buscar(texto, tipo = "ANIME", { signal } = {}) {
+  const clave = `bus:${tipo}:${texto.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")}`;
+  if (busquedas.has(clave)) return busquedas.get(clave);
+  const guardada = cache.lee(clave, { dura: 864e5 });
+  if (guardada) { busquedas.set(clave, guardada); return guardada; }
   const d = await gql(`query($q: String, $t: MediaType) {
     Page(perPage: 14) { media(search: $q, type: $t, isAdult: false, sort: SEARCH_MATCH) { ${CAMPOS} } } }`,
     { q: texto, t: tipo }, { signal });
-  return d.Page.media.map(ficha);
+  const l = d.Page.media.map(ficha);
+  busquedas.set(clave, l);
+  cache.guarda(clave, l, { max: 30 });
+  return l;
 }
 
 // La ficha completa (sinopsis, etiquetas, relacionados, personajes) cambia
@@ -135,13 +145,27 @@ export async function detalle(id) {
       rankings { rank type allTime context season year }
       relations { edges { relationType node { ${CAMPOS} } } }
       characters(sort: [ROLE, RELEVANCE], perPage: 10) {
-        edges { role node { name { full } image { medium large } } } }
+        edges { role node { id name { full } image { medium large } } } }
       trailer { id site }
       externalLinks { site url type color notes isDisabled }
     } }`, { id }).then((d) => { if (d?.Media) cache.guarda(`det:${id}`, d.Media, { max: 40 }); return d?.Media || null; });
   detalles.set(id, p);
   p.catch(() => detalles.delete(id));
   return p;
+}
+
+// Datos de unos personajes (0.9.2, para el widget del escaparate): edad,
+// cumpleaños y cuánta gente los tiene de favoritos. Cambian poco: 7 días.
+export async function personajes(ids) {
+  ids = [...new Set(ids)].filter(Number.isInteger).sort((a, b) => a - b).slice(0, 25);
+  if (!ids.length) return [];
+  const clave = `pj:${ids.join(",")}`, guardada = cache.lee(clave, { dura: 7 * 864e5 });
+  if (guardada) return guardada;
+  const d = await gql(`query($ids: [Int]) { Page(perPage: 25) { characters(id_in: $ids) {
+      id name { full native } age gender dateOfBirth { month day } favourites } } }`, { ids });
+  const l = d?.Page?.characters || [];
+  cache.guarda(clave, l, { max: 20 });
+  return l;
 }
 
 // Refresca las fichas guardadas (episodios emitidos, próximo episodio, portada)
@@ -170,6 +194,27 @@ export async function temporada(season, year, page = 1) {
     { s: season, y: year, p: page });
   const r = { media: d.Page.media.map(ficha), hayMas: d.Page.pageInfo.hasNextPage };
   cache.guarda(clave, r, { max: 16 });
+  return r;
+}
+
+// Explorar (0.9.3, B14): todo AniList con filtros, de 24 en 24. `f` = { tipo,
+// genero, anio, formato, estado, pais, orden }; lo que falte no filtra. Cada
+// página se guarda 7 días (máx. 30).
+export const ORDENES = { POPULARITY_DESC: "Popularidad", SCORE_DESC: "Nota", TRENDING_DESC: "Tendencia", START_DATE_DESC: "Más nuevos", FAVOURITES_DESC: "Favoritos" };
+export async function explorar(f, page = 1) {
+  const v = {
+    t: f.tipo === "MANGA" ? "MANGA" : "ANIME", p: page,
+    g: f.genero ? [f.genero] : null, fo: f.formato ? [f.formato] : null, s: f.estado || null, c: f.pais || null,
+    d1: f.anio ? +f.anio * 10000 : null, d2: f.anio ? (+f.anio + 1) * 10000 : null,
+    o: [ORDENES[f.orden] ? f.orden : "POPULARITY_DESC", "ID"],
+  };
+  const clave = `exp:${JSON.stringify(v)}`, guardada = cache.lee(clave, { dura: 7 * 864e5 });
+  if (guardada) return guardada;
+  const d = await gql(`query($t: MediaType, $p: Int, $g: [String], $fo: [MediaFormat], $s: MediaStatus, $c: CountryCode, $d1: FuzzyDateInt, $d2: FuzzyDateInt, $o: [MediaSort]) {
+    Page(page: $p, perPage: 24) { pageInfo { hasNextPage }
+      media(type: $t, isAdult: false, genre_in: $g, format_in: $fo, status: $s, countryOfOrigin: $c, startDate_greater: $d1, startDate_lesser: $d2, sort: $o, format_not_in: [MUSIC]) { ${CAMPOS} } } }`, v);
+  const r = { media: d.Page.media.map(ficha), hayMas: d.Page.pageInfo.hasNextPage };
+  cache.guarda(clave, r, { max: 30 });
   return r;
 }
 

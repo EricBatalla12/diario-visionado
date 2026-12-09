@@ -2,11 +2,11 @@
 // por pestañas (#/archivo, #/perfil… y #/@alias para visitar a otro operador),
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
-import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones } from "./ui.js";
+import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, sesionGuardada, esDeRed, guardaLogros } from "./nube.js";
+import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, borraTodasFotos, sesionGuardada, esDeRed, guardaLogros, alDesfase } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
@@ -17,12 +17,15 @@ import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import * as despertar from "./despertar.js";
 import * as cambios from "./cambios.js";
-import { claseMarco } from "./cosmeticos.js";
+import { claseMarco, insignia } from "./cosmeticos.js";
 import { recuerdoPendiente } from "./gacha.js";
 import * as recos from "./recos.js";
+import * as amigos from "./amigos.js";
+import * as social from "./social.js";
 import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
+import * as desplegable from "./desplegable.js";
 // Como espacio de nombres: si a config.js le falta DONAR (copias viejas,
 // página de pruebas) no rompe el arranque
 import * as config from "./config.js";
@@ -38,7 +41,8 @@ const VISTAS = {
   tier:       { n: "04", ic: "格", nombre: "Tier",       jp: "ティア", carga: () => import("./vistas/tier.js") },
   temporada:  { n: "05", ic: "季", nombre: "Temporada",  corto: "Temp.", jp: "シーズン", carga: () => import("./vistas/temporada.js") },
   gacha:      { n: "06", ic: "運", nombre: "Gacha",      jp: "ガチャ", carga: () => import("./vistas/gacha.js") },
-  operadores: { n: "07", ic: "友", nombre: "Operadores", corto: "Gente", jp: "オペレーター", carga: () => import("./vistas/operadores.js") },
+  // «Gente» en el PC y en el móvil (auditoría C1, 3-12: era Operadores en uno y Gente en el otro)
+  operadores: { n: "07", ic: "友", nombre: "Gente", jp: "仲間", carga: () => import("./vistas/operadores.js") },
 };
 // Vistas que no van en la barra de pestañas (se abren desde la cabecera)
 const OCULTAS = {
@@ -46,6 +50,9 @@ const OCULTAS = {
   listas: { nombre: "Listas", jp: "名簿", carga: () => import("./vistas/listas.js") },
   buzon: { nombre: "Buzón", jp: "受信箱", carga: () => import("./vistas/buzon.js") },
   novedades: { nombre: "Novedades", jp: "更新", carga: () => import("./vistas/parches.js") },
+  ayuda: { nombre: "Preguntas frecuentes", jp: "質問", carga: () => import("./vistas/ayuda.js") },
+  // Solo para el admin (la base de datos lo impone: a los demás no les da nada)
+  admin: { nombre: "Moderación", jp: "管理", carga: () => import("./vistas/admin.js") },
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
 // Lo que se puede mirar del archivo de otro
@@ -83,7 +90,7 @@ function pintaNav() {
   const visita = ajeno ? `<div class="visita">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span><small>Archivo de</small><b>${esc(s.nombre)}</b><em>@${esc(s.alias)}</em></span></div>` : "";
   $("#nav").innerHTML = (ajeno ? `<a href="#/operadores" class="pestana volver" title="Volver"><span class="pe-ic" aria-hidden="true">◀</span><span class="pe-n">◀</span><span class="pe-t">Volver</span><span class="pe-jp">戻る</span></a>
       ${visita}` : "") +
-    claves.map((k) => { const v = vistaDe(k);
+    claves.map((k) => { const v = ajeno && k === "gacha" ? { ...vistaDe(k), nombre: "Cartas", jp: "札" } : vistaDe(k);
       return `<a href="${ruta(k)}" class="pestana ${k === vista ? "on" : ""}" ${k === vista ? 'aria-current="page"' : ""}>
         <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${k === "gacha" && ex ? `<span class="exclama" title="${ex}"><span aria-hidden="true">!</span><span class="solo-lector">${ex}</span></span>` : ""}</a>`; }).join("");
   $("#visita-movil").innerHTML = visita;
@@ -95,13 +102,14 @@ function pintaCabecera() {
   $("#op").innerHTML = `
     <a class="op-enlace" href="#/perfil" title="Tu perfil">
     <div class="op-nv ${claseMarco(yo)}">${yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>NV</small><b>${op.nivel}</b></div>
-    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
-      <div class="op-xp" title="${op.xp.toLocaleString("es-ES")} / ${op.hasta.toLocaleString("es-ES")} XP">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(op.k * 20) ? "on" : ""}"></i>`).join("")}</div></div></a>`;
+    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}${insignia(A.coleccionPropia().cartas.some((c) => c.eclipse))}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
+      <div class="op-xp" title="${op.xp.toLocaleString("es-ES")} / ${op.hasta.toLocaleString("es-ES")} XP">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(op.k * 20) ? "on" : ""}"></i>`).join("")}</div></div>
+    <span class="op-pct" aria-hidden="true">${Math.floor(op.k * 100)}<small>%</small></span></a>`;
 }
 
 // Icono del buzón con el número de recomendaciones sin resolver
 function pintaBuzon() {
-  const n = recos.cuenta() + cambios.cuenta(), b = $("#btn-buzon");
+  const n = recos.cuenta() + cambios.cuenta() + amigos.cuenta(), b = $("#btn-buzon");
   b.querySelector(".buzon-n").textContent = n > 99 ? "99+" : String(n);
   b.classList.toggle("con", n > 0);
   b.classList.toggle("on", vista === "buzon");
@@ -112,10 +120,17 @@ function pintaBuzon() {
 // después de la vista: abrir Novedades acaba de marcarlo como visto.
 function pintaNovedades() {
   queueMicrotask(() => {
-    const nuevo = parches.hayNuevo();
-    $("#btn-menu").classList.toggle("con-nuevo", nuevo);
+    const nuevo = parches.hayNuevo(), rep = social.reportesSinMirar();
+    $("#btn-menu").classList.toggle("con-nuevo", nuevo || rep > 0);
     const b = document.querySelector("#menu .menu-nuevo");
     if (b) b.hidden = !nuevo;
+    // El admin: Moderación en el menú, con los comentarios reportados sin mirar
+    const adm = document.querySelector('#menu [data-acc="admin"]');
+    if (adm) {
+      adm.hidden = !social.esAdmin();
+      const m = adm.querySelector(".menu-admin");
+      if (m) { m.hidden = !rep; m.textContent = String(rep); }
+    }
   });
 }
 
@@ -163,6 +178,7 @@ function pinta(anima = false) {
   foco?.();
 }
 
+
 function pintaVista(raiz, anima) {
   const v = vistaDe(vista);
   if (v.mod) return v.mod.pinta(raiz, { stats, abreFicha, primera: anima && primera, propio: A.esPropio(), param });
@@ -199,13 +215,18 @@ function guardaFoco() {
 // Perfil privado de otro operador que no te ha dado acceso
 function pintaBloqueado(raiz) {
   const s = A.sujetoActual();
+  // 0.9.4: solo amigos (con el botón para pedir amistad) o nadie
+  const texto = s.ve_archivo === "nadie" ? `<p>Este archivo es <b>solo suyo</b>.</p><p class="tenue">@${esc(s.alias)} no se lo enseña a nadie, ni a sus amigos.</p>`
+    : amigos.hayAmigos() ? `<p>Este archivo es <b>solo para sus amigos</b>.</p><p class="tenue">${amigos.relacion(s.id) === "enviada" ? "Ya le has pedido amistad: cuando la acepte, lo verás." : `Pídele amistad: cuando la acepte, verás su archivo.`}</p><div class="fi-acc bloqueo-acc">${amigos.boton(s)}</div>`
+    : `<p>Este archivo es <b>privado</b>.</p><p class="tenue">Solo pueden verlo los operadores que @${esc(s.alias)} añada a su lista. Pídele que te dé acceso desde su perfil.</p>`;
   raiz.innerHTML = `<div class="vacio bloqueo">
     <div class="bloqueo-av">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span>非公開</span></div>
     <h2>${esc(s.nombre)} <small>@${esc(s.alias)}</small></h2>
-    <p>Este archivo es <b>privado</b>.</p>
-    <p class="tenue">Solo pueden verlo los operadores que @${esc(s.alias)} añada a su lista. Pídele que te dé acceso desde su perfil.</p>
-    <a class="btn" href="#/operadores">◀ Volver a Operadores</a>
+    ${texto}
+    <a class="btn" href="#/operadores">◀ Volver a Gente</a>
   </div>`;
+  // Si la acepta mientras miras, o al cancelarla, se vuelve a mirar
+  amigos.conecta(raiz, () => { A.vuelve(); desdeHash(); });
 }
 
 // ── Subidas de nivel y logros (solo los propios) ─────────────────────────
@@ -364,6 +385,7 @@ function conectaMenu() {
   const menu = $("#menu");
   // Donaciones: el enlace sale solo si config.js tiene DONAR
   const donar = typeof config.DONAR === "string" && /^https:\/\//.test(config.DONAR) ? config.DONAR : null;
+  const v = $("#pie-version"); if (v) v.textContent = `v${parches.VERSION} β`;
   for (const a of document.querySelectorAll("[data-donar]")) { a.hidden = !donar; if (donar) a.href = donar; }
   const btn = $("#btn-menu");
   const abreMenu = (si) => { menu.hidden = !si; btn.setAttribute("aria-expanded", si); };
@@ -399,6 +421,8 @@ function conectaMenu() {
     if (acc === "tutorial") tutorial.arranca();
     if (acc === "listas") location.hash = "#/listas";
     if (acc === "novedades") location.hash = "#/novedades";
+    if (acc === "ayuda") location.hash = "#/ayuda";
+    if (acc === "admin") location.hash = "#/admin";
     if (acc === "sal") { await A.vacia(); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
     if (acc === "borra-cuenta") borraCuenta();
   });
@@ -423,7 +447,8 @@ async function borraCuenta() {
   const escrito = prompt(`Esto borra tu perfil y TODO tu archivo (${A.propias().length} registros) para siempre. Exporta antes si quieres conservarlo.\n\nEscribe tu alias (${yo.alias}) para confirmar:`);
   if (escrito == null) return;
   if (escrito.trim().toLowerCase() !== yo.alias) { aviso("El alias no coincide; no se ha borrado nada."); return; }
-  try { await borraPerfil(yo.id); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
+  // Las fotos primero: los ficheros de Storage no se van solos con el perfil (0.9.3)
+  try { await borraTodasFotos(yo.id).catch(() => {}); await borraPerfil(yo.id); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
   catch (err) { aviso("No se pudo borrar: " + err.message); }
 }
 
@@ -476,7 +501,7 @@ async function arranque() {
   capa.hidden = false;
   const yo = A.yoMismo(), n = A.propias().length;
   const lineas = [
-    ["KIROKU OS v3.0 — 記録システム起動", ""],
+    [`KIROKU OS v${parches.VERSION} β — 記録システム起動`, ""],
     [`> Operador identificado`, "@" + yo.alias],
     [`> Registros en tu archivo`, String(n)],
     ["> Enlace con AniList · graphql.anilist.co", "OK"],
@@ -551,6 +576,7 @@ async function reconecta() {
 }
 
 async function inicio() {
+  desplegable.arranca();
   if (!configurado) return pantallaSinConfig();
   // Perfil por enlace público: no hace falta sesión
   const pub = /^#\/p\/([a-z0-9_]{3,20})(?:\/([0-9a-f-]{36}))?$/i.exec(location.hash);
@@ -595,6 +621,11 @@ async function inicio() {
   $("#btn-busca").addEventListener("click", () => paleta.abre());
   addEventListener("hashchange", desdeHash);
   alCambiarSesion((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
+  // La hora del dispositivo, desfasada: se explica una vez por sesión
+  alDesfase((d) => {
+    try { if (sessionStorage.getItem("kiroku:reloj")) return; sessionStorage.setItem("kiroku:reloj", "1"); } catch {}
+    aviso(`La hora de tu dispositivo va ${Math.round(Math.abs(d) / 60)} min ${d > 0 ? "adelantada" : "atrasada"}. KIROKU lo corrige solo, pero si ves «sesión caducada», pon la fecha y hora automáticas.`, { dura: 12000 });
+  });
 
   // Desde la ficha se repinta la vista de detrás (sin la animación de entrada).
   // Con la ficha abierta no se ve, así que se junta todo en un repintado al
@@ -628,7 +659,18 @@ async function inicio() {
   recos.escucha(() => { if (mias) { pintaBuzon(); pintaTeletipo(); } });
   cambios.escucha(() => { if (mias) pintaBuzon(); });
   recos.alLeer(cambios.lee);
+  // 0.9.4: solicitudes de amistad, avisos del admin y, al admin, los reportes
+  amigos.escucha(() => { if (mias) pintaBuzon(); });
+  social.escucha(() => { if (mias) pintaNovedades(); });
+  recos.alLeer(amigos.lee);
+  recos.alLeer(() => social.leeAdmin().catch(() => {}));
+  recos.alLeer(() => social.avisosDelAdmin());
   recos.arranca();
+  // De vuelta de enlazar una cuenta (Editar perfil → Cuenta)
+  try {
+    const enl = sessionStorage.getItem("kiroku:enlazando");
+    if (enl) { sessionStorage.removeItem("kiroku:enlazando"); history.replaceState(null, "", location.pathname + "#/perfil/editar-cuenta"); }
+  } catch {}
 
   if (deCopia !== undefined) {
     pintaSinRed(deCopia);
@@ -643,9 +685,15 @@ async function inicio() {
     tarjetaTitulo({ jp: "登録", linea1: "EXPEDIENTE CREADO", linea2: `@${yo.alias} · acceso concedido` });
     try { sessionStorage.setItem("kiroku:arrancado", "1"); } catch {}
     $("#arranque")?.remove();
-    // El tutorial, cuando se haya ido la tarjeta de bienvenida
-    if (!tutorial.visto()) setTimeout(tutorial.arranca, 2600);
-  } else arranque();
+    // Las normas (sin spoilers) y luego el tutorial, cuando se haya ido la
+    // tarjeta de bienvenida
+    setTimeout(() => social.normas().then(() => { if (!tutorial.visto()) tutorial.arranca(); }), 2600);
+  } else {
+    arranque();
+    // Las normas, una vez por cuenta (también a quien ya la tenía: 0.9.4)
+    setTimeout(() => social.normas(), 2200);
+  }
+  setTimeout(preguntaAnimaciones, 4000);
   refresca();
   setTimeout(() => actualizaSagas(), 3000);
   avisosDeEmision();

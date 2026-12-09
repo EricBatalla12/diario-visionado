@@ -19,6 +19,49 @@ export function capitulos(e) {
   if (e.estado === "viendo" || e.estado === "abandonado") return e.progreso || 0;
   return 0;
 }
+// ── Títulos: una saga cuenta como uno ────────────────────────────────────
+// En toda la web (Archivo, Perfil, Operadores) un título es una saga entera o
+// una entrada suelta, y cada título está en un solo estado, para que la suma
+// de los estados dé el total. El de una saga:
+//   alguna en Viendo → Viendo; todas terminadas → Visto (Revisto si lo están
+//   todas); todas pendientes → Pendiente; alguna abandonada → Abandonado; y si
+//   hay terminadas y pendientes (vas por la segunda), → Viendo.
+export const sagaDe = (e) => e.media?.saga?.id || e.sagaId || null;
+const terminada = (e) => e.estado === "visto" || e.estado === "revisto";
+export function estadoSaga(miembros) {
+  const est = miembros.map((e) => e.estado);
+  if (est.includes("viendo")) return "viendo";
+  if (est.every((x) => x === "revisto")) return "revisto";
+  if (miembros.every(terminada)) return "visto";
+  if (est.every((x) => x === "pendiente")) return "pendiente";
+  if (est.includes("abandonado")) return "abandonado";
+  return "viendo";
+}
+// Map clave del título → { estado, miembros }
+export function titulos(lista) {
+  const m = new Map();
+  for (const e of lista) {
+    const k = sagaDe(e) ? "s" + sagaDe(e) : "e" + (e.uid ?? e.id);
+    if (!m.has(k)) m.set(k, { miembros: [] });
+    m.get(k).miembros.push(e);
+  }
+  for (const t of m.values()) t.estado = t.miembros.length === 1 ? t.miembros[0].estado : estadoSaga(t.miembros);
+  return m;
+}
+export function titulosPorEstado(lista) {
+  const n = {};
+  for (const t of titulos(lista).values()) n[t.estado] = (n[t.estado] || 0) + 1;
+  return n;
+}
+
+// ── Contemplativos ───────────────────────────────────────────────────────
+// Series de capítulos sueltos y sin fin (decisión de Eric, 3-12): están en el
+// archivo, pero no suman horas, episodios, experiencia ni logros. Sus películas
+// sí cuentan. Son ids de AniList: Doraemon (1973, 1979 y 2005) y Crayon
+// Shin-chan (la serie de 1992 y sus especiales).
+export const CONTEMPLATIVOS = new Set([501, 2471, 8687, 966, 138450]);
+export const contemplativo = (e) => CONTEMPLATIVOS.has(e.mediaId);
+
 export const minutos = (e) => episodios(e) * (e.media?.duration || DURACION[e.tipo] || 24);
 export const generosDe = (e) => [...new Set([...(e.media?.genres || []), ...(e.generos || [])])];
 
@@ -70,9 +113,18 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null }
     generos: new Map(), estudios: new Map(), pares: [], porMes: new Map(), porAnio: new Map(),
     retro: null, enEmision: [], comentarios: 0, terminados: 0,
   };
+  // Los contemplativos se quedan en las cuentas del archivo y fuera de todo lo demás
+  const cuentan = lista.filter((e) => !contemplativo(e));
+  s.contemplativos = lista.length - cuentan.length;
   for (const e of lista) {
     s.porEstado[e.estado] = (s.porEstado[e.estado] || 0) + 1;
     s.porTipo[e.tipo] = (s.porTipo[e.tipo] || 0) + 1;
+  }
+  // Títulos (saga = 1) y, de ellos, los terminados: lo que se enseña
+  const tits = titulos(lista);
+  s.titulos = tits.size;
+  s.titulosVistos = [...tits.values()].filter((t) => t.estado === "visto" || t.estado === "revisto").length;
+  for (const e of cuentan) {
     if (e.estado === "pendiente") continue;
     const ep = episodios(e);
     s.eps += ep;
@@ -111,7 +163,7 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null }
 
   // Sagas completas: todas sus temporadas vistas (o revistas)
   const porSaga = new Map();
-  for (const e of lista) {
+  for (const e of cuentan) {
     const sg = e.media?.saga;
     if (!sg || sg.de < 2) continue;
     const x = porSaga.get(sg.id) || { de: sg.de, vistas: 0 };
@@ -126,10 +178,11 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null }
   s.rangosNota = new Set(s.notas.map(letra)).size;
   s.altas = s.notas.filter((n) => n >= 9).length;
   s.bajas = s.notas.filter((n) => n < 6).length;
-  const hechos = lista.filter((e) => e.estado !== "pendiente");
+  const hechos = cuentan.filter((e) => e.estado !== "pendiente");
   s.decadas = new Set(hechos.map((e) => e.media?.seasonYear).filter(Boolean).map((y) => Math.floor(y / 10))).size;
   s.delAnio = hechos.filter((e) => e.media?.seasonYear === new Date().getFullYear()).length;
-  s.manhwa = lista.filter((e) => e.tipo === "manga" && e.media?.countryOfOrigin === "KR").length;
+  // Solo los terminados (decisión de Eric, 3-12; antes contaban también pendientes y abandonados)
+  s.manhwa = cuentan.filter((e) => e.tipo === "manga" && e.media?.countryOfOrigin === "KR" && terminada(e)).length;
   s.ghibli = hechos.filter((e) => /ghibli/i.test(e.media?.studio || "")).length;
   s.paciencia = lista.some((e) => e.estado === "pendiente" && e.creado && Date.now() - e.creado > 365 * 864e5) ? 1 : 0;
   s.ensayo = lista.some((e) => (e.comentario || "").trim().length >= 300) ? 1 : 0;
@@ -173,7 +226,7 @@ export const LOGROS = [
   { id: "tomos",   jp: "頁", nombre: "Devorador de tomos",   desc: "500 capítulos leídos",                mide: (s) => [s.caps, 500] },
   { id: "biblio",  jp: "書", nombre: "Biblioteca andante",   desc: "2.000 capítulos leídos",              mide: (s) => [s.caps, 2000] },
   { id: "cine",    jp: "映", nombre: "Cinéfilo",             desc: "10 películas en el archivo",          mide: (s) => [s.porTipo.peli || 0, 10] },
-  { id: "hallyu",  jp: "韓", nombre: "Hallyu",               desc: "5 manhwa en el archivo",              mide: (s) => [s.manhwa, 5] },
+  { id: "hallyu",  jp: "韓", nombre: "Hallyu",               desc: "Termina 5 manhwa",              mide: (s) => [s.manhwa, 5] },
   { id: "ghibli",  jp: "森", nombre: "Espíritu del bosque",  desc: "Ve 3 títulos de Studio Ghibli",       mide: (s) => [s.ghibli, 3] },
   // Sagas y temporadas
   { id: "saga",    jp: "完", nombre: "Saga completa",        desc: "Ve todas las temporadas de una saga", mide: (s) => [s.sagasCompletas, 1] },

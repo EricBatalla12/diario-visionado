@@ -22,7 +22,23 @@ export function ponAnimaciones(v) {
   try { if (modoAnima === "sistema") localStorage.removeItem(CLAVE_ANIMA); else localStorage.setItem(CLAVE_ANIMA, modoAnima); } catch {}
   aplicaAnima();
 }
+// Quien tiene las animaciones quitadas en el sistema (Windows, Brave…) no ve
+// las de KIROKU sin saber que existen. Se le pregunta una vez (Eric, 3-12).
+export function preguntaAnimaciones() {
+  const CLAVE = "kiroku:animaciones-preguntado";
+  try { if (localStorage.getItem(CLAVE) || modoAnima !== "sistema" || !matchMedia("(prefers-reduced-motion: reduce)").matches) return; localStorage.setItem(CLAVE, "1"); } catch { return; }
+  aviso("Tu sistema tiene las animaciones quitadas, así que KIROKU tampoco las enseña. ¿Quieres verlas? (se cambia en ⋮ → Animaciones)",
+    { accion: "Verlas", alPulsar: () => { ponAnimaciones("siempre"); aviso("Animaciones activadas en este navegador."); }, dura: 14000 });
+}
 export const reducido = () => modoAnima === "nunca" || (modoAnima === "sistema" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+// Resumen del año (0.9.2, Eric): solo en diciembre y la primera semana de
+// enero. Devuelve el año que resume, o null fuera de ese tiempo.
+export function anioResumen(d = new Date()) {
+  if (d.getMonth() === 11) return d.getFullYear();
+  if (d.getMonth() === 0 && d.getDate() <= 7) return d.getFullYear() - 1;
+  return null;
+}
 
 // ── Catálogos ────────────────────────────────────────────────────────────
 export const ESTADOS = {
@@ -140,17 +156,19 @@ function alFrente(el) {
 }
 
 // ── Avisos ───────────────────────────────────────────────────────────────
-export function aviso(texto, { accion, alPulsar, tipo = "" } = {}) {
+// `img` y `cabecera`: aviso grande con portada (el de episodio nuevo)
+export function aviso(texto, { accion, alPulsar, tipo = "", dura = 4600, img = null, cabecera = null } = {}) {
   const caja = $("#avisos");
   const a = document.createElement("div");
-  a.className = "aviso " + tipo;
-  a.innerHTML = `<span class="aviso-ico">▶</span><span>${esc(texto)}</span>` +
+  a.className = "aviso " + tipo + (img || cabecera ? " grande" : "");
+  a.innerHTML = (img ? `<img class="aviso-img" src="${esc(img)}" alt="">` : `<span class="aviso-ico">▶</span>`) +
+    (cabecera ? `<span class="aviso-t"><small>${esc(cabecera)}</small><b>${esc(texto)}</b></span>` : `<span>${esc(texto)}</span>`) +
     (accion ? `<button type="button">${esc(accion)}</button>` : "");
   if (accion) a.querySelector("button").addEventListener("click", () => { alPulsar(); a.remove(); });
   caja.append(a);
   alFrente(caja);
-  setTimeout(() => a.classList.add("fuera"), 4600);
-  setTimeout(() => a.remove(), 5000);
+  setTimeout(() => a.classList.add("fuera"), dura);
+  setTimeout(() => a.remove(), dura + 400);
   return a;
 }
 

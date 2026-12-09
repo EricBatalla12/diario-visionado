@@ -5,7 +5,7 @@ import { esc, genero, rango, fmtNota, cartel, formato, tipoDe, aviso } from "../
 import { publico, sesionGuardada } from "../nube.js";
 import { saneaMedia } from "../sanea.js";
 import { nivelDe } from "../stats.js";
-import { claseMarco, claseFondo, estiloFondo, tituloPropio, emblema } from "../cosmeticos.js";
+import { claseMarco, claseFondo, estiloFondo, tituloPropio, emblema, emblemaFiable, insignia } from "../cosmeticos.js";
 import { saneaItems, aMedia } from "../listas.js";
 import { RAREZA } from "../gacha.js";
 import { favoritos, vitrina } from "./escaparate.js";
@@ -34,7 +34,7 @@ export async function abre(alias, lista = null) {
   catch (err) { caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo abrir el perfil.</p><p class="tenue">${esc(err.message)}</p></div>`); return; }
   if (!d?.perfil) { document.title = "KIROKU 記録"; caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">非公開</div><p>Este perfil no existe o no es público.</p></div>`); return; }
 
-  const p = { alias: texto(d.perfil.alias, 20), nombre: texto(d.perfil.nombre, 24) || "Operador", avatar: avatarFiable(d.perfil.avatar_url), marco: d.perfil.marco, fondo: d.perfil.fondo, banner: d.perfil.banner, emblema: d.perfil.emblema, titulo: d.perfil.titulo };
+  const p = { alias: texto(d.perfil.alias, 20), nombre: texto(d.perfil.nombre, 24) || "Operador", avatar: avatarFiable(d.perfil.avatar_url) || (d.perfil.avatar_url && d.perfil.avatar_url === emblemaFiable(d.perfil.emblema) ? d.perfil.avatar_url : null), marco: d.perfil.marco, fondo: d.perfil.fondo, banner: d.perfil.banner, emblema: d.perfil.emblema, titulo: d.perfil.titulo };
   const c = d.cifras || {}, op = nivelDe(xpDe(c)), horas = n(c.minutos) / 60;
   const generos = (Array.isArray(d.generos) ? d.generos : []).filter((x) => Array.isArray(x) && typeof x[0] === "string").map((x) => [x[0].slice(0, 40), n(x[1])]).slice(0, 8);
   const favs = (Array.isArray(d.favoritos) ? d.favoritos : []).map((f) => ({ titulo: texto(f.titulo, 120), nota: f.nota == null ? null : n(+f.nota), tipo: f.tipo, media: saneaMedia(f.media) })).filter((f) => f.titulo).slice(0, 5);
@@ -47,10 +47,10 @@ export async function abre(alias, lista = null) {
   <section class="id-op panel esquinas ${claseFondo(p)}" ${estiloFondo(p)}>
     <div class="id-avatar ${claseMarco(p)}">${p.avatar ? `<img class="id-foto" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}<div class="id-nv">NV<b>${op.nivel}</b></div>${emblema(p)}</div>
     <div class="id-datos"><div class="id-cab"><span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(p.alias)}</span>
-      <h1 class="id-nombre">${esc(p.nombre)}</h1>
+      <h1 class="id-nombre">${esc(p.nombre)}</h1>${insignia(d.perfil.eclipse === true)}
       ${tituloPropio(p) ? `<div class="id-titulo">«${esc(tituloPropio(p))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div></div>
-      <dl class="id-cifras">${[["Títulos", n(c.titulos)], ["Terminados", n(c.terminados)], ["Episodios", n(c.eps)], ["Horas", Math.round(horas)], ["Nota media", c.media == null ? "—" : (+c.media).toFixed(2).replace(".", ",")], ["Logros", n(c.logros)], ["Cartas", n(c.cartas)]]
+      <dl class="id-cifras">${[["Vistos", n(c.vistos ?? c.terminados)], ["Episodios", n(c.eps)], ["Horas", Math.round(horas)], ["Nota media", c.media == null ? "—" : (+c.media).toFixed(2).replace(".", ",")], ["Logros", n(c.logros)], ["Cartas", n(c.cartas)]]
         .map(([t, v]) => `<div><dt>${t}</dt><dd>${typeof v === "number" ? v.toLocaleString("es-ES") : v}</dd></div>`).join("")}</dl></div>
   </section>
   ${favs.length || cartas.length ? `<section class="escaparate"><h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2><div class="wgs">

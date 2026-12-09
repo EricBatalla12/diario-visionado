@@ -19,6 +19,24 @@ const enLista = (id) => modo.lista.tiene(id) ? "✓ en la lista" : "＋ a la lis
 
 const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
+// Orden (0.9.3, B8): primero los que mejor coinciden con lo escrito (igual, empieza
+// por, tiene todas las palabras) y, entre los que coinciden igual de bien, por
+// nota de AniList. Así «one piece» da One Piece antes que sus pelis, y entre
+// las pelis, la mejor primero.
+export function coincide(q, titulos) {
+  const t = norm(q).trim(), ps = t.split(/\s+/).filter(Boolean);
+  let mejor = 0;
+  for (const x of titulos.filter(Boolean).map(norm)) {
+    const v = x === t ? 4 : x.startsWith(t) ? 3 : x.split(/[^a-z0-9]+/).some((w) => w.startsWith(t)) ? 2 : ps.every((p) => x.includes(p)) ? 1 : 0;
+    if (v > mejor) mejor = v;
+  }
+  return mejor;
+}
+const titulosDe = (m) => [m?.title?.english, m?.title?.romaji, m?.title?.native];
+export const ordena = (q, l, de = (x) => x) => l.map((x, i) => ({ x, i, c: coincide(q, titulosDe(de(x))), n: de(x)?.averageScore || 0 }))
+  .sort((a, b) => b.c - a.c || b.n - a.n || a.i - b.i).map((y) => y.x);
+const MIN_LETRAS = 2, ESPERA = 500;
+
 export function abre(opciones = {}) {
   modo = opciones;
   const d = dlg();
@@ -49,19 +67,23 @@ function cambiaTipo() {
   programa(dlg().querySelector("#pa-q").value, 0);
 }
 
-function programa(texto, ms = 380) {
+function programa(texto, ms = ESPERA) {
   clearTimeout(temporizador);
   ctrl?.abort();   // la respuesta de lo que escribías antes ya no vale
   const t = texto.trim();
   buscando = Boolean(t);
   // Lo local sale al instante; AniList espera a que dejes de teclear
-  const locales = !t || modo.revincula ? [] : propias().filter((e) => norm(e.titulo + " " + (e.media?.title.romaji || "") + " " + (e.media?.title.english || "")).includes(norm(t)))
+  const locales = !t || modo.revincula ? [] : ordena(t, propias().filter((e) => norm(e.titulo + " " + (e.media?.title.romaji || "") + " " + (e.media?.title.english || "")).includes(norm(t))),
+    (e) => ({ ...e.media, title: { ...(e.media?.title || {}), native: e.titulo } }))
     .slice(0, 5).map((e) => ({ clase: "local", e }));
   resultados = [...locales];
   if (t && !modo.revincula && !modo.lista) resultados.push({ clase: "manual", texto: t });
   activo = 0;
-  pinta(t ? "cargando" : "vacio");
-  if (!t) return;
+  // A AniList, con 2 letras o más: con una sale casi cualquier cosa
+  const corto = t.length < MIN_LETRAS;
+  buscando = Boolean(t) && !corto;
+  pinta(!t ? "vacio" : corto ? "corto" : "cargando");
+  if (!t || corto) return;
   temporizador = setTimeout(async () => {
     const mio = ctrl = new AbortController();
     try {
@@ -69,7 +91,7 @@ function programa(texto, ms = 380) {
       if (mio.signal.aborted) return;
       buscando = false;
       const manual = resultados.find((r) => r.clase === "manual");
-      resultados = [...locales, ...api.map((m) => ({ clase: "api", m })), ...(manual ? [manual] : [])];
+      resultados = [...locales, ...ordena(t, api).map((m) => ({ clase: "api", m })), ...(manual ? [manual] : [])];
       pinta(api.length ? "" : "nada");
     } catch (err) {
       if (err.name === "AbortError" || mio.signal.aborted) return;
@@ -112,6 +134,7 @@ function pinta(estado, msg) {
   if (loc.length) html += `<h4>En tu archivo</h4>` + loc.map(fila).join("");
   if (api.length) html += `<h4>AniList</h4>` + api.map(fila).join("");
   if (estado === "cargando") html += `<div class="cargando"><span></span>Consultando AniList…</div>`;
+  if (estado === "corto") html += `<p class="pa-nada">Escribe una letra más para buscar en AniList.</p>`;
   if (estado === "nada") html += `<p class="pa-nada">AniList no encuentra nada con ese nombre${tipo === "ANIME" ? " (prueba en manga con Tab)" : ""}.</p>`;
   if (estado === "error") html += `<p class="pa-nada">AniList no responde: ${esc(msg)}</p>`;
   if (estado === "vacio") html += `<div class="pa-ayuda"><div class="pa-ayuda-jp">検索</div><p>Escribe para buscar en AniList.<br><span class="tenue">Prueba «frieren», «bocchi» o «one piece».</span></p></div>`;
@@ -154,7 +177,7 @@ function elige() {
   if (r.clase === "local") { dlg().close(); ficha.abre(r.e.uid); return; }
   // Intro antes de que llegue AniList: «añadir sin AniList» es lo único que
   // hay aún, y no es lo que se quiere. Se espera al resultado.
-  if (r.clase === "manual" && buscando) return;
+  if (r.clase === "manual" && (buscando || r.texto.length < MIN_LETRAS)) return;
   if (r.clase === "manual") { anadeManual(r.texto, tipo === "MANGA" ? "manga" : "anime"); return; }
   if (modo.revincula) {
     const e = entrada(modo.revincula);

@@ -10,6 +10,7 @@
 
 import { ESTADOS, aviso, totalDe } from "./ui.js";
 import { entrada, actualizaVarios, deshaz, operacion, esPropio } from "./almacen.js";
+import { reglaEstado } from "./progreso.js";
 
 const ESPERA_MS = 380;     // lo que hay que mantener pulsado
 const TOLERANCIA = 9;      // píxeles que puede moverse el dedo mientras espera
@@ -192,19 +193,21 @@ function cajaCerca(panel, x, y) {
 // completan los episodios, y Visto pone la fecha de hoy si no lo estaba ya.
 // Atemporal no toca el estado: quita el año y el mes.
 function aplica(k, uids) {
-  const hoy = new Date(), cambios = {};
+  const hoy = new Date(), cambios = {}, corregidos = [];
   for (const uid of uids) {
     const x = entrada(uid);
     if (!x) continue;
     if (k === "atemporal") { if (x.anio) cambios[uid] = { anio: null, mes: null }; continue; }
     if (x.estado === k) continue;
     const c = { estado: k };
-    const total = totalDe(x);
-    if ((k === "visto" || k === "revisto") && total && (x.progreso || 0) < total) c.progreso = total;
     if (k === "visto" && x.estado !== "visto") { c.mes = hoy.getMonth() + 1; c.anio = hoy.getFullYear(); }
-    cambios[uid] = c;
+    // Visto = todos los episodios; lo que aún se emite se queda en Viendo (progreso.js)
+    const r = reglaEstado(x, c);
+    if (r.aviso) corregidos.push(x.titulo);
+    if (Object.keys(r.cambios).length) cambios[uid] = r.cambios;
   }
   const n = Object.keys(cambios).length;
+  if (corregidos.length) aviso(corregidos.length === 1 ? `«${corregidos[0]}» aún se emite: queda en Viendo.` : `${corregidos.length} aún se emiten: quedan en Viendo.`);
   if (!n) return;
   const primero = entrada(uids[0]);
   const destino = k === "atemporal" ? "∞ Atemporal" : ESTADOS[k].nombre;

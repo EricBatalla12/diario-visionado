@@ -30,22 +30,43 @@ function agrupaSagas(lista) {
   return out;
 }
 
+// Sin nota (Eric, 3-12): solo lo terminado que no tiene nota; con ⧉ Sagas,
+// una portada por saga (la última temporada)
+function sinNota(lista) {
+  const vistos = new Map();
+  for (const e of lista) {
+    const id = porSagas && e.media?.saga?.id;
+    if (!id) { vistos.set(e.uid, e); continue; }
+    const ya = vistos.get("s" + id);
+    if (!ya || (e.media.saga.n || 0) > (ya.media.saga.n || 0)) vistos.set("s" + id, { ...e, titulo: e.media.saga.t || e.titulo });
+  }
+  return [...vistos.values()];
+}
+
 export function pinta(raiz, { abreFicha }) {
-  const todas = entradas().filter((e) => e.nota != null);
+  const todo = entradas();
+  const todas = todo.filter((e) => e.nota != null);
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
   if (anio !== "todos" && !anios.includes(+anio)) anio = "todos";   // el año elegido en otro archivo
   const filtradas = todas.filter((e) => (anio === "todos" || String(e.anio) === anio) && (tipo === "todos" || e.tipo === tipo));
   const lista = (porSagas ? agrupaSagas(filtradas) : filtradas).sort((a, b) => b.nota - a.nota);
+  // Con nota en alguna temporada, la saga ya está arriba: aquí no se repite
+  const conNota = new Set(todas.map((e) => e.media?.saga?.id).filter(Boolean));
+  const sin = sinNota(todo.filter((e) => e.nota == null && (e.estado === "visto" || e.estado === "revisto")
+    && (anio === "todos" || String(e.anio) === anio) && (tipo === "todos" || e.tipo === tipo)
+    && !(porSagas && conNota.has(e.media?.saga?.id))));
 
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Tier list</span><i>格付け</i></h1>
-    <div class="chips">
-      ${["todos", ...anios.map(String)].map((a) => `<button class="chip ${anio === a ? "on" : ""}" data-a="${a}">${a === "todos" ? "Siempre" : a}</button>`).join("")}
-      <span class="sep"></span>
-      ${["todos", ...Object.keys(TIPOS)].map((t) => `<button class="chip ${tipo === t ? "on" : ""}" data-t="${t}">${t === "todos" ? "Todo" : TIPOS[t].nombre}</button>`).join("")}
-      <span class="sep"></span>
-      <button class="chip chip-sagas ${porSagas ? "on" : ""}" data-sagas aria-pressed="${porSagas}" title="Una portada por saga, con la nota media de sus temporadas">⧉ Sagas</button>
+    <div class="tier-filtros">
+      <div class="chips tf-anios" role="group" aria-label="Año">
+        ${["todos", ...anios.map(String)].map((a) => `<button class="chip ${anio === a ? "on" : ""}" data-a="${a}">${a === "todos" ? "Siempre" : a}</button>`).join("")}
+      </div>
+      <div class="chips tf-tipos" role="group" aria-label="Tipo">
+        ${["todos", ...Object.keys(TIPOS)].map((t) => `<button class="chip ${tipo === t ? "on" : ""}" data-t="${t}">${t === "todos" ? "Todo" : TIPOS[t].nombre}</button>`).join("")}
+        <button class="chip chip-sagas ${porSagas ? "on" : ""}" data-sagas aria-pressed="${porSagas}" title="Una portada por saga, con la nota media de sus temporadas">⧉ Sagas</button>
+      </div>
     </div>
   </header>
   <section class="tiers">
@@ -59,6 +80,10 @@ export function pinta(raiz, { abreFicha }) {
           ${cartel(e)}${e.temporadas ? `<b class="tier-n">×${e.temporadas}</b>` : ""}<span>${fmtNota(e.nota)}</span></button>`).join("") || `<span class="tier-vacio">—</span>`}</div>
       </div>`;
     }).join("")}
+    ${sin.length ? `<div class="tier tier-sin">
+      <div class="tier-et"><b>—</b><small>Sin nota</small><em>${sin.length}</em></div>
+      <div class="tier-items">${sin.map((e) => `<button class="tier-c" data-uid="${esc(e.uid)}" title="${esc(e.titulo)} · sin nota">${cartel(e)}</button>`).join("")}</div>
+    </div>` : ""}
   </section>`;
 
   raiz.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => { anio = b.dataset.a; pinta(raiz, { abreFicha }); }));

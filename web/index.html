@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Solo se ejecuta código de aquí, y solo se habla
        con Supabase y AniList. Si se añade otro servicio, hay que apuntarlo. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.discordapp.com https://*.googleusercontent.com; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.discordapp.com https://*.googleusercontent.com https://ihxokfwwoxzrynhfoips.supabase.co; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>KIROKU 記録</title>
   <meta name="description" content="Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.">
   <meta name="theme-color" content="#060609">
@@ -52,6 +52,8 @@
   <link rel="modulepreload" href="js/ficha.js">
   <link rel="modulepreload" href="js/paleta.js">
   <link rel="modulepreload" href="js/recos.js">
+  <link rel="modulepreload" href="js/amigos.js">
+  <link rel="modulepreload" href="js/social.js">
   <link rel="modulepreload" href="js/arrastre.js">
   <link rel="modulepreload" href="js/tutorial.js">
   <link rel="modulepreload" href="js/terminados.js">
@@ -65,6 +67,7 @@
   <link rel="modulepreload" href="js/cambios.js">
   <link rel="modulepreload" href="js/episodios.js">
   <link rel="modulepreload" href="js/elegir.js">
+  <link rel="modulepreload" href="js/desplegable.js">
   <link rel="modulepreload" href="js/vistas/hoy.js">
   <link rel="modulepreload" href="js/vistas/archivo.js">
 </head>
@@ -93,23 +96,29 @@
       <div class="menu-caja">
         <button class="btn-icono" id="btn-menu" aria-label="Menú de datos" aria-haspopup="true" aria-expanded="false" aria-controls="menu">⋮</button>
         <div class="menu" id="menu" hidden>
-          <button data-acc="exporta"><i>↓</i>Exportar copia (JSON)</button>
-          <button data-acc="importa"><i>↑</i>Importar archivo (JSON o .txt)</button>
-          <button data-acc="cuentas"><i>⇣</i>Importar de AniList o MyAnimeList</button>
-          <button data-acc="lista"><i>≡</i>Importar una lista de títulos</button>
+          <div class="menu-rapido">
+            <button data-acc="editar"><i>✎</i>Editar perfil</button>
+            <button data-acc="listas"><i>☰</i>Mis listas</button>
+            <button data-acc="novedades"><i>✦</i>Novedades<b class="menu-nuevo" hidden>Nuevo</b></button>
+            <button data-acc="tutorial"><i>?</i>Tutorial</button>
+          </div>
           <button data-acc="refresca"><i>↻</i>Actualizar fichas de AniList</button>
           <button data-acc="deshaz"><i>↶</i>Deshacer último cambio</button>
-          <hr>
-          <button data-acc="listas"><i>☰</i>Mis listas</button>
-          <button data-acc="novedades"><i>✦</i>Novedades<b class="menu-nuevo" hidden>Nuevo</b></button>
-          <button data-acc="tutorial"><i>?</i>Ver el tutorial</button>
           <button data-acc="animaciones" title="Pulsa para cambiarlo"><i>◌</i>Animaciones<b class="menu-valor"></b></button>
+          <button data-acc="ayuda"><i>？</i>Preguntas frecuentes</button>
+          <button data-acc="admin" hidden><i>管</i>Moderación<b class="menu-nuevo menu-admin" hidden></b></button>
+          <details class="menu-grupo">
+            <summary><i>⇅</i>Importar y exportar</summary>
+            <button data-acc="cuentas"><i>⇣</i>De AniList o MyAnimeList</button>
+            <button data-acc="lista"><i>≡</i>Una lista de títulos</button>
+            <button data-acc="importa"><i>↑</i>Un archivo (JSON o .txt)</button>
+            <button data-acc="exporta"><i>↓</i>Exportar copia (JSON)</button>
+          </details>
           <a data-acc="donar" data-donar href="#" target="_blank" rel="noopener" hidden><i>♥</i>Apoyar KIROKU</a>
-          <hr>
-          <button data-acc="editar"><i>✎</i>Editar perfil</button>
-          <button data-acc="privacidad"><i>⚿</i>Privacidad del perfil</button>
-          <button data-acc="sal"><i>⏻</i>Cerrar sesión</button>
-          <button data-acc="borra-cuenta" class="peligro"><i>⚠</i>Borrar mi cuenta y mi archivo</button>
+          <div class="menu-pie">
+            <button data-acc="sal"><i>⏻</i>Cerrar sesión</button>
+            <button data-acc="borra-cuenta" class="peligro" title="Borrar mi cuenta y mi archivo">Borrar cuenta</button>
+          </div>
         </div>
       </div>
       <input type="file" id="fichero" accept="application/json,.json,.txt,.csv,.md,text/plain" hidden>
@@ -123,7 +132,7 @@
 
   <footer class="pie">
     <div class="teletipo" id="teletipo" aria-hidden="true"></div>
-    <div class="pie-der"><span id="estado-red" class="estado-red ok"></span><span id="estado-guardado" class="estado-guardado">Guardado</span><span class="pie-sep">·</span><span>Datos de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></span><a class="pie-donar" data-donar href="#" target="_blank" rel="noopener" hidden>♥ Apoyar</a></div>
+    <div class="pie-der"><span id="estado-red" class="estado-red ok"></span><span id="estado-guardado" class="estado-guardado">Guardado</span><span class="pie-sep">·</span><span class="pie-version" id="pie-version"></span><span class="pie-sep">·</span><span>Datos de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></span><a class="pie-donar" data-donar href="#" target="_blank" rel="noopener" hidden>♥ Apoyar</a></div>
   </footer>
 
   <dialog id="ficha" class="ficha" aria-label="Ficha del título"></dialog>

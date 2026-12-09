@@ -35,7 +35,11 @@ const mod = (p, m) => p.evaluate((m) => import(m).then(() => true), m);
   await p.evaluate(() => { localStorage.setItem("kiroku:filtros", JSON.stringify({ agrupa: true, modo: "cartas" })); location.hash = "#/archivo"; }); await p.waitForSelector("#coleccion .carta"); await espera(400);
   const ch = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-f="estado"]')].map((b) => [b.dataset.v, +b.querySelector("small").textContent])));
   const suma = Object.entries(ch).filter(([k]) => k !== "todos").reduce((a, [, n]) => a + n, 0);
-  ok(suma === ch.todos && ch.todos === 5 && ch.viendo === 4, "los estados suman el total; la saga a medias está en Viendo", JSON.stringify(ch));
+  ok(suma === ch.todos && ch.todos === 5 && ch.viendo === 3 && ch.pendiente === 1, "los estados suman el total; la saga a la que le falta la siguiente está en Pendiente (Eric, 9-12)", JSON.stringify(ch));
+  ok(await p.evaluate(() => /Pendiente/.test(document.querySelector('#coleccion .carta-saga[data-saga="900"] .carta-estado')?.textContent || "")), "la carta de la saga dice Pendiente");
+  const enFiltro = (v) => p.evaluate(async (v) => { document.querySelector(`[data-f="estado"][data-v="${v}"]`).click(); await new Promise((r) => setTimeout(r, 400)); return !!document.querySelector('#coleccion .carta-saga[data-saga="900"]'); }, v);
+  ok(!await enFiltro("viendo") && await enFiltro("pendiente"), "con el filtro Viendo no sale; con Pendiente, sí");
+  await p.evaluate(() => document.querySelector('[data-f="estado"][data-v="todos"]').click()); await espera(300);
   // Visto = todos los episodios
   const uidT = u(4), uidE = u(3);
   await p.evaluate(async (id) => (await import("/js/ficha.js")).abre(id), uidT); await p.waitForSelector("#ficha[open] [data-estado]"); await espera(300);

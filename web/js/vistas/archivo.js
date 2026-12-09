@@ -54,7 +54,7 @@ const clave = (e) => (e.anio || 0) * 100 + (e.mes || 0);
 function filtra(lista) {
   const q = norm(f.texto);
   // Con ⧉ Sagas, el estado es el de la saga entera (como en los chips): con
-  // «Viendo» sale la saga de la que vas por la segunda, con todas sus temporadas
+  // «Pendiente» sale la saga a la que le falta la siguiente, con todas sus temporadas
   const deSaga = f.estado !== "todos" && f.agrupa && f.modo === "cartas" ? new Set() : null;
   if (deSaga) for (const t of titulos(lista).values()) if (t.estado === f.estado) t.miembros.forEach((e) => deSaga.add(e));
   // Visitando, «No lo he visto»: fuera lo que ya terminaste tú

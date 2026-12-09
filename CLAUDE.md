@@ -78,6 +78,9 @@ Pedido por Eric el 9-12 (mensajes de usuarios); respuestas de Eric: las cuatro o
   Sin la migración todo va como en la 0.9.4 (`hay095()`; imitación con `fake-sin095`).
 - Batería del 9-12 con la 0.9.5: las **33** de `todo.sh` en verde (`cola-anilist` lleva un `uso.js` de imitación) y
   `pg.sh` 497 ✓. Huellas `999a33c2016a0c48` (70 archivos, tras traer `b23e73e`).
+- **Saga mixta → Pendiente** (Eric, 9-12, tras publicar la 0.9.5; añadido a su nota y a la ayuda): `estadoSaga` en
+  `stats.js` daba Viendo a una saga con temporadas terminadas y otras pendientes, y llenaba el filtro Viendo de cosas
+  que no veía. Ahora Viendo solo si alguna temporada está en Viendo. Prueba en `cuentas.mjs`. Huellas `315c019fe2761d94`.
 - Pruebas: `v095.mjs` (95 ✓) y `explorar.mjs` (comprueba que no va ningún filtro a null). Modo demo: grupo
   «Intercambios, admin y Gente (0.9.5)». La ayuda explica qué datos de uso se guardan.
 

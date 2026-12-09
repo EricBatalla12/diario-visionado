@@ -26,6 +26,9 @@ export const PARCHES = [
         "En **Gente**, filtro **Amigos** (el ranking entre vosotros) y un buscador por **@alias** o nombre.",
         "**Personajes del escaparate**: busca por el título o por el **nombre del personaje**; así llegas también a los secundarios. Siguen saliendo solo los de tus cartas despertadas.",
       ] },
+      { titulo: "Archivo", ico: "蔵", items: [
+        "Con **⧉ Sagas**, una saga de la que has terminado unas temporadas y te falta la siguiente ya no sale en **Viendo**: está en **Pendiente**. En Viendo queda solo lo que de verdad estás viendo.",
+      ] },
       { titulo: "Uso de AniList", ico: "通", items: [
         "Para saber si AniList se queda corto, tu navegador cuenta **cuántas peticiones** le hace cada día (solo el número: ni qué buscas ni qué miras).",
       ] },

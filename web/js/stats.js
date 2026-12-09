@@ -25,7 +25,9 @@ export function capitulos(e) {
 // de los estados dé el total. El de una saga:
 //   alguna en Viendo → Viendo; todas terminadas → Visto (Revisto si lo están
 //   todas); todas pendientes → Pendiente; alguna abandonada → Abandonado; y si
-//   hay terminadas y pendientes (vas por la segunda), → Viendo.
+//   hay terminadas y pendientes (te falta la siguiente), → Pendiente.
+// Decisión de Eric (9-12): Viendo es solo lo que de verdad estás viendo; antes
+// la saga mixta iba a Viendo y llenaba el filtro de cosas que no veía.
 export const sagaDe = (e) => e.media?.saga?.id || e.sagaId || null;
 const terminada = (e) => e.estado === "visto" || e.estado === "revisto";
 export function estadoSaga(miembros) {
@@ -35,7 +37,7 @@ export function estadoSaga(miembros) {
   if (miembros.every(terminada)) return "visto";
   if (est.every((x) => x === "pendiente")) return "pendiente";
   if (est.includes("abandonado")) return "abandonado";
-  return "viendo";
+  return "pendiente";
 }
 // Map clave del título → { estado, miembros }
 export function titulos(lista) {

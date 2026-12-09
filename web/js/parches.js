@@ -30,6 +30,9 @@ export const PARCHES = [
       { titulo: "Gente", ico: "比", items: [
         "**Afinidad** que dice algo: antes casi todos salíais entre el 86 y el 98 %. Ahora mide si os gustan **más las mismas cosas**, aunque uno puntúe más alto: 50 % es ni fu ni fa, y con pocas notas en común se queda cerca del 50 %.",
       ] },
+      { titulo: "Arreglos", ico: "直", items: [
+        "**Explorar** vuelve a funcionar: AniList cambió cómo trata los filtros vacíos y salía «No se pudo hablar con AniList».",
+      ] },
     ],
   },
   {

@@ -3,19 +3,22 @@
 import { abre, dbBase, espera, ok, fin, semilla, ERIC } from "./lib.mjs";
 const S = process.env.S || "/tmp", base = semilla.find((e) => e.media?.type === "ANIME").media;
 const M = (id, tipo) => ({ ...base, id, type: tipo, title: { english: `Título ${id}`, romaji: `Titulo ${id}` }, averageScore: 70, studios: { nodes: [] }, nextAiringEpisode: null });
-let pedidas = [];
+let pedidas = [], nulos = [];
 const anilist = async (q) => {
-  if (/startDate_greater/.test(q.query)) { const v = q.variables; pedidas.push(v); const desde = (v.p - 1) * 24 + (v.t === "MANGA" ? 50000 : 10000); return { Page: { pageInfo: { hasNextPage: v.p < 2 }, media: Array.from({ length: 24 }, (_, i) => M(desde + i, v.t)) } }; }
+  // Desde el 9-12 AniList falla o no da nada con un filtro a null: no se manda ninguno
+  if (/sort: \$o/.test(q.query)) { const v = q.variables; pedidas.push(v);
+    for (const [k, x] of Object.entries(v)) if (x == null || !q.query.includes(`$${k}:`)) nulos.push(k);
+    for (const k of q.query.match(/\$\w+(?=:)/g) || []) if (!(k.slice(1) in v)) nulos.push(k); const desde = (v.p - 1) * 24 + (v.t === "MANGA" ? 50000 : 10000); return { Page: { pageInfo: { hasNextPage: v.p < 2 }, media: Array.from({ length: 24 }, (_, i) => M(desde + i, v.t)) } }; }
   if (/season: \$s/.test(q.query)) return { Page: { pageInfo: { hasNextPage: false }, media: [] } };
   return {};
 };
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
-  pedidas = [];
+  pedidas = []; nulos = [];
   const db = dbBase(30); db.entradas.push({ ...db.entradas[0], id: "11111111-0000-4000-8000-999999999999", media_id: 10001, media: M(10001, "ANIME"), titulo: "Título 10001", estado: "pendiente" });
   const t = await abre({ db, w, h, movil, anilist }), { p } = t;
   await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector("[data-modo]"); await espera(400);
   await p.evaluate(() => document.querySelector('[data-modo="explorar"]').click()); await p.waitForSelector(".ex-filtros"); await espera(500);
-  ok(pedidas.length === 1 && pedidas[0].t === "ANIME" && pedidas[0].g === null && pedidas[0].o[0] === "POPULARITY_DESC", `${w}: Explorar pide anime por popularidad`, JSON.stringify(pedidas[0]));
+  ok(pedidas.length === 1 && pedidas[0].t === "ANIME" && !("g" in pedidas[0]) && pedidas[0].o[0] === "POPULARITY_DESC", `${w}: Explorar pide anime por popularidad`, JSON.stringify(pedidas[0]));
   ok(await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 24, `${w}: 24 títulos`);
   // Filtros: género, año, orden
   const pon = (k, v) => p.evaluate((k, v) => { const s = document.querySelector(`[data-f="${k}"]`); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, k, v);
@@ -49,6 +52,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && document.querySelector("[data-ocultar]").checked), `${w}: recuerda la pestaña y los filtros`);
   await p.evaluate(() => document.querySelector('[data-modo="temporada"]').click()); await espera(400);
   ok(await p.evaluate(() => !!document.querySelector(".selector-temp") && !document.querySelector(".ex-filtros")), `${w}: y vuelve a Temporada`);
+  ok(!nulos.length, `${w}: ningún filtro va a null ni sobra en la consulta`, nulos.join(","));
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
 }
 fin();

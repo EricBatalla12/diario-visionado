@@ -1,5 +1,5 @@
 {
- "id": "96784f5b2440d8eb",
+ "id": "9c935834fc2ce10c",
  "archivos": {
   "/css/aparte.css": "f2bba68b914eac0ef10d9a76b46b8fc4",
   "/css/kiroku.css": "d3947a8e23486dbb634e434fdd84321d",
@@ -11,7 +11,7 @@
   "/js/afinidad.js": "0b9f0a0febf9219385cb92f2e8f70175",
   "/js/almacen.js": "2a7aa3095aa0cc73df791057d49ef0e2",
   "/js/amigos.js": "71855779f5a0c4d3d7e596d4870c29d8",
-  "/js/anilist.js": "6aae944cd940858f4db641043a66c414",
+  "/js/anilist.js": "42f7efd249b86872323a0f1eec8cab89",
   "/js/app.js": "042d66a92ad10e8cae356e0398971bbe",
   "/js/arrastre.js": "41239107324412d58e285d96372a511d",
   "/js/cache.js": "f0c0ebec575d6c034d409f7f07cd21fb",
@@ -28,7 +28,7 @@
   "/js/estilos.js": "ce486150cb7e8d8c6264436edcdb77dd",
   "/js/ficha.js": "91d4ae77c4dd8de78cdabd0ac5b35118",
   "/js/fotos.js": "120773b967421db80f00babb7f28e073",
-  "/js/fuentes.js": "cad63a03ef442261f69f1c0573100681",
+  "/js/fuentes.js": "72b3361af772a87ba6823cc84a856478",
   "/js/gacha.js": "73cd186b2de125e45dd89ba12cf47970",
   "/js/importar-cuentas.js": "1998cb17bc3891da9a6d1eae7d98b53d",
   "/js/importar.js": "eda678e006d48c950a5b010817aa1bbe",
@@ -36,7 +36,7 @@
   "/js/misiones.js": "7d997bebfde14b1e3173efd22a7360cc",
   "/js/nube.js": "80c27cb9f1d601e35a41d8914dafdc17",
   "/js/paleta.js": "cfaf817f3f280df657b02d9a281ffb44",
-  "/js/parches.js": "87424cd87a33c899f467ec38af880beb",
+  "/js/parches.js": "dc500591057a1994550d686b04aeafa3",
   "/js/progreso.js": "3658dd822aa01fddccbad9f507e383fe",
   "/js/recos.js": "be6edae8565d2c40935ed04ddcc272c6",
   "/js/resumen.js": "c0813ac8da7638005a5e43f4219051f4",

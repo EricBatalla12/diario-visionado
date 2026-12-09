@@ -99,7 +99,9 @@ async function pide({ query, variables, signal, intento }) {
   // Cuando AniList está caído contesta con una página, no con JSON
   const json = await r.json().catch(() => null);
   if (!json) throw new Error(`error ${r.status}`);
-  if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
+  // Con error, AniList puede mandar `data` con todo a null ({ Page: null }):
+  // se dice el error en vez de fallar luego al leerlo
+  if (json.errors?.length && (!json.data || Object.values(json.data).every((x) => x == null))) throw new Error(json.errors[0].message);
   return json.data;
 }
 
@@ -210,9 +212,16 @@ export async function explorar(f, page = 1) {
   };
   const clave = `exp:${JSON.stringify(v)}`, guardada = cache.lee(clave, { dura: 7 * 864e5 });
   if (guardada) return guardada;
-  const d = await gql(`query($t: MediaType, $p: Int, $g: [String], $fo: [MediaFormat], $s: MediaStatus, $c: CountryCode, $d1: FuzzyDateInt, $d2: FuzzyDateInt, $o: [MediaSort]) {
+  // Solo los filtros que tienen valor: desde el 9-12 AniList ya no ignora un
+  // filtro a null (format_in da 500, las fechas 400, status y país, nada)
+  const FILTROS = { g: ["[String]", "genre_in"], fo: ["[MediaFormat]", "format_in"], s: ["MediaStatus", "status"], c: ["CountryCode", "countryOfOrigin"],
+    d1: ["FuzzyDateInt", "startDate_greater"], d2: ["FuzzyDateInt", "startDate_lesser"] };
+  const usa = Object.keys(FILTROS).filter((k) => v[k] != null);
+  const vars = { t: v.t, p: v.p, o: v.o };
+  for (const k of usa) vars[k] = v[k];
+  const d = await gql(`query($t: MediaType, $p: Int, $o: [MediaSort]${usa.map((k) => `, $${k}: ${FILTROS[k][0]}`).join("")}) {
     Page(page: $p, perPage: 24) { pageInfo { hasNextPage }
-      media(type: $t, isAdult: false, genre_in: $g, format_in: $fo, status: $s, countryOfOrigin: $c, startDate_greater: $d1, startDate_lesser: $d2, sort: $o, format_not_in: [MUSIC]) { ${CAMPOS} } } }`, v);
+      media(type: $t, isAdult: false, sort: $o, format_not_in: [MUSIC]${usa.map((k) => `, ${FILTROS[k][1]}: $${k}`).join("")}) { ${CAMPOS} } } }`, vars);
   const r = { media: d.Page.media.map(ficha), hayMas: d.Page.pageInfo.hasNextPage };
   cache.guarda(clave, r, { max: 30 });
   return r;

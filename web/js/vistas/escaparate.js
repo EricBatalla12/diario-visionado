@@ -2,7 +2,7 @@
 // la busco, viendo…). En la base de datos (perfiles.escaparate) van solo
 // identificadores: { favoritos: [ids], cartas: [ids], w: [widgets], resena, lista }.
 // Sin elegir nada, salen tus mejores notas y tus cartas más raras.
-import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, MESES } from "../ui.js";
+import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, tipoDe, MESES } from "../ui.js";
 import { detalle, personajes as datosPj, buscaPersonajes } from "../anilist.js";
 import { carrusel3d, activa as activaCarruseles } from "../carrusel.js";
 import { entradas, propias, coleccionPropia, coleccionSujeto, esPropio, sujetoActual, yoMismo, ponPerfil } from "../almacen.js";
@@ -30,7 +30,7 @@ export const WIDGETS = {
   favoritos: { nombre: "Favoritos", jp: "殿堂", desc: "Tus 5 títulos: número uno, carrusel, estantería o ranking", elige: "dialogo" },
   cartas:    { nombre: "Vitrina", jp: "札", desc: "Tus 5 cartas, en ocho vitrinas distintas", elige: "dialogo" },
   busco:     { nombre: "La busco", jp: "探", desc: "Las cartas que buscas, para que te las cambien" },
-  viendo:    { nombre: "Viendo ahora", jp: "視聴中", desc: "Lo que tienes a medias" },
+  viendo:    { nombre: "Viendo ahora", jp: "視聴中", desc: "Lo que tienes a medias: todo, solo anime o solo manga", elige: "viendo" },
   ultimos:   { nombre: "Lo último", jp: "最近", desc: "Lo último que has terminado" },
   resena:    { nombre: "Reseña", jp: "評", desc: "Uno de tus comentarios, en grande", elige: "resena" },
   album:     { nombre: "Colección", jp: "図鑑", desc: "Tu álbum en cifras" },
@@ -171,10 +171,20 @@ export function vitrina(l, { modelo = "abanico", eclipse = null } = {}) {
 }
 
 // ── El resto ─────────────────────────────────────────────────────────────
-function viendo(lista) {
-  const l = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
-  return l.length ? `<div class="wg-filas">${l.map((e) => { const t = totalDe(e), p = e.progreso || 0;
-    return boton(e, `<span class="wg-mini">${cartel(e)}</span><span class="wg-ft"><b>${esc(e.titulo)}</b><span class="vh-barra"><i style="width:${t ? Math.min(100, p / t * 100) : 0}%"></i></span><small>${p}/${t || "?"} ${unidad(e)}</small></span>`, "wg-fila"); }).join("")}</div>` : "";
+// Viendo ahora (0.9.6, Eric): el dueño elige en Editar si salen todos, solo
+// anime (con las pelis) o solo manga (`escaparate.vf`; lo de serie no se
+// guarda). Salen los 6 últimos que ha tocado y el resto tras «Ver N más».
+export const FILTROS_VIENDO = { todo: "Todo", anime: "Solo anime", manga: "Solo manga" };
+const VIENDO_VISIBLES = 6;
+const esManga = (e) => (e.tipo || tipoDe(e.media)) === "manga";
+function viendo(perfil, lista) {
+  const f = FILTROS_VIENDO[perfil?.escaparate?.vf] ? perfil.escaparate.vf : "todo";
+  const l = lista.filter((e) => e.estado === "viendo" && (f === "todo" || (f === "manga") === esManga(e))).sort((a, b) => b.editado - a.editado);
+  if (!l.length) return "";
+  const resto = l.length - VIENDO_VISIBLES;
+  return `<div class="wg-filas">${l.map((e, i) => { const t = totalDe(e), p = e.progreso || 0;
+    return boton(e, `<span class="wg-mini">${cartel(e)}</span><span class="wg-ft"><b>${esc(e.titulo)}</b><span class="vh-barra"><i style="width:${t ? Math.min(100, p / t * 100) : 0}%"></i></span><small>${p}/${t || "?"} ${unidad(e)}</small></span>`, `wg-fila ${i >= VIENDO_VISIBLES ? "wg-oculta" : ""}`); }).join("")}</div>
+    ${resto > 0 ? `<button class="wg-mas" data-wg-mas="${resto}" aria-expanded="false">Ver ${resto} más ▾</button>` : ""}`;
 }
 function ultimos(lista) {
   const l = lista.filter((e) => VISTO(e) && e.media).sort((a, b) => b.editado - a.editado).slice(0, 6);
@@ -217,7 +227,7 @@ function cuerpo(k, { perfil, lista, col, x, stats }) {
   if (k === "favoritos") return favoritos(x.favoritos, { estilo: perfil?.escaparate?.fs });
   if (k === "cartas") return vitrina(x.cartas, { modelo: perfil?.escaparate?.vt, eclipse: col.cartas.find((c) => c.eclipse) || null });
   if (k === "busco") return busco(col);
-  if (k === "viendo") return viendo(lista);
+  if (k === "viendo") return viendo(perfil, lista);
   if (k === "ultimos") return ultimos(lista);
   if (k === "resena") return resena(perfil, lista);
   if (k === "album") return album(col, lista);
@@ -235,8 +245,74 @@ export function html(stats, { edita: conBoton = true } = {}) {
   if (!w.length && !esPropio()) return "";
   return `<section class="escaparate">
     <h2 class="p-tit"><span>Escaparate</span><i>陳列</i>${conBoton && esPropio() && hayFase2() ? `<a class="btn ep-edita" data-ep-edita href="#/perfil/editar-escaparate">✎ Editar</a>` : ""}</h2>
-    ${w.length ? `<div class="wgs">${w.map(([k, h]) => `<section class="panel wg wg-${k}"><h3><span>${WIDGETS[k].nombre}</span><i>${WIDGETS[k].jp}</i></h3>${h}</section>`).join("")}</div>`
+    ${w.length ? `<div class="wgs">${w.map(([k, h]) => `<section class="panel wg wg-${k}" data-wg="${k}"><h3><span>${WIDGETS[k].nombre}</span><i>${WIDGETS[k].jp}</i></h3>${h}</section>`).join("")}</div>`
       : `<p class="panel wg-nada tenue">Tu escaparate está vacío. Elige qué enseñar en <a href="#/perfil/editar-escaparate">Editar</a>.</p>`}</section>`;
+}
+
+// ── Sin huecos (0.9.6, Eric: «que nunca se queden estos huecos») ──────────
+// Con las filas flexibles de antes, un widget alto (la vitrina) estiraba a los
+// de su fila, que se quedaban medio vacíos, y el último podía quedarse solo en
+// una fila entera. Ahora es una rejilla de columnas: cada widget mide lo que
+// ocupa de verdad y va, en el orden que eligió su dueño, a la columna que
+// queda más arriba; los anchos (favoritos) cogen dos. Al final, cada uno se
+// alarga hasta lo que tenga encima y debajo (o hasta arriba y el fondo), con lo de dentro
+// centrado: no queda ningún hueco entre paneles, solo algo de aire dentro de
+// los últimos. En una columna (el móvil), como siempre.
+// Se recoloca al cambiar el ancho, al cargar algo dentro (imágenes, la lista,
+// las fotos, «Ver más») y al quitarse un widget.
+const ANCHO_WG = { favoritos: 620, cartas: 430, resena: 420, personajes: 400, lista: 380, busco: 380, ultimos: 380, logros: 380, fotos: 380 };
+const COL_MIN = 360, HUECO = 14, FILA = 2;
+export function sinHuecos(caja) {
+  const coloca = () => {
+    const items = [...caja.children], ancho = caja.clientWidth;
+    const cols = Math.floor((ancho + HUECO) / (COL_MIN + HUECO));
+    if (cols < 2 || items.length < 2) {
+      caja.classList.remove("wgs-rejilla");
+      items.forEach((x) => { x.style.gridColumn = x.style.gridRow = ""; });
+      return;
+    }
+    const colW = (ancho - HUECO * (cols - 1)) / cols;
+    const spans = items.map((x) => Math.min(cols, Math.max(1, Math.ceil((ANCHO_WG[x.dataset.wg] || COL_MIN) / (colW * 1.25)))));
+    // Medir: cada uno a su ancho y a su alto natural
+    caja.classList.add("wgs-rejilla", "midiendo");
+    caja.style.setProperty("--cols", cols);
+    items.forEach((x, i) => { x.style.gridColumn = `span ${spans[i]}`; x.style.gridRow = ""; });
+    const altos = items.map((x) => x.getBoundingClientRect().height);
+    caja.classList.remove("midiendo");
+    // Colocar: en filas de 2 px; f = fila de arriba, k = cuántas ocupa
+    const fondo = Array(cols).fill(0), sitio = items.map((x, i) => {
+      const s = spans[i];
+      let c = 0, f = Infinity;
+      for (let j = 0; j + s <= cols; j++) { const t = Math.max(...fondo.slice(j, j + s)); if (t < f) { f = t; c = j; } }
+      const k = Math.ceil((altos[i] + HUECO) / FILA);
+      for (let j = c; j < c + s; j++) fondo[j] = f + k;
+      return { c, s, f, k };
+    });
+    // Si queda hueco encima (una columna a la que no le tocó nada), sube hasta
+    // lo que tenga arriba en sus columnas, o hasta arriba del todo
+    const pisan = (a, b) => b !== a && b.c < a.c + a.s && a.c < b.c + b.s;
+    for (const a of sitio) {
+      let desde = 0;
+      for (const b of sitio) if (pisan(a, b) && b.f + b.k <= a.f) desde = Math.max(desde, b.f + b.k);
+      a.k += a.f - desde; a.f = desde;
+    }
+    // Alargar cada uno hasta el siguiente de debajo en sus columnas, o el fondo
+    const total = Math.max(...fondo);
+    for (const a of sitio) {
+      let hasta = total;
+      for (const b of sitio) if (pisan(a, b) && b.f >= a.f + a.k) hasta = Math.min(hasta, b.f);
+      a.k = hasta - a.f;
+    }
+    items.forEach((x, i) => { const a = sitio[i]; x.style.gridColumn = `${a.c + 1} / span ${a.s}`; x.style.gridRow = `${a.f + 1} / span ${a.k}`; });
+  };
+  let pedido = 0;
+  const pide = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; if (caja.isConnected) coloca(); else { ro.disconnect(); mo.disconnect(); } }); };
+  const ro = new ResizeObserver(pide);
+  const vigila = () => { ro.disconnect(); ro.observe(caja); for (const w of caja.children) for (const h of w.children) ro.observe(h); };
+  const mo = new MutationObserver(() => { vigila(); pide(); });
+  mo.observe(caja, { childList: true });
+  vigila();
+  coloca();
 }
 
 export function conecta(raiz, abreFicha) {
@@ -251,6 +327,13 @@ export function conecta(raiz, abreFicha) {
   raiz.querySelectorAll("[data-pj-ficha]").forEach(conectaPj);
   const ft = raiz.querySelector("[data-wg-fotos]");
   if (ft) pintaFotos(ft);
+  raiz.querySelectorAll(".escaparate > .wgs").forEach(sinHuecos);
+  raiz.querySelectorAll("[data-wg-mas]").forEach((b) => b.addEventListener("click", () => {
+    const abre = b.getAttribute("aria-expanded") !== "true";
+    b.closest(".wg").classList.toggle("wg-todo", abre);
+    b.setAttribute("aria-expanded", abre);
+    b.textContent = abre ? "Ver menos ▴" : `Ver ${b.dataset.wgMas} más ▾`;
+  }));
   activaCarruseles(raiz);
 }
 
@@ -316,9 +399,9 @@ async function guarda() {
 const cambia = (c) => { borrador = { ...(borrador || yoMismo().escaparate || {}), ...c }; clearTimeout(tGuarda); tGuarda = setTimeout(guarda, 500); };
 export const alSalir = () => { if (tGuarda) guarda(); };
 
-const opciones = (clave, todas, v) => `<select data-estilo="${clave}" aria-label="Cómo se ven">${Object.entries(todas).map(([k, t]) => `<option value="${k}" ${v === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+const opciones = (clave, todas, v) => `<select data-estilo="${clave}" aria-label="${clave === "vf" ? "Qué se ve" : "Cómo se ven"}">${Object.entries(todas).map(([k, t]) => `<option value="${k}" ${v === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 // Lo de serie no se guarda (los 1000 bytes)
-const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV], ps: ["ficha", ESTILOS_PJ] };
+const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV], ps: ["ficha", ESTILOS_PJ], vf: ["todo", FILTROS_VIENDO] };
 export async function editor(caja, stats) {
   const act = () => borrador || yoMismo().escaparate || {};
   const pinta = () => {
@@ -329,6 +412,7 @@ export async function editor(caja, stats) {
       if (w.elige === "dialogo") { const n = ids(e[k]).length;
         return `<button class="btn" data-elige="${k}">${n ? `${n} de ${MAX}` : "Elegir"}</button>${k === "cartas" ? opciones("vt", MODELOS_VT, e.vt || "abanico") : opciones("fs", ESTILOS_FAV, e.fs || "podio")}`; }
       if (w.elige === "resena") { const l = conTexto(propias()).filter((y) => y.mediaId).sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1)).slice(0, 200); return l.length ? `<select data-resena aria-label="Qué reseña">${[`<option value="">La mejor nota</option>`, ...l.map((y) => `<option value="${y.mediaId}" ${y.mediaId === e.resena ? "selected" : ""}>${esc(y.titulo)}</option>`)].join("")}</select>` : `<small>No tienes comentarios</small>`; }
+      if (w.elige === "viendo") return opciones("vf", FILTROS_VIENDO, e.vf || "todo");
       if (w.elige === "fotos") return `<a class="btn" href="#/perfil/editar-fotos">Subir o quitar</a>`;
       if (w.elige === "personajes") { const n = pjDe(e).length; return `<button class="btn" data-pj>${n ? `${n} de ${MAX_PJ}` : "Elegir"}</button>${opciones("ps", ESTILOS_PJ, e.ps || "ficha")}`; }
       if (w.elige === "lista") { const l = L.enMemoria(); return l?.length ? `<select data-lista-ep aria-label="Qué lista">${[`<option value="">La última</option>`, ...l.map((y) => `<option value="${esc(y.id)}" ${y.id === e.lista ? "selected" : ""}>${esc(y.nombre)}</option>`)].join("")}</select>` : `<small>${l ? "No tienes listas" : "Leyendo…"}</small>`; }

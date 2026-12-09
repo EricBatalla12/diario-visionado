@@ -96,7 +96,9 @@ export const esAdmin = () => admin;
 export const reportesSinMirar = () => abiertos;
 export async function leeAdmin() {
   if (!hay094()) return;
-  if (!admin) admin = await soyAdmin();
+  // Al saber que es admin, se repinta el menú aunque no haya reportes (si no,
+  // «Admin» no salía hasta cambiar de vista)
+  if (!admin && (admin = await soyAdmin())) avisa();
   if (!admin) return;
   const n = await reportesAbiertos();
   if (n !== abiertos) { abiertos = n; avisa(); }

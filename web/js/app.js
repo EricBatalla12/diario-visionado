@@ -22,6 +22,7 @@ import { recuerdoPendiente } from "./gacha.js";
 import * as recos from "./recos.js";
 import * as amigos from "./amigos.js";
 import * as social from "./social.js";
+import * as invitar from "./invitar.js";
 import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
@@ -52,6 +53,7 @@ const OCULTAS = {
   buzon: { nombre: "Buzón", jp: "受信箱", carga: () => import("./vistas/buzon.js") },
   novedades: { nombre: "Novedades", jp: "更新", carga: () => import("./vistas/parches.js") },
   ayuda: { nombre: "Preguntas frecuentes", jp: "質問", carga: () => import("./vistas/ayuda.js") },
+  apoyar: { nombre: "Apoya KIROKU", jp: "応援", carga: () => import("./vistas/apoyar.js") },
   // Solo para el admin (la base de datos lo impone: a los demás no les da nada)
   admin: { nombre: "Admin", jp: "管理", carga: () => import("./vistas/admin.js") },
 };
@@ -387,7 +389,8 @@ function conectaMenu() {
   // Donaciones: el enlace sale solo si config.js tiene DONAR
   const donar = typeof config.DONAR === "string" && /^https:\/\//.test(config.DONAR) ? config.DONAR : null;
   const v = $("#pie-version"); if (v) v.textContent = `v${parches.VERSION} β`;
-  for (const a of document.querySelectorAll("[data-donar]")) { a.hidden = !donar; if (donar) a.href = donar; }
+  // 0.9.6: van al apartado #/apoyar (con el mensaje y el objetivo), que lleva al enlace
+  for (const a of document.querySelectorAll("[data-donar]")) { a.hidden = !donar; a.href = "#/apoyar"; a.removeAttribute("target"); }
   const btn = $("#btn-menu");
   const abreMenu = (si) => { menu.hidden = !si; btn.setAttribute("aria-expanded", si); };
   abreMenu(false);
@@ -578,6 +581,7 @@ async function reconecta() {
 
 async function inicio() {
   desplegable.arranca();
+  invitar.capturaEnlace();
   if (!configurado) return pantallaSinConfig();
   // Perfil por enlace público: no hace falta sesión
   const pub = /^#\/p\/([a-z0-9_]{3,20})(?:\/([0-9a-f-]{36}))?$/i.exec(location.hash);
@@ -700,6 +704,8 @@ async function inicio() {
   avisosDeEmision();
   (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
   uso.arranca(parches.VERSION);
+  // 0.9.6: invitaciones (cobra lo cumplido y apunta el enlace con el que entraste)
+  setTimeout(() => invitar.arranca().catch(() => {}), nuevo ? 3500 : 2500);
   // Parche nuevo desde la última vez: un aviso con enlace a las notas. A una
   // cuenta recién creada no le hace falta: todo es nuevo para ella.
   if (nuevo) { parches.marcaVisto(); pintaNovedades(); }

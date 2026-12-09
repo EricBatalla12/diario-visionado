@@ -427,6 +427,13 @@ export async function cartasDe(usuario) {
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
+  // 0.9.6: los tickets de las invitaciones
+  if (con096 && conMisiones && conRegalos && con092) {
+    const r = await pide(COLS_GACHA + ", misiones, regalos, busca, calendario, cal_dia, cal_tickets, invitaciones");
+    if (!r.error) return r.data;
+    if (!sinColumna(r.error)) throw r.error;
+    con096 = false;
+  }
   let r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : "") + (conMisiones && conRegalos && con092 ? ", calendario, cal_dia, cal_tickets" : ""));
   if (r.error && con092 && sinColumna(r.error)) { con092 = false; r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "") + (conMisiones && conRegalos ? ", regalos, busca" : "")); }
   if (r.error && conRegalos && sinColumna(r.error)) { conRegalos = false; r = await pide(COLS_GACHA + (conMisiones ? ", misiones" : "")); }
@@ -818,4 +825,40 @@ export async function enlaza(proveedor) {
 export async function desenlaza(identidad) {
   const { error } = await sb.auth.unlinkIdentity(identidad);
   if (error) throw traduce(error);
+}
+
+// ── 0.9.6 (2026-12-12-invitaciones-y-semana.sql) ─────────────────────────
+// Sin la migración no hay invitaciones ni ranking: null y la web lo esconde.
+let con096 = true;
+export const hay096 = () => con096;
+const sin096 = (error) => { if (sinFuncion(error) || sinRelacion(error)) { con096 = false; return true; } return false; };
+function traduceInv(error) {
+  const m = error?.message || String(error);
+  if (/kiroku_inv_ya/.test(m)) return new Error("Ya tienes a alguien apuntado como quien te invitó.");
+  if (/kiroku_inv_plazo/.test(m)) return new Error("Solo se puede decir en los 7 primeros días de la cuenta.");
+  if (/kiroku_inv_alias/.test(m)) return new Error("No hay nadie con ese alias.");
+  if (/kiroku_inv_tu/.test(m)) return new Error("No puedes invitarte a ti.");
+  if (/kiroku_inv_nuevo/.test(m)) return new Error(`${/@\S+/.exec(m)?.[0] || "Esa persona"} llegó a KIROKU después que tú.`);
+  return traduce(error);
+}
+// Quién te invitó, a quién has invitado y cuánto les falta; de paso, la base
+// de datos cobra lo que ya esté cumplido (en `ahora`, con la fila del gacha)
+export async function invitaciones() {
+  if (!con096) return null;
+  const { data, error } = await sb.rpc("kiroku_invitaciones");
+  if (error) { if (sin096(error)) return null; throw traduceInv(error); }
+  return data;
+}
+// Una vez, en los 7 primeros días. Devuelve el perfil corto de quien invitó
+export async function invitadoPor(alias) {
+  const { data, error } = await sb.rpc("kiroku_invitado_por", { p_alias: alias });
+  if (error) { if (sin096(error)) return null; throw traduceInv(error); }
+  return data;
+}
+// Ranking: { lunes, esta: [...], pasada: [...] } de la gente que ves y tú
+export async function semana() {
+  if (!con096) return null;
+  const { data, error } = await sb.rpc("kiroku_semana");
+  if (error) { if (sin096(error)) return null; throw traduce(error); }
+  return data;
 }

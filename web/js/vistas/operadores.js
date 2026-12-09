@@ -2,7 +2,7 @@
 // notas contigo y lo último que han registrado.
 import { esc, aviso, fmtNota, ESTADOS, rango } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
-import { directorio, hay094 } from "../nube.js";
+import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
 import { calcula } from "../stats.js";
 import { imagenFiable } from "../sanea.js";
 import { afinidad } from "../afinidad.js";
@@ -10,10 +10,11 @@ import { claseMarco, tituloPropio, bannerFiable, emblema, insignia } from "../co
 import { estilos } from "../estilos.js";
 import * as amigos from "../amigos.js";
 import * as social from "../social.js";
+import * as invitar from "../invitar.js";
 
 await estilos();
 
-let cache = null, cargado = 0;
+let cache = null, cargado = 0, semanaCache = null;
 
 // Las filas ligeras del directorio se rehacen como entradas para reutilizar las estadísticas
 const comoEntrada = (f) => ({
@@ -42,7 +43,8 @@ export function pinta(raiz) {
   </header>
   <div id="op-cuerpo"><div class="cargando"><span></span>Consultando el registro de operadores…</div></div>`;
   raiz.querySelector("[data-copia]").addEventListener("click", async () => {
-    const url = location.origin + location.pathname;
+    // 0.9.6: con tu alias, para la invitación (sin la migración no estorba)
+    const url = invitar.enlace(yoMismo().alias);
     try { await navigator.clipboard.writeText(url); aviso("Enlace copiado: pásaselo a quien quieras."); } catch { aviso(url); }
   });
   carga(raiz.querySelector("#op-cuerpo"));
@@ -50,7 +52,10 @@ export function pinta(raiz) {
 
 async function carga(caja) {
   try {
-    if (!cache || Date.now() - cargado > 60000) { cache = await directorio(yoMismo().id); cargado = Date.now(); }
+    if (!cache || Date.now() - cargado > 60000) {
+      [cache, semanaCache] = await Promise.all([directorio(yoMismo().id), leeSemana().catch(() => null)]);
+      cargado = Date.now();
+    }
   } catch (err) {
     caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo leer el registro.</p><p class="tenue">${esc(err.message)}</p></div>`;
     return;
@@ -98,6 +103,7 @@ async function carga(caja) {
   if (!conAmigos) filtro.solo = "todos";
 
   caja.innerHTML = `
+  ${hay096() && semanaCache ? `<div class="ops-arriba"><div class="ops-sem"></div><div class="ops-inv"></div></div>` : ""}
   <div class="ops-filtros">
     ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "友 Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
     <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
@@ -126,13 +132,25 @@ async function carga(caja) {
       || `<div class="vacio"><div class="vacio-jp">${q ? "無" : "友"}</div><p>${q ? `Nadie con «${esc(filtro.q.trim())}»${filtro.solo === "amigos" ? " entre tus amigos" : ""}.` : "Aún no tienes amigos en KIROKU."}</p>
         ${!q && filtro.solo === "amigos" ? `<p class="tenue">Entra en el perfil de alguien y pulsa «Pedir amistad».</p>` : ""}</div>`;
   };
+  // La semana (0.9.6): sigue al filtro de Todos / Amigos
+  const cajaSem = caja.querySelector(".ops-sem"), cajaInv = caja.querySelector(".ops-inv");
+  const pintaSemana = () => { if (cajaSem) { cajaSem.innerHTML = semanaHTML(semanaCache, filtro.solo, cajaSem.dataset.cat); conectaSemana(cajaSem); } };
+  const pintaInv = () => { if (!cajaInv?.isConnected) return; cajaInv.innerHTML = invitar.panel(); invitar.conectaPanel(cajaInv, pintaInv); };
   pintaLista();
+  pintaSemana();
+  if (cajaInv) {
+    // El panel ya tiene su «Copiar»: el de la cabecera sobra
+    caja.parentElement?.querySelector("[data-copia]")?.remove();
+    pintaInv();
+    const fuera = invitar.escucha(() => { if (cajaInv.isConnected) pintaInv(); else fuera(); });
+    invitar.lee();
+  }
   // Si aún no se han leído los amigos, se pinta otra vez al llegar
-  if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) pintaLista(); });
+  if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) { pintaLista(); pintaSemana(); } });
   caja.querySelectorAll("[data-solo]").forEach((b) => b.addEventListener("click", () => {
     filtro.solo = b.dataset.solo; guardaFiltro();
     caja.querySelectorAll("[data-solo]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
-    pintaLista();
+    pintaLista(); pintaSemana();
   }));
   caja.querySelector("[data-ops-busca]").addEventListener("input", (ev) => { filtro.q = ev.target.value; guardaFiltro(); pintaLista(); });
   megustaFeed(caja);
@@ -209,4 +227,55 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
       <small class="opt-ult" title="Última actividad">${ultima ? hace(ultima) : "Sin actividad"}</small>
     </div>
   </a>`;
+}
+
+// ── La semana (0.9.6) ────────────────────────────────────────────────────
+// Lo cuenta la base de datos al guardar (kiroku_cuenta_semana): episodios y
+// capítulos que avanzas y títulos que terminas, de lunes a domingo (hora de
+// Madrid). Llega de la gente cuyo archivo ves; con «Amigos», solo ellos y tú.
+export const CATEGORIAS = [["episodios", "Episodios", "話"], ["capitulos", "Capítulos", "章"], ["terminados", "Terminados", "完"]];
+const TOP_SEMANA = 5;
+
+// Días que faltan para el lunes (en Madrid, como la base de datos)
+function quedan(lunes) {
+  const fin = Date.parse(`${lunes}T00:00:00Z`) + 7 * 864e5;
+  const hoy = Date.parse(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) + "T00:00:00Z");
+  return Math.max(1, Math.round((fin - hoy) / 864e5));
+}
+
+function semanaHTML(d, solo, catAbierta = "episodios") {
+  const yo = yoMismo();
+  const vale = (x) => solo !== "amigos" || x.id === yo.id || amigos.esAmigo(x.id);
+  const esta = d.esta.filter(vale), pasada = d.pasada.filter(vale);
+  const n = quedan(d.lunes);
+  const col = ([k, nombre, jp]) => {
+    const orden = esta.filter((x) => x[k] > 0).sort((a, b) => b[k] - a[k] || a.alias.localeCompare(b.alias));
+    const mio = orden.findIndex((x) => x.id === yo.id);
+    const fila = (x, i) => `<li class="${x.id === yo.id ? "yo" : ""} ${i < 3 ? `metal-${i + 1}` : ""}">
+      <b class="sem-n">${i < 3 ? METAL[i] : i + 1}</b><a class="sem-av" href="#/${x.id === yo.id ? "perfil" : "@" + esc(x.alias)}">${avatar(x)}</a>
+      <a class="sem-nom" href="#/${x.id === yo.id ? "perfil" : "@" + esc(x.alias)}">${esc(x.nombre)}${x.id === yo.id ? ` <small>TÚ</small>` : ""}</a><b class="sem-v">${x[k].toLocaleString("es-ES")}</b></li>`;
+    const gana = [...pasada].filter((x) => x[k] > 0).sort((a, b) => b[k] - a[k])[0];
+    return `<div class="sem-col ${k === catAbierta ? "on" : ""}" data-cat="${k}" role="tabpanel" aria-label="${nombre}">
+      <h3><i>${jp}</i>${nombre}</h3>
+      ${orden.length ? `<ol>${orden.slice(0, TOP_SEMANA).map(fila).join("")}${mio >= TOP_SEMANA ? `<li class="sem-sep" aria-hidden="true">⋯</li>${fila(orden[mio], mio)}` : ""}</ol>` : `<p class="sem-vacio">Nadie aún esta semana.</p>`}
+      ${mio < 0 && orden.length ? `<p class="sem-tu">Tú, 0 esta semana</p>` : ""}
+      ${gana ? `<p class="sem-pasada">La semana pasada: <a href="#/${gana.id === yo.id ? "perfil" : "@" + esc(gana.alias)}">${gana.id === yo.id ? "tú" : "@" + esc(gana.alias)}</a> (${gana[k].toLocaleString("es-ES")})</p>` : ""}
+    </div>`;
+  };
+  return `<section class="panel esquinas sem" aria-labelledby="sem-tit">
+    <header class="sem-cab"><h2 class="p-tit" id="sem-tit"><span>Esta semana</span><i>週</i></h2>
+      <small>${solo === "amigos" ? "Entre tus amigos · " : ""}se reinicia el lunes · ${n === 1 ? "queda 1 día" : `quedan ${n} días`}</small></header>
+    <div class="chips sem-chips" role="tablist" aria-label="Qué se cuenta">${CATEGORIAS.map(([k, nombre]) => `<button class="chip ${k === catAbierta ? "on" : ""}" role="tab" aria-selected="${k === catAbierta}" data-sem-cat="${k}">${nombre}</button>`).join("")}</div>
+    <div class="sem-cols">${CATEGORIAS.map(col).join("")}</div>
+    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones ni la primera semana de cada cuenta.</p>
+  </section>`;
+}
+
+// En el móvil se ve una categoría cada vez
+function conectaSemana(caja) {
+  caja.querySelectorAll("[data-sem-cat]").forEach((b) => b.addEventListener("click", () => {
+    caja.dataset.cat = b.dataset.semCat;
+    caja.querySelectorAll("[data-sem-cat]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+    caja.querySelectorAll(".sem-col").forEach((c) => c.classList.toggle("on", c.dataset.cat === b.dataset.semCat));
+  }));
 }

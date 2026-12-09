@@ -171,34 +171,106 @@ function usuarios(caja, raiz) {
   conectaDias(caja, raiz);
 }
 
-// Cifras generales y una barra por día (peticiones; en rojo, las que fallaron)
+// Uso de AniList (0.9.6, Eric: «desglosar más y mejorar la interfaz»). Todo
+// sale de lo mismo que ya daba kiroku_admin_datos (sin migración): el resumen
+// del periodo, las dos gráficas (con escala, hoy marcado y los findes en
+// sombra), el día a día en tabla, quién pide más (con sus fallos y su caché),
+// cuándo se vio por última vez a cada cuenta y qué versión llevan.
+// El día llega de Postgres como «2026-12-09T00:00:00+00:00» (generate_series
+// da timestamptz): se queda lo de antes de la T. Pegarle «T12:00» a todo eso
+// era el «Invalid Date» de debajo de las barras.
+const diaDe = (s) => String(s || "").slice(0, 10);
+const fechaDia = (s) => new Date(diaDe(s) + "T12:00");
+const DSEM = ["do", "lu", "ma", "mi", "ju", "vi", "sá"];
+const diaCorto = (s) => { const f = fechaDia(s); return isNaN(f) ? "—" : `${DSEM[f.getDay()]} ${f.getDate()}`; };
+const diaLargo = (s) => { const f = fechaDia(s); return isNaN(f) ? "—" : f.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); };
+const pc = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : "—");
+const media = (a, b) => (b ? (a / b).toLocaleString("es-ES", { maximumFractionDigits: 1 }) : "—");
+// Un tope «redondo» para la escala (1, 2, 5, 10, 20, 50…)
+const redondo = (n) => { const p = 10 ** Math.floor(Math.log10(Math.max(1, n))); return [1, 2, 5, 10].map((k) => k * p).find((k) => k >= n); };
+
+// Gráfica de barras: `capas` de abajo arriba [clase, valor]
+function barras(d, { capas, etiqueta, titulo, clase = "" }) {
+  const tope = redondo(Math.max(1, ...d.map((x) => capas(x).reduce((a, [, v]) => a + v, 0)))), hoy = new Date().toISOString().slice(0, 10);
+  // Con más de tres semanas no caben: sin cifras encima (están en el título y
+  // en la tabla) y la fecha solo los lunes y hoy
+  const muchos = d.length > 21;
+  return `<div class="adm-graf-cuerpo"><div class="adm-escala" aria-hidden="true"><span>${num(tope)}</span><span>${tope % 2 ? "" : num(tope / 2)}</span><span>0</span></div>
+    <div class="adm-barras ${clase}" style="--n:${d.length}">${d.map((x) => { const c = capas(x), f = fechaDia(x.dia), finde = [0, 6].includes(f.getDay());
+      return `<div class="adm-b ${finde ? "adm-finde" : ""} ${diaDe(x.dia) === hoy ? "adm-hoy" : ""}" title="${esc(titulo(x))}">
+        <div class="adm-b-col">${c.map(([k, v]) => v ? `<span class="${k}" style="height:${(v / tope) * 100}%"></span>` : "").join("")}</div>
+        <b>${muchos ? "" : etiqueta(x)}</b><small>${!muchos || f.getDay() === 1 || diaDe(x.dia) === hoy ? diaCorto(x.dia) : ""}</small></div>`; }).join("")}</div></div>`;
+}
+
 function uso(caja, raiz) {
-  const t = general.totales, d = general.por_dia;
-  const max = Math.max(1, ...d.map((x) => x.anilist + x.cache)), maxAct = Math.max(1, ...d.map((x) => x.activos));
+  const t = general.totales, d = general.por_dia, us = general.usuarios;
   const suma = (k) => d.reduce((a, x) => a + (+x[k] || 0), 0);
-  const pet = suma("anilist"), fal = suma("fallos"), cac = suma("cache");
-  const diaCorto = (s) => new Date(s + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "numeric" });
-  const top = [...general.usuarios].filter((u) => u.anilist).sort((a, b) => b.anilist - a.anilist).slice(0, 5);
-  caja.innerHTML = `<div class="adm-barra">${selDias()}</div>
-    <dl class="adm-cifras">
-      ${[["Usuarios", t.usuarios], ["Activos (7 días)", t.activos_7], ["Entradas", t.entradas], ["Cartas", t.cartas], ["Amistades", t.amistades],
-         ["Intercambios", t.cambios], ["Propuestas abiertas", t.propuestas], ["Recomendaciones", t.recomendaciones], ["Fotos", t.fotos], ["Reportes abiertos", t.reportes]]
-        .map(([k, v]) => `<div class="panel"><dt>${k}</dt><dd>${num(v)}</dd></div>`).join("")}
+  const pet = suma("anilist"), fal = suma("fallos"), cac = suma("cache"), act = suma("activos"), altas = suma("altas");
+  const conDatos = d.filter((x) => +x.anilist || +x.activos);
+  const pico = d.reduce((a, x) => (+x.anilist > +(a?.anilist || 0) ? x : a), null);
+  const hoy = d.find((x) => diaDe(x.dia) === new Date().toISOString().slice(0, 10)) || d[d.length - 1];
+  // Última vez que se vio a cada cuenta (uso o, sin uso, lo último que editó)
+  const vistoT = (u) => Math.max(Date.parse(u.visto) || 0, Date.parse(u.editado) || 0) || 0;
+  const hace = (u, dias) => vistoT(u) && Date.now() - vistoT(u) < dias * 864e5;
+  const tramos = [["Hoy", us.filter((u) => hace(u, 1)).length], ["Esta semana", us.filter((u) => hace(u, 7) && !hace(u, 1)).length],
+    ["Este mes", us.filter((u) => hace(u, 30) && !hace(u, 7)).length], ["Hace más", us.filter((u) => vistoT(u) && !hace(u, 30)).length], ["Nunca", us.filter((u) => !vistoT(u)).length]];
+  const versiones = Object.entries(us.filter((u) => u.version && hace(u, general.dias)).reduce((a, u) => ((a[u.version] = (a[u.version] || 0) + 1), a), {}))
+    .sort(([a], [b]) => b.localeCompare(a, "es", { numeric: true }));
+  const top = [...us].filter((u) => u.anilist || u.cache).sort((a, b) => b.anilist - a.anilist).slice(0, 10), maxTop = Math.max(1, ...top.map((u) => u.anilist + u.cache));
+  const tarjeta = (k, v, sub = "", clase = "") => `<div class="panel ${clase}"><dt>${k}</dt><dd>${v}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
+
+  caja.innerHTML = `<div class="adm-barra">${selDias()}<p class="adm-cuenta">Del ${esc(diaLargo(d[0]?.dia))} al ${esc(diaLargo(d[d.length - 1]?.dia))}</p></div>
+    <h2 class="p-tit"><span>El periodo</span><i>期間</i><small>últimos ${general.dias} días</small></h2>
+    <dl class="adm-cifras adm-res">
+      ${tarjeta("Peticiones", num(pet), `${media(pet, d.length)} al día · ${media(pet, act)} por persona y día`, "dest")}
+      ${tarjeta("Pico", pico && +pico.anilist ? num(pico.anilist) : "—", pico && +pico.anilist ? esc(diaLargo(pico.dia)) : "sin peticiones")}
+      ${tarjeta("Fallos", pc(fal, pet), `${num(fal)} (429 o red)`, fal / Math.max(1, pet) > 0.05 ? "mal" : "")}
+      ${tarjeta("Desde la caché", pc(cac, pet + cac), `${num(cac)} peticiones ahorradas`)}
+      ${tarjeta("Activos hoy", num(hoy?.activos), `${num(hoy?.anilist)} peticiones hoy`)}
+      ${tarjeta("Activos (7 días)", num(t.activos_7), `de ${num(t.usuarios)} cuentas`)}
+      ${tarjeta("Días con actividad", `${conDatos.length}<small>/${d.length}</small>`, `${media(act, conDatos.length)} de media cada día`)}
+      ${tarjeta("Altas", num(altas), "en el periodo")}
     </dl>
     <section class="panel esquinas adm-graf">
-      <h2 class="p-tit"><span>AniList por día</span><i>通信</i><small>${num(pet)} peticiones · ${pet ? Math.round((fal / pet) * 100) : 0} % fallos · ${pet + cac ? Math.round((cac / (pet + cac)) * 100) : 0} % desde la caché</small></h2>
-      <div class="adm-leyenda"><span><i class="ok"></i>Peticiones</span><span><i class="fallo"></i>Fallos (429 o red)</span><span><i class="cache"></i>Ahorradas con la caché</span></div>
-      <div class="adm-barras" style="--n:${d.length}">${d.map((x) => {
-        const a = +x.anilist || 0, f = Math.min(+x.fallos || 0, a), c = +x.cache || 0;
-        return `<div class="adm-b" title="${esc(`${diaCorto(x.dia)}: ${a} peticiones, ${x.fallos} fallos, ${c} desde la caché, ${x.activos} activos${x.altas ? `, ${x.altas} altas` : ""}`)}">
-          <div class="adm-b-col"><span class="cache" style="height:${(c / max) * 100}%"></span><span class="ok" style="height:${((a - f) / max) * 100}%"></span><span class="fallo" style="height:${(f / max) * 100}%"></span></div>
-          <b>${a ? num(a) : ""}</b><small>${diaCorto(x.dia)}</small></div>`; }).join("")}</div>
+      <h2 class="p-tit"><span>AniList por día</span><i>通信</i><small>${num(pet)} peticiones · ${pc(fal, pet)} fallos · ${pc(cac, pet + cac)} desde la caché</small></h2>
+      <div class="adm-leyenda"><span><i class="ok"></i>Peticiones</span><span><i class="fallo"></i>Fallos (429 o red)</span><span><i class="cache"></i>Ahorradas con la caché</span><span><i class="adm-hoy"></i>Hoy</span><span><i class="adm-finde"></i>Fin de semana</span></div>
+      ${barras(d, { capas: (x) => { const a = +x.anilist || 0, f = Math.min(+x.fallos || 0, a); return [["fallo", f], ["ok", a - f], ["cache", +x.cache || 0]]; },
+        etiqueta: (x) => (+x.anilist ? num(x.anilist) : ""), titulo: (x) => `${diaLargo(x.dia)}: ${num(x.anilist)} peticiones, ${num(x.fallos)} fallos, ${num(x.cache)} desde la caché, ${num(x.activos)} activos${+x.altas ? `, ${x.altas} altas` : ""}` })}
     </section>
     <section class="panel esquinas adm-graf">
-      <h2 class="p-tit"><span>Quién entra</span><i>出席</i><small>cuentas activas cada día${suma("altas") ? ` · ${suma("altas")} altas en el periodo` : ""}</small></h2>
-      <div class="adm-barras act" style="--n:${d.length}">${d.map((x) => `<div class="adm-b" title="${esc(`${diaCorto(x.dia)}: ${x.activos} activos${x.altas ? `, ${x.altas} altas` : ""}`)}"><div class="adm-b-col"><span class="ok" style="height:${(x.activos / maxAct) * 100}%"></span></div><b>${x.activos || ""}${x.altas ? `<em>+${x.altas}</em>` : ""}</b><small>${diaCorto(x.dia)}</small></div>`).join("")}</div>
+      <h2 class="p-tit"><span>Quién entra</span><i>出席</i><small>cuentas activas cada día${altas ? ` · ${altas} altas` : ""}</small></h2>
+      <div class="adm-leyenda"><span><i class="act"></i>Activos</span><span><i class="alta"></i>Altas</span></div>
+      ${barras(d, { clase: "act", capas: (x) => [["alta", Math.min(+x.altas || 0, +x.activos || 0)], ["act", Math.max(0, (+x.activos || 0) - (+x.altas || 0))]],
+        etiqueta: (x) => `${+x.activos || ""}${+x.altas ? `<em>+${x.altas}</em>` : ""}`, titulo: (x) => `${diaLargo(x.dia)}: ${num(x.activos)} activos${+x.altas ? `, ${x.altas} altas` : ""}` })}
     </section>
-    ${top.length ? `<section class="panel esquinas"><h2 class="p-tit"><span>Quién más pide</span><i>上位</i><small>últimos ${general.dias} días</small></h2>
-      <ol class="adm-top">${top.map((u) => `<li><a href="#/@${esc(u.alias)}">@${esc(u.alias)}</a><span style="--p:${(u.anilist / top[0].anilist) * 100}%"></span><b>${num(u.anilist)}</b></li>`).join("")}</ol></section>` : ""}`;
+    <div class="adm-dos">
+      <section class="panel esquinas adm-graf">
+        <h2 class="p-tit"><span>Última vez que entraron</span><i>最終</i><small>${us.length} cuentas</small></h2>
+        <ul class="adm-tramos">${tramos.map(([k, v]) => `<li><span>${k}</span><i style="--p:${(v / Math.max(1, us.length)) * 100}%"></i><b>${v}</b></li>`).join("")}</ul>
+      </section>
+      <section class="panel esquinas adm-graf">
+        <h2 class="p-tit"><span>Versiones</span><i>版</i><small>de quien entró en el periodo</small></h2>
+        ${versiones.length ? `<ul class="adm-tramos">${versiones.map(([v, n], i) => `<li class="${i ? "vieja" : ""}"><span>v${esc(v)}${i ? "" : " · la última"}</span><i style="--p:${(n / Math.max(...versiones.map(([, k]) => k))) * 100}%"></i><b>${n}</b></li>`).join("")}</ul>`
+          : `<p class="tenue">Nadie ha mandado datos de uso en el periodo.</p>`}
+      </section>
+    </div>
+    ${top.length ? `<section class="panel esquinas adm-graf"><h2 class="p-tit"><span>Quién más pide</span><i>上位</i><small>los ${top.length} primeros · últimos ${general.dias} días</small></h2>
+      <div class="adm-leyenda"><span><i class="ok"></i>Peticiones</span><span><i class="fallo"></i>Fallos</span><span><i class="cache"></i>Caché</span></div>
+      <ol class="adm-top">${top.map((u) => { const f = Math.min(u.fallos, u.anilist);
+        return `<li><a href="#/@${esc(u.alias)}">@${esc(u.alias)}</a>
+          <span class="adm-top-b" title="${esc(`${num(u.anilist)} peticiones, ${num(u.fallos)} fallos, ${num(u.cache)} desde la caché`)}"><i class="fallo" style="width:${(f / maxTop) * 100}%"></i><i class="ok" style="width:${((u.anilist - f) / maxTop) * 100}%"></i><i class="cache" style="width:${(u.cache / maxTop) * 100}%"></i></span>
+          <b>${num(u.anilist)}</b><small>${media(u.anilist, u.dias_activo)}/día · ${u.dias_activo} d · ${pc(u.fallos, u.anilist)} fallos · ${pc(u.cache, u.cache + u.anilist)} caché</small></li>`; }).join("")}</ol></section>` : ""}
+    <details class="panel esquinas adm-graf adm-tabla-caja"><summary class="p-tit"><span>Día a día</span><i>日別</i><small>en tabla</small></summary>
+      <div class="adm-tabla-scroll"><table class="adm-tabla"><thead><tr><th>Día</th><th>Activos</th><th>Altas</th><th>Peticiones</th><th>Fallos</th><th>Caché</th><th>Por activo</th></tr></thead>
+        <tbody>${[...d].reverse().map((x) => `<tr class="${+x.anilist || +x.activos ? "" : "adm-sin"}"><td>${esc(diaLargo(x.dia))}</td><td>${num(x.activos)}</td><td>${+x.altas ? num(x.altas) : ""}</td><td>${num(x.anilist)}</td>
+          <td class="${+x.fallos ? "rojo" : ""}">${+x.fallos ? `${num(x.fallos)} <small>${pc(x.fallos, x.anilist)}</small>` : ""}</td><td>${+x.cache ? `${num(x.cache)} <small>${pc(x.cache, +x.cache + +x.anilist)}</small>` : ""}</td><td>${media(x.anilist, x.activos)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td><td>${num(act)}</td><td>${num(altas)}</td><td>${num(pet)}</td><td>${num(fal)}</td><td>${num(cac)}</td><td>${media(pet, act)}</td></tr></tfoot></table></div>
+    </details>
+    <h2 class="p-tit"><span>Toda la base</span><i>総計</i><small>desde el principio</small></h2>
+    <dl class="adm-cifras adm-base">
+      ${[["Usuarios", t.usuarios], ["Entradas", t.entradas], ["Cartas", t.cartas], ["Amistades", t.amistades], ["Intercambios", t.cambios],
+         ["Propuestas abiertas", t.propuestas], ["Recomendaciones", t.recomendaciones], ["Fotos", t.fotos], ["Reportes abiertos", t.reportes]]
+        .map(([k, v]) => tarjeta(k, num(v))).join("")}
+    </dl>`;
   conectaDias(caja, raiz);
 }

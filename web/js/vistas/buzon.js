@@ -2,7 +2,8 @@
 // has mandado tú y aún no han resuelto (Enviadas, se pueden cancelar).
 // No va en la barra de pestañas: se abre desde el icono de la cabecera.
 import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero } from "../ui.js";
-import { porMedia } from "../almacen.js";
+import { porMedia, coleccionPropia } from "../almacen.js";
+import { carta as cartaGacha } from "./gacha.js";
 import * as R from "../recos.js";
 import * as C from "../cambios.js";
 import * as AM from "../amigos.js";
@@ -142,21 +143,38 @@ const previa = (m) => { const c = R.portadaFiable(m); return { ...m, coverImage:
 
 // ── Intercambios ─────────────────────────────────────────────────────────
 function intercambios() {
-  // ✦: la carta que viaja es brillante (la única copia de quien la da, 0.9.2)
-  const lado = (m, r, et, brilla = false) => `<button class="cm-lado r-${r} ${brilla ? "brilla" : ""}" data-carta="${m.id || ""}" title="${esc(tituloApi(m))}">${R.portadaFiable(m) ? `<img src="${esc(R.portadaFiable(m))}" alt="" loading="lazy">` : `<span>札</span>`}<small>${et}</small><b>${esc(tituloApi(m) || "Carta")}</b><em>${RAREZA[r].nombre}</em></button>`;
-  const fila = (t, mio) => { const bl = C.bloqueo(t);
-    return `<article class="cm-trato" data-trato="${esc(t.id)}">
-    <p class="bz-de"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a><span>${mio ? `Le propones a <b>${esc(t.otro?.nombre || "Operador")}</b>` : `<b>${esc(t.otro?.nombre || "Operador")}</b> te propone`} <small>${cuando(t.creado)}</small></span></p>
-    <div class="cm-cartas">${lado(mio ? t.da_media : t.pide_media, t.rareza, (mio ? t.da_brilla : t.pide_brilla) ? "Das ✦ brillante" : "Das", mio ? t.da_brilla : t.pide_brilla)}<i aria-hidden="true">⇄</i>${lado(mio ? t.pide_media : t.da_media, t.rareza, (mio ? t.pide_brilla : t.da_brilla) ? "Recibes ✦ brillante" : "Recibes", mio ? t.pide_brilla : t.da_brilla)}</div>
-    ${bl ? `<p class="cm-espera">⏳ ${esc(C.textoBloqueo(bl, t.otro?.nombre))}${mio ? "" : " Hasta entonces no se puede aceptar."}</p>` : ""}
-    <div class="fi-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}" ${bl ? "disabled" : ""}>Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}</div></article>`; };
+  // 0.9.6 (Eric: «saber si tienes más de 1 de lo que pide y si no tienes lo
+  // que recibes», y una interfaz mejor): cada lado con su carta del Gacha y,
+  // debajo, cuántas tienes tú de la que das y si la que recibes es nueva.
+  // ✦: la carta que viaja es brillante (la única copia de quien la da, 0.9.2).
+  const tengo = new Map(coleccionPropia().cartas.map((c) => [c.mediaId, c])), busco = new Set(C.busco().map((x) => x.id));
+  const naipe = (m, r, brilla) => { const mia = tengo.get(m.id);
+    return `<button class="cm-carta ${brilla ? "brilla" : ""}" data-carta="${m.id || ""}" title="${esc(tituloApi(m))}">${cartaGacha({ mediaId: m.id, media: m, rareza: r, numero: mia?.numero ?? null, brillante: brilla, veces: 1 }, { mini: true })}</button>`; };
+  const lado = (et, m, r, brilla, das) => { const mia = tengo.get(m.id), v = mia?.veces || 0;
+    const est = das
+      ? !v ? [`mal`, "Ya no la tienes"] : v > 1 ? [`bien`, `Tienes ×${v} · te quedan ${v - 1}`] : [`ojo`, brilla ? "Tu única copia: se va (brillante)" : "Tu única copia: sale de tu álbum"]
+      : !v ? [`nueva`, `★ Nueva para tu álbum${busco.has(m.id) ? " · la buscabas" : ""}`] : [`ya`, `Ya la tienes ×${v} · tendrás ${v + 1}`];
+    return `<div class="cm-pos ${das ? "das" : "recibes"}"><span class="cm-et">${et}${brilla ? " ✦" : ""}</span>${naipe(m, r, brilla)}<p class="cm-est ${est[0]}">${esc(est[1])}</p></div>`; };
+  const fila = (t, mio) => { const bl = C.bloqueo(t), nombre = esc(t.otro?.nombre || "Operador");
+    const das = mio ? t.da_media : t.pide_media, recibes = mio ? t.pide_media : t.da_media;
+    const daBrilla = mio ? t.da_brilla : t.pide_brilla, reBrilla = mio ? t.pide_brilla : t.da_brilla;
+    const nueva = !tengo.get(recibes.id);
+    return `<article class="cm-trato ${mio ? "mio" : ""}" data-trato="${esc(t.id)}">
+    <div class="cm-mesa">${lado("Das", das, t.rareza, daBrilla, true)}<span class="cm-flecha" aria-hidden="true">⇄</span>${lado("Recibes", recibes, t.rareza, reBrilla, false)}</div>
+    <div class="cm-info">
+      <p class="bz-de"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a><span>${mio ? `Le propones a <b>${nombre}</b>` : `<b>${nombre}</b> te propone un cambio`} <small>${cuando(t.creado)}</small></span><em class="cm-rz r-${t.rareza}">${RAREZA[t.rareza].nombre}</em></p>
+      <p class="cm-res">${mio ? "Le das" : "Te pide"} <b>«${esc(tituloApi(das))}»</b> y ${mio ? "te daría" : "te da"} <b>«${esc(tituloApi(recibes))}»</b>${nueva ? ", que no tienes" : ""}.</p>
+      ${bl ? `<p class="cm-espera">⏳ ${esc(C.textoBloqueo(bl, t.otro?.nombre))}${mio ? "" : " Hasta entonces no se puede aceptar."}</p>` : ""}
+      <div class="fi-acc cm-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}" ${bl ? "disabled" : ""}>Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}<a class="enlace" href="#/@${esc(t.otro?.alias || "")}/gacha">Su álbum ▸</a></div>
+    </div></article>`; };
   const a = C.recibidos(), b = C.enviados(), cupo = C.cupo();
   // 0.9.5: cuántos llevas en 7 días y cuándo se libera el siguiente
-  const cab = cupo ? `<p class="cm-cupo ${cupo.yo.n >= C.MAX_SEMANA ? "lleno" : ""}"><b>${cupo.yo.n} de ${C.MAX_SEMANA}</b> intercambios en estos 7 días${cupo.yo.n && cupo.yo.libre ? ` · se libera uno ${esc(fechaLibre(cupo.yo.libre))}` : ""}</p>` : "";
+  const cab = cupo ? `<p class="cm-cupo ${cupo.yo.n >= C.MAX_SEMANA ? "lleno" : ""}"><span class="cm-puntos" aria-hidden="true">${Array.from({ length: C.MAX_SEMANA }, (_, i) => `<i class="${i < cupo.yo.n ? "on" : ""}"></i>`).join("")}</span><b>${cupo.yo.n} de ${C.MAX_SEMANA}</b> intercambios en estos 7 días${cupo.yo.n && cupo.yo.libre ? ` · se libera uno ${esc(fechaLibre(cupo.yo.libre))}` : ""}</p>` : "";
   const hechosHtml = `<div id="cm-hechos">${hechos ? pintaHechos() : ""}</div>`;
   if (!a.length && !b.length) return cab + `<div class="vacio"><div class="vacio-jp">空</div><p>No hay propuestas de intercambio.</p>
     <p class="tenue">Entra en el álbum de otro operador y pulsa ⇄ en una de sus cartas. Tres intercambios cada 7 días.</p></div>` + hechosHtml;
-  return cab + a.map((t) => fila(t, false)).join("") + (b.length ? `<h2 class="p-tit"><span>Tus propuestas</span><i>提案</i><small>${b.length}</small></h2>` + b.map((t) => fila(t, true)).join("") : "") + hechosHtml;
+  return cab + (a.length ? `<h2 class="p-tit"><span>Te proponen</span><i>受信</i><small>${a.length}</small></h2>` + a.map((t) => fila(t, false)).join("") : "")
+    + (b.length ? `<h2 class="p-tit"><span>Tus propuestas</span><i>提案</i><small>${b.length}</small></h2>` + b.map((t) => fila(t, true)).join("") : "") + hechosHtml;
 }
 
 // Los hechos en 7 días (se leen al abrir la pestaña): qué diste y qué te llegó
@@ -185,7 +203,7 @@ function conectaCambios(raiz, abreFicha) {
   const haz = (attr, fn) => raiz.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener("click", async () => {
     const t = de(b.getAttribute(attr));
     if (!t) return;
-    b.closest(".cm-trato").querySelectorAll(".fi-acc button").forEach((x) => (x.disabled = true));
+    b.closest(".cm-trato").querySelectorAll(".cm-acc button").forEach((x) => (x.disabled = true));
     try { await fn(t); } catch (err) { aviso(err.message); C.lee(); dibuja(raiz, abreFicha); }
   }));
   haz("data-acepta-trato", async (t) => { await C.acepta(t); aviso(`Hecho: «${tituloApi(t.da_media)}» está en tu álbum.`, { tipo: "logro" }); });

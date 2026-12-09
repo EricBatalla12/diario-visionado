@@ -36,7 +36,7 @@ const ve = async (p, h, sel, ms_ = 500) => { await p.evaluate((h) => { location.
 const pulsa = async (p, s, ms_ = 500) => { const si = await p.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, s); await espera(ms_); return si; };
 const avisos = (p) => p.evaluate(() => document.querySelector("#avisos").innerText);
 const soy = async (p, u, hash, mas = {}) => { await p.evaluate((u, h, mas) => { for (const [k, v] of Object.entries(mas)) localStorage.setItem(k, v); localStorage.setItem("fake-sb-sesion", JSON.stringify({ user: { id: u, user_metadata: {} }, access_token: "x" })); localStorage.setItem("kiroku:sinc:" + u, String(Date.now())); localStorage.setItem("kiroku:sinc-emision:" + u, String(Date.now())); location.hash = h; location.reload(); }, u, hash, mas); await espera(2800); };
-const fuera = (p) => p.evaluate(() => [document.documentElement.scrollWidth > innerWidth + 1, ...[...document.querySelectorAll("#vista *, dialog[open] *")].filter((x) => x.getClientRects().length && !x.closest(".cm-fila, .chips, .adm-barras, svg") && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className).slice(0, 4)].filter(Boolean));
+const fuera = (p) => p.evaluate(() => [document.documentElement.scrollWidth > innerWidth + 1, ...[...document.querySelectorAll("#vista *, dialog[open] *")].filter((x) => x.getClientRects().length && !x.closest(".cm-fila, .chips, .adm-barras, .adm-tabla-scroll, svg") && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className).slice(0, 4)].filter(Boolean));
 
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const t = await abre({ db: base(), w, h, movil, anilist }), { p } = t;

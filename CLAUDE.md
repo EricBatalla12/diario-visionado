@@ -1,12 +1,25 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. **Estado al 9-12-2026**:
+Lee esto antes de nada. **Estado al 9-12-2026 (al final del día)**:
 
-- **Publicado el 9-12** (`7a24795`): las 0.9.1, 0.9.2, 0.9.3 y 0.9.4 «Amigos» juntas (la web dice v0.9.4; notas en
-  `parches.js`: `2026-12-03`, `2026-12-08`, `2026-12-08b` y `2026-12-10`). Huellas comprobadas en producción
-  (`96784f5b2440d8eb`, 69 archivos). Detalle de cada una en «Publicado el 9-12», abajo.
-- Migraciones ejecutadas: `2026-12-06-cuentas`, `2026-12-08-perfil-gacha`, `2026-12-09-fotos` y `2026-12-10-amigos`
-  (esta, comprobada desde fuera el 9-12: tablas, vista, columnas y funciones dan 42501).
+- **0.9.6 «Sin huecos» publicada el 10-12** (ver su sección abajo). Migración `2026-12-12-invitaciones-y-semana.sql`
+  ejecutada por Eric y comprobada desde fuera el 10-12 (`invitaciones`, `semana`, `semana_marcas`, `gacha.invitaciones`,
+  `kiroku_invitaciones`, `kiroku_invitado_por`, `kiroku_semana` → 42501; va en una transacción, así que también los
+  cuerpos nuevos de `kiroku_guarda` y `kiroku_techo_tickets`). `DONAR` = `https://ko-fi.com/ratixx` (Ko-fi de Eric, 10-12).
+- **Siguiente: la 0.9.7 «Pulido»**, propuesta en `docs/ideas/parche-0.9.7.md` (local). Eric la quiere; falta que decida
+  los puntos de la fase B y por dónde empezar. Plugins recomendados: frontend-design y UI Design Review.
+- **Antes, en producción: v0.9.5**, último commit `d2101d9` (saga mixta → Pendiente), huellas `315c019fe2761d94` (70 de 70
+  comprobadas). `main` y `pruebas` están en el mismo commit; en el árbol solo queda sin commitear, a propósito, la
+  línea de `.gitignore` (ver abajo) y este `CLAUDE.md` si no se ha commiteado después.
+- Commits del 9-12: `7a24795` (0.9.1–0.9.4 juntas), `b23e73e` (arreglo de Explorar), `2635aa4` (0.9.5) y `d2101d9`.
+  Notas en `parches.js`: `2026-12-03`, `2026-12-08`, `2026-12-08b`, `2026-12-10` y `2026-12-11` (el último, v0.9.5).
+- **Ideas apuntadas por Eric el 9-12** (jefe de la semana, reto de amigo, maratón compartido, eventos del Gacha,
+  constelaciones, mascota operadora y radio): en `docs/ideas/ideas-9-12.md`, con notas de diseño sin decidir. **No
+  empezar ninguna sin que Eric lo pida** (la recomendación de Claude fue el jefe de la semana).
+- Antes, la 0.9.1–0.9.4 (`7a24795`): huellas `96784f5b2440d8eb`, 69 archivos. Detalle en «Publicado el 9-12», abajo.
+- Migraciones ejecutadas (falta la de la 0.9.6, arriba): `2026-12-06-cuentas`, `2026-12-08-perfil-gacha`, `2026-12-09-fotos`, `2026-12-10-amigos`
+  (comprobada desde fuera el 9-12: tablas, vista, columnas y funciones dan 42501), `2026-12-10-comentarios-cerrados`
+  y `2026-12-11-admin-y-cambios` (las dos, abajo). **Pendiente: `2026-12-12-invitaciones-y-semana.sql` (0.9.6).**
 - `2026-12-10-comentarios-cerrados.sql`: **ejecutada por Eric el 9-12** (desde fuera no se puede comprobar: sin sesión
   todo da 42501 igual). Falta confirmar que dio `listo = true` y que guardar un comentario en la web publicada funciona.
 - **Google sin activar** (el 9-12 solo Discord y Email): la pestaña Cuenta dice «Aún no disponible» y la nota del
@@ -16,9 +29,6 @@ Lee esto antes de nada. **Estado al 9-12-2026**:
 - Decisiones de la 0.9.4 tomadas por Claude (para que Eric las vea): en `docs/ideas/parche-0.9.4.md`.
 - **Si algo falla en la web publicada**: lo más probable es la segunda migración (guardar pasa por `kiroku_guarda`;
   sin ella, por el upsert). El error saldría en la cola de guardado («No se pudo guardar»).
-- Última batería (9-12, con la 0.9.4): las **32** pruebas de `todo.sh` en verde (`gacha092`, `comparar`, `perfil` y
-  `fotos` adaptadas a la privacidad y la afinidad nuevas) y `pg.sh` con `pg_094`, `pg_recuerdos`, `pg_092` y `pg_fotos`
-  (429 ✓ entre las dos bases). Después se cambiaron dos textos de Google (repetidas `parche` y `ayuda`: bien). Huellas `96784f5b2440d8eb`.
 - **0.9.5 «Intercambios a la vista» publicada el 9-12** (commit «La 0.9.5: avisos de intercambio…», `VERSION` 0.9.5,
   parche `2026-12-11`, huellas `999a33c2016a0c48`, 70 archivos). Migración `2026-12-11-admin-y-cambios.sql` ejecutada
   por Eric y comprobada desde fuera antes de publicar (`avisos_cambio`, `uso`, `kiroku_cupo_cambios`,
@@ -26,7 +36,14 @@ Lee esto antes de nada. **Estado al 9-12-2026**:
   `kiroku_intercambia` y `kiroku_retira` también). Detalle en «0.9.5», abajo. Sin probar con cuentas reales.
 - Antes, el mismo 9-12 (`b23e73e`): el arreglo de **Explorar** solo (roto desde que AniList dejó de ignorar los
   filtros a null), con su línea en el parche `2026-12-10`. Huellas `9c935834fc2ce10c`, 69 de 69.
-- **Siguiente**: cuando quiera Eric, Google. Ideas aparcadas, abajo.
+- Después (`d2101d9`): una saga con temporadas terminadas y otras pendientes cuenta como **Pendiente**, no Viendo
+  (decisión de Eric; ver «0.9.5»). Sin probar con datos reales de Eric, solo en `cuentas.mjs`.
+- Última batería (9-12, con la 0.9.5): las **33** de `todo.sh` en verde y `pg.sh` 497 ✓; tras el cambio de sagas se
+  repitieron `cuentas`, `hoy`, `sagas`, `perfil`, `operadores`, `comparar`, `varios`, `parche`, `ayuda` y `offline`.
+- **Siguiente**: lo que pida Eric. Pendientes suyos: confirmar `listo = true` de las dos últimas migraciones
+  (`comentarios-cerrados` y `admin-y-cambios`), desactivar el proveedor Email, activar Google, rotar los secrets y
+  borrar `supabase/migraciones/.~lock.2026-12-10-comentarios-cerrados.sql#` (lo dejó LibreOffice). Ideas, abajo y en
+  `docs/ideas/ideas-9-12.md`.
 - Para enseñarle cosas a Eric: **modo demo** de la página de pruebas (botón DEMO, ver abajo).
 
 **Migraciones anteriores**: todas ejecutadas. `2026-12-04-recuerdos.sql`, comprobada con la clave publishable (columnas y tabla
@@ -55,6 +72,54 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
 `CAMPOS` de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; columna nueva →
 que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`; clase CSS nueva → que no
 exista ya (chocaron `wg-logros`, `rz`).
+
+## 0.9.6 «Sin huecos» (hecha el 9-12, publicada el 10-12)
+
+Lo pidió Eric el 9-12 con capturas de WhatsApp (13 puntos). Hecho, sin migración (parche `2026-12-12`, `VERSION` 0.9.6):
+- **Admin solo al admin**: `.menu button { display: flex }` le ganaba a `[hidden]` (solo `.menu a[hidden]` tenía regla):
+  «Admin» salía a todos. Y `leeAdmin` (`social.js`) no repintaba el menú si no había reportes: ahora sí.
+- **Foto de personaje cortada** (el «miniperfil»): las de AniList son verticales; `:where(img[src*="anilistcdn/character/"])`
+  con `object-position: 50% 12%` en `kiroku.css` (sin especificidad: mandan las reglas que ya lo ajustaban).
+- **Admin → Uso**: el «Invalid Date» era que `generate_series` da timestamptz y en JSON el día llega como
+  `2026-12-09T00:00:00+00:00` (`diaDe` se queda con los 10 primeros; la imitación ya lo devuelve igual). Más desglose
+  con los mismos datos: resumen del periodo, escala, hoy y findes, última vez que entraron, versiones, quién pide más
+  (con fallos y caché) y la tabla día a día. **Trampa**: las clases `.hoy` y `.vacio` ya existían (rejilla de Hoy y
+  vacío de 80 px): en el admin son `adm-hoy`, `adm-finde`, `adm-sin`.
+- **Viendo ahora** (`escaparate.js`): los 6 últimos y «Ver N más» (`.wg-oculta`/`.wg-todo`); `escaparate.vf` = anime
+  (con pelis) / manga, en Editar (lo de serie, «todo», no se guarda).
+- **Escaparate sin huecos** (`sinHuecos` en `escaparate.js`, CSS `.wgs-rejilla`): rejilla de columnas de ≥ 360 px y
+  filas de 2 px; mide el alto natural de cada widget (`.midiendo`), los coloca en el orden del dueño en la columna más
+  alta libre (favoritos coge 2: `ANCHO_WG` / (colW·1,25)), y alarga cada uno hacia arriba y hacia abajo hasta lo que
+  tenga al lado o el borde, con el contenido centrado. Recoloca con `ResizeObserver` (hijos de cada widget) y
+  `MutationObserver` (widgets que se quitan). En una columna (< ~734 px), como antes.
+- **Intercambio del buzón**: cada lado con la carta del Gacha (`carta()` de `vistas/gacha.js`, `numero` null = «????»)
+  y debajo «Tienes ×N · te quedan N-1» / «Tu única copia» / «★ Nueva para tu álbum (· la buscabas)» / «Ya la tienes
+  ×N». Fuera `.cm-lado` y `.cm-cartas`.
+- **Apoyar** (`vistas/apoyar.js`, `#/apoyar`): mascota en SVG, mensaje, objetivo con barra y botón a `DONAR`.
+  `META_DONAR` en `config.js` (y en `_prueba/config.js`): **`llevamos` se cambia a mano**. El ⋮ y el pie llevan ahí.
+- Prueba `v096.mjs` (en `todo.sh`; escaparate a 390, 1000, 1300 y 1900, y mira huecos encima y debajo). Modo demo:
+  grupo «Lo del 9-12 por la tarde (0.9.6)».
+- **Invitaciones** (Eric dijo «sí» a la propuesta el 9-12 por la noche): el código es el @alias; enlace `?inv=alias`
+  (`invitar.js`: `capturaEnlace` lo guarda en `localStorage["kiroku:inv"]` 30 días y lo quita de la dirección; la
+  pantalla de entrada lo dice y el registro lo trae rellenado en un campo opcional). Se apunta al arrancar
+  (`invitar.arranca`, ya con perfil) con `kiroku_invitado_por` (una vez, en los 7 primeros días, quien invita tiene que
+  ser más antiguo). Cuando el invitado llega a **10 títulos no pendientes**, **5 tickets a cada uno**
+  (`gacha.invitaciones`, en `G.tickets` y en `kiroku_techo_tickets`); quien invita cobra **como mucho 10**. Lo cobra
+  `kiroku_invitaciones()` (al arrancar, al abrir Gente y cuando tu archivo llega a 10), sea quien sea el que entre.
+  Panel «Invita a un amigo» en Gente (enlace, Copiar/Compartir, invitados con su barra, «¿Te invitó alguien?» los 7
+  primeros días). Sin cosmético: solo tickets.
+- **Ranking de la semana** (Gente, «Esta semana» 週): episodios, capítulos y terminados de lunes a domingo (Madrid,
+  `kiroku_lunes()`). Lo cuenta **`kiroku_guarda`** antes de guardar (`kiroku_cuenta_semana`): solo si son ≤ 10 filas
+  (importar no cuenta), cuentas de más de 7 días, como mucho 200 por fila y vez y hasta el total del título;
+  `semana_marcas` guarda lo más alto contado de cada título (bajar y subir, o borrar y añadir, no suma). Tablas
+  `semana` (8 semanas) y `semana_marcas`, cerradas; `kiroku_semana()` da esta y la pasada de la gente que ves
+  (`kiroku_visibles`). El filtro Todos/Amigos de Gente vale también para el ranking. En el móvil, una categoría cada
+  vez (chips). Sin la migración (`hay096()`, imitación `fake-sin096`), Gente como en la 0.9.5.
+- Probado en Docker con `pg_096.sql` (34 ✓ en cada base; con las demás, `pg.sh` da 565 ✓) y en la web con
+  `invitar.mjs` (en `todo.sh`). Modo demo: «週 Ranking de la semana», «招 Tus invitados» y «招 Registro con tu enlace»
+  (esta deja la sesión en una cuenta nueva: volver con «Cargar datos de demo»).
+- **Sin hacer, por decidir con Eric**: música (AnimeThemes sigue dando 503 con reto de Cloudflare el 9-12; se le
+  recomendó enlaces de búsqueda a YouTube/Spotify en la ficha). Ko-fi ya está (10-12).
 
 ## 0.9.5 «Intercambios a la vista» (publicada el 9-12)
 
@@ -697,6 +762,9 @@ cambian: lo que aquí no cuadre con «Recuerdos», manda «Recuerdos».
 
 ## Ideas aparcadas
 
+- **Las siete del 9-12** (Eric las eligió de 16): jefe de la semana comunitario, reto de amigo, maratón compartido,
+  eventos del Gacha, constelaciones, mascota operadora y radio KIROKU (bloqueada por AnimeThemes). Detalle y notas de
+  diseño en `docs/ideas/ideas-9-12.md`. No empezarlas sin que lo pida.
 - **Títulos pasados** (Eric, 30-11): elegir en Aspecto entre títulos que ya has llevado o rangos ya superados (por
   aclarar cuál). Ver `docs/ideas/titulos-pasados.md`. No empezarla sin que lo pida.
 - **Gacha** (lo que queda tras las cartas): banner de operador (lo que otro puntuó con 9+ y tú

@@ -317,9 +317,9 @@ export function tickets(stats, estado) {
   const porSagas = TICKETS_SAGA * (stats.sagasCompletas || 0), porLogros = (stats.logros || []).filter((l) => l.hecho).length;
   const porNotas = Math.floor((stats.notas?.length || 0) / NOTAS_TICKET);
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
-  const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0, porCalendario = e.cal_tickets || 0;   // ya en tickets: los cuenta la base de datos
-  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0, porCalendario = e.cal_tickets || 0, porInvitaciones = e.invitaciones || 0;   // ya en tickets: los cuenta la base de datos
+  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario + porInvitaciones, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, porInvitaciones, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
 }
 
 // ── Calendario (0.9.2) ───────────────────────────────────────────────────

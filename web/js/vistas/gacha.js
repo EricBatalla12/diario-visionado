@@ -59,7 +59,7 @@ export function carta(c, { mini = false, k = 0 } = {}) {
   const desp = terminado(enArchivo(c.mediaId ?? c.media_id));
   const titulo = tituloApi(m);
   const datos = [m.studio, m.type === "MANGA" ? (m.chapters ? m.chapters + " cap" : null) : (m.episodes ? m.episodes + " ep" : null)].filter(Boolean).join(" · ");
-  const num = String(c.numero).padStart(4, "0");
+  const num = c.numero == null ? "????" : String(c.numero).padStart(4, "0");   // la de otro que no tienes (buzón)
   return `<article class="kc holo r-${r.id} ${c.brillante ? "brilla" : ""} ${c.eclipse ? "eclipse" : ""} ${desp ? "despierta" : ""} ${mini ? "kc-mini" : ""}"
       style="--tp:${tp.c};--tinte:${esc(m.coverImage?.color || tp.c)};--k:${k}" data-carta="${c.mediaId ?? c.media_id}">
     <div class="kc-marco">
@@ -138,6 +138,7 @@ function cuenta(t, est) {
           ${t.porNotas ? `<div><dt>1 por cada ${G.NOTAS_TICKET} notas</dt><dd>+${t.porNotas}</dd></div>` : ""}
           ${t.porCalendario ? `<div><dt>Calendario</dt><dd>+${t.porCalendario}</dd></div>` : ""}
           ${t.porRegalos ? `<div><dt>Regalos que han terminado</dt><dd>+${t.porRegalos}</dd></div>` : ""}
+          ${t.porInvitaciones ? `<div><dt>Invitaciones</dt><dd>+${t.porInvitaciones}</dd></div>` : ""}
           ${t.porCanjes ? `<div><dt>Canjeados con fragmentos</dt><dd>+${t.porCanjes}</dd></div>` : ""}
           ${t.porSets ? `<div><dt>Sets completos (${G.TICKETS_SET} cada uno)</dt><dd>+${t.porSets}</dd></div>` : ""}
           ${t.porMisiones ? `<div><dt>Misiones de la semana</dt><dd>+${t.porMisiones}</dd></div>` : ""}

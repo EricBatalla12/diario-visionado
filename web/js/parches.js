@@ -7,9 +7,36 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.5";
+export const VERSION = "0.9.6";
 
 export const PARCHES = [
+  {
+    id: "2026-12-12",
+    version: "0.9.6",
+    fecha: "diciembre de 2026",
+    titulo: "Sin huecos",
+    jp: "隙間",
+    secciones: [
+      { titulo: "Gente", ico: "友", items: [
+        "**Ranking de la semana**: quién ha visto más **episodios**, leído más **capítulos** y **terminado** más títulos de lunes a domingo, con el ganador de la semana pasada. Con el filtro **Amigos**, solo entre vosotros. Lo que importas y la primera semana de una cuenta no cuentan.",
+        "**Invita a un amigo**: en Gente tienes tu enlace (tu código es tu **@alias**). Cuando tu invitado llegue a **10 títulos**, **5 tickets para cada uno**. Si te invitaron, puedes decir quién en tus 7 primeros días.",
+      ] },
+      { titulo: "Perfil", ico: "人", items: [
+        "**El escaparate ya no deja huecos**: los widgets se colocan en columnas según lo que ocupa cada uno, en el orden que elijas, y encajan hasta el final.",
+        "**Viendo ahora** enseña más: los 6 últimos y el resto con **«Ver más»**. En **Editar perfil → Escaparate** eliges si salen todos, **solo anime** o **solo manga**.",
+        "La **foto de personaje** (la minifoto, también como foto de perfil) ya no sale con la cabeza cortada.",
+      ] },
+      { titulo: "Intercambios", ico: "換", items: [
+        "Las propuestas del **Buzón** enseñan las dos cartas y, debajo, **cuántas tienes de la que te piden** (y cuántas te quedarían) y si **la que recibes es nueva** para tu álbum o ya la tienes.",
+      ] },
+      { titulo: "Apoyar KIROKU", ico: "応", items: [
+        "**♥ Apoyar** tiene ahora su propio apartado, con lo que se hace con lo que llega y el **objetivo del momento**: un dominio propio para KIROKU. Se apoya por **Ko-fi**.",
+      ] },
+      { titulo: "Arreglos", ico: "修", items: [
+        "En el menú ⋮ salía «Admin» a todo el mundo (no hacía nada): ya no.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-11",
     version: "0.9.5",

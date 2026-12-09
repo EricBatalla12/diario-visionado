@@ -3,7 +3,7 @@
 // identificadores: { favoritos: [ids], cartas: [ids], w: [widgets], resena, lista }.
 // Sin elegir nada, salen tus mejores notas y tus cartas más raras.
 import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, MESES } from "../ui.js";
-import { detalle, personajes as datosPj } from "../anilist.js";
+import { detalle, personajes as datosPj, buscaPersonajes } from "../anilist.js";
 import { carrusel3d, activa as activaCarruseles } from "../carrusel.js";
 import { entradas, propias, coleccionPropia, coleccionSujeto, esPropio, sujetoActual, yoMismo, ponPerfil } from "../almacen.js";
 import { hayFase2, hayFotos, fotosDe } from "../nube.js";
@@ -420,7 +420,8 @@ function eligePersonajes(actuales, alGuardar) {
   let elegidos = [...actuales], turno = 0;
   dlgP.innerHTML = `<div class="imp-caja panel">
     <header class="imp-cab"><h2 class="p-tit"><span>Personajes</span><i>推し</i><small data-pj-n></small></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
-    ${l.length ? `<label class="sel"><span>De tus cartas despertadas</span><select>${l.map((c) => `<option value="${c.mediaId}">${esc(tituloApi(c.media))}</option>`).join("")}</select></label>
+    ${l.length ? `<label class="campo-busca"><span>⌕</span><input type="search" data-pj-busca placeholder="Título o nombre del personaje…" autocomplete="off" aria-label="Buscar un título o un personaje"></label>
+    <label class="sel"><span>De tus cartas despertadas</span><select>${l.map((c) => `<option value="${c.mediaId}">${esc(tituloApi(c.media))}</option>`).join("")}</select></label>
     <div class="cs-caras" role="group" aria-label="Personajes"></div>` : `<p class="tenue">Aún no tienes cartas despertadas: termina algo de lo que tengas carta.</p>`}
     <div class="wg-pj wg-pj-sel" data-pj-sel></div>
     <div class="fi-acc"><button class="btn primario" data-pj-ok>Guardar</button><button class="btn" data-cierra>Cancelar</button></div></div>`;
@@ -441,12 +442,44 @@ function eligePersonajes(actuales, alGuardar) {
     pintaSel();
   };
   sel?.addEventListener("change", carga);
+  // Buscador (0.9.5): filtra el desplegable por título y, con 3 letras o más,
+  // busca personajes por nombre en AniList y deja solo los que salen en tus
+  // cartas despertadas (detalle() trae los 10 principales de cada título: así
+  // se llega también a los secundarios)
+  const inp = dlgP.querySelector("[data-pj-busca]"), mios = new Map(l.map((c) => [c.mediaId, c]));
+  const opciones = sel ? [...sel.options].map((o) => [o, norm(o.textContent)]) : [];
+  let tBusca = null, ctrl = null;
+  inp?.addEventListener("input", () => {
+    const q = norm(inp.value.trim());
+    // El desplegable: solo los títulos que coinciden (si alguno coincide)
+    const coinciden = opciones.filter(([, t]) => !q || t.includes(q));
+    for (const [o, t] of opciones) o.hidden = Boolean(q) && coinciden.length > 0 && !t.includes(q);
+    const cambia = q && coinciden.length && !coinciden.some(([o]) => o.value === sel.value);
+    if (cambia) { sel.value = coinciden[0][0].value; sel.dispatchEvent(new Event("change")); }
+    clearTimeout(tBusca); ctrl?.abort();
+    // Si es un título tuyo, con sus personajes basta; si no, a buscar nombres
+    if (q.length < 3 || coinciden.length) { if (caras.dataset.modo === "busca" && !cambia) { caras.dataset.modo = ""; carga(); } else caras.dataset.modo = ""; return; }
+    tBusca = setTimeout(async () => {
+      const mio = ++turno; ctrl = new AbortController();
+      caras.dataset.modo = "busca";
+      caras.innerHTML = `<div class="cargando"><span></span>Buscando «${esc(inp.value.trim())}»…</div>`;
+      let r;
+      try { r = await buscaPersonajes(inp.value, { signal: ctrl.signal }); }
+      catch (err) { if (err.name !== "AbortError" && mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(err.message)}).</p>`; return; }
+      if (mio !== turno) return;
+      const p = r.map((c) => { const en = c.en.find(([m]) => mios.has(m)); return en && { n: c.n, u: c.u, id: entero(c.id), m: en[0], r: { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" }[en[1]] || "" }; })
+        .filter((c) => c && typeof c.u === "string" && c.u.startsWith(BASE_PJ) && /^[\w.-]{1,80}$/.test(c.u.slice(BASE_PJ.length)));
+      caras.innerHTML = p.length ? p.map((c) => `<button class="cs-cara" data-u="${esc(c.u)}" data-n="${esc(c.n)}" data-id="${c.id || ""}" data-m="${c.m}" data-r="${c.r}" title="${esc(`${c.n} (${tituloApi(mios.get(c.m).media)})`)}"><img src="${esc(c.u)}" alt="" loading="lazy"><small>${esc(c.n)}</small><em>${esc(tituloApi(mios.get(c.m).media))}</em></button>`).join("")
+        : `<p class="tenue">Ningún título ni personaje con ese nombre en tus cartas despertadas.</p>`;
+      pintaSel();
+    }, 500);
+  });
   caras?.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-u]");
     if (!b) return;
     const i = elegidos.findIndex((x) => x.u === b.dataset.u);
     if (i >= 0) elegidos.splice(i, 1);
-    else if (elegidos.length < MAX_PJ) elegidos.push({ u: b.dataset.u, n: b.dataset.n.slice(0, 24), id: entero(+b.dataset.id), m: entero(+sel.value), r: b.dataset.r || null });
+    else if (elegidos.length < MAX_PJ) elegidos.push({ u: b.dataset.u, n: b.dataset.n.slice(0, 24), id: entero(+b.dataset.id), m: entero(+(b.dataset.m || sel.value)), r: b.dataset.r || null });
     else return aviso(`Como mucho ${MAX_PJ}: quita alguno de abajo.`);
     pintaSel();
   });

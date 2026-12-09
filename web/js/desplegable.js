@@ -46,7 +46,8 @@ function abre(sel, btn, pinta) {
   lista.setAttribute("role", "listbox");
   lista.tabIndex = -1;
   const ops = [...sel.options];
-  lista.innerHTML = ops.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}" class="${o.selected ? "on" : ""}" ${o.disabled ? "disabled" : ""}>${esc(o.textContent.trim())}</button>`).join("");
+  // Las opciones con `hidden` no salen (las filtra un buscador, 0.9.5)
+  lista.innerHTML = ops.map((o, i) => o.hidden ? "" : `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}" class="${o.selected ? "on" : ""}" ${o.disabled ? "disabled" : ""}>${esc(o.textContent.trim())}</button>`).join("");
   // Dentro de un <dialog> modal, la lista va en el propio diálogo: lo de fuera
   // queda inerte y por debajo
   (btn.closest("dialog[open]") || document.body).append(lista);

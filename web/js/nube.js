@@ -521,6 +521,15 @@ export async function publico(alias) {
   return data;
 }
 
+// «el martes a las 18:40» (o «mañana a las…», «hoy a las…»)
+export function fechaLibre(t) {
+  const d = new Date(t), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dias = Math.round((new Date(d).setHours(0, 0, 0, 0) - hoy) / 864e5);
+  const hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const dia = dias <= 0 ? "hoy" : dias === 1 ? "mañana" : `el ${d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })}`;
+  return `${dia} a las ${hora}`;
+}
+
 function traduceGacha(error) {
   const m = error?.message || String(error);
   if (/kiroku_cosmetico: /.test(m)) return new Error(m.split("kiroku_cosmetico: ")[1].replace(/^./, (c) => c.toUpperCase()) + ".");
@@ -534,7 +543,13 @@ function traduceGacha(error) {
   if (/kiroku_calendario: el de hoy/.test(m)) return new Error("El calendario de hoy ya está recogido.");
   if (/kiroku_calendario: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_cambio_rareza/.test(m)) return new Error("Las dos tienen que ser de la misma rareza.");
-  if (/kiroku_cambio_semana/.test(m)) return new Error("Ya se han hecho tres intercambios esta semana.");
+  if (/kiroku_cambio_semana/.test(m)) {
+    // 0.9.5: «(yo|otro) fecha en UTC»; antes, sin decir de quién
+    const x = /\((yo|otro) (\S+)\)/.exec(m), libre = x && Date.parse(x[2]);
+    if (!x) return new Error("Ya se han hecho tres intercambios esta semana.");
+    const cuando = libre ? ` Se libera uno ${fechaLibre(libre)}.` : "";
+    return new Error(x[1] === "yo" ? `Ya has hecho tus tres intercambios de estos 7 días.${cuando}` : `La otra persona ya ha hecho sus tres intercambios de estos 7 días.${cuando}`);
+  }
   if (/kiroku_cambio_tope/.test(m)) return new Error("Tienes 10 propuestas sin respuesta: retira alguna.");
   if (/kiroku_cambio_no_acepta/.test(m)) return new Error("No acepta propuestas tuyas (lo decide en «Quién puede recomendarme»).");
   if (/kiroku_cambio_id/.test(m)) return new Error("Esa propuesta ya no está.");
@@ -716,6 +731,75 @@ export const reportes = () => rpc("kiroku_reportes", {});
 // accion: 'descarta' | 'oculta' | 'avisa' | 'banea' (dias: 0 = para siempre)
 export const modera = (entrada, accion, texto = null, dias = null) => rpc("kiroku_modera", { p_entrada: entrada, p_accion: accion, p_texto: texto, p_dias: dias });
 export const desbanea = (usuario) => rpc("kiroku_desbanea", { p_usuario: usuario });
+
+// ── 0.9.5 (2026-12-11-admin-y-cambios.sql) ───────────────────────────────
+// Sin la migración, lo nuevo no está: cada función lo dice con null/[] y la
+// web sigue como la 0.9.4.
+const sinFuncion = (error) => error?.code === "PGRST202" || /Could not find the function/.test(error?.message || "");
+let con095 = true;
+export const hay095 = () => con095;
+const sin095 = (error) => { if (sinFuncion(error) || sinRelacion(error)) { con095 = false; return true; } return false; };
+
+// Cuántos intercambios llevas en 7 días y cuándo se libera el siguiente; lo
+// mismo de cada uno con quien tienes una propuesta abierta
+export async function cupoCambios() {
+  if (!con095) return null;
+  const { data, error } = await sb.rpc("kiroku_cupo_cambios");
+  if (error) { if (sin095(error)) return null; throw traduceGacha(error); }
+  return data;
+}
+// Lo que contestaron a tus propuestas (hecho / rechazado)
+export async function avisosCambio(yo) {
+  if (!con095) return [];
+  const { data, error } = await sb.from("avisos_cambio").select(`id, tipo, da, pide, rareza, da_media, pide_media, da_brilla, pide_brilla, creado, otro:perfiles!avisos_cambio_otro_fkey(${PERFIL_CORTO})`)
+    .eq("para", yo).order("creado");
+  if (error) { if (sin095(error)) return []; throw traduceGacha(error); }
+  return data;
+}
+export async function borraAvisosCambio(ids) {
+  const { error } = await sb.from("avisos_cambio").delete().in("id", ids);
+  if (error && !sin095(error)) throw traduceGacha(error);
+}
+// Los intercambios hechos en los últimos 7 días (los dos sentidos). No pide
+// la migración: la tabla y su regla de lectura son de la 0.9.1.
+export async function cambiosHechos(yo) {
+  const desde = new Date(Date.now() - 7 * 864e5).toISOString();
+  const pide = (col, otro) => sb.from("intercambios").select(`${COLS_CAMBIO}, otro:perfiles!intercambios_${otro}_fkey(${PERFIL_CORTO})`).eq(col, yo).gt("hecho", desde);
+  const [a, b] = await Promise.all([pide("para", "de"), pide("de", "para")]);
+  if (a.error || b.error) throw traduceGacha(a.error || b.error);
+  return [...a.data.map((t) => ({ ...t, mia: false })), ...b.data.map((t) => ({ ...t, mia: true }))].sort((x, y) => Date.parse(y.hecho) - Date.parse(x.hecho));
+}
+// Uso de AniList: suma lo de un día (la base de datos recorta lo raro)
+export async function mandaUso(dia, anilist, fallos, cache, version) {
+  if (!con095) return false;
+  const { error } = await sb.rpc("kiroku_uso", { p_dia: dia, p_anilist: anilist, p_fallos: fallos, p_cache: cache, p_version: version });
+  if (error) { if (sin095(error)) return false; throw traduce(error); }
+  return true;
+}
+export async function datosAdmin(dias = 14) {
+  const { data, error } = await sb.rpc("kiroku_admin_datos", { p_dias: dias });
+  if (error) { if (sinFuncion(error)) throw new Error("Falta ejecutar la migración 2026-12-11-admin-y-cambios.sql."); throw traduce(error); }
+  return data;
+}
+// Quién tiene cada carta de `ids` (de los álbumes que te dejan ver): mapa id → [{ perfil, veces, eclipse }]
+export async function quienTiene(ids, yo) {
+  const mapa = new Map();
+  if (!ids.length) return mapa;
+  const cartas = await todas(() => sb.from("cartas").select("usuario, media_id, veces, eclipse").in("media_id", ids).neq("usuario", yo))
+    .catch(() => todas(() => sb.from("cartas").select("usuario, media_id, veces").in("media_id", ids).neq("usuario", yo)));
+  const us = [...new Set(cartas.map((c) => c.usuario))];
+  if (!us.length) return mapa;
+  const { data, error } = await sb.from("perfiles").select(PERFIL_CORTO).in("id", us);
+  if (error) throw traduce(error);
+  const perfiles = new Map(data.map((p) => [p.id, p]));
+  for (const c of cartas) {
+    const p = perfiles.get(c.usuario);
+    if (!p) continue;
+    if (!mapa.has(c.media_id)) mapa.set(c.media_id, []);
+    mapa.get(c.media_id).push({ perfil: p, veces: c.veces, eclipse: Boolean(c.eclipse) });
+  }
+  return mapa;
+}
 
 // ── Cuentas enlazadas (0.9.4, B2) ────────────────────────────────────────
 // Para enlazar, Supabase tiene que tener activado «manual linking»

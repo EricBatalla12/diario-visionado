@@ -4,7 +4,7 @@
 // de los demás). Las reglas las pone la base de datos; aquí solo se pinta.
 import { esc, aviso, tituloApi } from "./ui.js";
 import { yoMismo, coleccionPropia, coleccionSujeto, aplicaGacha, recarga, esPropio } from "./almacen.js";
-import { intercambiosDe, propone, intercambia, retiraCambio, ponBusca, hayRecuerdos } from "./nube.js";
+import { intercambiosDe, propone, intercambia, retiraCambio, ponBusca, hayRecuerdos, cupoCambios, avisosCambio, borraAvisosCambio, cambiosHechos, fechaLibre, quienTiene } from "./nube.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
 import { RAREZA, POZOS, rarezaDe } from "./gacha.js";
 import { buscar } from "./anilist.js";
@@ -25,25 +25,67 @@ export const cuenta = () => datos.recibidos.length;
 
 // La ficha la escribió el navegador de otro: se limpia antes de pintarla
 const limpia = (t) => ({ ...t, rareza: RAREZA[t.rareza] ? t.rareza : "n", da_media: saneaMedia(t.da_media) || { title: {} }, pide_media: saneaMedia(t.pide_media) || { title: {} } });
+
+// ── Límite de 3 en 7 días (0.9.5) ───────────────────────────────────────
+// `cupo()`: { yo: { n, libre }, otros: Map(id → { n, libre }) } o null (sin la migración)
+export const MAX_SEMANA = 3;
+let cupoDatos = null;
+export const cupo = () => cupoDatos;
+const leeCupo = (c) => c ? { yo: { n: +c.yo?.n || 0, libre: c.yo?.libre ? Date.parse(c.yo.libre) : null }, otros: new Map((c.otros || []).map((o) => [o.id, { n: +o.n || 0, libre: o.libre ? Date.parse(o.libre) : null }])) } : null;
+// Por qué no se puede aceptar una propuesta ahora (o null si se puede)
+export function bloqueo(t) {
+  if (!cupoDatos) return null;
+  const otro = cupoDatos.otros.get(t.de === yoMismo().id ? t.para : t.de);
+  if (cupoDatos.yo.n >= MAX_SEMANA) return { quien: "yo", libre: cupoDatos.yo.libre };
+  if (otro && otro.n >= MAX_SEMANA) return { quien: "otro", libre: otro.libre };
+  return null;
+}
+export const textoBloqueo = (b, nombre = "La otra persona") => `${b.quien === "yo" ? "Ya has hecho tus tres intercambios de estos 7 días" : `${nombre} ya ha hecho sus tres intercambios de estos 7 días`}${b.libre ? `: se libera uno ${fechaLibre(b.libre)}` : ""}.`;
+
+// Lo que contestaron a tus propuestas: un aviso por cada una (más de 3, uno
+// solo) y se borran. Si alguna se hizo, tu álbum ha cambiado: se relee.
+function avisaRespuestas(l) {
+  if (!l.length) return;
+  const hechos = l.filter((a) => a.tipo === "hecho");
+  const ir = { accion: "Ver", alPulsar: () => { location.hash = "#/buzon/cambios"; } };
+  if (l.length > 3) aviso(`${hechos.length ? `${hechos.length} intercambio${hechos.length === 1 ? "" : "s"} hecho${hechos.length === 1 ? "" : "s"}` : ""}${hechos.length && hechos.length < l.length ? " y " : ""}${l.length > hechos.length ? `${l.length - hechos.length} propuesta${l.length - hechos.length === 1 ? "" : "s"} rechazada${l.length - hechos.length === 1 ? "" : "s"}` : ""}.`, { tipo: "logro", dura: 9000, ...ir });
+  else for (const a of l.map(limpia)) {
+    const quien = a.otro?.nombre || "Alguien", da = tituloApi(a.da_media), pide = tituloApi(a.pide_media);
+    if (a.tipo === "hecho") aviso(`Diste «${da}» a ${quien} y te llegó «${pide}»${a.pide_brilla ? " ✦ brillante" : ""}.`, { cabecera: "Intercambio hecho", img: imagenFiable(a.pide_media.coverImage?.large), tipo: "logro", dura: 9000, ...ir });
+    else aviso(`${quien} ha rechazado tu propuesta: «${da}» por «${pide}».`, { cabecera: "Propuesta rechazada", img: imagenFiable(a.pide_media.coverImage?.large), dura: 9000 });
+  }
+  borraAvisosCambio(l.map((a) => a.id)).catch(() => {});
+  if (hechos.length) recarga().catch(() => {});
+}
+
 let enCurso = null;
 export function lee() {
   if (!hayRecuerdos()) return Promise.resolve();
   if (enCurso) return enCurso;
-  enCurso = intercambiosDe(yoMismo().id).then((d) => {
+  const yo = yoMismo().id;
+  enCurso = Promise.all([intercambiosDe(yo), cupoCambios().catch(() => null), avisosCambio(yo).catch(() => [])]).then(([d, c, respuestas]) => {
     const antes = new Set(datos.recibidos.map((x) => x.id));
     datos = { recibidos: d.recibidos.map(limpia), enviados: d.enviados.map(limpia) };
+    cupoDatos = leeCupo(c);
     const nuevas = leido ? datos.recibidos.filter((x) => !antes.has(x.id)) : [];
     if (nuevas.length) aviso(nuevas.length === 1 ? `${nuevas[0].otro?.nombre || "Alguien"} te propone un intercambio.` : `${nuevas.length} propuestas de intercambio.`, { tipo: "logro" });
+    avisaRespuestas(respuestas);
     leido = true;
     avisa();
   }).catch(() => {}).finally(() => { enCurso = null; });
   return enCurso;
 }
 
+// Los hechos en estos 7 días (para el buzón)
+export async function hechosSemana() {
+  return (await cambiosHechos(yoMismo().id)).map(limpia);
+}
+
 export async function acepta(t) {
   aplicaGacha(await intercambia(t.id));
   datos.recibidos = datos.recibidos.filter((x) => x.id !== t.id);
   avisa();
+  lee();   // el cupo ha cambiado
 }
 export async function retira(t) {
   await retiraCambio(t.id);
@@ -58,6 +100,8 @@ export async function retira(t) {
 // brillante); la Eclipse única no se cambia. Delante, las que busca y las que
 // no tiene.
 export function proponer(quien, c) {
+  // 0.9.5: si ya llevas 3, se dice antes de elegir (el del otro lo dice la base de datos)
+  if (cupoDatos?.yo.n >= MAX_SEMANA) return aviso(textoBloqueo({ quien: "yo", libre: cupoDatos.yo.libre }), { dura: 7000 });
   const suyas = new Set(coleccionSujeto().cartas.map((x) => x.mediaId)), busca = new Set(limpiaBusca(coleccionSujeto().gacha?.busca).map((x) => x.id));
   const peso = (x) => (busca.has(x.mediaId) ? 0 : 2) + (suyas.has(x.mediaId) ? 1 : 0);
   const mias = coleccionPropia().cartas.filter((x) => x.rareza === c.rareza && x.mediaId !== c.mediaId && !(x.eclipse && x.veces < 2))
@@ -133,10 +177,40 @@ export function panelBusca(lista, propio) {
   return `<section class="panel esquinas cm-busca"><h2 class="p-tit"><span>${propio ? "La busco" : "Busca"}</span><i>探</i><small>${propio ? `${l.length} de ${MAX_BUSCA} · pulsa para quitarla` : "lo que tú le podrías dar, marcado"}</small></h2>
     <div class="cm-fila">${l.map((x) => { const sobra = !propio && sePuedeDar(tengo.get(x.id));
       return `<${propio ? `button data-nobusca="${x.id}"` : "div"} class="cm-item r-${x.r} ${sobra ? "sobra" : ""}" title="${esc(x.t)}">${x.c ? `<img src="${esc(x.c)}" alt="" loading="lazy">` : `<span>？</span>`}<small>${esc(x.t)}</small>${sobra ? `<b>la tienes${tengo.get(x.id).veces > 1 ? ` ×${tengo.get(x.id).veces}` : ""}</b>` : ""}</${propio ? "button" : "div"}>`; }).join("")}</div>
+    ${propio ? `<div class="cm-tienen" data-tienen aria-live="polite"></div>` : ""}
     ${propio && l.length < MAX_BUSCA ? `<button class="btn cm-buscar" data-busca-carta>＋ Buscar una carta</button>` : ""}</section>`;
 }
+
+// Quién tiene lo que buscas (0.9.5): de los álbumes que te dejan ver, quién
+// tiene cada una y te la podría cambiar (la Eclipse única no se cambia). Se
+// guarda 2 minutos: el álbum se repinta a menudo.
+let tienen = { clave: "", t: 0, mapa: null };
+async function pintaTienen(raiz) {
+  const caja = raiz.querySelector("[data-tienen]");
+  if (!caja) return;
+  const mias = new Set(coleccionPropia().cartas.map((c) => c.mediaId));
+  const l = busco().filter((x) => !mias.has(x.id)), clave = l.map((x) => x.id).sort().join(",");
+  if (!l.length) return;
+  if (tienen.clave !== clave || Date.now() - tienen.t > 120000) {
+    caja.innerHTML = `<p class="tenue">Mirando quién las tiene…</p>`;
+    try { tienen = { clave, t: Date.now(), mapa: await quienTiene(l.map((x) => x.id), yoMismo().id) }; }
+    catch { caja.innerHTML = ""; return; }
+    if (!caja.isConnected) return;
+  }
+  const dan = (id) => (tienen.mapa.get(id) || []).filter((x) => !(x.eclipse && x.veces < 2));
+  const con = l.filter((x) => dan(x.id).length), sin = l.length - con.length;
+  for (const x of l) {
+    const item = raiz.querySelector(`[data-nobusca="${x.id}"]`), n = dan(x.id).length;
+    if (item && n && !item.querySelector(".cm-n")) item.insertAdjacentHTML("beforeend", `<em class="cm-n" title="${n} la ${n === 1 ? "tiene" : "tienen"}">${n}</em>`);
+  }
+  caja.innerHTML = (con.length ? `<p class="cm-t-tit">Quién las tiene</p><ul>${con.map((x) => `<li><span>${esc(x.t)}</span>${dan(x.id).map((d) => `<a href="#/@${esc(d.perfil.alias)}/gacha" title="Ver su álbum">@${esc(d.perfil.alias)}${d.veces > 1 ? ` ×${d.veces}` : ""}</a>`).join("")}</li>`).join("")}</ul>` : "")
+    + (!sin ? "" : `<p class="tenue">${!con.length ? `Nadie de quien puedes ver el álbum ${l.length === 1 ? "la tiene" : "tiene ninguna"} todavía.`
+      : sin === 1 ? "La que falta no la tiene nadie todavía." : `Las otras ${sin} no las tiene nadie todavía.`}</p>`);
+}
+
 export function conectaBusca(raiz, repinta) {
   if (!esPropio()) return;
+  pintaTienen(raiz);
   raiz.querySelector("[data-busca-carta]")?.addEventListener("click", buscaCarta);
   raiz.querySelectorAll("[data-nobusca]").forEach((b) => b.addEventListener("click", async () => {
     b.disabled = true;

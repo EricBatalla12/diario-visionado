@@ -37,7 +37,7 @@ export const PREGUNTAS = [
     ["¿Qué son las cartas brillantes?", `Una versión especial de la carta, con foil de arcoíris. Salen 1 de cada 200 invocaciones, 1 de cada 50 en el Recuerdo y 1 de cada ${BRILLO_DESPERTAR} al despertar. También se puede **pulir** una carta despertada con **${PULIR} fragmentos**.`],
     ["¿Y la carta Eclipse?", "La más rara: **1 de cada 1000** tiradas, en cualquier rareza. Sale con su propia ceremonia y te da una insignia 蝕 junto a tu nombre, aura en Gente y un pedestal en tu vitrina."],
     ["¿Qué es despertar una carta?", "Cuando terminas un título del que ya tenías la carta, la carta **despierta** (sello 覚醒): su banner pasa a ser tuyo para el perfil y, a veces, sale brillante. Lo que sacas ya visto nace despierto."],
-    ["¿Qué hago con las repetidas?", `Cada repetida da **1 fragmento**; ${FRAG_TICKET} fragmentos son un ticket. También puedes **cambiarlas**: en el álbum de otro, propones una de tus cartas por una suya de la misma rareza (3 cambios por semana), o **regalarlas**: al recomendar ese título a alguien, marca «Regalar tu carta repetida» (si lo termina, ganas un ticket).`],
+    ["¿Qué hago con las repetidas?", `Cada repetida da **1 fragmento**; ${FRAG_TICKET} fragmentos son un ticket. También puedes **cambiarlas**: en el álbum de otro, propones una de tus cartas por una suya de la misma rareza (3 intercambios cada 7 días: el Buzón dice cuántos llevas y cuándo se libera el siguiente), o **regalarlas**: al recomendar ese título a alguien, marca «Regalar tu carta repetida» (si lo termina, ganas un ticket).`],
     ["¿Qué es «La busco»?", "Una lista de cartas que quieres, para que quien las tenga repetidas te las proponga en un cambio. Se apunta desde el álbum."],
   ] },
   { tema: "Perfil y gente", jp: "仲間", l: [
@@ -58,6 +58,7 @@ export const PREGUNTAS = [
     ["He cambiado algo sin querer", "Casi todo se puede **deshacer**: en el aviso que sale al cambiarlo o desde el menú ⋮ → Deshacer último cambio."],
     ["Las animaciones me molestan (o no las veo)", "Menú ⋮ → **Animaciones**: según tu sistema, siempre o nunca. Si tu sistema las tiene quitadas, KIROKU tampoco las enseña salvo que elijas «siempre»."],
     ["Algo no carga o va lento", "Casi siempre es AniList, que a veces limita las peticiones por minuto. Espera un poco y vuelve a intentarlo; lo ya visto se guarda en tu navegador unos días y no hace falta pedirlo otra vez."],
+    ["¿Qué datos de uso se guardan?", "Solo **cuántas peticiones** hace tu navegador a AniList cada día (cuántas fallan y cuántas se ahorran con lo guardado), el día que entras y la versión de KIROKU. Ni qué buscas ni qué miras. Sirve para saber si AniList se queda corto. Se borra a los 90 días o al borrar la cuenta."],
   ] },
 ];
 

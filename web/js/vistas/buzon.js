@@ -6,7 +6,7 @@ import { porMedia } from "../almacen.js";
 import * as R from "../recos.js";
 import * as C from "../cambios.js";
 import * as AM from "../amigos.js";
-import { hayRecuerdos, hay094 } from "../nube.js";
+import { hayRecuerdos, hay094, fechaLibre } from "../nube.js";
 import { RAREZA } from "../gacha.js";
 import { estilos } from "../estilos.js";
 
@@ -144,17 +144,43 @@ const previa = (m) => { const c = R.portadaFiable(m); return { ...m, coverImage:
 function intercambios() {
   // ✦: la carta que viaja es brillante (la única copia de quien la da, 0.9.2)
   const lado = (m, r, et, brilla = false) => `<button class="cm-lado r-${r} ${brilla ? "brilla" : ""}" data-carta="${m.id || ""}" title="${esc(tituloApi(m))}">${R.portadaFiable(m) ? `<img src="${esc(R.portadaFiable(m))}" alt="" loading="lazy">` : `<span>札</span>`}<small>${et}</small><b>${esc(tituloApi(m) || "Carta")}</b><em>${RAREZA[r].nombre}</em></button>`;
-  const fila = (t, mio) => `<article class="cm-trato" data-trato="${esc(t.id)}">
+  const fila = (t, mio) => { const bl = C.bloqueo(t);
+    return `<article class="cm-trato" data-trato="${esc(t.id)}">
     <p class="bz-de"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a><span>${mio ? `Le propones a <b>${esc(t.otro?.nombre || "Operador")}</b>` : `<b>${esc(t.otro?.nombre || "Operador")}</b> te propone`} <small>${cuando(t.creado)}</small></span></p>
     <div class="cm-cartas">${lado(mio ? t.da_media : t.pide_media, t.rareza, (mio ? t.da_brilla : t.pide_brilla) ? "Das ✦ brillante" : "Das", mio ? t.da_brilla : t.pide_brilla)}<i aria-hidden="true">⇄</i>${lado(mio ? t.pide_media : t.da_media, t.rareza, (mio ? t.pide_brilla : t.da_brilla) ? "Recibes ✦ brillante" : "Recibes", mio ? t.pide_brilla : t.da_brilla)}</div>
-    <div class="fi-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}">Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}</div></article>`;
-  const a = C.recibidos(), b = C.enviados();
-  if (!a.length && !b.length) return `<div class="vacio"><div class="vacio-jp">空</div><p>No hay propuestas de intercambio.</p>
-    <p class="tenue">Entra en el álbum de otro operador y pulsa ⇄ en una de sus repetidas. Tres intercambios por semana.</p></div>`;
-  return a.map((t) => fila(t, false)).join("") + (b.length ? `<h2 class="p-tit"><span>Tus propuestas</span><i>提案</i><small>${b.length}</small></h2>` + b.map((t) => fila(t, true)).join("") : "");
+    ${bl ? `<p class="cm-espera">⏳ ${esc(C.textoBloqueo(bl, t.otro?.nombre))}${mio ? "" : " Hasta entonces no se puede aceptar."}</p>` : ""}
+    <div class="fi-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}" ${bl ? "disabled" : ""}>Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}</div></article>`; };
+  const a = C.recibidos(), b = C.enviados(), cupo = C.cupo();
+  // 0.9.5: cuántos llevas en 7 días y cuándo se libera el siguiente
+  const cab = cupo ? `<p class="cm-cupo ${cupo.yo.n >= C.MAX_SEMANA ? "lleno" : ""}"><b>${cupo.yo.n} de ${C.MAX_SEMANA}</b> intercambios en estos 7 días${cupo.yo.n && cupo.yo.libre ? ` · se libera uno ${esc(fechaLibre(cupo.yo.libre))}` : ""}</p>` : "";
+  const hechosHtml = `<div id="cm-hechos">${hechos ? pintaHechos() : ""}</div>`;
+  if (!a.length && !b.length) return cab + `<div class="vacio"><div class="vacio-jp">空</div><p>No hay propuestas de intercambio.</p>
+    <p class="tenue">Entra en el álbum de otro operador y pulsa ⇄ en una de sus cartas. Tres intercambios cada 7 días.</p></div>` + hechosHtml;
+  return cab + a.map((t) => fila(t, false)).join("") + (b.length ? `<h2 class="p-tit"><span>Tus propuestas</span><i>提案</i><small>${b.length}</small></h2>` + b.map((t) => fila(t, true)).join("") : "") + hechosHtml;
+}
+
+// Los hechos en 7 días (se leen al abrir la pestaña): qué diste y qué te llegó
+let hechos = null, hechosLeidos = 0, nRecibidos = -1;
+function pintaHechos() {
+  if (!hechos.length) return "";
+  return `<h2 class="p-tit"><span>Hechos</span><i>交換済</i><small>estos 7 días</small></h2><ul class="am-lista cm-hechos">${hechos.map((t) => {
+    const das = t.mia ? t.da_media : t.pide_media, recibes = t.mia ? t.pide_media : t.da_media;
+    return `<li class="am-fila"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a>
+      <span class="am-d"><b>Con ${esc(t.otro?.nombre || "Operador")}</b><small>Diste «${esc(tituloApi(das))}» · te llegó «${esc(tituloApi(recibes))}» · ${cuando(t.hecho)}</small></span>
+      ${R.portadaFiable(recibes) ? `<img class="cm-h-img r-${t.rareza}" src="${esc(R.portadaFiable(recibes))}" alt="" loading="lazy">` : ""}</li>`; }).join("")}</ul>`;
+}
+async function cargaHechos(raiz) {
+  // Cada repintado (sondeo, aceptar…) no vuelve a pedirlos, salvo que cambie lo que hay
+  const n = C.recibidos().length + C.enviados().length;
+  if (hechos && n === nRecibidos && Date.now() - hechosLeidos < 60000) return;
+  nRecibidos = n; hechosLeidos = Date.now();
+  try { hechos = await C.hechosSemana(); } catch { return; }
+  const caja = raiz.querySelector("#cm-hechos");
+  if (caja?.isConnected && pestana === "cambios") caja.innerHTML = pintaHechos();
 }
 
 function conectaCambios(raiz, abreFicha) {
+  cargaHechos(raiz);
   const de = (id) => [...C.recibidos(), ...C.enviados()].find((t) => t.id === id);
   const haz = (attr, fn) => raiz.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener("click", async () => {
     const t = de(b.getAttribute(attr));

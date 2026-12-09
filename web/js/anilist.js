@@ -12,6 +12,7 @@
 // esperando detrás de una petición de fondo o de su pausa.
 
 import * as cache from "./cache.js";
+import { cuenta } from "./uso.js";
 
 const URL_API = "https://graphql.anilist.co";
 const HUECO_MS = 700;
@@ -65,6 +66,7 @@ function mueve(carril) {
 const REINTENTA = Symbol("reintenta");
 async function pide({ query, variables, signal, intento }) {
   let r;
+  cuenta("a");
   try {
     r = await fetch(URL_API, {
       method: "POST",
@@ -76,6 +78,7 @@ async function pide({ query, variables, signal, intento }) {
     // AniList devuelve el 429 sin cabeceras CORS: el navegador solo ve un
     // fallo de red. Se trata igual que un 429: esperar y reintentar.
     if (err.name === "AbortError") throw err;
+    cuenta("f");
     // Sin conexión no hay nada que esperar (antes tardaba 40 s en decirlo)
     if (navigator.onLine === false) throw new Error("no hay conexión a internet");
     if (intento >= 2) throw new Error("no responde (puede ser el límite de peticiones)");
@@ -83,6 +86,7 @@ async function pide({ query, variables, signal, intento }) {
     return REINTENTA;
   }
   if (r.status === 429) {
+    cuenta("f");
     if (intento >= 2) throw new Error("AniList no responde (límite de peticiones)");
     pausaHasta = Date.now() + Math.min(+(r.headers.get("Retry-After") || 30), 60) * 1000;
     return REINTENTA;
@@ -167,6 +171,20 @@ export async function personajes(ids) {
       id name { full native } age gender dateOfBirth { month day } favourites } } }`, { ids });
   const l = d?.Page?.characters || [];
   cache.guarda(clave, l, { max: 20 });
+  return l;
+}
+
+// Buscar personajes por nombre (0.9.5, para el widget del escaparate): cada
+// uno con los títulos en los que sale y su papel en cada uno. Un día de caché.
+export async function buscaPersonajes(texto, { signal } = {}) {
+  const q = texto.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+  const clave = `bpj:${q}`, guardada = cache.lee(clave, { dura: 864e5 });
+  if (guardada) return guardada;
+  const d = await gql(`query($q: String) { Page(perPage: 25) { characters(search: $q, sort: [SEARCH_MATCH]) {
+      id name { full } image { large } media(perPage: 40) { edges { characterRole node { id } } } } } }`, { q: texto.trim() }, { signal });
+  const l = (d?.Page?.characters || []).map((c) => ({ id: c.id, n: c.name?.full || "", u: c.image?.large || "",
+    en: (c.media?.edges || []).filter((e) => e?.node?.id).map((e) => [e.node.id, e.characterRole]) }));
+  cache.guarda(clave, l, { max: 30 });
   return l;
 }
 

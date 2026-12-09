@@ -492,8 +492,12 @@ function album(pozo, dePozo, col, propio) {
   const sinVer = dePozo.filter((c) => !enArchivo(c.mediaId)).length;
   // En el álbum de otro: las que no tienes y las que le sobran
   const mias = new Set(coleccionPropia().cartas.map((c) => c.mediaId));
-  if (propio && filtro.ver === "faltan") filtro.ver = "";
+  // 0.9.5: en el de otro, también las que tú buscas (las que te podría cambiar)
+  const buscadas = new Set(propio ? [] : cambios.busco().map((x) => x.id));
+  const nBuscas = dePozo.filter((c) => buscadas.has(c.mediaId) && cambios.sePuedeDar(c)).length;
+  if (propio && (filtro.ver === "faltan" || filtro.ver === "buscas")) filtro.ver = "";
   let lista = dePozo.filter((c) => (!filtro.rar || c.rareza === filtro.rar)
+    && (filtro.ver !== "buscas" || (buscadas.has(c.mediaId) && cambios.sePuedeDar(c)))
     && (filtro.ver !== "desp" || terminado(enArchivo(c.mediaId)))
     && (filtro.ver !== "nuevo" || !enArchivo(c.mediaId))
     && (filtro.ver !== "brilla" || c.brillante)
@@ -531,7 +535,7 @@ function album(pozo, dePozo, col, propio) {
 
     <div class="album-filtros">
       <div class="chips">${chip("rar", "", "Todas")}${G.RAREZAS.map((r) => chip("rar", r.id, r.nombre)).join("")}</div>
-      <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}</div>
+      <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}${propio || !cambios.busco().length ? "" : chip("ver", "buscas", `★ Lo buscas <small>${nBuscas}</small>`)}</div>
       <label class="album-orden">Orden <select data-orden>
         ${[["numero", "Número"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
       </select></label>

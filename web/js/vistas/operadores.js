@@ -94,10 +94,16 @@ async function carga(caja) {
 
   const nombres = new Map(cache.perfiles.map((p) => [p.id, p]));
   const feed = cache.filas.filter((f) => f.usuario !== yo.id && f.estado !== "pendiente").slice(0, 24);
+  const conAmigos = amigos.hayAmigos();
+  if (!conAmigos) filtro.solo = "todos";
 
   caja.innerHTML = `
+  <div class="ops-filtros">
+    ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "友 Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
+    <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
+  </div>
   <div class="ops">
-    <section class="ops-lista">${ops.map((o, i) => tarjeta(o, i)).join("")}</section>
+    <section class="ops-lista"></section>
     <aside class="panel esquinas ops-feed">
       <h2 class="p-tit"><span>Actividad</span><i>活動</i></h2>
       ${feed.length ? `<ol class="feed">${feed.map((f) => { const p = nombres.get(f.usuario); const es = ESTADOS[f.estado];
@@ -109,8 +115,35 @@ async function carga(caja) {
         : `<p class="tenue">Aún no hay actividad de otros operadores. Pásales el enlace.</p>`}
     </aside>
   </div>`;
+  // Solo se repinta la lista: el campo no pierde el foco al escribir
+  const lista = caja.querySelector(".ops-lista");
+  const pintaLista = () => {
+    const q = norm(filtro.q.trim().replace(/^@/, ""));
+    // Con «Amigos», el puesto es entre ellos (y tú); buscando, el de siempre
+    const base = filtro.solo === "amigos" ? ops.filter((o) => o.soyYo || amigos.esAmigo(o.p.id)) : ops;
+    const vis = base.map((o, i) => [o, i]).filter(([o]) => !q || norm(o.p.alias).includes(q) || norm(o.p.nombre).includes(q));
+    lista.innerHTML = vis.map(([o, i]) => tarjeta(o, i)).join("")
+      || `<div class="vacio"><div class="vacio-jp">${q ? "無" : "友"}</div><p>${q ? `Nadie con «${esc(filtro.q.trim())}»${filtro.solo === "amigos" ? " entre tus amigos" : ""}.` : "Aún no tienes amigos en KIROKU."}</p>
+        ${!q && filtro.solo === "amigos" ? `<p class="tenue">Entra en el perfil de alguien y pulsa «Pedir amistad».</p>` : ""}</div>`;
+  };
+  pintaLista();
+  // Si aún no se han leído los amigos, se pinta otra vez al llegar
+  if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) pintaLista(); });
+  caja.querySelectorAll("[data-solo]").forEach((b) => b.addEventListener("click", () => {
+    filtro.solo = b.dataset.solo; guardaFiltro();
+    caja.querySelectorAll("[data-solo]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    pintaLista();
+  }));
+  caja.querySelector("[data-ops-busca]").addEventListener("input", (ev) => { filtro.q = ev.target.value; guardaFiltro(); pintaLista(); });
   megustaFeed(caja);
 }
+
+// Filtro de Gente (0.9.5): todos o solo amigos, y lo que buscas. Se recuerda
+// en este navegador (lo buscado, solo mientras dure la pestaña)
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const filtro = { solo: "todos", q: "" };
+try { filtro.solo = localStorage.getItem("kiroku:gente") === "amigos" ? "amigos" : "todos"; filtro.q = sessionStorage.getItem("kiroku:gente-q") || ""; } catch {}
+const guardaFiltro = () => { try { localStorage.setItem("kiroku:gente", filtro.solo); sessionStorage.setItem("kiroku:gente-q", filtro.q); } catch {} };
 
 // Me gusta en los comentarios de la actividad (0.9.4): llegan después
 async function megustaFeed(caja) {

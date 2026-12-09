@@ -10,6 +10,8 @@
 // Nada de esto es imprescindible: si el navegador no deja guardar (modo
 // privado, sin espacio), se pide a AniList como siempre.
 
+import { cuenta } from "./uso.js";
+
 const PRE = "kiroku:c:";
 const INDICE = PRE + "indice";      // { clave: cuándo se guardó (ms) }
 const MAX_EDAD = 14 * 864e5;        // lo que lleve más de 14 días se borra al arrancar
@@ -34,7 +36,9 @@ export function lee(clave, { dura, vale } = {}) {
   let v;
   try { v = JSON.parse(localStorage.getItem(PRE + clave)); } catch { v = null; }
   if (v == null) { quita(clave); guardaIndice(); return undefined; }
-  return !vale || vale(v) ? v : undefined;
+  if (vale && !vale(v)) return undefined;
+  cuenta("c");   // una petición a AniList que se ahorra (uso.js)
+  return v;
 }
 
 // `max`: cuántas respuestas del mismo grupo (lo que va antes de ":") se

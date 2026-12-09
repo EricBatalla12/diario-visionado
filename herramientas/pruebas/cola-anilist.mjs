@@ -2,6 +2,8 @@
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs"; import { join, dirname } from "node:path"; import { tmpdir } from "node:os"; import { fileURLToPath } from "node:url";
 const js = join(dirname(fileURLToPath(import.meta.url)), "../../web/js"), T = mkdtempSync(join(tmpdir(), "ca-"));
 writeFileSync(T + "/package.json", '{"type":"module"}'); for (const f of ["anilist", "cache"]) writeFileSync(`${T}/${f}.js`, readFileSync(`${js}/${f}.js`));
+// uso.js (0.9.5) habla con Supabase: aquí solo cuenta
+globalThis.__uso = { a: 0, f: 0, c: 0 }; writeFileSync(`${T}/uso.js`, "export const cuenta = (q) => { globalThis.__uso[q]++; };");
 const M = new Map(); globalThis.localStorage = globalThis.sessionStorage = { getItem: (k) => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: (k) => M.delete(k), get length() { return M.size; }, key: (i) => [...M.keys()][i] };
 let plan = () => ({}), vivas = 0, maxVivas = 0, hechas = [];
 globalThis.fetch = async (u, o) => { const q = JSON.parse(o.body); vivas++; maxVivas = Math.max(maxVivas, vivas); const p = plan(q) || {}; await new Promise((r, ko) => { const t = setTimeout(r, p.ms ?? 50); o.signal?.addEventListener("abort", () => { clearTimeout(t); ko(new DOMException("x", "AbortError")); }); }).finally(() => vivas--); hechas.push(q.variables.k); if (p.red) throw new TypeError("Failed to fetch"); return { status: p.status || 200, headers: { get: (h) => p.h?.[h] ?? null }, json: async () => p.json || { data: { ok: q.variables.k, Page: { media: [] } } } }; };
@@ -14,6 +16,7 @@ t = Date.now(); await Promise.all([1, 2].map((k) => A.gql("q", { k }, { fondo: t
 plan = () => ({ h: { "X-RateLimit-Remaining": "6", "X-RateLimit-Reset": String(Math.floor(Date.now() / 1000) + 2) } }); await A.gql("q", { k: "a" }); hechas = []; t = Date.now(); const ff = A.gql("q", { k: "fondo" }, { fondo: true }); await A.gql("q", { k: "tuya" }); ok(Date.now() - t < 900 && hechas[0] === "tuya", "con poco cupo, lo tuyo pasa", Date.now() - t + " ms"); plan = () => ({ h: { "X-RateLimit-Remaining": "28" } }); await ff; ok(Date.now() - t > 1000, "y lo de fondo espera a que se renueve", Date.now() - t + " ms");
 // 429 con Retry-After y luego bien
 let n = 0; plan = () => (n++ === 0 ? { status: 429, h: { "Retry-After": "1" } } : {}); t = Date.now(); const r = await A.gql("q", { k: "tras429" }); ok(r.ok === "tras429" && Date.now() - t >= 1000 && n === 2, "un 429 se reintenta", Date.now() - t + " ms");
+ok(__uso.f === 1 && __uso.a >= 12, "uso: cuenta las peticiones y el 429 como fallo", JSON.stringify(__uso));
 // Error de datos y respuesta que no es JSON
 plan = () => ({ json: { errors: [{ message: "User not found" }] } }); ok(await A.gql("q", {}).catch((e) => e.message) === "User not found", "los errores llegan");
 // Abortar: en camino y en cola

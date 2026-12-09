@@ -2,28 +2,31 @@
 
 Lee esto antes de nada. **Estado al 9-12-2026**:
 
-- **Publicado** hasta el 30-11 (último commit con cambios de web, `87a71e6`; parche «Tu perfil, a tu manera»).
-- **Sin publicar, en la rama `pruebas` y sin commit**: las 0.9.1, 0.9.2, 0.9.3 y **0.9.4 «Amigos»** juntas (la web dice
-  v0.9.4; notas en `parches.js`: `2026-12-03`, `2026-12-08`, `2026-12-08b` y `2026-12-10`). Detalle en «Sin publicar».
-- **Migraciones de la 0.9.1-0.9.3, ejecutadas por Eric el 9-12** (`2026-12-06-cuentas.sql`, `2026-12-08-perfil-gacha.sql`,
-  `2026-12-09-fotos.sql`) y comprobadas desde fuera. Las fotos, probadas por Eric contra el Storage de verdad (9-12).
-- **0.9.4, sin ejecutar**: `2026-12-10-amigos.sql` va **antes** de publicar; `2026-12-10-comentarios-cerrados.sql`,
-  **después** (cierra la lectura directa de `entradas.comentario` y el upsert: la web 0.9.3 dejaría de guardar).
-  Comprobar la primera desde fuera (tablas `amistades`, `megusta`, `reportes`, `avisos`, vista `entradas_ver` y
-  `kiroku_guarda` → 42501) y terminar con su `listo`.
-- **Antes de publicar la 0.9.4, Eric**: configurar **Google** en Supabase (guía en `docs/puesta-en-marcha.md`, paso 3) y
-  activar **«Allow manual linking»** en Authentication (sitio exacto sin comprobar). Si no, la pestaña Cuenta dice «Aún no
-  disponible» para Google y la nota del parche promete algo que no está.
-- Ficheros nuevos sin seguimiento que tienen que entrar en el commit: `web/js/desplegable.js`, `carrusel.js`, `fotos.js`,
-  `amigos.js`, `social.js`, `vistas/ayuda.js`, `vistas/panel-fotos.js`, `vistas/admin.js`, `vistas/panel-cuenta.js`, las
-  cinco migraciones y las pruebas `cuentas`, `gacha092`, `escaparate`, `demo`, `buscador`, `explorar`, `ayuda`,
-  `amigos` (`.mjs`; `fotos.mjs` ya está en git), `pg_092.sql`, `pg_fotos.sql`, `pg_094.sql` y `pg.sh`. **No** `docs/ideas/` (local), `video/` ni
-  `kiroku-icono.png`, ni la línea de `.gitignore` de `video/.chrome-perfil/`.
+- **Publicado el 9-12** (`7a24795`): las 0.9.1, 0.9.2, 0.9.3 y 0.9.4 «Amigos» juntas (la web dice v0.9.4; notas en
+  `parches.js`: `2026-12-03`, `2026-12-08`, `2026-12-08b` y `2026-12-10`). Huellas comprobadas en producción
+  (`96784f5b2440d8eb`, 69 archivos). Detalle de cada una en «Publicado el 9-12», abajo.
+- Migraciones ejecutadas: `2026-12-06-cuentas`, `2026-12-08-perfil-gacha`, `2026-12-09-fotos` y `2026-12-10-amigos`
+  (esta, comprobada desde fuera el 9-12: tablas, vista, columnas y funciones dan 42501).
+- `2026-12-10-comentarios-cerrados.sql`: **ejecutada por Eric el 9-12** (desde fuera no se puede comprobar: sin sesión
+  todo da 42501 igual). Falta confirmar que dio `listo = true` y que guardar un comentario en la web publicada funciona.
+- **Google sin activar** (el 9-12 solo Discord y Email): la pestaña Cuenta dice «Aún no disponible» y la nota del
+  parche y la ayuda lo dicen así. Para activarlo: Google en Supabase (`docs/puesta-en-marcha.md`, paso 3) y «Allow
+  manual linking» en Authentication (sitio exacto sin comprobar). Luego cambiar esos dos textos.
+- Sin versionar a propósito: `docs/ideas/`, `video/`, `kiroku-icono.png` y la línea de `.gitignore` de `video/.chrome-perfil/`.
 - Decisiones de la 0.9.4 tomadas por Claude (para que Eric las vea): en `docs/ideas/parche-0.9.4.md`.
+- **Si algo falla en la web publicada**: lo más probable es la segunda migración (guardar pasa por `kiroku_guarda`;
+  sin ella, por el upsert). El error saldría en la cola de guardado («No se pudo guardar»).
 - Última batería (9-12, con la 0.9.4): las **32** pruebas de `todo.sh` en verde (`gacha092`, `comparar`, `perfil` y
   `fotos` adaptadas a la privacidad y la afinidad nuevas) y `pg.sh` con `pg_094`, `pg_recuerdos`, `pg_092` y `pg_fotos`
-  (429 ✓ entre las dos bases). Fuentes (348 caracteres) y huellas (`3ddd6e4606c323e3`) al día.
-- **Siguiente**: que Eric vea la 0.9.4 en el modo demo (grupo «Amigos y comentarios») y diga si se publica todo.
+  (429 ✓ entre las dos bases). Después se cambiaron dos textos de Google (repetidas `parche` y `ayuda`: bien). Huellas `96784f5b2440d8eb`.
+- **0.9.5 «Intercambios a la vista» publicada el 9-12** (commit «La 0.9.5: avisos de intercambio…», `VERSION` 0.9.5,
+  parche `2026-12-11`, huellas `999a33c2016a0c48`, 70 archivos). Migración `2026-12-11-admin-y-cambios.sql` ejecutada
+  por Eric y comprobada desde fuera antes de publicar (`avisos_cambio`, `uso`, `kiroku_cupo_cambios`,
+  `kiroku_admin_datos`, `kiroku_uso` → 42501; va en una transacción, así que los cuerpos nuevos de `kiroku_propone`,
+  `kiroku_intercambia` y `kiroku_retira` también). Detalle en «0.9.5», abajo. Sin probar con cuentas reales.
+- Antes, el mismo 9-12 (`b23e73e`): el arreglo de **Explorar** solo (roto desde que AniList dejó de ignorar los
+  filtros a null), con su línea en el parche `2026-12-10`. Huellas `9c935834fc2ce10c`, 69 de 69.
+- **Siguiente**: cuando quiera Eric, Google. Ideas aparcadas, abajo.
 - Para enseñarle cosas a Eric: **modo demo** de la página de pruebas (botón DEMO, ver abajo).
 
 **Migraciones anteriores**: todas ejecutadas. `2026-12-04-recuerdos.sql`, comprobada con la clave publishable (columnas y tabla
@@ -53,7 +56,32 @@ copiarlo a `_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP; camp
 que la web vaya con y sin ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`; clase CSS nueva → que no
 exista ya (chocaron `wg-logros`, `rz`).
 
-## Sin publicar (rama `pruebas`)
+## 0.9.5 «Intercambios a la vista» (publicada el 9-12)
+
+Pedido por Eric el 9-12 (mensajes de usuarios); respuestas de Eric: las cuatro opciones recomendadas.
+- **Explorar** (`explorar()` en `anilist.js`): desde el 9-12 AniList **ya no ignora una variable a null** (`format_in`
+  da 500, `startDate_*` 400 «Illegal operator and value combination», `status`/`countryOfOrigin` lista vacía). La
+  consulta se monta solo con los filtros que tienen valor. **Regla**: no mandar nunca un filtro a null a AniList.
+  `gql` ahora lanza el error de AniList si `data` llega con todo a null (antes: «Cannot read properties of null»).
+- **Migración** `2026-12-11-admin-y-cambios.sql` (también en `esquema.sql`): `avisos_cambio` (al que propone le llega
+  hecho / rechazado; se ve al entrar y se borra; tope 30), `kiroku_retira` avisa al rechazar, el límite de 3 en 7 días
+  se mira **también para el otro al proponer** y el error es `… (yo|otro <fecha UTC>)` (`kiroku_cambio_tope_semana`,
+  `kiroku_cambios_libre`), `kiroku_cupo_cambios()`, tabla `uso` + `kiroku_uso` (peticiones, fallos y caché por
+  persona y día; nadie la lee directamente; 90 días) y `kiroku_admin_datos(dias)` (solo admin). Probada en Docker
+  (`pg_095.sql`; 497 ✓ entre las dos bases con `pg_094`, `pg_recuerdos`, `pg_092` y `pg_fotos`).
+- **Web**: `cambios.js` (cupo, `bloqueo()`, avisos de respuesta con portada, `hechosSemana`, «quién tiene» lo que
+  buscas con `quienTiene` en `nube.js`); buzón (cupo, propuestas bloqueadas, «Hechos»); `uso.js` (cuenta en
+  `anilist.js`/`cache.js`, envía cada 5 min, al ocultar la pestaña y un «ping» diario); `vistas/admin.js` con pestañas
+  Reportes / Usuarios / Uso de AniList (`#/admin/usuarios`, `#/admin/uso`; el menú dice «Admin»); Gente con filtro
+  Amigos y buscador por @ (`kiroku:gente`); chip «★ Lo buscas» en el álbum de otro; buscador de personajes por
+  título o nombre (`buscaPersonajes` en `anilist.js`; `desplegable.js` se salta las `<option hidden>`).
+  Sin la migración todo va como en la 0.9.4 (`hay095()`; imitación con `fake-sin095`).
+- Batería del 9-12 con la 0.9.5: las **33** de `todo.sh` en verde (`cola-anilist` lleva un `uso.js` de imitación) y
+  `pg.sh` 497 ✓. Huellas `999a33c2016a0c48` (70 archivos, tras traer `b23e73e`).
+- Pruebas: `v095.mjs` (95 ✓) y `explorar.mjs` (comprueba que no va ningún filtro a null). Modo demo: grupo
+  «Intercambios, admin y Gente (0.9.5)». La ayuda explica qué datos de uso se guardan.
+
+## Publicado el 9-12-2026 (0.9.1 a 0.9.4, commit `7a24795`)
 
 ### 0.9.4 «Amigos»
 
@@ -124,8 +152,8 @@ resumen, Eclipse, Borrar) ya están arriba:
    `aparte.css`): portada, horas, títulos (muro de portadas), género, mes, estudio (si 2+), top 5, nota media (con la
    de AniList: «Corazón blando / Juez justo / Crítico implacable»), carta más rara y la imagen. Toque (30 % izquierdo
    vuelve), deslizar de lado, hacia abajo cierra, mantener pausa, ← →, espacio; teclas en `document` (el foco puede
-   no estar en el diálogo). Marco 9:16 en PC (cqw) y pantalla completa ≤ 600 px. La imagen (`dibuja`) no ha cambiado:
-   **preguntar a Eric qué quiere ver en ella**. Prueba `resumen.mjs` (36 comprobaciones).
+   no estar en el diálogo). Marco 9:16 en PC (cqw) y pantalla completa ≤ 600 px. La imagen (`dibuja`) se rehízo en la
+   0.9.4 (a criterio de Claude: ver arriba). Prueba `resumen.mjs` (36 comprobaciones).
 2. **Buscador**: una línea, «Buscar en AniList» y `/` (fuera `.bb-mas` y el `<small>`).
 3-5. **Escaparate** (`vistas/escaparate.js`, `carrusel.js`): `MODELOS_VT` con 8 (+ podio, mesa, escalera, cascada);
    `ESTILOS_FAV` (`escaparate.fs`: podio, carrusel, estanteria, ranking); `ESTILOS_PJ` (`escaparate.ps`: ficha,
@@ -305,10 +333,15 @@ de la auditoría entra **solo supabase-js propio**.
   que miran el calendario dependen del día (la de `hoy` falló un lunes a las 00:20): no dar por hecho que hoy hay episodios. `medir.mjs` y `arranque.mjs`
   comparan con una copia de la web en `$S/base` (`git archive` de un commit + `_prueba/`). Lo que esté en
   el scratchpad se pierde al reiniciar: no dejar ahí las pruebas.
-- En la página de pruebas, `localStorage["fake-sinfase2"]="1"` o `["fake-sinbanner"]="1"` o
-  `["fake-sinrecuerdos"]="1"` imitan la base de datos sin esas migraciones. Para enseñarle algo a Eric ahí, poner los
+- En la página de pruebas, `localStorage["fake-sinfase2"]="1"`, `["fake-sinbanner"]`, `["fake-sinrecuerdos"]`,
+  `["fake-sinfotos"]` o `["fake-sin094"]` imitan la base de datos sin esas migraciones (sin `fake-sin094`, la
+  imitación es la de después de las dos de la 0.9.4: leer `entradas.comentario` o hacer upsert da 42501).
+  `["fake-sinenlazar"]` imita Supabase sin «manual linking». Para enseñarle algo a Eric ahí, poner los
   datos con `window.__fakeReset(db)` y recargar (escribir `fake-sb-db` a mano no vale: la página lo pisa con lo suyo).
-- Base de datos: `pg_prep.sql` (réplica de Supabase), `pg_test.sql`, `pg_recuerdos.sql` (permisos y abusos; `pg_banner.sql` es de las reglas de antes).
+- Base de datos: `pg.sh` monta Docker con `pg_prep.sql` (réplica de Supabase), instala de cero y actualiza desde el
+  `esquema.sql` de `main` + las migraciones que le digas, compara la estructura y lanza las pruebas en las dos
+  (`pg_094`, `pg_fotos`, `pg_092`, `pg_recuerdos`; `pg_test.sql` es de las viejas: imprime sin ✓/✗). Una consulta no ve
+  lo que cambia una función llamada dentro de ella: acción y comprobación, en dos sentencias (`\gset`).
 - Reglas de la base de datos: probarlas en Docker `postgres:16-alpine` con una
   réplica mínima de Supabase (roles `anon`/`authenticated` creados con `DO ... exception`,
   `auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`). Probar instalación
@@ -347,9 +380,10 @@ de la auditoría entra **solo supabase-js propio**.
 
 ## Arquitectura (web/js)
 
-- **Sin publicar (0.9.1-0.9.3)**: `desplegable.js` (los `<select>`), `carrusel.js` (carrusel 3D del escaparate),
-  `fotos.js` (reducir fotos), `vistas/ayuda.js` (preguntas frecuentes), `vistas/panel-fotos.js` (Editar perfil →
-  Fotos); Storage con `fetch` al final de `nube.js` (el `vendor/supabase.js` propio no trae Storage).
+- **De la 0.9.1-0.9.4**: `desplegable.js` (los `<select>`), `carrusel.js` (carrusel 3D del escaparate),
+  `fotos.js` (reducir fotos), `amigos.js` (amistades), `social.js` (normas, me gusta, reportes, avisos del admin,
+  baneo), `vistas/ayuda.js`, `vistas/panel-fotos.js`, `vistas/panel-cuenta.js` (Editar perfil → Cuenta),
+  `vistas/admin.js` (`#/admin`); Storage con `fetch` al final de `nube.js` (el `vendor/supabase.js` propio no trae Storage).
 
 - `app.js` arranque y sesión (sin config → enlace público → login → registro → Hoy), rutas por
   hash (`#/archivo`… y `#/@alias/vista` para visitar), cabecera, teletipo, menú ⋮,
@@ -373,7 +407,9 @@ de la auditoría entra **solo supabase-js propio**.
   vieja `serie`), `tipoDe(m)`, `formato(m)` (Manhwa/Manhua por `countryOfOrigin`),
   `totalDe`/`unidad`/`seLee` (capítulos en manga, episodios en lo demás).
 - `nube.js` cliente Supabase (supabase-js 2.118.0 en `vendor/`, flujo PKCE), perfiles,
-  lecturas paginadas, directorio, privacidad (`misPermisos`, `concede`, `retira`, `puedoVer`).
+  lecturas paginadas (`entradas_ver` con `deEntradas`), guardar (`guardaFilas` → `kiroku_guarda`), directorio,
+  privacidad (`puedoVer`, y lo viejo `misPermisos`/`concede`/`retira` solo sin la 0.9.4), amigos, me gusta, reportes,
+  admin e identidades. Lo que depende de la 0.9.4 mira `hay094()`.
 - `almacen.js` archivo en memoria + **cola de guardado** (agrupa, reintenta), deshacer
   por operación, importar/exportar, "sujeto" (tu archivo o el de un amigo en solo lectura).
   Para tocar varias entradas como **una sola operación** de Deshacer: `anadeLote(altas, cambios)`
@@ -406,7 +442,7 @@ de la auditoría entra **solo supabase-js propio**.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-11-30`, «Tu perfil, a tu manera»): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-10`, «Amigos», v0.9.4): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno
@@ -671,7 +707,9 @@ cambian: lo que aquí no cuadre con «Recuerdos», manda «Recuerdos».
 - Eric debería **rotar** la secret de Supabase y el secret de Discord (se pegaron en el chat).
 - Usuario «Estrella»: se iba a borrar por no tener datos, pero el 29-11 tenía sesión y registros en local.
   Preguntar a Eric antes de tocarlo.
-- Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3).
+- Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3) + «Allow manual linking»; luego
+  cambiar el texto de `parches.js` (`2026-12-10`) y la pregunta «¿Puedo entrar con Discord y con Google?» de `ayuda.js`.
+- La 0.9.4 sin probar con cuentas reales: amigos, me gusta, reportes y moderación solo en la página de pruebas y Docker.
 - **AniList con muchos usuarios (decidido el 2-12, sin hacer)**: hoy cada navegador llama a AniList desde su IP, y
   el límite (30/min cuando está degradado) es, hasta donde se sabe, **por IP** (la página de límites de AniList dio 403:
   sin comprobar). Pasarlo todo por un Worker juntaría a todos en las IPs de Cloudflare, con **un solo** límite: peor.

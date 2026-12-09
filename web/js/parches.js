@@ -7,9 +7,30 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.4";
+export const VERSION = "0.9.5";
 
 export const PARCHES = [
+  {
+    id: "2026-12-11",
+    version: "0.9.5",
+    fecha: "diciembre de 2026",
+    titulo: "Intercambios a la vista",
+    jp: "交換",
+    secciones: [
+      { titulo: "Intercambios", ico: "換", items: [
+        "Cuando aceptan o rechazan tu propuesta **te llega un aviso**: «Diste X a Fulano y te llegó Y». En el **Buzón → Intercambios** tienes también los hechos en estos 7 días.",
+        "**El límite, claro**: son 3 intercambios cada 7 días por persona. El buzón dice cuántos llevas y cuándo se libera el siguiente, y si la otra persona ya ha llegado a 3, la propuesta lo dice antes de que pulses Aceptar (antes salía un error sin decir de quién era).",
+        "**«La busco»** dice **quién tiene** cada carta que buscas, con enlace a su álbum. Y en el álbum de otro, el filtro **★ Lo buscas** deja solo las suyas que tú buscas.",
+      ] },
+      { titulo: "Gente y perfil", ico: "友", items: [
+        "En **Gente**, filtro **Amigos** (el ranking entre vosotros) y un buscador por **@alias** o nombre.",
+        "**Personajes del escaparate**: busca por el título o por el **nombre del personaje**; así llegas también a los secundarios. Siguen saliendo solo los de tus cartas despertadas.",
+      ] },
+      { titulo: "Uso de AniList", ico: "通", items: [
+        "Para saber si AniList se queda corto, tu navegador cuenta **cuántas peticiones** le hace cada día (solo el número: ni qué buscas ni qué miras).",
+      ] },
+    ],
+  },
   {
     id: "2026-12-10",
     version: "0.9.4",

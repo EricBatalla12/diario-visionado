@@ -26,6 +26,7 @@ import * as tutorial from "./tutorial.js";
 import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
 import * as desplegable from "./desplegable.js";
+import * as uso from "./uso.js";
 // Como espacio de nombres: si a config.js le falta DONAR (copias viejas,
 // página de pruebas) no rompe el arranque
 import * as config from "./config.js";
@@ -52,7 +53,7 @@ const OCULTAS = {
   novedades: { nombre: "Novedades", jp: "更新", carga: () => import("./vistas/parches.js") },
   ayuda: { nombre: "Preguntas frecuentes", jp: "質問", carga: () => import("./vistas/ayuda.js") },
   // Solo para el admin (la base de datos lo impone: a los demás no les da nada)
-  admin: { nombre: "Moderación", jp: "管理", carga: () => import("./vistas/admin.js") },
+  admin: { nombre: "Admin", jp: "管理", carga: () => import("./vistas/admin.js") },
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
 // Lo que se puede mirar del archivo de otro
@@ -124,7 +125,7 @@ function pintaNovedades() {
     $("#btn-menu").classList.toggle("con-nuevo", nuevo || rep > 0);
     const b = document.querySelector("#menu .menu-nuevo");
     if (b) b.hidden = !nuevo;
-    // El admin: Moderación en el menú, con los comentarios reportados sin mirar
+    // El admin: «Admin» en el menú, con los comentarios reportados sin mirar
     const adm = document.querySelector('#menu [data-acc="admin"]');
     if (adm) {
       adm.hidden = !social.esAdmin();
@@ -698,6 +699,7 @@ async function inicio() {
   setTimeout(() => actualizaSagas(), 3000);
   avisosDeEmision();
   (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
+  uso.arranca(parches.VERSION);
   // Parche nuevo desde la última vez: un aviso con enlace a las notas. A una
   // cuenta recién creada no le hace falta: todo es nuevo para ella.
   if (nuevo) { parches.marcaVisto(); pintaNovedades(); }

@@ -1,14 +1,62 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. **Estado al 9-12-2026 (al final del día)**:
+Lee esto antes de nada. **Estado al 10-12-2026**:
 
-- **0.9.6 «Sin huecos» publicada el 10-12** (ver su sección abajo). Migración `2026-12-12-invitaciones-y-semana.sql`
+- **0.9.6 «Sin huecos» publicada el 10-12**, commit `d5e74e8`, huellas `31ff41b0532d3f18` (72 de 72 comprobadas; ver su sección abajo). Migración `2026-12-12-invitaciones-y-semana.sql`
   ejecutada por Eric y comprobada desde fuera el 10-12 (`invitaciones`, `semana`, `semana_marcas`, `gacha.invitaciones`,
   `kiroku_invitaciones`, `kiroku_invitado_por`, `kiroku_semana` → 42501; va en una transacción, así que también los
   cuerpos nuevos de `kiroku_guarda` y `kiroku_techo_tickets`). `DONAR` = `https://ko-fi.com/ratixx` (Ko-fi de Eric, 10-12).
-- **Siguiente: la 0.9.7 «Pulido»**, propuesta en `docs/ideas/parche-0.9.7.md` (local). Eric la quiere; falta que decida
-  los puntos de la fase B y por dónde empezar. Plugins recomendados: frontend-design y UI Design Review.
-- **Antes, en producción: v0.9.5**, último commit `d2101d9` (saga mixta → Pendiente), huellas `315c019fe2761d94` (70 de 70
+- **0.9.7 «Pulido» publicada el 10-12** (Eric: «acaba lo que tengas que acabar y publica directamente»): commit «La 0.9.7:
+  …», `VERSION` 0.9.7, parche `2026-12-13`, huellas `4929f09e1093af25` (72 archivos). Migración
+  `2026-12-13-semana-atemporal.sql` ejecutada por Eric (`listo = true`) y comprobada desde fuera (`semana_marcas.lunes`,
+  `sumado`, `sumo_term` → 42501; una inventada → 42703). Qué lleva, abajo. **Sin la fase A** (variables y botones
+  comunes en todo el CSS): no se nota y toca todo el CSS; queda para la 0.9.8 si Eric la quiere.
+- **Regla del ranking (Eric, 10-12)**: lo que se guarda como Visto o Revisto **sin año** («∞ Atemporal») no cuenta, y
+  quita lo que ese título sumó esa semana (la web guarda primero con el año de hoy y luego se cambia a Atemporal; por
+  eso `semana_marcas` guarda `lunes`, `sumado` y `sumo_term`). Lo que está en Viendo sin año **sí** cuenta (sus +1 son
+  de ahora: Viendo no pone año). Volver a ponerle año no lo cuenta otra vez. En `esquema.sql`, la migración y
+  `fake-sb.js`; pruebas `pg_097.sql` (y `pg_096.sql` con año en lo Visto) y el final de `invitar.mjs`. `pg.sh`: 581 ✓.
+- **Lo que lleva la 0.9.7** (hecho el 10-12):
+  - **Muestra de Hoy** (fases B y C): títulos de panel en serif y minúscula con el contador al lado y el kanji de
+    marca de agua (`.hoy .p-tit`), escuadras solo en Viendo, botones y chips de Hoy sin mayúsculas espaciadas,
+    resumen del año en una franja fina y **sin el brillo en bucle** (era casi todo el reposo de Hoy: 3,4 → 0,2 %),
+    en el móvil Viendo enseña 4 + «Ver los N» (`visibles()`), fundido al entrar en Hoy, pulsar con muelle,
+    la barra y la cifra del +1 se mueven (`animaProgreso`) y la portada **vuela a la ficha y vuelve** con View
+    Transitions (`abreVolando`; envuelve `close()` y Esc solo en esa apertura; `.ficha.vuela`). Variables nuevas
+    `--d-*` y `--c-*` en `:root`. Punto 8 (+1 / AL DÍA): **Eric decidió el 10-12 dejarlo como está**. UXKIN (el servidor del plugin UI Design Review) es de pago y Eric no lo tiene: usar `ui-review` sin él. Capturas de antes y
+    después en `docs/ideas/capturas-097/`. Prueba del vuelo: `vuelo.mjs`.
+  - **Álbum del Gacha** (pedido por Eric el 10-12): orden «Nombre» y buscador por nombre (título de la carta, romaji,
+    inglés, nativo y tu título del archivo; sin tildes; todas las palabras). Atributo `data-filtra-carta`
+    (**`data-busca-carta` ya era el botón de «La busco»**). Prueba `album.mjs` (en `todo.sh`).
+  - **Gente** (Eric, 10-12: «lo primero y más importante debe ser la gente»; el sitio, a criterio de Claude): la
+    semana e invitar salen de arriba y van a la columna de al lado (`.ops-lado`: semana, invitar y actividad); en PC
+    ancho la semana va con chips (una categoría cada vez); en el móvil, debajo de la gente.
+  - **0.9.7, fase B en toda la web** (Eric dijo «sigue» el 10-12): `.p-tit` general como el de Hoy (serif, contador al
+    lado, kanji de marca de agua si el título va directo en un `.panel`, botón detrás a la derecha); `.btn` y `.chip`
+    sin mayúsculas espaciadas (y los botones propios del bloque final de `kiroku.css`); pestañas sin katakana; logo sin
+    subtítulo (en los dos `index.html`); teletipo a 120 s y más tenue; perfil sin código de barras ni «✎ Editar» en el
+    escaparate (lo hace «Editar perfil»; `cosm.mjs` entra por la dirección); escuadras solo en el panel principal de
+    cada vista; fuera los subtítulos de Gente y Novedades.
+  - **0.9.7, fase C en toda la web**: el vuelo de la portada está en `ficha.js` (`abre`, `cierraBonito`: ✕, fuera y Esc;
+    vale desde cualquier carta de `#vista`; nombre `kiroku-portada`); entre pestañas, `cambiaVista` en `app.js` con
+    View Transitions solo de `#vista` (`html.vt-vista`); `.btn` y `.chip` se hunden al pulsar. **Ojo al medir**: con la
+    transición, la vista nueva se pinta un fotograma después, así que «ir a X (ms)» de `medir.mjs` ya no se compara
+    con lo de antes.
+  - **0.9.7, fase D** (Eric: «Fase D y apaga», 10-12 por la noche; Claude la hizo solo y apagó el PC al acabar):
+    en el móvil táctil, lo que se toca mide al menos 40 px (`.btn`, `.chip` y los que fijaban su alto aparte; el «me
+    gusta» de la actividad, con área invisible mayor); botones y chips del móvil a 13 / 12,5 px (en minúscula, 11,5 se
+    quedaba pequeño); avatares pequeños redondos con la inicial (actividad, otros operadores, privacidad, recos, buzón;
+    los hexágonos grandes se quedan); foco naranja en los campos que lo quitaban; bordes que se funden en las listas que
+    se deslizan de lado (`animation-timeline: scroll()`, solo donde hay soporte); avisos sin `dura` duran según lo
+    largo del texto (`duraAviso` en `ui.js`, de 4,6 a 12 s). **Medido y sin tocar**: la barra de abajo no tapa nada
+    en ninguna vista; las portadas no mueven la página (layout shift ≤ 0,034, y es del texto al cargar las fuentes);
+    sin fundido al cargar las portadas (necesitaba JS en cada imagen, y si fallaba se quedaban invisibles); los vacíos
+    ya usan casi todos `.vacio`. Prueba nueva `vuelo.mjs` (en `todo.sh`). Capturas de antes y después de cada vista en
+    `docs/ideas/capturas-097/` (14 MB, sin versionar).
+  - Batería antes de publicar: las **36** de `todo.sh` en verde; tras la regla del ranking se repitieron `invitar`,
+    `parche`, `ayuda`, `operadores` y `demo`. Probado solo en el Chrome de las pruebas: el vuelo y las transiciones en
+    Safari y Firefox, sin probar (sin soporte, todo va como antes).
+- **Antes, v0.9.6** (`d5e74e8`); y antes, **v0.9.5**, último commit `d2101d9` (saga mixta → Pendiente), huellas `315c019fe2761d94` (70 de 70
   comprobadas). `main` y `pruebas` están en el mismo commit; en el árbol solo queda sin commitear, a propósito, la
   línea de `.gitignore` (ver abajo) y este `CLAUDE.md` si no se ha commiteado después.
 - Commits del 9-12: `7a24795` (0.9.1–0.9.4 juntas), `b23e73e` (arreglo de Explorar), `2635aa4` (0.9.5) y `d2101d9`.
@@ -40,7 +88,7 @@ Lee esto antes de nada. **Estado al 9-12-2026 (al final del día)**:
   (decisión de Eric; ver «0.9.5»). Sin probar con datos reales de Eric, solo en `cuentas.mjs`.
 - Última batería (9-12, con la 0.9.5): las **33** de `todo.sh` en verde y `pg.sh` 497 ✓; tras el cambio de sagas se
   repitieron `cuentas`, `hoy`, `sagas`, `perfil`, `operadores`, `comparar`, `varios`, `parche`, `ayuda` y `offline`.
-- **Siguiente**: lo que pida Eric. Pendientes suyos: confirmar `listo = true` de las dos últimas migraciones
+- Pendientes de Eric: confirmar `listo = true` de las dos últimas migraciones
   (`comentarios-cerrados` y `admin-y-cambios`), desactivar el proveedor Email, activar Google, rotar los secrets y
   borrar `supabase/migraciones/.~lock.2026-12-10-comentarios-cerrados.sql#` (lo dejó LibreOffice). Ideas, abajo y en
   `docs/ideas/ideas-9-12.md`.

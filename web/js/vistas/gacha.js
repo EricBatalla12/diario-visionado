@@ -28,7 +28,7 @@ let revelado = null;      // { pozo, cartas: [filas con `nueva`], i: índice enf
 let historial = [];       // lo invocado en esta sesión
 let girando = false;
 let ctx = null;           // { raiz, stats, abreFicha }
-let filtro = { rar: "", ver: "", orden: "numero" };
+let filtro = { rar: "", ver: "", orden: "numero", q: "" };
 let setAbierto = null;
 const POR_TANDA = 60;             // cartas del álbum que se pintan de cada vez
 let visibles = POR_TANDA;
@@ -192,7 +192,7 @@ function invocar(pozo, col, t, stats) {
       <div id="revelada">${rev ? (enfocada ? revela(enfocada, rev) : rejilla(rev)) : `<p class="altar-pista">${t.quedan ? `Tienes ${plural(t.quedan, "ticket", "tickets")}. Invoca y descubre algo nuevo.` : diariaHecha ? "Sin tickets: sube de nivel o termina algo para ganar más." : "Sin tickets, pero el Recuerdo del día es gratis."}</p>`}</div>
     </section>
 
-    <aside class="panel esquinas gacha-lado">
+    <aside class="panel gacha-lado">
       <div class="banners" role="tablist" aria-label="Banner">
         <button role="tab" class="banner ${!banner ? "on" : ""}" aria-selected="${!banner}" data-banner="todo" title="Todo el pozo de ${G.POZOS[pozo].nombre.toLowerCase()} de AniList">
           <i>全部</i><b>Pozo completo</b><small>${G.POZOS[pozo].nombre}</small></button>
@@ -503,9 +503,11 @@ function album(pozo, dePozo, col, propio) {
     && (filtro.ver !== "nuevo" || !enArchivo(c.mediaId))
     && (filtro.ver !== "brilla" || c.brillante)
     && (filtro.ver !== "repe" || c.veces > 1)
-    && (filtro.ver !== "faltan" || !mias.has(c.mediaId)));
+    && (filtro.ver !== "faltan" || !mias.has(c.mediaId))
+    && coincide(c, filtro.q));
   const orden = { numero: (a, b) => a.numero - b.numero, rareza: (a, b) => ORDEN_R[a.rareza] - ORDEN_R[b.rareza] || a.numero - b.numero,
-    reciente: (a, b) => b.numero - a.numero, nota: (a, b) => (b.media.averageScore || 0) - (a.media.averageScore || 0) };
+    reciente: (a, b) => b.numero - a.numero, nota: (a, b) => (b.media.averageScore || 0) - (a.media.averageScore || 0),
+    nombre: (a, b) => tituloApi(a.media).localeCompare(tituloApi(b.media), "es", { sensitivity: "base", numeric: true }) || a.numero - b.numero };
   lista = [...lista].sort(orden[filtro.orden] || orden.numero);
   const sets = G.SETS[pozo];
   const abierto = sets.find((s) => s.id === setAbierto);
@@ -519,7 +521,7 @@ function album(pozo, dePozo, col, propio) {
       <div class="brilla"><b>${brillan}</b><small>brillantes</small></div>
     </section>
 
-    <section class="panel esquinas album-sets">
+    <section class="panel album-sets">
       <h2 class="p-tit"><span>Sets</span><i>揃</i><small>${G.TICKETS_SET} tickets por set completo</small></h2>
       <div class="sets">${sets.map((s) => {
         const l = G.miembrosGuardados(s), n = l ? l.filter((m) => tengo.has(m.id)).length : null;
@@ -537,15 +539,28 @@ function album(pozo, dePozo, col, propio) {
     <div class="album-filtros">
       <div class="chips">${chip("rar", "", "Todas")}${G.RAREZAS.map((r) => chip("rar", r.id, r.nombre)).join("")}</div>
       <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}${propio || !cambios.busco().length ? "" : chip("ver", "buscas", `★ Lo buscas <small>${nBuscas}</small>`)}</div>
+      <div class="album-herr"><label class="album-busca"><span class="solo-lector">Buscar carta por nombre</span><input type="search" data-filtra-carta value="${esc(filtro.q)}" placeholder="Buscar carta…" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
       <label class="album-orden">Orden <select data-orden>
-        ${[["numero", "Número"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
-      </select></label>
+        ${[["numero", "Número"], ["nombre", "Nombre"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
+      </select></label></div>
     </div>
     ${lista.length ? `<div class="album-rejilla">${lista.slice(0, visibles).map((c) => celda(c, propio, mias)).join("")}</div>
       ${lista.length > visibles ? `<div class="cargar-mas"><button class="btn" data-mas-cartas>Cargar más <small>(${lista.length - visibles})</small></button></div>` : ""}`
-      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
+      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length && filtro.q.trim() ? `Ninguna carta coincide con «${esc(filtro.q.trim())}».` : dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
         ${propio && !dePozo.length ? `<button class="btn primario" data-modo="invocar">Ir a invocar</button>` : ""}</div>`}
   </div>`;
+}
+
+// Buscar por nombre: el que sale en la carta, los de AniList (romaji, inglés,
+// japonés) y el que le pusiste en tu archivo. Sin tildes ni mayúsculas, y
+// todas las palabras tienen que estar.
+const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function coincide(c, q) {
+  const palabras = llano(q).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return true;
+  const t = c.media?.title || {};
+  const nombres = llano([tituloApi(c.media), t.romaji, t.english, t.native, enArchivo(c.mediaId)?.titulo].join(" "));
+  return palabras.every((p) => nombres.includes(p));
 }
 
 // Una carta del álbum. En el de otro, si le sobra y no es de las tuyas, se le
@@ -702,6 +717,23 @@ function conecta(raiz, propio) {
   raiz.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filtro[b.dataset.f] = b.dataset.v; visibles = POR_TANDA; repinta(); }));
   raiz.querySelector("[data-mas-cartas]")?.addEventListener("click", () => { visibles += POR_TANDA; repinta(); });
   raiz.querySelector("[data-orden]")?.addEventListener("change", (ev) => { filtro.orden = ev.target.value; repinta(); });
+  // El buscador repinta la vista: se le devuelve el foco y el cursor
+  const busca = raiz.querySelector("[data-filtra-carta]");
+  let tBusca = null;
+  const buscaYa = () => {
+    clearTimeout(tBusca);
+    if (filtro.q === busca.value) return;
+    const pos = busca.selectionStart;
+    filtro.q = busca.value; visibles = POR_TANDA; repinta();
+    const otra = ctx.raiz.querySelector("[data-filtra-carta]");
+    otra?.focus({ preventScroll: true });
+    try { otra?.setSelectionRange(pos, pos); } catch {}
+  };
+  busca?.addEventListener("input", (ev) => { if (ev.isComposing) return; clearTimeout(tBusca); tBusca = setTimeout(buscaYa, 180); });
+  busca?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") buscaYa();
+    if (ev.key === "Escape" && busca.value) { ev.preventDefault(); ev.stopPropagation(); busca.value = ""; buscaYa(); }
+  });
   raiz.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", () => { setAbierto = setAbierto === b.dataset.set ? null : b.dataset.set; repinta(); }));
   raiz.querySelectorAll("[data-abre]").forEach((b) => b.addEventListener("click", () => {
     const id = +b.dataset.abre, e = enArchivo(id);

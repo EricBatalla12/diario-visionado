@@ -29,6 +29,10 @@ ok(await p.evaluate(() => { const c = document.querySelector(".cal").getBounding
 const minAncho = await p.evaluate(() => [...document.querySelectorAll(".pe-t")].map((x) => [x.textContent, x.scrollWidth, x.parentElement.clientWidth]).filter(([, a, b]) => a > b));
 ok(!minAncho.length, "los rótulos de la barra caben a 390", JSON.stringify(minAncho));
 await p.screenshot({ path: S + "/hoy-movil.png", fullPage: true });
+// 0.9.7: en el móvil, Viendo enseña 4 y «Ver los N» despliega el resto
+ok(await p.evaluate(() => document.querySelectorAll(".vh").length === 4 && /Ver los \d+/.test(document.querySelector("[data-todo]")?.textContent || "")), "en el móvil, 4 en Viendo y «Ver los N»", await p.evaluate(() => document.querySelectorAll(".vh").length));
+await p.evaluate(() => document.querySelector("[data-todo]").click()); await espera(300);
+ok(await p.evaluate(() => document.querySelectorAll(".vh").length > 4 && document.querySelector("[data-todo]").textContent === "Ver menos"), "«Ver los N» los enseña todos");
 const estado = (uid) => p.evaluate((u) => { const e = window.__fakeDb().entradas.find((x) => x.id === u); return { estado: e.estado, progreso: e.progreso, anio: e.anio }; }, uid);
 const uid4 = db.entradas.find((e) => e.usuario === ERIC && e.estado === "viendo" && e.progreso === 4).id;
 const uid11 = db.entradas.find((e) => e.usuario === ERIC && e.estado === "viendo" && e.progreso === 11).id;

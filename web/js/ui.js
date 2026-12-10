@@ -157,7 +157,11 @@ function alFrente(el) {
 
 // ── Avisos ───────────────────────────────────────────────────────────────
 // `img` y `cabecera`: aviso grande con portada (el de episodio nuevo)
-export function aviso(texto, { accion, alPulsar, tipo = "", dura = 4600, img = null, cabecera = null } = {}) {
+// Sin `dura`, lo que se tarda en leerlo (0.9.7): 4,6 s como mínimo y 12 como
+// mucho; antes era 4,6 s para todo, y los largos se iban a medio leer
+export const duraAviso = (texto) => Math.round(Math.min(12000, Math.max(4600, 1800 + String(texto).length * 50)));
+export function aviso(texto, { accion, alPulsar, tipo = "", dura = null, img = null, cabecera = null } = {}) {
+  dura ??= duraAviso((cabecera || "") + texto);
   const caja = $("#avisos");
   const a = document.createElement("div");
   a.className = "aviso " + tipo + (img || cabecera ? " grande" : "");

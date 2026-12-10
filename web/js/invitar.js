@@ -115,7 +115,7 @@ export function panel(e = estado) {
   const yo = yoMismo(), url = enlace(yo.alias);
   const cobradas = e.invitados.filter((x) => x.cobrada).length;
   const puede = !e.invita && Date.parse(e.plazo) > Date.now();
-  return `<section class="panel esquinas inv" aria-labelledby="inv-tit">
+  return `<section class="panel inv" aria-labelledby="inv-tit">
     <div class="inv-cab"><i class="inv-jp" aria-hidden="true">招</i>
       <div><h2 class="inv-tit" id="inv-tit">Invita a un amigo</h2>
       <p>Cuando llegue a <b>${TITULOS} títulos</b>, <b>${TICKETS} tickets</b> para cada uno.</p></div></div>

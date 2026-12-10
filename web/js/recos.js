@@ -179,7 +179,7 @@ async function formulario(caja, m) {
   // Si la tienes repetida, se puede mandar la carta con la recomendación
   const carta = hayRecuerdos() ? coleccionPropia().cartas.find((c) => c.mediaId === m.id) : null, sobran = carta ? carta.veces - 1 : 0;
 
-  caja.innerHTML = `<section class="fi-sec fi-reco abierta panel esquinas">
+  caja.innerHTML = `<section class="fi-sec fi-reco abierta panel">
     <h3 class="p-tit"><span>Recomendar</span><i>推薦</i></h3>
     ${ops.length ? `<div class="rc-ops" role="group" aria-label="Operadores">${ops.map((p) => `
       <button class="rc-op" data-para="${esc(p.id)}" ${p.motivo ? `disabled title="${esc(p.motivo)}"` : ""} aria-pressed="false">

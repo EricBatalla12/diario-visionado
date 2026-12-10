@@ -13,6 +13,8 @@ import { vacio, conectaVacio } from "./archivo.js";
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const DIAS_JP = ["月", "火", "水", "木", "金", "土", "日"];
 const VISIBLES = 9;
+// En el móvil, Viendo con 7 títulos empujaba todo lo demás muy abajo (0.9.7)
+const visibles = () => matchMedia("(max-width: 720px)").matches ? 4 : VISIBLES;
 
 // Dura mientras no se recarga la página
 let verTodo = false, semana = 0, horas = null, horasDe = "", reloj = null;
@@ -43,11 +45,11 @@ export function pinta(raiz, { abreFicha, stats }) {
   <div class="hoy">
     <div class="hoy-col">
       <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
-      <section class="panel esquinas hoy-cal" id="hoy-cal">${calendario(lista)}</section>
+      <section class="panel hoy-cal" id="hoy-cal">${calendario(lista)}</section>
     </div>
     <aside class="hoy-col">
-      <section class="panel esquinas hoy-que" id="hoy-que">${queVeo(lista)}</section>
-      <section class="panel esquinas hoy-misiones" id="hoy-misiones" hidden></section>
+      <section class="panel hoy-que" id="hoy-que">${queVeo(lista)}</section>
+      <section class="panel hoy-misiones" id="hoy-misiones" hidden></section>
     </aside>
   </div>`;
 
@@ -75,6 +77,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     if (x) abreFicha(x.dataset.uid);
   });
   conectaDeslizar(v, ".vh[data-uid]");
+  animaProgreso(v);
   aHoy();
   pintaMisiones();
   conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
@@ -93,11 +96,11 @@ function heroResumen(lista) {
   const anio = anioResumen();
   if (!anio) return "";
   const l = lista.filter((e) => e.anio === anio && e.estado !== "pendiente"), vistos = l.filter((e) => e.estado === "visto" || e.estado === "revisto").length;
+  // Desde la 0.9.7, una franja fina: antes ocupaba media pantalla del móvil
   return `<button class="hoy-resumen" data-resumen>
     <span class="hr-jp" aria-hidden="true">総集編</span>
-    <span class="hr-t"><small>Tu año en KIROKU</small><b>${anio}</b></span>
-    <span class="hr-cifras">${l.length ? `<span><b>${vistos}</b> vistos</span><span><b>${l.length}</b> registros</span>` : `<span>Aún no tienes nada de ${anio}</span>`}</span>
-    <span class="hr-btn">Ver tu resumen ▸</span>
+    <span class="hr-t"><b>Tu ${anio} en KIROKU</b><small>${l.length ? `${vistos} vistos · ${l.length} registros` : `Aún no tienes nada de ${anio}`}</small></span>
+    <span class="hr-btn"><span class="hr-btn-t">Ver tu resumen </span><span aria-hidden="true">▸</span></span>
   </button>`;
 }
 
@@ -115,10 +118,10 @@ function ordena(lista) {
 }
 
 function viendo(lista) {
-  const l = ordena(lista), ver = verTodo ? l : l.slice(0, VISIBLES);
+  const l = ordena(lista), n = visibles(), ver = verTodo ? l : l.slice(0, n);
   return `<h2 class="p-tit"><span>Viendo</span><i>視聴中</i><small>${l.length}</small></h2>
     ${l.length ? `<div class="vh-lista">${ver.map(item).join("")}</div>
-      ${l.length > VISIBLES ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
+      ${l.length > n ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
       <p class="vh-pista">Desliza a la derecha para sumar uno.</p>`
       : que !== "todo" ? `<p class="tenue">No tienes ningún ${que} a medias.</p>` : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
 }
@@ -140,6 +143,22 @@ function item({ e, em, alDia }) {
       ${aldia ? `<button class="vh-aldia" data-aldia="${esc(e.uid)}" title="Marcar los ${faltan} que ya han salido" aria-label="Ponerse al día con «${esc(e.titulo)}»: ${faltan} episodios">⏭<small>al día</small></button>` : ""}
     </div>
   </article>`;
+}
+
+// La barra y la cifra de lo que acaba de subir (+1, deslizar, al día) se
+// mueven desde donde estaban: cada cambio repinta la vista entera, así que se
+// recuerda el último pintado (0.9.7)
+let previos = new Map();
+function animaProgreso(caja) {
+  const nuevos = new Map(), quieto = reducido();
+  caja.querySelectorAll(".vh[data-uid]").forEach((el) => {
+    const uid = el.dataset.uid, p = entrada(uid)?.progreso || 0, barra = el.querySelector(".vh-barra i"), w = barra?.style.width || "", antes = previos.get(uid);
+    nuevos.set(uid, { p, w });
+    if (quieto || !antes || p <= antes.p || !barra) return;
+    barra.animate([{ width: antes.w }, { width: w }], { duration: 420, easing: "cubic-bezier(.2, .9, .2, 1)" });
+    el.querySelector(".vh-prog em")?.classList.add("sube");
+  });
+  previos = nuevos;
 }
 
 // ── Calendario ───────────────────────────────────────────────────────────

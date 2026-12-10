@@ -34,7 +34,7 @@ export function pinta(raiz, { abreFicha }) {
     </div>
   </header>
 
-  ${acabados.length ? `<section class="panel esquinas emision terminados">
+  ${acabados.length ? `<section class="panel emision terminados">
     <h2 class="p-tit"><span>Ya terminados</span><i>完結</i><small>${acabados.length}</small></h2>
     <p class="tm-nota">Pendientes que esperaban a que acabase la emisión. Ya puedes verlos de tirón.</p>
     <div class="emision-lista">${acabados.map((e) => `
@@ -119,7 +119,7 @@ async function continua(caja, abreFicha) {
     return n.season && n.seasonYear ? `Próximamente · ${SEASON_ES[n.season]} ${n.seasonYear}` : anio ? `Próximamente · ${anio}` : "Anunciada, sin fecha";
   };
   const vistos = continuaTodas ? items : items.slice(0, VISIBLES);
-  caja.innerHTML = `<section class="panel esquinas emision continua ${continuaPlegada ? "plegada" : ""}">
+  caja.innerHTML = `<section class="panel emision continua ${continuaPlegada ? "plegada" : ""}">
     <h2 class="p-tit"><button class="em-pliega" data-pliega-cn aria-expanded="${!continuaPlegada}" aria-controls="continua-lista">
       <span>Continúa</span><i>続き</i><small>${items.length}</small><b aria-hidden="true">▾</b></button></h2>
     <div class="emision-lista" id="continua-lista" ${continuaPlegada ? "hidden" : ""}>${vistos.map(({ n, tras }) => `

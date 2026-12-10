@@ -76,6 +76,7 @@ select t_ok('sin sesión no hay nada', t_err('select kiroku_invitaciones()') lik
 reset role;
 
 \echo -- La semana
+-- (0.9.7: lo Visto lleva año; sin año es Atemporal y no cuenta: lo prueba pg_097.sql)
 set role authenticated; set request.jwt.claim.sub = :C;
 select kiroku_guarda('[{"media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "viendo", "progreso": 5, "media": {"episodes": 12}}]') as g \gset
 reset role;
@@ -84,17 +85,17 @@ create or replace function t_sem(quien uuid) returns text language sql as $$
   select coalesce((select episodios || '/' || capitulos || '/' || terminados from semana where usuario = quien and lunes = kiroku_lunes()), '0/0/0') $$;
 select t_ok('C añade algo por el 5: 5 episodios', t_sem(:C) = '5/0/0');
 set role authenticated; set request.jwt.claim.sub = :C;
-select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "progreso": 12, "media": {"episodes": 12}}]', :'e1')::jsonb);
+select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]', :'e1')::jsonb);
 reset role;
 select t_ok('lo termina: 12 episodios y 1 terminado', t_sem(:C) = '12/0/1');
 set role authenticated; set request.jwt.claim.sub = :C;
 select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "viendo", "progreso": 3, "media": {"episodes": 12}}]', :'e1')::jsonb);
-select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "progreso": 12, "media": {"episodes": 12}}]', :'e1')::jsonb);
+select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]', :'e1')::jsonb);
 reset role;
 select t_ok('bajar y volver a subir no suma', t_sem(:C) = '12/0/1');
 delete from entradas where id = :'e1';
 set role authenticated; set request.jwt.claim.sub = :C;
-select count(*) from kiroku_guarda('[{"media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "progreso": 12, "media": {"episodes": 12}}]');
+select count(*) from kiroku_guarda('[{"media_id": 9701, "titulo": "Doce", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]');
 reset role;
 select t_ok('borrar y volver a añadir tampoco', t_sem(:C) = '12/0/1');
 set role authenticated; set request.jwt.claim.sub = :C;
@@ -108,12 +109,12 @@ select count(*) from kiroku_guarda(t_filas(11, 'visto', 200));
 reset role;
 select t_ok('11 filas de golpe (importar) no cuentan', t_sem(:C) = '236/50/1');
 set role authenticated; set request.jwt.claim.sub = :B;
-select count(*) from kiroku_guarda('[{"media_id": 9801, "titulo": "Nuevo", "tipo": "anime", "estado": "visto", "progreso": 12, "media": {"episodes": 12}}]');
+select count(*) from kiroku_guarda('[{"media_id": 9801, "titulo": "Nuevo", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]');
 reset role;
 select t_ok('una cuenta de menos de 7 días no cuenta', t_sem(:B) = '0/0/0');
 select id as eb from entradas where usuario = :B and media_id = 9801 \gset
 set role authenticated; set request.jwt.claim.sub = :C;
-select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9801, "titulo": "Ajeno", "tipo": "anime", "estado": "visto", "progreso": 12, "media": {"episodes": 12}}]', :'eb')::jsonb);
+select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9801, "titulo": "Ajeno", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]', :'eb')::jsonb);
 reset role;
 select t_ok('una fila de otro con el mismo id no cuenta (ni se toca)', t_sem(:C) = '236/50/1' and (select titulo from entradas where id = :'eb') = 'Nuevo');
 select t_ok('no se lee ni se escribe a mano', t_err('set role authenticated; select * from semana') like '%permission denied%');

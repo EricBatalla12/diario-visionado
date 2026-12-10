@@ -7,9 +7,36 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.6";
+export const VERSION = "0.9.7";
 
 export const PARCHES = [
+  {
+    id: "2026-12-13",
+    version: "0.9.7",
+    fecha: "diciembre de 2026",
+    titulo: "Pulido",
+    jp: "磨",
+    secciones: [
+      { titulo: "Toda la web", ico: "全", items: [
+        "**Más limpia**: los títulos de cada apartado se leen mejor, los botones van en letra normal y sobran menos adornos. Lo de siempre (negro, naranja y kanji) sigue ahí.",
+        "Al abrir una carta, su **portada vuela hasta la ficha**, y vuelve a su sitio al cerrarla. Cambiar de pestaña también es más suave.",
+        "Si tienes las **Animaciones** en «Nunca» (menú ⋮), todo va como antes, sin movimiento.",
+        "En el móvil, **botones más grandes** para acertar con el dedo, y los avisos largos se quedan lo que se tarda en leerlos.",
+      ] },
+      { titulo: "Hoy", ico: "今", items: [
+        "El **resumen del año** ocupa una franja fina en vez de media pantalla.",
+        "En el móvil, **Viendo** enseña los 4 primeros y el resto con «Ver los N»: la semana y lo demás quedan más a mano.",
+        "Al sumar un episodio, la barra **avanza** en vez de saltar.",
+      ] },
+      { titulo: "Gente", ico: "友", items: [
+        "**Lo primero es la gente**: el ranking de la semana y «Invita a un amigo» pasan a la columna de al lado (en el móvil, debajo).",
+        "En el **ranking de la semana**, lo que marcas como visto **«∞ Atemporal»** (lo que viste hace tiempo) ya no suma. Si lo pasas a Atemporal después de marcarlo, se quita lo que había sumado. Lo que estás viendo sin fecha sigue contando.",
+      ] },
+      { titulo: "Álbum", ico: "札", items: [
+        "**Ordenar por nombre** y **buscador de cartas**: escribe parte del título (vale en inglés, en japonés o como lo tengas en tu archivo) y salen solo esas.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-12",
     version: "0.9.6",

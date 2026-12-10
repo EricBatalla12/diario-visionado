@@ -57,8 +57,8 @@ export async function abre(alias, lista = null) {
     ${favs.length ? `<section class="panel wg wg-favoritos"><h3><span>Favoritos</span><i>殿堂</i></h3>${favoritos(favs)}</section>` : ""}
     ${cartas.length ? `<section class="panel wg wg-cartas"><h3><span>Vitrina</span><i>札</i></h3>${vitrina(cartas)}</section>` : ""}</div></section>` : ""}
   <div class="pb-rejilla">
-    ${generos.length ? `<section class="panel esquinas pb-panel"><h2 class="p-tit"><span>Géneros</span><i>ジャンル</i></h2><ol class="barras">${generos.map(([g, k]) => `<li><span class="b-n">${esc(genero(g))}</span><span class="b-b"><span style="width:${k / max * 100}%"></span></span><b>${k}</b></li>`).join("")}</ol></section>` : ""}
-    ${listas.map((l) => `<section class="panel esquinas pb-panel" data-lista="${esc(l.id)}"><h2 class="p-tit"><span>${esc(l.nombre)}</span><i>名簿</i><small>${l.items.length}</small></h2>
+    ${generos.length ? `<section class="panel pb-panel"><h2 class="p-tit"><span>Géneros</span><i>ジャンル</i></h2><ol class="barras">${generos.map(([g, k]) => `<li><span class="b-n">${esc(genero(g))}</span><span class="b-b"><span style="width:${k / max * 100}%"></span></span><b>${k}</b></li>`).join("")}</ol></section>` : ""}
+    ${listas.map((l) => `<section class="panel pb-panel" data-lista="${esc(l.id)}"><h2 class="p-tit"><span>${esc(l.nombre)}</span><i>名簿</i><small>${l.items.length}</small></h2>
       ${l.descripcion ? `<p class="pb-desc">${esc(l.descripcion)}</p>` : ""}
       <ol class="ls-items ${l.numerada ? "numerada" : ""}">${l.items.map((x, i) => { const m = aMedia(x); return `<li>${l.numerada ? `<span class="ls-n">${i + 1}</span>` : ""}<a class="ls-abre" href="https://anilist.co/${x.m ? "manga" : "anime"}/${x.id}" target="_blank" rel="noopener"><span class="ls-img">${cartel({ titulo: x.t, media: m, tipo: tipoDe(m) })}</span><span class="ls-d"><b>${esc(x.t)}</b><small>${esc([formato(m), x.y].filter(Boolean).join(" · "))}</small>${x.n ? `<em>${esc(x.n)}</em>` : ""}</span></a></li>`; }).join("")}</ol></section>`).join("")}
   </div>

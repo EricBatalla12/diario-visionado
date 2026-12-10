@@ -71,7 +71,7 @@ export function pinta(raiz, { abreFicha }) {
     ${panel("Os gusta a los dos", "共鳴", coinciden, parDe, "Aún no coincidís en ningún 8 o más.")}
     ${panel("Le encantó y no lo tienes", "未見", teFalta, (e) => suelto(e, "s"), "Nada con un 8,5 o más que no tengas.")}
     ${panel("Para recomendarle", "推薦", leFalta, (e) => suelto(e, "m"), "Todo lo que te encantó ya lo tiene.")}
-    ${gs.length ? `<section class="panel esquinas cp-panel"><h2 class="p-tit"><span>Por géneros</span><i>ジャンル</i><small>nota media</small></h2>
+    ${gs.length ? `<section class="panel cp-panel"><h2 class="p-tit"><span>Por géneros</span><i>ジャンル</i><small>nota media</small></h2>
       <ul class="cp-gen">${gs.map((x) => `<li><span>${esc(genero(x.g))}</span>
         <div><i class="tu" style="width:${x.yo * 10}%"></i><em>${n2(x.yo)}</em></div><div><i class="el" style="width:${x.el * 10}%"></i><em>${n2(x.el)}</em></div></li>`).join("")}</ul>
       <p class="cp-ley"><i class="tu"></i>Tú <i class="el"></i>${esc(el.nombre)}</p></section>` : ""}
@@ -89,7 +89,7 @@ export function pinta(raiz, { abreFicha }) {
 }
 
 function panel(titulo, jp, l, fila, vacio) {
-  return `<section class="panel esquinas cp-panel"><h2 class="p-tit"><span>${titulo}</span><i>${jp}</i><small>${l.length || ""}</small></h2>
+  return `<section class="panel cp-panel"><h2 class="p-tit"><span>${titulo}</span><i>${jp}</i><small>${l.length || ""}</small></h2>
     ${l.length ? `<ul class="cp-lista">${l.map((x) => `<li>${fila(x)}</li>`).join("")}</ul>` : `<p class="tenue">${vacio}</p>`}</section>`;
 }
 const cuerpo = (e, pie) => `<span class="cp-img">${cartel(e)}</span><span class="cp-t"><b>${esc(e.titulo)}</b><small>${pie}</small></span>`;

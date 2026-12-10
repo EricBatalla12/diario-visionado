@@ -26,12 +26,89 @@ const RELACION = { SEQUEL: "Secuela", PREQUEL: "Precuela", SIDE_STORY: "Historia
 const ORDEN_REL = ["PREQUEL", "SEQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ADAPTATION", "SOURCE", "ALTERNATIVE"];
 const ordenRel = (r) => { const i = ORDEN_REL.indexOf(r.relationType); return i < 0 ? 99 : i; };
 
+// ── Vuelo de la portada (0.9.7) ──────────────────────────────────────────
+// Con View Transitions, la portada que pulsas (en cualquier vista) «vuela»
+// hasta el cartel de la ficha, y vuelve a su sitio al cerrarla con ✕, fuera
+// o Esc. Sin soporte, con las animaciones quitadas o con la pestaña oculta,
+// todo va como antes. Cerrar sin vuelo de vuelta también funde la ficha.
+const VUELO = "kiroku-portada";
+let toque = null, vuelo = null;   // vuelo = { el, uid, media } de la apertura con vuelo
+document.addEventListener("pointerdown", (ev) => { toque = { el: ev.target, t: performance.now() }; }, true);
+const conVT = () => Boolean(document.startViewTransition) && !reducido() && document.visibilityState === "visible";
+const aLaVista = (el) => { if (!el?.isConnected) return null; const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? el : null; };
+const PORTADAS = ".carta-img, .vh-img, .cal-img, .qv-img, .kc-arte, img";
+function portadaDe(el) {
+  const c = el?.closest?.("#vista [data-uid], #vista [data-abre], #vista .carta, #vista .kc");
+  return aLaVista(c?.querySelector(PORTADAS));
+}
+// La portada desde la que se abre: lo último que se tocó o, con el teclado, lo enfocado
+function origenAhora() {
+  const el = toque && performance.now() - toque.t < 1500 ? toque.el : document.activeElement;
+  toque = null;
+  return portadaDe(el);
+}
+
 export function abre(uid, previa = null) {
+  const d = dlg();
+  if (!d.open && conVT()) {
+    const o = origenAhora();
+    if (o && (!uid || entrada(uid))) {
+      let destino = null;
+      o.style.viewTransitionName = VUELO;
+      const vt = document.startViewTransition(() => {
+        o.style.viewTransitionName = "";
+        d.classList.add("vuela");
+        abreYa(uid, previa);
+        if (!d.open) { d.classList.remove("vuela"); return; }
+        vuelo = { el: o, uid, media: d.dataset.media };
+        destino = d.querySelector(".fi-cartel");
+        if (destino) destino.style.viewTransitionName = VUELO;
+      });
+      vt.ready.catch(() => {});   // saltada por otra transición: no es un error
+      vt.finished.finally(() => { if (destino) destino.style.viewTransitionName = ""; });
+      return;
+    }
+  }
+  abreYa(uid, previa);
+}
+
+// Cerrar con ✕, fuera o Esc
+function cierraBonito() {
+  const d = dlg();
+  if (!d.open) return;
+  if (!conVT()) return d.close();
+  const cartel = d.querySelector(".fi-cartel"), v = vuelo;
+  // Si dentro de la ficha abriste otro título, se funde sin vuelo
+  const vuelve = v && cartel && v.media === d.dataset.media;
+  if (vuelve) cartel.style.viewTransitionName = VUELO;
+  let llega = null;
+  const vt = document.startViewTransition(async () => {
+    if (cartel) cartel.style.viewTransitionName = "";
+    d.close();
+    if (!vuelve) return;
+    await new Promise((r) => setTimeout(r, 0));   // lo de detrás se repinta con el evento close
+    const caja = v.uid ? document.querySelector(`#vista [data-uid="${CSS.escape(v.uid)}"]`) : null;
+    llega = aLaVista(v.el) || aLaVista(caja?.querySelector(PORTADAS));
+    if (llega) llega.style.viewTransitionName = VUELO;
+  });
+  vt.ready.catch(() => {});
+  vt.finished.finally(() => { if (llega) llega.style.viewTransitionName = ""; });
+}
+let cierreConectado = false;
+function conectaCierre(d) {
+  if (cierreConectado) return;
+  cierreConectado = true;
+  d.addEventListener("cancel", (ev) => { if (!conVT()) return; ev.preventDefault(); cierraBonito(); });
+  d.addEventListener("close", () => { d.classList.remove("vuela"); vuelo = null; });
+}
+
+function abreYa(uid, previa) {
   const e = uid ? entrada(uid) : null;
   if (uid && !e) return;
   actual = uid;
   const m = e ? e.media : previa;
   const d = dlg();
+  conectaCierre(d);
   d.dataset.media = m?.id || "";
   d.innerHTML = plantilla(e, m);
   d.style.setProperty("--tinte", e ? tinte(e) : (m?.coverImage?.color || "#ff6b1a"));
@@ -39,11 +116,11 @@ export function abre(uid, previa = null) {
   d.scrollTop = 0;
   if (e && esMia(e.uid)) conectaRegistro(d, e);
   else conectaAlta(d, m, e);
-  d.querySelector("[data-cierra]").addEventListener("click", () => d.close());
+  d.querySelector("[data-cierra]").addEventListener("click", cierraBonito);
   // Pulsar fuera (en el velo) también cierra. Cuenta dónde empieza el toque:
   // arrastrar la barra de nota y soltar fuera no debe cerrar nada.
   d.onpointerdown = (ev) => { fueraAlPulsar = ev.target === d && fuera(d, ev); };
-  d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) d.close(); };
+  d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) cierraBonito(); };
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
   if (m?.id) { cargaSaga(d, m.id); cargaDetalle(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);

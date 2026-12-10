@@ -14,7 +14,7 @@ let visibles = POR_TANDA;
 const texto = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
 const parche = (p, i) => `
-    <article class="parche panel esquinas ${i === 0 ? "ultimo" : ""}">
+    <article class="parche panel ${i === 0 ? "esquinas ultimo" : ""}">
       <header class="pc-cab">
         <span class="pc-jp" aria-hidden="true">${esc(p.jp)}</span>
         <div><small>${p.version ? `v${esc(p.version)} β · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
@@ -38,7 +38,6 @@ export function pinta(raiz) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Novedades</span><i>更新</i></h1>
-    <p class="vista-sub">Lo que cambia en KIROKU, parche a parche.</p>
   </header>
   <div class="parches">${PARCHES.slice(0, visibles).map(parche).join("")}</div>
   <div id="pc-mas">${boton()}</div>`;

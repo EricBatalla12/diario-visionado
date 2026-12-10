@@ -6,7 +6,7 @@ import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato
 import { detalle, personajes as datosPj, buscaPersonajes } from "../anilist.js";
 import { carrusel3d, activa as activaCarruseles } from "../carrusel.js";
 import { entradas, propias, coleccionPropia, coleccionSujeto, esPropio, sujetoActual, yoMismo, ponPerfil } from "../almacen.js";
-import { hayFase2, hayFotos, fotosDe } from "../nube.js";
+import { hayFotos, fotosDe } from "../nube.js";
 import { carta } from "./gacha.js";
 import { limpiaBusca, sePuedeDar } from "../cambios.js";
 import { RAREZAS } from "../gacha.js";
@@ -238,13 +238,13 @@ function cuerpo(k, { perfil, lista, col, x, stats }) {
   return "";
 }
 
-export function html(stats, { edita: conBoton = true } = {}) {
+export function html(stats) {
   const col = esPropio() ? coleccionPropia() : coleccionSujeto(), perfil = sujetoActual(), lista = entradas();
   const ctx = { perfil, lista, col, stats, x: elegidos(perfil, lista, col.cartas) };
   const w = puestos(perfil).map((k) => [k, cuerpo(k, ctx)]).filter(([, h]) => h);
   if (!w.length && !esPropio()) return "";
   return `<section class="escaparate">
-    <h2 class="p-tit"><span>Escaparate</span><i>陳列</i>${conBoton && esPropio() && hayFase2() ? `<a class="btn ep-edita" data-ep-edita href="#/perfil/editar-escaparate">✎ Editar</a>` : ""}</h2>
+    <h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2>
     ${w.length ? `<div class="wgs">${w.map(([k, h]) => `<section class="panel wg wg-${k}" data-wg="${k}"><h3><span>${WIDGETS[k].nombre}</span><i>${WIDGETS[k].jp}</i></h3>${h}</section>`).join("")}</div>`
       : `<p class="panel wg-nada tenue">Tu escaparate está vacío. Elige qué enseñar en <a href="#/perfil/editar-escaparate">Editar</a>.</p>`}</section>`;
 }

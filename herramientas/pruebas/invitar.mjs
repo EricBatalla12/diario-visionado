@@ -143,11 +143,31 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     await soy(p, ERIC, "#/operadores");
     await p.waitForSelector(".op-tarjeta", { timeout: 8000 }).catch(() => {});
     await espera(800);
-    ok(await p.evaluate(() => !document.querySelector(".ops-arriba") && document.querySelectorAll(".op-tarjeta").length >= 3), `${w}: sin la migración, Gente como antes`);
+    ok(await p.evaluate(() => !document.querySelector(".ops-sem") && document.querySelectorAll(".op-tarjeta").length >= 3), `${w}: sin la migración, Gente como antes`);
     await ve(p, "#/gacha", ".gch-tk", 1200);
     ok(await p.evaluate(() => Boolean(document.querySelector(".gch-tk b")) && !/Invitaciones/.test(document.querySelector(".gch-tk-det").textContent)), `${w}: …y el Gacha, sin la línea de invitaciones`);
   }
   ok(!t.errores.length, `${w}: sin errores en la consola`, t.errores.join(" | "));
+  await t.cierra();
+}
+
+// ── 0.9.7: lo que marcas como visto «Atemporal» no cuenta para la semana ──
+{
+  const db = base();
+  const e = db.entradas.find((x) => x.usuario === ERIC && x.tipo === "anime" && x.media);
+  Object.assign(e, { estado: "viendo", progreso: 2, anio: null, mes: null, media: { ...e.media, episodes: 12, status: "FINISHED", nextAiringEpisode: null } });
+  const t = await abre({ db }), { p } = t;
+  await p.waitForSelector(`.vh[data-uid="${e.id}"]`, { timeout: 8000 });
+  const sem = () => p.evaluate(() => { const f = window.__fakeDb().semana.find((x) => x.usuario === "11111111-1111-4111-8111-111111111111" && x.lunes === window.__lunesF()); return f ? `${f.episodios}/${f.terminados}` : "0/0"; });
+  const antes = await sem();
+  await p.evaluate((u) => document.querySelector(`.vh[data-uid="${u}"] .vh-abre`).click(), e.id); await p.waitForSelector("#ficha[open] [data-estado='visto']"); await espera(500);
+  await p.evaluate(() => document.querySelector("#ficha [data-estado='visto']").click()); await espera(2200);
+  const [ae, at] = antes.split("/").map(Number);
+  ok(await sem() === `${ae + 10}/${at + 1}`, "Visto (con el año de hoy): suma los 10 que faltaban y 1 terminado", `${antes} → ${await sem()}`);
+  await p.evaluate(() => document.querySelector("#ficha [data-atemporal]").click()); await espera(2200);
+  ok(await sem() === antes, "al pasarlo a «∞ Atemporal», se quita lo que sumó", await sem());
+  ok(await p.evaluate(() => /Atemporal/.test(document.querySelector("#ficha [data-atemporal]").getAttribute("aria-pressed") === "true" ? "Atemporal" : "")), "y la ficha lo enseña como Atemporal");
+  ok(!t.errores.length, "sin errores en la consola", t.errores.join(" | "));
   await t.cierra();
 }
 fin();

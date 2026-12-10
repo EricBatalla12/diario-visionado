@@ -52,7 +52,6 @@ function identidad(s, { previa = false } = {}) {
       </dl>
       ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
     </div>
-    <div class="id-codigo" aria-hidden="true">${codigo(operador() + op.nivel)}</div>
   </section>`;
 }
 
@@ -67,29 +66,29 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   ${escaparate.html(s)}
 
   <div class="paneles">
-    <section class="panel esquinas p-sinc">
+    <section class="panel p-sinc">
       <h2 class="p-tit"><span>Sincronía</span><i>同期率</i></h2>
       ${sincronia(s)}
     </section>
-    <section class="panel esquinas p-radar">
+    <section class="panel p-radar">
       <h2 class="p-tit"><span>Perfil de géneros</span><i>ジャンル</i></h2>
       ${radar(s)}
     </section>
-    <section class="panel esquinas p-notas">
+    <section class="panel p-notas">
       <h2 class="p-tit"><span>Cómo puntúas</span><i>評価</i></h2>
       ${histograma(s)}
     </section>
-    <section class="panel esquinas p-estudios">
+    <section class="panel p-estudios">
       <h2 class="p-tit"><span>Estudios</span><i>制作</i></h2>
       ${estudios(s)}
     </section>
-    <section class="panel esquinas p-meses">
+    <section class="panel p-meses">
       <h2 class="p-tit"><span>${esPropio() ? "Tus meses" : "Sus meses"}</span><i>記録</i></h2>
       ${meses(s)}
     </section>
   </div>
 
-  <section class="panel esquinas p-logros">
+  <section class="panel p-logros">
     <h2 class="p-tit"><span>Logros</span><i>実績</i><small>${hechos} de ${s.logros.length}</small></h2>
     <div class="logros">${s.logros.map((l) => `
       <div class="logro ${l.hecho ? "hecho" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
@@ -122,12 +121,6 @@ function anillo(k) {
     ${Array.from({ length: 36 }, (_, i) => { const a = i / 36 * Math.PI * 2; const r1 = 61, r2 = i % 3 ? 63 : 66;
       return `<line x1="${64 + Math.cos(a) * r1}" y1="${64 + Math.sin(a) * r1}" x2="${64 + Math.cos(a) * r2}" y2="${64 + Math.sin(a) * r2}"/>`; }).join("")}
   </svg>`;
-}
-
-// "Código de barras" decorativo derivado del nombre y el nivel
-function codigo(sem) {
-  let h = 7;
-  return Array.from({ length: 42 }, (_, i) => { h = (h * 31 + sem.charCodeAt(i % sem.length)) % 9973; return `<i style="flex:${1 + h % 4}"></i>`; }).join("");
 }
 
 function sincronia(s) {

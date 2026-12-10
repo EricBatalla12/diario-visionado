@@ -38,7 +38,6 @@ export function pinta(raiz) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Gente</span><i>仲間</i></h1>
-    <p class="vista-sub">Todos los que usan KIROKU. Pulsa a alguien para ver su archivo.</p>
     <button class="btn vista-accion" data-copia>⧉ Copiar enlace para invitar</button>
   </header>
   <div id="op-cuerpo"><div class="cargando"><span></span>Consultando el registro de operadores…</div></div>`;
@@ -103,14 +102,17 @@ async function carga(caja) {
   if (!conAmigos) filtro.solo = "todos";
 
   caja.innerHTML = `
-  ${hay096() && semanaCache ? `<div class="ops-arriba"><div class="ops-sem"></div><div class="ops-inv"></div></div>` : ""}
   <div class="ops-filtros">
     ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "友 Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
     <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
   </div>
   <div class="ops">
     <section class="ops-lista"></section>
-    <aside class="panel esquinas ops-feed">
+    <!-- 0.9.7: lo primero es la gente. La semana e invitar, al lado (debajo en
+         el móvil), por delante de la actividad -->
+    <aside class="ops-lado">
+    ${hay096() && semanaCache ? `<div class="ops-sem"></div><div class="ops-inv"></div>` : ""}
+    <section class="panel ops-feed">
       <h2 class="p-tit"><span>Actividad</span><i>活動</i></h2>
       ${feed.length ? `<ol class="feed">${feed.map((f) => { const p = nombres.get(f.usuario); const es = ESTADOS[f.estado];
         return `<li><a href="#/@${esc(p.alias)}" class="feed-av">${avatar(p)}</a>
@@ -119,7 +121,7 @@ async function carga(caja) {
           <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p><span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
           <small>${hace(Date.parse(f.editado))}</small></div></li>`; }).join("")}</ol>`
         : `<p class="tenue">Aún no hay actividad de otros operadores. Pásales el enlace.</p>`}
-    </aside>
+    </section></aside>
   </div>`;
   // Solo se repinta la lista: el campo no pierde el foco al escribir
   const lista = caja.querySelector(".ops-lista");
@@ -262,12 +264,12 @@ function semanaHTML(d, solo, catAbierta = "episodios") {
       ${gana ? `<p class="sem-pasada">La semana pasada: <a href="#/${gana.id === yo.id ? "perfil" : "@" + esc(gana.alias)}">${gana.id === yo.id ? "tú" : "@" + esc(gana.alias)}</a> (${gana[k].toLocaleString("es-ES")})</p>` : ""}
     </div>`;
   };
-  return `<section class="panel esquinas sem" aria-labelledby="sem-tit">
+  return `<section class="panel sem" aria-labelledby="sem-tit">
     <header class="sem-cab"><h2 class="p-tit" id="sem-tit"><span>Esta semana</span><i>週</i></h2>
       <small>${solo === "amigos" ? "Entre tus amigos · " : ""}se reinicia el lunes · ${n === 1 ? "queda 1 día" : `quedan ${n} días`}</small></header>
     <div class="chips sem-chips" role="tablist" aria-label="Qué se cuenta">${CATEGORIAS.map(([k, nombre]) => `<button class="chip ${k === catAbierta ? "on" : ""}" role="tab" aria-selected="${k === catAbierta}" data-sem-cat="${k}">${nombre}</button>`).join("")}</div>
     <div class="sem-cols">${CATEGORIAS.map(col).join("")}</div>
-    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones ni la primera semana de cada cuenta.</p>
+    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones, la primera semana de cada cuenta ni lo que marcas como visto «Atemporal».</p>
   </section>`;
 }
 

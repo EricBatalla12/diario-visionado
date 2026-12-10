@@ -37,7 +37,7 @@ export function pinta(raiz, { param, previa, stats }) {
   ${k === "aspecto" ? `<div class="ed-previa">${previa}</div>` : ""}
   ${p.partes ? p.partes.filter(([id]) => parteVale(id)).map(([id]) => `<section class="panel esquinas p-priv ed-panel" id="${id}"></section>`).join("")
     : `<section class="panel esquinas p-priv ed-panel" id="${p.id}"></section>`}
-  ${k === "escaparate" ? escaparate.html(stats, { edita: false }) : ""}`;
+  ${k === "escaparate" ? escaparate.html(stats) : ""}`;
   if (p.partes) for (const [id, pinta] of p.partes) { const c = parteVale(id) && raiz.querySelector("#" + id); if (c) pinta(c, stats); }
   else p.pinta(raiz.querySelector("#" + p.id), stats);
   if (apartado) requestAnimationFrame(() => raiz.querySelector("#" + apartado)?.scrollIntoView({ block: "start" }));

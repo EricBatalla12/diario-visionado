@@ -172,9 +172,9 @@ export function panelBusca(lista, propio) {
   const l = limpiaBusca(lista).filter((x) => !propio || !tengo.has(x.id));
   // En tu álbum se enseña aunque esté vacío: con el buscador (0.9.2)
   if (!l.length && !propio) return "";
-  if (!l.length) return `<section class="panel esquinas cm-busca"><h2 class="p-tit"><span>La busco</span><i>探</i><small>0 de ${MAX_BUSCA}</small></h2>
+  if (!l.length) return `<section class="panel cm-busca"><h2 class="p-tit"><span>La busco</span><i>探</i><small>0 de ${MAX_BUSCA}</small></h2>
     <p class="tenue">Apunta las cartas que quieres: los demás lo verán al visitarte y te las podrán cambiar.</p><button class="btn" data-busca-carta>＋ Buscar una carta</button></section>`;
-  return `<section class="panel esquinas cm-busca"><h2 class="p-tit"><span>${propio ? "La busco" : "Busca"}</span><i>探</i><small>${propio ? `${l.length} de ${MAX_BUSCA} · pulsa para quitarla` : "lo que tú le podrías dar, marcado"}</small></h2>
+  return `<section class="panel cm-busca"><h2 class="p-tit"><span>${propio ? "La busco" : "Busca"}</span><i>探</i><small>${propio ? `${l.length} de ${MAX_BUSCA} · pulsa para quitarla` : "lo que tú le podrías dar, marcado"}</small></h2>
     <div class="cm-fila">${l.map((x) => { const sobra = !propio && sePuedeDar(tengo.get(x.id));
       return `<${propio ? `button data-nobusca="${x.id}"` : "div"} class="cm-item r-${x.r} ${sobra ? "sobra" : ""}" title="${esc(x.t)}">${x.c ? `<img src="${esc(x.c)}" alt="" loading="lazy">` : `<span>？</span>`}<small>${esc(x.t)}</small>${sobra ? `<b>la tienes${tengo.get(x.id).veces > 1 ? ` ×${tengo.get(x.id).veces}` : ""}</b>` : ""}</${propio ? "button" : "div"}>`; }).join("")}</div>
     ${propio ? `<div class="cm-tienen" data-tienen aria-live="polite"></div>` : ""}

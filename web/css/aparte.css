@@ -160,7 +160,6 @@ body.en-publico > :is(.cab, .nav, .vista, .pie, .arranque) { display: none; }
 /* ── Escaparate ───────────────────────────────────────────────────────── */
 .escaparate { margin: 22px 0 18px; }
 .escaparate > .p-tit { align-items: center; margin-bottom: 12px; }
-.ep-edita { margin-left: auto; min-height: 30px; padding: 4px 12px; font-size: 11px; align-self: center; text-decoration: none; }
 /* Los widgets llenan cada fila: los grandes piden más sitio */
 .wgs { display: flex; flex-wrap: wrap; gap: 14px; }
 .wg { flex: 1 1 300px; min-width: 0; padding: 16px 18px 18px; overflow: hidden; transition: border-color .2s; }
@@ -656,7 +655,6 @@ dialog.wrapped::backdrop { background: #060609; }
 .id-op.fondo-banner { background: linear-gradient(90deg, rgba(6, 6, 9, .9), rgba(6, 6, 9, .66) 45%, rgba(6, 6, 9, .28) 80%, rgba(6, 6, 9, .5)), var(--ff); }
 .id-op.fondo-banner :is(.id-cab, .xp small, .id-cifras, .etq) { text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .8); }
 .id-op.fondo-banner :is(.xp small, .id-cifras dt, .id-rango i) { color: var(--texto-2); }
-.id-op.fondo-banner .id-codigo { opacity: .2; }
 .cs-de-titulo .cs-fondo { display: grid; place-items: center; font: 700 22px var(--f-mono); color: var(--naranja); }
 .cs-banners { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; max-height: 56vh; overflow-y: auto; padding: 2px; }
 .cs-banner { position: relative; align-self: start; aspect-ratio: 1900 / 520; overflow: hidden; background: var(--panel-3); border: 1px solid var(--linea-2); text-align: left; }
@@ -1114,9 +1112,21 @@ dialog .campo-busca + .sel { margin-top: 10px; }
 }
 
 /* ── Gente: la semana e invitar (0.9.6) ─────────────────────────────────── */
-.ops-arriba { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: stretch; margin-bottom: 18px; }
-.ops-arriba > div { min-width: 0; display: flex; }
-.ops-arriba > div > .panel { flex: 1; }
+/* 0.9.7: van en la columna de al lado (.ops-lado), tras la gente */
+.ops-lado { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.ops-lado > div { min-width: 0; display: flex; }
+.ops-lado > div > .panel { flex: 1; }
+.ops-lado .ops-feed { position: static; max-height: min(720px, 80vh); }
+/* En la columna estrecha, la semana como en el móvil: una categoría cada vez */
+@media (min-width: 1321px) {
+  .ops-lado .sem { padding: 16px 16px 12px; }
+  .ops-lado .sem-chips { display: flex; flex-wrap: nowrap; }
+  .ops-lado .sem-chips .chip { flex: 1 1 0; justify-content: center; padding-inline: 4px; min-width: 0; }
+  .ops-lado .sem-chips .chip::before { display: none; }
+  .ops-lado .sem-col h3 { display: none; }
+  .ops-lado .sem-cols { grid-template-columns: minmax(0, 1fr); }
+  .ops-lado .sem-col:not(.on) { display: none; }
+}
 .sem { padding: 18px 20px 14px; }
 .sem-cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-bottom: 12px; }
 .sem-cab .p-tit { margin: 0; }
@@ -1172,7 +1182,7 @@ dialog .campo-busca + .sel { margin-top: 10px; }
 .inv-form .campo-busca span { color: var(--naranja); font: 800 14px var(--f-mono); }
 .inv-form .campo-busca input { min-width: 0; flex: 1; background: none; border: 0; color: var(--texto); font: 14px var(--f-mono); outline: none; }
 
-@media (max-width: 1320px) { .ops-arriba { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1320px) { .ops-lado .ops-feed { max-height: none; } }
 @media (max-width: 720px) {
   .sem { padding: 14px 14px 12px; }
   .sem-chips { display: flex; flex-wrap: nowrap; }
@@ -1181,6 +1191,6 @@ dialog .campo-busca + .sel { margin-top: 10px; }
   .sem-col h3 { display: none; }
   .sem-cols { grid-template-columns: minmax(0, 1fr); }
   .sem-col:not(.on) { display: none; }
-  .ops-arriba { gap: 12px; margin-bottom: 14px; }
+  .ops-lado { gap: 12px; }
   .inv { padding: 14px; }
 }

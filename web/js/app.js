@@ -295,8 +295,22 @@ async function desdeHash() {
   param = resto[0] || null;
   vista = vistaDe(v) && !(v === "comparar" && A.esPropio()) ? v : "hoy";
   ficha.cierra();
-  pinta(true);
-  scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" });
+  cambiaVista();
+}
+
+// Entre pestañas (0.9.7): con View Transitions, la vista de antes se funde y la
+// nueva entra con una subida corta. Sin soporte, con las animaciones quitadas o
+// con la pestaña oculta, como antes. La primera pintada no lleva transición.
+let pintadaYa = false;
+function cambiaVista() {
+  const conVT = pintadaYa && document.startViewTransition && !reducido() && document.visibilityState === "visible";
+  pintadaYa = true;
+  if (!conVT) { pinta(true); scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" }); return; }
+  const raiz = document.documentElement;
+  raiz.classList.add("vt-vista");
+  const vt = document.startViewTransition(() => { pinta(true); scrollTo(0, 0); });
+  vt.ready.catch(() => {});   // si otra empieza antes, esta se salta: no es un error
+  vt.finished.finally(() => raiz.classList.remove("vt-vista"));
 }
 
 // ── Refresco de AniList ──────────────────────────────────────────────────

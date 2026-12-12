@@ -133,6 +133,16 @@ export async function buscar(texto, tipo = "ANIME", { signal } = {}) {
   return l;
 }
 
+// Búsqueda de la zona +18 (0.9.8): con lo marcado como adulto (`isAdult`) y lo
+// demás, porque hay títulos subidos de tono que AniList no marca. A propósito
+// no se guarda en el navegador: lo vería quien use el mismo ordenador.
+export async function buscarZona(texto, tipo = "ANIME", { signal } = {}) {
+  const d = await gql(`query($q: String, $t: MediaType) {
+    Page(perPage: 14) { media(search: $q, type: $t, sort: SEARCH_MATCH) { isAdult ${CAMPOS} } } }`,
+    { q: texto, t: tipo }, { signal });
+  return d.Page.media.map(ficha);
+}
+
 // La ficha completa (sinopsis, etiquetas, relacionados, personajes) cambia
 // poco: se guarda en el navegador 3 días, salvo que ya haya salido un
 // episodio que anunciaba ella o alguno de sus relacionados

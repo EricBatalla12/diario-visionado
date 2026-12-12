@@ -990,6 +990,8 @@ dialog .campo-busca + .sel { margin-top: 10px; }
 .adm-u-c .rojo { color: var(--rojo); }
 @media (max-width: 900px) { .adm-u { grid-template-columns: 38px minmax(0, 1fr); } .adm-u-c { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .adm-u-c { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 0.9.8: el botón de la zona +18, en su fila */
+.adm-u-f { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .adm-cifras { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 0; }
 .adm-cifras div { display: grid; align-content: start; gap: 2px; padding: 10px 14px; }
 .adm-cifras dt { font: 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }

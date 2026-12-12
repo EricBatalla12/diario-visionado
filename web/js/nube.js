@@ -279,6 +279,11 @@ export function traduce(error) {
   if (/kiroku_reporte_id|kiroku_megusta|row-level security.*megusta/.test(m)) return new Error("Ese comentario ya no se puede ver.");
   if (/megusta_pkey/.test(m)) return new Error("Ya le habías dado me gusta.");
   if (/kiroku_admin/.test(m)) return new Error("Eso solo lo puede hacer el admin.");
+  // 0.9.8: zona +18
+  if (/row-level security.*adulto_/.test(m)) return new Error("No tienes la zona +18 habilitada (o te la han quitado).");
+  if (/kiroku_zona_tope: límite/.test(m)) return new Error("Has llegado al límite de 2000 títulos en la zona.");
+  if (/adulto_permisos_check/.test(m)) return new Error("Tu zona ya la ves tú: elige a otra persona.");
+  if (/adulto_entradas_comentario_check/.test(m)) return new Error("El comentario va hasta 600 caracteres.");
   if (/already linked|identity_already_exists/i.test(m)) return new Error("Esa cuenta ya es de otro operador de KIROKU. Si quieres enlazarla aquí, entra con ella y borra aquella cuenta primero.");
   if (/manual linking|manual_linking_disabled/i.test(m)) return new Error("Enlazar cuentas aún no está activado en el servidor de KIROKU.");
   if (/single identity|single_identity_not_deletable/i.test(m)) return new Error("No puedes quitar la única forma de entrar que tienes.");

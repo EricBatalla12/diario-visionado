@@ -7,9 +7,23 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.7";
+export const VERSION = "0.9.8";
 
 export const PARCHES = [
+  {
+    id: "2026-12-14",
+    version: "0.9.8",
+    fecha: "diciembre de 2026",
+    titulo: "Zona +18 (beta)",
+    jp: "艶",
+    secciones: [
+      { titulo: "Zona +18", ico: "艶", items: [
+        "**Zona +18**: un apartado aparte, con su propio archivo, Viendo y estadísticas, para títulos para adultos. Nada de lo que hay ahí sale en tu perfil, en Gente, en el ranking, en las estadísticas ni en el enlace público.",
+        "De momento es una **función exclusiva de algunos usuarios**, los **partners**, que han ayudado a KIROKU: está en **beta**, y los partners tienen prioridad para usar lo que está en beta.",
+        "Si la tienes, está en el **menú ⋮**. La primera vez se confirma la edad, las portadas salen **difuminadas** hasta pulsarlas (se puede quitar) y, por defecto, **solo la ves tú**: tú eliges a quién dejar pasar.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-13",
     version: "0.9.7",

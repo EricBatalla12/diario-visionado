@@ -1,6 +1,122 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. **Estado al 10-12-2026**:
+Lee esto antes de nada. **Estado al 13-12-2026**:
+
+## POR HACER (lista de Eric del 12-12, sacada de sus notas de WhatsApp; A hecha en `pruebas` el 12-13, falta que Eric la vea)
+
+Publicada la 0.9.7 (abajo). Lo siguiente, en este orden salvo que Eric diga otra cosa. Cada punto, en `pruebas`, con su
+prueba y capturas de PC y móvil, y se publica cuando Eric lo pida.
+
+**A. Zona +18** (Eric: «quiero hacer ya la zona para adultos»; decisiones del 12-12). Antes de escribir código:
+leer las condiciones de AniList (API y contenido adulto), Supabase (uso aceptable) y Cloudflare (Workers/estáticos) y
+contárselo a Eric; y **enseñarle una maqueta del estilo** antes de montarlo (cargar `frontend-design`).
+- **Funciones por usuario** (Eric preguntó si se puede: sí): una tabla `funciones (usuario, funcion, creado, por)` que
+  solo cambia el admin con una función `security definer` (como `kiroku_modera`), y cada uno lee las suyas. El panel
+  de admin (`vistas/admin.js`, pestaña Usuarios) lleva un botón «Habilitar zona +18» por persona. Lo impone la base
+  de datos, no la web: sin la función, las tablas de la zona no dejan leer ni escribir.
+- **Qué lleva**: su propio archivo, ficha, Viendo y **estadísticas propias**, todo aparte. **Sin** Gacha, ranking,
+  logros ni XP, y **nunca** sale en Gente, la actividad, el enlace público, las estadísticas normales ni el directorio.
+  Tablas aparte (`entradas_adulto` o similar), no una columna en `entradas`.
+- **Quién lo ve**: gente que elige el dueño, una a una; **por defecto, solo él**. Con su regla de lectura en la base de
+  datos (como `kiroku_puede_ver`, pero con la lista de elegidos).
+- **Portadas difuminadas hasta pulsar**, con un ajuste para quitarlo (por persona).
+- **Estilo más sensual** solo dentro de la zona (Eric: «el estilo de KIROKU debe cambiar a algo más sensual»): paleta,
+  letra y fondo propios, sin las rayitas. Propuesta de Claude para la maqueta: burdeos/vino y rosa en vez de negro y
+  naranja, serif con cursiva, brillos suaves.
+- Títulos de AniList marcados como adultos (`isAdult`): mirar qué filtran hoy las consultas de `anilist.js`.
+- Confirmación de mayoría de edad la primera vez que se entra (una vez por cuenta).
+- **Por preguntar a Eric**: por dónde se entra (menú ⋮, una pestaña más solo para quien la tenga…); si lleva
+  comentarios y notas, y si los elegidos los ven; si se puede exportar.
+- **Decisiones de Eric (12-12, tras la maqueta)**: el estilo sí, pero **sin el nombre «Alcoba»**: el logo de KIROKU
+  de siempre en rosa y con un corazón; se entra por el **menú ⋮**; lleva **notas y comentarios, y los elegidos los
+  ven**; se puede **exportar**.
+- **Hecho el 12-13 en `pruebas` (sin commit, sin publicar)**: migración `2026-12-14-zona-adulta.sql` (también al final
+  de `esquema.sql`): `funciones` + `kiroku_funcion` (solo admin), `kiroku_zona_lee(dueno)` (solo responde por quien
+  llama), `adulto_entradas` (tope 2000), `adulto_permisos` (tope 50; el invitado puede irse), `adulto_ajustes` (edad y
+  velo). Sin la función no se lee ni se escribe nada; quitarla deja los datos sin acceso. Prueba `pg_zona.sql` (51 en
+  cada base). Web: `js/zona.js` (datos; nada se guarda en el navegador), `js/vistas/zona.js` (`#/zona`,
+  `#/zona/@alias`; su propio `<dialog class="zn-ficha">`), `css/zona.css` (todo `zn-`; con `<html data-zona>` se
+  esconden cabecera, pestañas, pie y rayitas; Cormorant se carga solo aquí), `buscarZona` en `anilist.js` (sin
+  `isAdult: false` y sin caché), botón en Admin → Usuarios, punto «Zona +18» del ⋮ (`zona.tengo()`), sin atajos de
+  teclado dentro y el título de la pestaña sin «Zona». Imitación en `fake-sb.js` (`fake-sinzona` = sin migración) y
+  modo demo «Zona +18 (0.9.8)». Prueba `zona.mjs` (104, en `todo.sh`). Capturas en `docs/ideas/zona-098/`.
+  **Ojo (12-13, sin investigar)**: `pg.sh` con todas las pruebas juntas (092, 094, 095, 096, 097, fotos, recuerdos)
+  da fallos en `pg_096` (el ranking de la semana) **también en el commit publicado, sin la zona**; `pg_096` sola
+  pasa. Parece que depende del orden (o de la fecha: se lanzó un domingo pasada la medianoche).
+  **Falta**: que Eric la vea y diga; nota del parche y pregunta en la ayuda (¿se anuncia a todos que existe?);
+  ejecutar la migración antes de publicar.
+- **Condiciones (leídas el 12-12)**:
+  - **AniList** (`docs.anilist.co/guide/terms-of-use`, leída en el navegador; con `fetch` da 403): no dice nada del
+    contenido adulto. **Pero prohíbe usar la API en servicios que compitan con AniList, «incluidas las listas o
+    seguimientos de anime y manga»**, y usarla de copia o almacén de datos. Eso toca a **toda** KIROKU. Eric les
+    preguntó el 12-12; contestaron que cumpliría si hiciera falta cuenta de AniList y la lista viviera allí (leerla y
+    cambiarla por la API, como las extensiones). Medido: 35 ficheros de la web (~9900 de 13500 líneas) y 28
+    funciones o reglas de la base de datos dependen del archivo propio. **Decisión de Eric (12-12): por ahora se deja;
+    si KIROKU crece, se replantea.** Riesgo: pueden cortar a todos por el `Origin`. Plan B sin mirar (Kitsu, MAL/Jikan).
+    Gratis si se ingresa menos de 150 $/mes (Ko-fi cabe). Límite: 90/min, ahora degradado a 30/min y sin subidas.
+  - **Supabase** (`/aup` y `/terms`): no prohíbe contenido adulto legal; solo CSAM, piratería y deepfakes. Sus términos
+    dicen que el servicio es para uso profesional, no de consumidor (vale para todo KIROKU).
+  - **Cloudflare** (`/terms` y Service-Specific Terms de Developer Platform): no prohíbe contenido adulto legal; prohíbe
+    alojar o **enlazar** contenido ilegal. La web solo enlaza portadas de AniList. Página de abuso sin leer.
+  - Sin mirar: la ley española de menores en entornos digitales (si exige verificar la edad de verdad).
+  - Hoy todo lo de AniList filtra `isAdult: false` (buscar, temporada, explorar, Gacha) y la importación se salta los
+    adultos (`importar-cuentas.js`). La zona necesitará su propio buscador con `isAdult: true`.
+  - **Maqueta** «Alcoba» (艶): `web/_prueba/maqueta-alcoba.html` (local); capturas en `docs/ideas/maqueta-alcoba/`.
+    Vino `#1a0710`, rosa `#ff8fb1`, oro rosa `#d9a27e`; Cormorant Garamond en cursiva (Google Fonts: cabe en la CSP) +
+    Zen Kaku; kanji en Shippori Mincho; portadas con **arco** arriba y velo (desenfoque) que se quita al pulsar.
+
+**B. Arreglos y cambios pedidos** (de las capturas):
+1. **Set completo y cartas cambiadas**: si cambias una carta de un set ya completo, el set no debe salir completo.
+   Hoy `hecho = premios.includes(s.id)` en `vistas/gacha.js` (~528): que «completo» se mire con las cartas que tienes
+   (el premio ya cobrado no se devuelve ni se cobra dos veces).
+2. **Ajuste para quitar las rayitas** (líneas de barrido) de toda la web: a la madre de Eric le molestan, y seguramente
+   a la gente mayor. En el menú ⋮, como «Animaciones» (`ui.js`, `<html data-…>`). Rayas en `kiroku.css`: fondo (~116),
+   banner de la ficha (`.fi-banner::after`), consola de la ficha (~1716) y otras `repeating-linear-gradient`.
+3. **Quitar el aviso de la hora** («La hora de tu dispositivo va N min adelantada…»; `alDesfase` en `app.js`). La
+   corrección del reloj (`conReintento`/`alDesfase` en `nube.js`) se queda; solo el aviso.
+4. **Explorar engloba a Temporada** (decidido el 12-12): la pestaña se abre en Explorar y «Esta temporada» pasa a ser
+   un filtro rápido de Explorar, **pero muy visible, un botón importante** (Eric), con En emisión y Continúa encima.
+5. **Destacar** en el formulario de saga la línea «Nota y comentario por temporada (si no, vale la de la saga)».
+6. **Saga, puntuar una a una**: al elegirlo, quitar la barra de nota de la saga y poner en cada temporada una mini
+   portada y su propia barra de nota.
+7. **Explorar, «Cargar más»**: carga todo otra vez en vez de solo lo nuevo (Eric cree que **solo en Safari**). Que
+   añada lo nuevo sin repintar lo de antes.
+8. **Explorar va lento** cuando bajas mucho: medir (`medir.mjs` o uno propio) y aligerar (`content-visibility`, tandas
+   como el Archivo, imágenes `loading=lazy`).
+9. **Gente en el móvil**: un índice arriba para ir directo a Ranking, Invitar y Actividad sin bajar hasta abajo.
+10. **Separar minifoto y foto** en Editar perfil → Aspecto (hoy «Minifoto: Ninguna / Cambiar / Como foto» juntos).
+11. **Cambiar el nombre de perfil** (Eric, 12-12): que **no** se pueda pulsando el nombre en Perfil (quitar el
+    `contenteditable` de `#op-nombre` en `vistas/perfil.js`) y que haya un **botón o campo en Editar perfil** para
+    cambiarlo (el nombre que se ve, no el @alias).
+12. **Revisar la animación de Eclipse en el móvil.**
+13. **Apoyar / Ko-fi**: un segundo hito, pequeño, de **25** para publicar la app en **Play Store**; y una pregunta en la
+    ayuda: por qué no está en Play Store.
+14. **Aviso de honestidad del ranking** (Eric, 11-12 y 12-12): al entrar, un aviso que hay que aceptar con «Lo he
+    leído»: apunta con sinceridad lo que has visto y pon **Atemporal** lo antiguo para que no cuente; no se participa en
+    el ranking hasta pasado **un mes** desde que creas la cuenta (hoy 7 días: cambiarlo en `kiroku_cuenta_semana`,
+    migración nueva, y en los textos). **También para las cuentas que ya existen.** Con un cuadro **opcional** para
+    dar tu opinión sobre el ranking de operadores (guardarla donde la lea el admin: tabla nueva, solo escribir).
+15. **Logro Alejandría** («500 títulos en el archivo»): a Eric le marca 465/500 y no le cuadra. Mide `s.total`
+    (`stats.js` ~216): comprobar qué cuenta frente a lo que enseña el Archivo (pendientes, sagas como uno…).
+16. **Calendario de Hoy**: si al título le queda un episodio, avisarlo («¡Solo una semana más!»); y en Viendo, la fecha
+    en que acaba, discreta.
+17. **«La busco»**: cuando consigues una carta que buscabas, que se quite de la lista. Hoy solo se oculta al pintar
+    (`cambios.js` ~172) y sigue ocupando sitio de los 12.
+18. **Móvil: páginas más anchas que la pantalla** (Eric, 12-12, captura del Álbum en su móvil): en algunas vistas se
+    puede alejar el zoom (y se ve mal, todo pequeño) o desplazar de lado. Pasa porque algo es más ancho que la pantalla
+    (en el Álbum, seguramente el panel «La busco» con «Quién las tiene» y sus enlaces largos sin cortar). Hacer una
+    prueba que recorra **todas** las vistas y pestañas a 390 y 360 px (también Álbum con «La busco» lleno, Editar
+    perfil, buzón, admin, ficha) y falle si `scrollWidth` > ancho o si algún elemento se sale; arreglar cada uno
+    (`min-width: 0`, `overflow-wrap: anywhere` en enlaces/alias largos) y, de red de seguridad, `overflow-x: clip` en
+    el contenedor de la vista.
+
+**C. Para pensar, sin hacer**:
+- **Quitar los rankings** (el orden de Gente y el de la semana): «de momento nada, déjalo como idea» (Eric, 12-12).
+- **CI con GitHub Actions** (lanzar `todo.sh` y `pg.sh` en cada push) y **plantear el Worker** de la caché de AniList
+  (ver «Pendientes menores»): estudiar si renta y contárselo.
+- **Eric**: preguntar a los usuarios si la web va distinto en Safari, Chrome y Brave.
+- (Hecho: era el punto 18.)
+
 
 - **0.9.6 «Sin huecos» publicada el 10-12**, commit `d5e74e8`, huellas `31ff41b0532d3f18` (72 de 72 comprobadas; ver su sección abajo). Migración `2026-12-12-invitaciones-y-semana.sql`
   ejecutada por Eric y comprobada desde fuera el 10-12 (`invitaciones`, `semana`, `semana_marcas`, `gacha.invitaciones`,
@@ -558,7 +674,7 @@ de la auditoría entra **solo supabase-js propio**.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-10`, «Amigos», v0.9.4): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-13`, «Pulido», v0.9.7): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno

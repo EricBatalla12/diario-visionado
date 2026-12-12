@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { abre, dbBase, espera, ok, fin, ERIC, semilla, WEB } from "./lib.mjs";
 const S = process.env.S, ms = semilla.filter((e) => e.media).slice(0, 5);
 const db = dbBase(184); db.cartas = ms.map((e, i) => ({ usuario: ERIC, media_id: e.mediaId, pozo: "anime", rareza: "ssr", media: e.media, numero: i + 1, veces: 1, brillante: true, creado: "2026-11-28T10:00:00Z" })); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }];
@@ -9,7 +9,8 @@ for (const dir of [S + "/base", WEB].filter((d) => existsSync(d))) { const t = a
 const t = await abre({ db, w: 1300, h: 900 }); const { p } = t; await p.waitForSelector(".hoy");
 const vs = ["hoy", "archivo", "perfil", "tier", "temporada", "gacha", "operadores"]; for (let i = 0; i < 7; i++) { await p.keyboard.press(String(i + 1)); await espera(350); ok(await p.evaluate(() => document.querySelector("#vista").dataset.vista) === vs[i], `tecla ${i + 1} → ${vs[i]}`); }
 await p.evaluate(() => document.querySelector('[data-acc="tutorial"]').click()); await p.waitForSelector(".tuto", { timeout: 4000 }); let n = 0; while (await p.$(".tuto:not(.fuera)") && n < 40) { await p.evaluate(() => document.querySelector("[data-tuto=sigue]").click()); await espera(250); n++; } ok(n === 27, "tutorial completo", n + " pasos");
-await p.evaluate(() => { location.hash = "#/novedades"; }); await espera(400); ok(/Explorar, fotos y ayuda/.test(await p.evaluate(() => document.querySelector("#vista").textContent)), "Novedades");
+await p.evaluate(() => { location.hash = "#/novedades"; }); await espera(400); const ultimo = readFileSync(WEB + "/js/parches.js", "utf8").match(/titulo: "([^"]+)"/)[1];   // el del último parche (antes, uno fijo que acababa saliendo de la lista)
+ok((await p.evaluate(() => document.querySelector("#vista").textContent)).includes(ultimo), "Novedades", ultimo);
 // Cuenta nueva con el archivo vacío
 ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra();
 const v = await abre({ db: { ...dbBase(0), entradas: [] }, w: 390, h: 844, movil: true }); await v.p.waitForSelector(".vacio-nuevo"); ok(await v.p.evaluate(() => document.querySelector("#vista").dataset.vista) === "hoy", "archivo vacío: Hoy invita a empezar"); await v.p.evaluate(() => document.querySelector('#vista [data-acc-menu]').click()); await espera(600); ok(await v.p.evaluate(() => !!document.querySelector("dialog.importar[open] .ic-form")), "y lleva a importar"); ok(!v.errores.length, "sin errores", v.errores.join("|")); await v.cierra();

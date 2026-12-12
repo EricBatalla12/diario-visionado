@@ -7,17 +7,21 @@
 //    y avisar, u ocultar y banear (7 días, 30 días o para siempre). Al dueño le
 //    llega un aviso que ve al entrar.
 //  · Usuarios (0.9.5): cada cuenta con su actividad, cifras y uso de AniList.
+//    Desde la 0.9.8, con el botón para habilitar o quitar la zona +18 a cada
+//    uno (kiroku_funcion; sin la migración de la zona, no sale).
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
 import { esc, aviso } from "../ui.js";
 import { reportes, modera, desbanea, datosAdmin } from "../nube.js";
 import * as social from "../social.js";
+import * as Z from "../zona.js";
+import { yoMismo } from "../almacen.js";
 import { estilos } from "../estilos.js";
 
 await estilos();
 
 let datos = null, ocupado = false, pestana = "reportes", ultimoParam = null;
-let general = null, dias = 14, orden = "visto", filtro = "";
+let general = null, dias = 14, orden = "visto", filtro = "", funcs = null;
 const PESTANAS = { reportes: "Reportes", usuarios: "Usuarios", uso: "Uso de AniList" };
 
 const cuando = (iso) => new Date(iso).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -123,7 +127,7 @@ function dibuja(caja, raiz) {
 // ── Usuarios y uso (0.9.5) ───────────────────────────────────────────────
 async function cargaGeneral(raiz) {
   const caja = raiz.querySelector("#adm"), p = pestana;
-  try { general = await datosAdmin(dias); }
+  try { [general, funcs] = await Promise.all([datosAdmin(dias), p === "usuarios" ? Z.funcionesDeTodos().catch(() => null) : funcs]); }
   catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
   if (!caja?.isConnected || pestana !== p) return;
   if (p === "usuarios") usuarios(caja, raiz); else uso(caja, raiz);
@@ -164,10 +168,23 @@ function usuarios(caja, raiz) {
         <div><dt>Amigos</dt><dd>${num(u.amigos)}</dd></div>
         <div><dt>Intercambios</dt><dd>${num(u.cambios)}</dd></div>
         ${u.reportado ? `<div><dt>Reportes</dt><dd class="rojo">${num(u.reportado)}</dd></div>` : ""}
-      </dl></li>`).join("") || `<li class="tenue">Nadie con ese nombre.</li>`}</ul>`;
+      </dl>${funcs ? `<div class="adm-u-f">${funcs.get(u.id)?.has("adulto")
+        ? `<small class="adm-et">ZONA +18</small><button class="btn" data-zona-f="${esc(u.id)}" data-activa="0" data-nombre="${esc(u.nombre)}">Quitar zona +18</button>`
+        : `<button class="btn" data-zona-f="${esc(u.id)}" data-activa="1" data-nombre="${esc(u.nombre)}">Habilitar zona +18</button>`}</div>` : ""}</li>`).join("") || `<li class="tenue">Nadie con ese nombre.</li>`}</ul>`;
   const inp = caja.querySelector("[data-adm-busca]");
   inp.addEventListener("input", () => { filtro = inp.value; const pos = inp.selectionStart; usuarios(caja, raiz); const n = caja.querySelector("[data-adm-busca]"); n.focus(); n.setSelectionRange(pos, pos); });
   caja.querySelector("[data-adm-orden]").addEventListener("change", (ev) => { orden = ev.target.value; usuarios(caja, raiz); });
+  caja.querySelectorAll("[data-zona-f]").forEach((b) => b.addEventListener("click", async () => {
+    const activa = b.dataset.activa === "1";
+    b.disabled = true;
+    try {
+      await Z.ponFuncion(b.dataset.zonaF, activa);
+      funcs = await Z.funcionesDeTodos();
+      if (b.dataset.zonaF === yoMismo()?.id) Z.lee(yoMismo().id).catch(() => {});   // tu menú ⋮, ya
+      usuarios(caja, raiz);
+      aviso(activa ? `${b.dataset.nombre} ya tiene la zona +18 (la verá en su menú ⋮ al volver a entrar o en unos minutos).` : `${b.dataset.nombre} ya no tiene la zona +18. Sus datos de la zona se quedan guardados, sin acceso.`);
+    } catch (err) { b.disabled = false; aviso("No se pudo: " + err.message); }
+  }));
   conectaDias(caja, raiz);
 }
 

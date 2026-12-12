@@ -28,6 +28,7 @@ import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
 import * as desplegable from "./desplegable.js";
 import * as uso from "./uso.js";
+import * as zona from "./zona.js";
 // Como espacio de nombres: si a config.js le falta DONAR (copias viejas,
 // página de pruebas) no rompe el arranque
 import * as config from "./config.js";
@@ -56,6 +57,8 @@ const OCULTAS = {
   apoyar: { nombre: "Apoya KIROKU", jp: "応援", carga: () => import("./vistas/apoyar.js") },
   // Solo para el admin (la base de datos lo impone: a los demás no les da nada)
   admin: { nombre: "Admin", jp: "管理", carga: () => import("./vistas/admin.js") },
+  // 0.9.8: la zona +18, solo para quien la tenga (se entra por el menú ⋮)
+  zona: { nombre: "Zona +18", jp: "艶", carga: () => import("./vistas/zona.js") },
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
 // Lo que se puede mirar del archivo de otro
@@ -128,6 +131,8 @@ function pintaNovedades() {
     const b = document.querySelector("#menu .menu-nuevo");
     if (b) b.hidden = !nuevo;
     // El admin: «Admin» en el menú, con los comentarios reportados sin mirar
+    const zn = document.querySelector('#menu [data-acc="zona"]');
+    if (zn) zn.hidden = !zona.tengo();
     const adm = document.querySelector('#menu [data-acc="admin"]');
     if (adm) {
       adm.hidden = !social.esAdmin();
@@ -164,6 +169,9 @@ const col = (c) => ({ cartas: c.cartas, premios: c.gacha?.premios || [] });
 // vuelve a lanzar la entrada escalonada de las cartas.
 function pinta(anima = false) {
   document.title = `${A.esPropio() ? "" : `@${A.sujetoActual().alias} · `}${vistaDe(vista).nombre} · KIROKU 記録`;
+  // En la zona +18, KIROKU se aparta (zona.css) y la pestaña del navegador no dice dónde estás
+  document.documentElement.toggleAttribute("data-zona", vista === "zona");
+  if (vista === "zona") document.title = "KIROKU 記録";
   const foco = anima ? null : guardaFoco();
   mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios() });
   stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()), logros: A.logrosSujeto() });
@@ -441,6 +449,7 @@ function conectaMenu() {
     if (acc === "novedades") location.hash = "#/novedades";
     if (acc === "ayuda") location.hash = "#/ayuda";
     if (acc === "admin") location.hash = "#/admin";
+    if (acc === "zona") location.hash = "#/zona";
     if (acc === "sal") { await A.vacia(); await A.olvida(); await sal(); location.hash = ""; location.reload(); }
     if (acc === "borra-cuenta") borraCuenta();
   });
@@ -477,6 +486,8 @@ function conectaTeclado() {
   document.addEventListener("keydown", (ev) => {
     konami = ev.key === KONAMI[konami] ? konami + 1 : (ev.key === KONAMI[0] ? 1 : 0);
     if (konami === KONAMI.length) { konami = 0; berserk(); }
+    // En la zona +18 no hay atajos: el buscador y las pestañas de KIROKU no se ven
+    if (document.documentElement.hasAttribute("data-zona")) return;
     const escribiendo = ev.target.closest?.("input, textarea, select, [contenteditable]");
     // Cualquier diálogo (también el de importar) o el tutorial se queda con el teclado
     const enDialogo = document.querySelector("dialog[open], .tuto");
@@ -684,6 +695,9 @@ async function inicio() {
   recos.alLeer(amigos.lee);
   recos.alLeer(() => social.leeAdmin().catch(() => {}));
   recos.alLeer(() => social.avisosDelAdmin());
+  // 0.9.8: ¿tiene la zona +18? (el punto del menú ⋮ sale solo entonces)
+  zona.alCambiar(() => { if (mias) pintaNovedades(); });
+  recos.alLeer(() => zona.lee(A.yoMismo()?.id).catch(() => {}));
   recos.arranca();
   // De vuelta de enlazar una cuenta (Editar perfil → Cuenta)
   try {

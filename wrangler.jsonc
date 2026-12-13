@@ -1,0 +1,10 @@
+// Worker de KIROKU (Cloudflare). La web estática sale de web/ sin pasar por el
+// código; worker/index.js solo recibe lo que no es un archivo (hoy, /api/kofi).
+// Cloudflare publica cada push a main con el deploy command de su panel, que
+// lee este fichero.
+{
+  "name": "kiroku",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./web" }
+}

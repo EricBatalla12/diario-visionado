@@ -479,6 +479,12 @@ export const despierta = (ids) => llama("kiroku_despierta", { p_ids: ids });
 export const pule = (id) => llama("kiroku_pule", { p_media: id });
 export const recibeRegalo = (reco) => llama("kiroku_recibe_regalo", { p_reco: reco });
 export const ponBusca = (items) => llama("kiroku_busca", { p_items: items });
+// Lo recaudado en Ko-fi (2026-12-17-apoyo): { total, pagos, ultimo } o null si
+// la base de datos aún no lo tiene (Apoyar usa entonces lo de config.js)
+export async function apoyo() {
+  const { data, error } = await sb.rpc("kiroku_apoyo");
+  return error || !data ? null : { total: +data.total || 0, pagos: +data.pagos || 0, ultimo: data.ultimo || null };
+}
 export const ponEmblema = (url, id) => llama("kiroku_emblema", { p_url: url, p_media: id });
 // La foto de perfil: un personaje (con la brillante de su título) o, con url
 // null, la de tu cuenta de Discord o Google

@@ -7,7 +7,7 @@ Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»*
 1. **Foto de perfil aparte de la minifoto** (Eric, con captura: «que no dependa de la minifoto, que vaya aparte
    porque se bugea bastante; que requiera la brillante»). **Publicado el 13-12** dentro de la nota de la 0.9.9
    (`2026-12-15`, sin id nuevo: Eric pidió meterlo ahí, así que no sale el aviso de novedades; `VERSION` sigue 0.9.9,
-   huellas `6facb7269fbba77d`, 75 archivos). Batería antes de publicar: 39 de 40 en verde y `vuelo` sola, en verde
+   huellas `6facb7269fbba77d`, commit `89379c0`, 75 de 75 comprobadas en la web publicada). Batería antes de publicar: 39 de 40 en verde y `vuelo` sola, en verde
    (con la máquina cargada va justa de tiempos); `pg.sh` con todo, los fallos de orden de siempre en `pg_096`,
    `pg_097` y `pg_099` (las tres solas, en verde). El fallo: la foto de
    personaje solo podía ser la minifoto; al cambiar o quitar la minifoto, el trigger `kiroku_avatar` dejaba la foto
@@ -25,6 +25,22 @@ Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»*
    empezar: AniList solo da la fecha de Japón (`startDate`, sin países). La fuente sería TMDB (`release_dates` por
    país); necesita clave de Eric y casar cada peli por título y año. Pendiente de que Eric diga dónde lo vio y si
    quiere TMDB.
+4. **Apoyar automático** (Eric, 13-12, captura de Ko-fi con 1 € de Zehro: «no funciona bien»; luego «publica y
+   automatiza y ponlo en el parche de la 0.9.9»). Lo recaudado se escribía a mano (`llevamos` de `config.js`).
+   Ahora: Ko-fi manda un webhook a `/api/kofi` → **`worker/index.js`** (primer código del Worker; `wrangler.jsonc` en
+   la raíz con `main` y `assets: ./web`: el deploy command de Cloudflare lo lee) → `kiroku_kofi(token, datos)` con la
+   clave publishable → tabla `apoyo` (id de Ko-fi, cantidad, moneda, tipo, fecha; sin nombre ni correo). El token de
+   Ko-fi no está en ningún sitio: `apoyo_ajustes` guarda su sha256 y Eric lo pone a mano (cabecera de la migración).
+   La web lee `kiroku_apoyo()` (anon; total en euros de Donation y Subscription; el pago de prueba del panel, con id
+   `00000000-1111-2222-3333-444444444444`, se ignora, **id sin confirmar**: la ayuda de Ko-fi no lo enseña sin
+   sesión). Lo que pasa de la meta 1 va a la 2. Sin migración o sin red, `llevamos` (puesto a 1). La mascota de la
+   barra se montaba en el texto: `.ap-barra` con `margin-top: 38px`. Migración `2026-12-17-apoyo.sql` (también al
+   final de `esquema.sql`; mete el euro previo como `previo-2026-12-13`). Pruebas: `pg_apoyo.sql` (Docker, en verde)
+   y `kofi.mjs` (el Worker en Node con Supabase de imitación, y la página Apoyar; en `todo.sh`); imitación
+   `kiroku_apoyo` y `fake-sinapoyo`. Nota en la 0.9.9 («Para todos»). Probado con wrangler 4 (`--dry-run` y `dev`: la
+   web y sus cabeceras igual, `/index.html` 307, `/api/kofi` 405/403/400). Migración ejecutada por Eric el 13-12
+   (`kiroku_apoyo` da 1 €; tablas 42501). **Falta**: el token de Ko-fi (Eric no lo encontraba) y poner la URL del
+   webhook en Ko-fi; hasta entonces, cada aviso da 403 y no suma.
 3. **Investigado el 13-12** (Eric pidió TMDB, la ley española y el plan B, y propuestas de mejora): todo en
    `docs/ideas/investigacion-13-12.md`. En corto: TMDB gratis si no es comercial (Ko-fi, zona gris: preguntarles),
    caché ≤ 6 meses, CORS abierto. El proyecto de ley de menores **decayó** con la disolución de las Cortes

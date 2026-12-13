@@ -3,11 +3,13 @@
 // la vista). Se abre desde ⋮ → Apoyar KIROKU y desde «♥ Apoyar» del pie.
 //
 // El enlace es DONAR de config.js (PayPal, Ko-fi, Buy Me a Coffee…: el botón
-// dice cuál) y el objetivo, META_DONAR: qué, cuánto y cuánto llevamos. Ni
-// PayPal ni Ko-fi dicen lo recaudado sin una clave, así que `llevamos` se
-// cambia a mano en config.js al recibir algo.
+// dice cuál) y el objetivo, META_DONAR: qué y cuánto. Lo recaudado lo apunta
+// solo el webhook de Ko-fi (worker/index.js → kiroku_kofi) y aquí se lee con
+// kiroku_apoyo (13-12): lo que pase de la primera meta va a la segunda. Sin
+// esa migración, o sin red, vale el `llevamos` de config.js.
 import { esc, reducido } from "../ui.js";
 import * as config from "../config.js";
+import { apoyo } from "../nube.js";
 import { estilos } from "../estilos.js";
 
 await estilos();   // su CSS va en aparte.css
@@ -53,7 +55,7 @@ export function pinta(raiz) {
         <p>Si te gusta y te sobra algo, un café ☕ ayuda a que siga creciendo. Y si no, ¡no pasa nada! Que lo uses y se lo enseñes a tus amigos ya es el mejor apoyo <span class="ap-cor">♡</span></p>
       </div>
     </div>
-    ${meta ? `<article class="panel esquinas ap-meta">
+    ${meta ? `<article class="panel esquinas ap-meta" data-meta="1">
       <p class="ap-et">Objetivo ahora mismo</p>
       <h2>${esc(meta.que || "Objetivo")}</h2>
       ${meta.detalle ? `<p class="ap-det">${esc(meta.detalle)}</p>` : ""}
@@ -62,7 +64,7 @@ export function pinta(raiz) {
       </div>
       <p class="ap-cifra"><b>${esc(euros(meta.llevamos))}</b> de ${esc(euros(meta.meta))}<span>${pct >= 100 ? "¡Conseguido! Gracias, de verdad ♡" : `${pct} %`}</span></p>
     </article>` : ""}
-    ${meta2 ? `<article class="panel ap-meta ap-meta-2">
+    ${meta2 ? `<article class="panel ap-meta ap-meta-2" data-meta="2">
       <p class="ap-et">Y después</p>
       <h2>${esc(meta2.que || "Objetivo")}</h2>
       ${meta2.detalle ? `<p class="ap-det">${esc(meta2.detalle)}</p>` : ""}
@@ -94,4 +96,21 @@ export function pinta(raiz) {
     <p class="ap-gracias">Gracias por estar aquí <span class="ap-kao">(´｡• ᵕ •｡\`)</span> ♡</p>
   </section>`;
   raiz.querySelector(".ap")?.classList.toggle("quieto", reducido());
+  // Lo de verdad, de la base de datos: primero la meta de ahora y lo que
+  // sobre, a la siguiente. Si no llega, se queda lo de config.js
+  if (meta) apoyo().then((d) => {
+    if (!d || !raiz.isConnected) return;
+    ponCifra(raiz.querySelector('[data-meta="1"]'), Math.min(d.total, meta.meta), meta.meta, "¡Conseguido! Gracias, de verdad ♡");
+    ponCifra(raiz.querySelector('[data-meta="2"]'), Math.max(0, d.total - meta.meta), meta2?.meta, "¡Conseguido! ♡");
+  }).catch(() => {});
+}
+
+function ponCifra(art, llevamos, meta, hecho) {
+  if (!art || !(+meta > 0)) return;
+  const pct = Math.min(100, Math.round((llevamos / meta) * 100));
+  const barra = art.querySelector(".ap-barra");
+  barra.setAttribute("aria-valuenow", llevamos);
+  barra.setAttribute("aria-label", `Llevamos ${euros(llevamos)} de ${euros(meta)}`);
+  barra.querySelectorAll("[style]").forEach((e) => e.style.setProperty("--p", `${pct}%`));
+  art.querySelector(".ap-cifra").innerHTML = `<b>${esc(euros(llevamos))}</b> de ${esc(euros(meta))}<span>${pct >= 100 ? hecho : `${pct} %`}</span>`;
 }

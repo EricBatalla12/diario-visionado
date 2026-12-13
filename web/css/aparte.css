@@ -1089,7 +1089,8 @@ dialog .campo-busca + .sel { margin-top: 10px; }
 .ap-et { margin: 0; font: 600 10px var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: #ff9cc8; }
 .ap-meta h2 { margin: 4px 0 4px; font: 800 30px/1.1 var(--f-display); }
 .ap-det { margin: 0 0 18px; font: 14px/1.5 var(--f-texto); color: var(--texto-2); }
-.ap-barra { position: relative; height: 22px; margin-top: 26px; background: var(--negro); border: 2px solid var(--linea-2); border-radius: 999px; }
+/* Arriba deja sitio a la mascota que corre (30 px): si no, se montaba en el texto */
+.ap-barra { position: relative; height: 22px; margin-top: 38px; background: var(--negro); border: 2px solid var(--linea-2); border-radius: 999px; }
 .ap-barra > span { position: absolute; inset: 2px auto 2px 2px; width: max(0px, calc(var(--p) - 4px)); border-radius: 999px; background: repeating-linear-gradient(-45deg, #ff9cc8 0 8px, #ff7eb6 8px 16px); box-shadow: 0 0 14px -2px #ff7eb6; }
 .ap-corre { position: absolute; bottom: 100%; left: clamp(0px, calc(var(--p) - 16px), calc(100% - 32px)); width: 32px; height: 29px; margin-bottom: 1px; animation: ap-bota 1.4s ease-in-out infinite; }
 .ap-corre svg { display: block; width: 100%; height: 100%; }

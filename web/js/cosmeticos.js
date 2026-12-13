@@ -8,6 +8,10 @@ export const PIDE = { marco: 1, fondo: 1, emblema: 1, titulo: 5 };
 export const MARCOS = [
   { id: "neon", nombre: "Neón", jp: "灯" }, { id: "aurora", nombre: "Aurora", jp: "極光" }, { id: "sakura", nombre: "Sakura", jp: "桜" },
   { id: "abismo", nombre: "Abismo", jp: "深淵" }, { id: "oro", nombre: "Oro", jp: "金" }, { id: "prisma", nombre: "Prisma", jp: "虹" },
+  // 0.9.9 (Eric, 12-12: «nuevos marcos, uno oscuro mínimo»). La base de datos
+  // acepta cualquier nombre de 2 a 16 letras: no hace falta migración
+  { id: "sombra", nombre: "Sombra", jp: "影" }, { id: "tinta", nombre: "Tinta", jp: "墨" },
+  { id: "carmesi", nombre: "Carmesí", jp: "紅" }, { id: "jade", nombre: "Jade", jp: "翡翠" },
 ];
 // Los fondos de perfil se quitaron en la 0.9.2 (Eric, 3-12): solo queda el banner
 const hay = (l, id) => l.some((x) => x.id === id);

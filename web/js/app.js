@@ -2,11 +2,11 @@
 // por pestañas (#/archivo, #/perfil… y #/@alias para visitar a otro operador),
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
-import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones } from "./ui.js";
+import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, borraTodasFotos, sesionGuardada, esDeRed, guardaLogros, alDesfase } from "./nube.js";
+import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraPerfil, borraTodasFotos, sesionGuardada, esDeRed, guardaLogros } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
@@ -42,7 +42,8 @@ const VISTAS = {
   archivo:    { n: "02", ic: "蔵", nombre: "Archivo",    jp: "アーカイブ", mod: archivo },
   perfil:     { n: "03", ic: "人", nombre: "Perfil",     jp: "プロフィール", carga: () => import("./vistas/perfil.js") },
   tier:       { n: "04", ic: "格", nombre: "Tier",       jp: "ティア", carga: () => import("./vistas/tier.js") },
-  temporada:  { n: "05", ic: "季", nombre: "Temporada",  corto: "Temp.", jp: "シーズン", carga: () => import("./vistas/temporada.js") },
+  // Desde la 0.9.9, Explorar (la temporada es un filtro rápido dentro); la ruta sigue siendo #/temporada
+  temporada:  { n: "05", ic: "探", nombre: "Explorar", jp: "探索", carga: () => import("./vistas/temporada.js") },
   gacha:      { n: "06", ic: "運", nombre: "Gacha",      jp: "ガチャ", carga: () => import("./vistas/gacha.js") },
   // «Gente» en el PC y en el móvil (auditoría C1, 3-12: era Operadores en uno y Gente en el otro)
   operadores: { n: "07", ic: "友", nombre: "Gente", jp: "仲間", carga: () => import("./vistas/operadores.js") },
@@ -416,7 +417,10 @@ function conectaMenu() {
   const btn = $("#btn-menu");
   const abreMenu = (si) => { menu.hidden = !si; btn.setAttribute("aria-expanded", si); };
   abreMenu(false);
-  const pintaAnima = () => { menu.querySelector(".menu-valor").textContent = ANIMA[animaciones()]; };
+  const pintaAnima = () => {
+    menu.querySelector('[data-acc="animaciones"] .menu-valor').textContent = ANIMA[animaciones()];
+    menu.querySelector('[data-acc="rayas"] .menu-valor').textContent = rayas() ? "Sí" : "No";
+  };
   pintaAnima();
   btn.addEventListener("click", (ev) => { ev.stopPropagation(); abreMenu(menu.hidden); });
   document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) abreMenu(false); });
@@ -433,6 +437,7 @@ function conectaMenu() {
       ponAnimaciones(l[(l.indexOf(animaciones()) + 1) % l.length]);
       return pintaAnima();
     }
+    if (acc === "rayas") { ponRayas(!rayas()); return pintaAnima(); }
     abreMenu(false);
     if (acc === "exporta") aviso(`Exportados ${A.exporta()} registros.`);
     if (acc === "importa") $("#fichero").click();
@@ -508,6 +513,12 @@ function conectaTeclado() {
       else if (ev.target.matches?.("[data-abre][role=button]")) { ev.preventDefault(); ev.target.click(); }
     }
   });
+  // Gente (0.9.9): se empieza a leer al pasar el ratón o poner el dedo en su
+  // pestaña, unos cientos de ms antes del clic
+  const precargaGente = (ev) => { if (ev.target.closest?.('a[href="#/operadores"]')) VISTAS.operadores.carga().then((m) => m.precarga?.()).catch(() => {}); };
+  $("#nav").addEventListener("pointerover", precargaGente, { passive: true });
+  $("#nav").addEventListener("pointerdown", precargaGente, { passive: true });
+  $("#nav").addEventListener("focusin", precargaGente);
   $("#vista").addEventListener("click", (ev) => {
     const c = ev.target.closest("#coleccion [data-uid]");
     if (c) abreFicha(c.dataset.uid);
@@ -651,11 +662,9 @@ async function inicio() {
   $("#btn-busca").addEventListener("click", () => paleta.abre());
   addEventListener("hashchange", desdeHash);
   alCambiarSesion((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
-  // La hora del dispositivo, desfasada: se explica una vez por sesión
-  alDesfase((d) => {
-    try { if (sessionStorage.getItem("kiroku:reloj")) return; sessionStorage.setItem("kiroku:reloj", "1"); } catch {}
-    aviso(`La hora de tu dispositivo va ${Math.round(Math.abs(d) / 60)} min ${d > 0 ? "adelantada" : "atrasada"}. KIROKU lo corrige solo, pero si ves «sesión caducada», pon la fecha y hora automáticas.`, { dura: 12000 });
-  });
+  // (0.9.9) Ya no se avisa de que la hora del dispositivo va desfasada (Eric,
+  // 12-12): KIROKU lo corrige solo (conReintento y alDesfase en nube.js) y el
+  // aviso confundía. Si la sesión caduca por eso, el error ya lo explica.
 
   // Desde la ficha se repinta la vista de detrás (sin la animación de entrada).
   // Con la ficha abierta no se ve, así que se junta todo en un repintado al
@@ -720,11 +729,12 @@ async function inicio() {
     $("#arranque")?.remove();
     // Las normas (sin spoilers) y luego el tutorial, cuando se haya ido la
     // tarjeta de bienvenida
-    setTimeout(() => social.normas().then(() => { if (!tutorial.visto()) tutorial.arranca(); }), 2600);
+    setTimeout(() => social.normas().then(social.avisoRanking).then(() => { if (!tutorial.visto()) tutorial.arranca(); }), 2600);
   } else {
     arranque();
     // Las normas, una vez por cuenta (también a quien ya la tenía: 0.9.4)
-    setTimeout(() => social.normas(), 2200);
+    // y el aviso de honestidad del ranking (0.9.9), también una vez por cuenta
+    setTimeout(() => social.normas().then(social.avisoRanking), 2200);
   }
   setTimeout(preguntaAnimaciones, 4000);
   refresca();

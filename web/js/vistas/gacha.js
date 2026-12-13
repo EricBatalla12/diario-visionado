@@ -525,8 +525,11 @@ function album(pozo, dePozo, col, propio) {
       <h2 class="p-tit"><span>Sets</span><i>揃</i><small>${G.TICKETS_SET} tickets por set completo</small></h2>
       <div class="sets">${sets.map((s) => {
         const l = G.miembrosGuardados(s), n = l ? l.filter((m) => tengo.has(m.id)).length : null;
-        const hecho = premios.includes(s.id);
-        return `<button class="set ${hecho ? "hecho" : ""} ${s === abierto ? "on" : ""}" data-set="${s.id}" title="${esc(s.desc)}">
+        // Completo es tenerlas todas ahora: si cambias una carta de un set ya
+        // completo, deja de estarlo (Eric, 12-12). El premio ya cobrado no se
+        // devuelve ni se vuelve a cobrar al completarlo otra vez.
+        const cobrado = premios.includes(s.id), hecho = l ? n === l.length : cobrado;
+        return `<button class="set ${hecho ? "hecho" : ""} ${s === abierto ? "on" : ""}" data-set="${s.id}" title="${esc(s.desc)}${cobrado && !hecho ? " · Premio ya cobrado: te falta alguna carta que tenías" : ""}">
           <i>${s.jp}</i><b>${esc(s.nombre)}</b>
           <small>${l ? `${n}/${l.length}` : "…"}${hecho ? " ✓" : ""}</small>
           <span class="set-barra"><span style="width:${l ? n / l.length * 100 : 0}%"></span></span></button>`;

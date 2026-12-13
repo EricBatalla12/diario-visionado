@@ -179,6 +179,19 @@ async function todas(consulta) {
     if (data.length < 1000) return out;
   }
 }
+// Lo mismo, pero si hay más de una página, las siguientes de tres en tres a la
+// vez (0.9.9: Gente leía las páginas una detrás de otra). Una tabla pequeña
+// sigue siendo una sola petición.
+async function todasYa(consulta, tanda = 3) {
+  const pagina = async (i) => { const { data, error } = await consulta().range(i * 1000, i * 1000 + 999); if (error) throw error; return data; };
+  const out = await pagina(0);
+  if (out.length < 1000) return out;
+  for (let i = 1; ; i += tanda) {
+    const ps = await Promise.all(Array.from({ length: tanda }, (_, k) => pagina(i + k)));
+    for (const d of ps) out.push(...d);
+    if (ps.some((d) => d.length < 1000)) return out;
+  }
+}
 
 export const COLS_ENTRADA = "id, usuario, media_id, media, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, recomendado_por, creado, editado";
 
@@ -212,25 +225,26 @@ export async function guardaFilas(filas) {
 // Para el directorio de operadores basta una versión ligera: sin la ficha
 // entera de AniList, solo los campos que usan las estadísticas.
 export async function directorio(yo) {
-  const [perfiles, filas, recibidos] = await Promise.all([
+  // 0.9.9 (Eric, 12-12: «que Gente cargue más rápido»): todo a la vez, en una
+  // sola tanda (antes eran tres seguidas) y las páginas de tres en tres.
+  // Medido con medir-gente.mjs.
+  const [perfiles, filas, recibidos, cartas, gachas, logros, amigos] = await Promise.all([
     // Los perfiles se ven todos; las entradas de un perfil privado solo llegan
     // si te ha dado permiso (lo filtra la base de datos)
     todas(() => sb.from("perfiles").select(COLS_PERFIL[nivel]).order("creado")),
-    deEntradas((t) => todas(() => sb.from(t).select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
+    deEntradas((t) => todasYa(() => sb.from(t).select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
       episodes:media->episodes, duration:media->duration, genres:media->genres, studio:media->>studio, seasonYear:media->seasonYear,
       status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false }))),
     permisosRecibidos(yo),
-  ]);
-  // Cartas del Gacha (para los logros y el nivel): si aún no existen las
-  // tablas, sin ellas
-  const [cartas, gachas, logros] = await Promise.all([
-    // Con la 0.9.2, también si es Eclipse (insignia y aura en Gente)
-    todas(() => sb.from("cartas").select("usuario, media_id, eclipse")).catch(() => todas(() => sb.from("cartas").select("usuario, media_id"))).catch(() => []),
+    // Cartas del Gacha (para los logros y el nivel): si aún no existen las
+    // tablas, sin ellas. Con la 0.9.2, también si es Eclipse (insignia y aura)
+    todasYa(() => sb.from("cartas").select("usuario, media_id, eclipse").order("usuario").order("media_id")).catch(() => todasYa(() => sb.from("cartas").select("usuario, media_id").order("usuario").order("media_id"))).catch(() => []),
     todas(() => sb.from("gacha").select("usuario, premios")).catch(() => []),
-    todas(() => sb.from("logros").select("usuario, logro")).catch(() => []),
+    todasYa(() => sb.from("logros").select("usuario, logro").order("usuario").order("logro")).catch(() => []),
+    nivel >= 4 ? amistades().catch(() => null) : Promise.resolve(null),
   ]);
   // 0.9.4: tus amigos también te dejan ver lo suyo (si no lo tienen en «nadie»)
-  if (nivel >= 4) for (const f of (await amistades().catch(() => null)) || []) if (f.aceptada) recibidos.add(f.de === yo ? f.para : f.de);
+  for (const f of amigos || []) if (f.aceptada) recibidos.add(f.de === yo ? f.para : f.de);
   return { perfiles, filas, recibidos, cartas, gachas, logros };
 }
 
@@ -866,4 +880,25 @@ export async function semana() {
   const { data, error } = await sb.rpc("kiroku_semana");
   if (error) { if (sin096(error)) return null; throw traduce(error); }
   return data;
+}
+
+// ── Aviso de honestidad del ranking (0.9.9, 2026-12-15-ranking-mes.sql) ──
+// Sin la migración: null (la web no enseña el aviso).
+export async function avisoRankingLeido(yo) {
+  const { data, error } = await sb.from("ranking_aviso").select("usuario").eq("usuario", yo).maybeSingle();
+  if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+  return Boolean(data);
+}
+export async function apuntaAvisoRanking(opinion) {
+  const { error } = await sb.from("ranking_aviso").insert({ opinion: String(opinion || "").slice(0, 1000) });
+  if (error && !/duplicate key|23505/.test(error.code + error.message)) throw traduce(error);
+}
+// Las opiniones (solo el admin las ve todas): [{ usuario, leido, opinion, perfil }]
+export async function opinionesRanking() {
+  const { data, error } = await sb.from("ranking_aviso").select("usuario, leido, opinion").order("leido", { ascending: false });
+  if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+  const ids = [...new Set(data.map((x) => x.usuario))];
+  const ps = ids.length ? (await sb.from("perfiles").select("id, alias, nombre, avatar_url").in("id", ids)).data || [] : [];
+  const m = new Map(ps.map((p) => [p.id, p]));
+  return data.map((x) => ({ ...x, perfil: m.get(x.usuario) || null }));
 }

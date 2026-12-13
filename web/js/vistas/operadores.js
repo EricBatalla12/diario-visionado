@@ -1,6 +1,6 @@
 // 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
-import { esc, aviso, fmtNota, ESTADOS, rango } from "../ui.js";
+import { esc, aviso, fmtNota, ESTADOS, rango, reducido } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
 import { calcula } from "../stats.js";
@@ -49,17 +49,35 @@ export function pinta(raiz) {
   carga(raiz.querySelector("#op-cuerpo"));
 }
 
+// 0.9.9 (Eric, 12-12: «que Gente cargue más rápido»): con lo ya leído se pinta
+// al momento y, si tiene más de un minuto, se vuelve a leer por detrás y se
+// repinta al llegar. La primera vez se empieza a leer al pasar el ratón o
+// poner el dedo en la pestaña (precarga, desde app.js).
+let trayendo = null;
+const trae = () => trayendo ||= Promise.all([directorio(yoMismo().id), leeSemana().catch(() => null)])
+  .then(([d, sem]) => { cache = d; semanaCache = sem; cargado = Date.now(); })
+  .finally(() => { trayendo = null; });
+const viejo = () => !cache || Date.now() - cargado > 60000;
+export function precarga() { if (viejo() && yoMismo()) trae().catch(() => {}); }
+
 async function carga(caja) {
-  try {
-    if (!cache || Date.now() - cargado > 60000) {
-      [cache, semanaCache] = await Promise.all([directorio(yoMismo().id), leeSemana().catch(() => null)]);
-      cargado = Date.now();
-    }
-  } catch (err) {
+  if (cache) {
+    pintaGente(caja);
+    if (viejo()) trae().then(() => {
+      // Si estás escribiendo en el buscador, no se repinta debajo de ti
+      if (caja.isConnected && !caja.contains(document.activeElement)) pintaGente(caja);
+    }).catch(() => {});
+    return;
+  }
+  try { await trae(); }
+  catch (err) {
     caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo leer el registro.</p><p class="tenue">${esc(err.message)}</p></div>`;
     return;
   }
-  if (!caja.isConnected) return;
+  if (caja.isConnected) pintaGente(caja);
+}
+
+function pintaGente(caja) {
   const yo = yoMismo();
   const porUsuario = new Map(cache.perfiles.map((p) => [p.id, []]));
   for (const f of cache.filas) porUsuario.get(f.usuario)?.push(comoEntrada(f));
@@ -106,6 +124,12 @@ async function carga(caja) {
     ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "友 Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
     <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
   </div>
+  <!-- 0.9.9 (Eric, 12-12): en el móvil, lo de al lado va debajo de toda la
+       gente; un índice para ir directo sin bajar hasta abajo -->
+  <nav class="ops-indice" aria-label="Ir a">
+    ${hay096() && semanaCache ? `<button class="chip" data-ir=".ops-sem"><i>週</i>Ranking</button><button class="chip" data-ir=".ops-inv"><i>招</i>Invitar</button>` : ""}
+    <button class="chip" data-ir=".ops-feed"><i>活</i>Actividad</button>
+  </nav>
   <div class="ops">
     <section class="ops-lista"></section>
     <!-- 0.9.7: lo primero es la gente. La semana e invitar, al lado (debajo en
@@ -149,6 +173,8 @@ async function carga(caja) {
   }
   // Si aún no se han leído los amigos, se pinta otra vez al llegar
   if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) { pintaLista(); pintaSemana(); } });
+  caja.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () =>
+    caja.querySelector(b.dataset.ir)?.scrollIntoView({ behavior: reducido() ? "auto" : "smooth", block: "start" })));
   caja.querySelectorAll("[data-solo]").forEach((b) => b.addEventListener("click", () => {
     filtro.solo = b.dataset.solo; guardaFiltro();
     caja.querySelectorAll("[data-solo]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
@@ -269,7 +295,8 @@ function semanaHTML(d, solo, catAbierta = "episodios") {
       <small>${solo === "amigos" ? "Entre tus amigos · " : ""}se reinicia el lunes · ${n === 1 ? "queda 1 día" : `quedan ${n} días`}</small></header>
     <div class="chips sem-chips" role="tablist" aria-label="Qué se cuenta">${CATEGORIAS.map(([k, nombre]) => `<button class="chip ${k === catAbierta ? "on" : ""}" role="tab" aria-selected="${k === catAbierta}" data-sem-cat="${k}">${nombre}</button>`).join("")}</div>
     <div class="sem-cols">${CATEGORIAS.map(col).join("")}</div>
-    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones, la primera semana de cada cuenta ni lo que marcas como visto «Atemporal».</p>
+    ${social.entraRanking(yo) > new Date() ? `<p class="sem-nota sem-entras">Tu cuenta entra en el ranking el <b>${esc(social.entraRanking(yo).toLocaleDateString("es-ES", { day: "numeric", month: "long" }))}</b>, un mes después de crearla.</p>` : ""}
+    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones, el primer mes de cada cuenta ni lo que marcas como visto «Atemporal».</p>
   </section>`;
 }
 

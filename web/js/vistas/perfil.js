@@ -1,7 +1,7 @@
 // 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
-import { operador, ponOperador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto } from "../almacen.js";
+import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto } from "../almacen.js";
 import { aviso, reducido, anioResumen } from "../ui.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
@@ -37,7 +37,7 @@ function identidad(s, { previa = false } = {}) {
     <div class="id-datos">
       <div class="id-cab">
       <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
-      <h2 class="id-nombre ${propio && !previa ? "editable" : ""}" ${previa ? "" : `id="op-nombre"`} ${propio && !previa ? 'contenteditable="plaintext-only" spellcheck="false" title="Pulsa para cambiar el nombre"' : ""}>${esc(operador())}</h2>${insignia(conEclipse())}
+      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>
@@ -101,15 +101,8 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   escaparate.conecta(raiz, abreFicha);
   amigos.conecta(raiz, () => { if (raiz.isConnected && raiz.dataset.vista === "perfil") pinta(raiz, { stats: s, abreFicha, param }); });
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
-  const nom = raiz.querySelector("#op-nombre");
-  if (propio) {
-    nom.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); nom.blur(); } });
-    nom.addEventListener("blur", async () => {
-      const t = nom.textContent.trim().slice(0, 24);
-      if (!t || t === operador()) { nom.textContent = operador(); return; }
-      try { await ponOperador(t); aviso("Nombre cambiado."); } catch (err) { nom.textContent = operador(); aviso("No se pudo cambiar: " + err.message); }
-    });
-  }
+  // El nombre ya no se cambia pulsándolo (0.9.9, Eric 12-12): se cambiaba sin
+  // querer. Va en Editar perfil → Aspecto.
   raiz.querySelectorAll("[data-uid]").forEach((n) => n.addEventListener("click", () => abreFicha(n.dataset.uid)));
 }
 

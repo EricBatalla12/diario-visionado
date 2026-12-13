@@ -36,6 +36,8 @@ const MINI = `<svg viewBox="0 0 40 36" aria-hidden="true"><path d="M20 3c10 0 16
 export function pinta(raiz) {
   const url = enlace(), m = config.META_DONAR, meta = m && +m.meta > 0 ? m : null;
   const pct = meta ? Math.min(100, Math.round(((+meta.llevamos || 0) / meta.meta) * 100)) : 0;
+  const m2 = config.META_DONAR_2, meta2 = m2 && +m2.meta > 0 ? m2 : null;
+  const pct2 = meta2 ? Math.min(100, Math.round(((+meta2.llevamos || 0) / meta2.meta) * 100)) : 0;
   const donde = url ? sitio(url) : "";
   raiz.innerHTML = `
   <header class="vista-cab">
@@ -59,6 +61,14 @@ export function pinta(raiz) {
         <span style="--p:${pct}%"></span><b class="ap-corre" style="--p:${pct}%">${MINI}</b>
       </div>
       <p class="ap-cifra"><b>${esc(euros(meta.llevamos))}</b> de ${esc(euros(meta.meta))}<span>${pct >= 100 ? "¡Conseguido! Gracias, de verdad ♡" : `${pct} %`}</span></p>
+    </article>` : ""}
+    ${meta2 ? `<article class="panel ap-meta ap-meta-2">
+      <p class="ap-et">Y después</p>
+      <h2>${esc(meta2.que || "Objetivo")}</h2>
+      ${meta2.detalle ? `<p class="ap-det">${esc(meta2.detalle)}</p>` : ""}
+      <div class="ap-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${+meta2.meta}" aria-valuenow="${+meta2.llevamos || 0}" aria-label="Llevamos ${esc(euros(meta2.llevamos))} de ${esc(euros(meta2.meta))}">
+        <span style="--p:${pct2}%"></span></div>
+      <p class="ap-cifra"><b>${esc(euros(meta2.llevamos))}</b> de ${esc(euros(meta2.meta))}<span>${pct2 >= 100 ? "¡Conseguido! ♡" : `${pct2} %`}</span></p>
     </article>` : ""}
     ${url ? `<a class="btn primario ap-boton" href="${esc(url)}" target="_blank" rel="noopener">☕ Invítame a un café</a>
       <p class="ap-nota tenue">Se abre ${esc(donde)} en otra pestaña. Lo que pongas, lo eliges tú.</p>`

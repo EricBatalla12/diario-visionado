@@ -1,7 +1,7 @@
 // Panel «Aspecto» (solo en tu perfil): marco, fondo, banner, minifoto y título
 // propio, según tus cartas brillantes y despertadas.
 import { esc, aviso, tituloApi } from "../ui.js";
-import { yoMismo, coleccionPropia, ponLocal, propias, ponPerfil } from "../almacen.js";
+import { yoMismo, coleccionPropia, ponLocal, propias, ponPerfil, operador, ponOperador } from "../almacen.js";
 import { cosmeticos, ponEmblema, hayFase2, hayBanner, hayRecuerdos, avatarProveedor } from "../nube.js";
 import { detalle } from "../anilist.js";
 import { MARCOS, PIDE, bannerFiable, emblema, emblemaFiable } from "../cosmeticos.js";
@@ -25,12 +25,18 @@ export function panel(caja) {
     <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
   caja.innerHTML = `<h2 class="p-tit"><span>Aspecto</span><i>装飾</i><small>${n} ✦ brillante${n === 1 ? "" : "s"}</small></h2>
     <p class="priv-nota cs-nota">La primera carta brillante abre marcos y la minifoto de su título (que también puede ser tu foto); el título propio pide 5. No se gastan. <b>Cada carta despertada te da su banner.</b></p>
+    <!-- 0.9.9 (Eric, 12-12): el nombre se cambia aquí, no pulsándolo en el perfil -->
+    <div class="cs-fila cs-fila-nombre"><h3>Nombre<em>El que se ve en tu perfil y en Gente; tu @${esc(yo.alias)} no cambia</em></h3>
+      <form class="cs-titulo cs-nombre"><input name="n" maxlength="24" value="${esc(operador())}" aria-label="Nombre" autocomplete="off" spellcheck="false" required><button class="btn">Guardar</button></form></div>
     ${filaBanner}
     ${fila("marco", MARCOS, (x) => `<span class="opt-av cs-av ${x.id ? `marco marco-${x.id}` : ""}">${cara}</span>`)}
     ${hayRecuerdos() ? `<div class="cs-fila ${n ? "" : "cerrada"}"><h3>Minifoto <small>${PIDE.emblema} ✦</small>${falta("emblema")}</h3>
       <div class="cs-ops"><button class="cs-op ${yo.emblema ? "" : "on"}" data-sin-emblema aria-pressed="${!yo.emblema}"><span class="opt-av cs-av">${cara}</span><small>Ninguna</small></button>
-      <button class="cs-op ${yo.emblema ? "on" : ""}" data-emblema aria-pressed="${Boolean(yo.emblema)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="cs-foto">${emblema(yo) || "＋"}</span><small>${yo.emblema ? "Cambiar" : "Elegir"}</small></button>
-      ${yo.emblema ? `<button class="cs-op ${yo.avatar_url === yo.emblema ? "on" : ""}" data-foto aria-pressed="${yo.avatar_url === yo.emblema}" title="Tu minifoto como foto de perfil, en vez de la de Discord o Google"><span class="opt-av cs-av"><img src="${esc(yo.emblema)}" alt=""></span><small>${yo.avatar_url === yo.emblema ? "Es tu foto" : "Como foto"}</small></button>` : ""}</div></div>` : ""}
+      <button class="cs-op ${yo.emblema ? "on" : ""}" data-emblema aria-pressed="${Boolean(yo.emblema)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="cs-foto">${emblema(yo) || "＋"}</span><small>${yo.emblema ? "Cambiar" : "Elegir"}</small></button></div></div>
+    <!-- 0.9.9 (Eric, 12-12): la foto, en su fila, aparte de la minifoto -->
+    <div class="cs-fila cs-fila-foto"><h3>Foto de perfil${yo.emblema ? "" : "<em>Con una minifoto, también puede ser tu foto</em>"}</h3>
+      <div class="cs-ops"><button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "" : "on"}" data-foto-de="proveedor" aria-pressed="${!(yo.avatar_url === yo.emblema && yo.emblema)}" title="La de tu cuenta de Discord o Google"><span class="opt-av cs-av">${yo.avatar_url && yo.avatar_url !== yo.emblema ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : cara}</span><small>La de tu cuenta</small></button>
+      <button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "on" : ""}" data-foto-de="minifoto" aria-pressed="${Boolean(yo.emblema && yo.avatar_url === yo.emblema)}" ${yo.emblema ? "" : "disabled"} title="Tu minifoto como foto de perfil"><span class="opt-av cs-av">${yo.emblema ? `<img src="${esc(yo.emblema)}" alt="">` : "？"}</span><small>Tu minifoto</small></button></div></div>` : ""}
     <div class="cs-fila ${n >= PIDE.titulo ? "" : "cerrada"}"><h3>Título propio <small>${PIDE.titulo} ✦</small>${falta("titulo")}</h3>
       <form class="cs-titulo"><input name="t" maxlength="28" value="${esc(yo.titulo || "")}" placeholder="p. ej. Guardián del Shinkai" aria-label="Título propio" autocomplete="off" ${n >= PIDE.titulo ? "" : "disabled"}><button class="btn" ${n >= PIDE.titulo ? "" : "disabled"}>Poner</button></form></div>`;
 
@@ -51,15 +57,23 @@ export function panel(caja) {
   caja.querySelector("[data-emblema]")?.addEventListener("click", () => eligeFoto(yo.emblema, ponFoto));
   // La minifoto como foto de perfil (0.9.2): la base de datos solo la deja si
   // es la misma dirección que la minifoto. Al quitarla, vuelve la de Discord o Google.
-  caja.querySelector("[data-foto]")?.addEventListener("click", async (ev) => {
-    ev.currentTarget.disabled = true;
+  caja.querySelectorAll("[data-foto-de]").forEach((b) => b.addEventListener("click", async () => {
+    const minifoto = b.dataset.fotoDe === "minifoto", es = Boolean(yo.emblema) && yo.avatar_url === yo.emblema;
+    if (minifoto === es || (minifoto && !yo.emblema)) return;
+    b.disabled = true;
     try {
-      const es = yo.avatar_url === yo.emblema;
-      await ponPerfil({ avatar_url: es ? await avatarProveedor() : yo.emblema });
-      aviso(es ? "Vuelve tu foto de siempre." : "Tu minifoto es ahora tu foto de perfil.");
-    } catch (err) { aviso("No se pudo cambiar: " + err.message); ev.currentTarget.disabled = false; }
+      await ponPerfil({ avatar_url: minifoto ? yo.emblema : await avatarProveedor() });
+      aviso(minifoto ? "Tu minifoto es ahora tu foto de perfil." : "Vuelve la foto de tu cuenta.");
+    } catch (err) { aviso("No se pudo cambiar: " + err.message); b.disabled = false; }
+  }));
+  caja.querySelector(".cs-nombre").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const inp = ev.target.n, t = inp.value.trim().replace(/\s+/g, " ").slice(0, 24);
+    if (!t) { inp.value = operador(); return; }
+    if (t === operador()) return aviso("Ese ya es tu nombre.");
+    try { await ponOperador(t); aviso(`Nombre cambiado: «${t}».`); } catch (err) { inp.value = operador(); aviso("No se pudo cambiar: " + err.message); }
   });
-  caja.querySelector(".cs-titulo").addEventListener("submit", async (ev) => {
+  caja.querySelector(".cs-titulo:not(.cs-nombre)").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const t = ev.target.t.value.trim().replace(/\s+/g, " ").slice(0, 28);
     await pon({ titulo: t || null });

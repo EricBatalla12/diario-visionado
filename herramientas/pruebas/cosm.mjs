@@ -5,13 +5,13 @@ const perfil = (p) => p.evaluate(() => window.__fakeDb().perfiles.find((x) => x.
 // Filas: marco, minifoto y título (los fondos se quitaron en la 0.9.2)
 for (const [n, abiertos] of [[0, [0, 0, 0]], [1, [1, 1, 0]], [5, [1, 1, 1]]]) {
   const t = await abre({ db: base(n), w: 1400, h: 1000 }); const { p } = t; await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/perfil/editar-aspecto"; }); await p.waitForSelector(".cs-fila"); await espera(400);
-  const e = await p.evaluate(() => [...document.querySelectorAll(".cs-fila:not(.cs-fila-banner)")].map((f) => f.classList.contains("cerrada") ? 0 : 1)); ok(JSON.stringify(e) === JSON.stringify(abiertos), n + " brillantes", e.join());
+  const e = await p.evaluate(() => [...document.querySelectorAll(".cs-fila:not(.cs-fila-banner, .cs-fila-nombre, .cs-fila-foto)")].map((f) => f.classList.contains("cerrada") ? 0 : 1)); ok(JSON.stringify(e) === JSON.stringify(abiertos), n + " brillantes", e.join());
   if (n === 0) { // Saltarse la web: la base de datos lo para
     const r = await p.evaluate(async () => { const N = await import("/js/nube.js"); const o = []; for (const a of [[null, "noche", null], [null, null, "Rey"]]) try { await N.cosmeticos(...a); o.push("coló"); } catch (x) { o.push(x.message); } try { await N.cambiaPerfil("11111111-1111-4111-8111-111111111111", { marco: "oro" }); o.push("coló"); } catch (x) { o.push(x.message); } return o; }); ok(!r.includes("coló"), "forzarlo lo rechaza la base de datos", r.join(" | ")); }
   if (n === 5) {
     const pulsa = async (s) => { await p.evaluate((s) => document.querySelector(s).click(), s); await espera(350); };
     await pulsa('[data-k="marco"][data-v="prisma"]');
-    await p.evaluate(() => { document.querySelector(".cs-titulo input").value = "  Rey <b>del</b> sofá  "; document.querySelector(".cs-titulo").requestSubmit(); }); await espera(400);
+    await p.evaluate(() => { document.querySelector(".cs-titulo:not(.cs-nombre) input").value = "  Rey <b>del</b> sofá  "; document.querySelector(".cs-titulo:not(.cs-nombre)").requestSubmit(); }); await espera(400);
     const x = await perfil(p); ok(x.marco === "prisma" && !x.fondo && x.titulo === "Rey <b>del</b> sofá", "se guardan marco y título", JSON.stringify([x.marco, x.fondo, x.titulo]));
     ok(await p.evaluate(() => document.querySelector(".id-titulo").textContent) === "«Rey <b>del</b> sofá»" && !await p.evaluate(() => document.querySelector(".id-titulo b")), "el título se escapa");
     ok(await p.evaluate(() => document.querySelector(".op-nv").classList.contains("marco-prisma")), "marco en la cabecera");

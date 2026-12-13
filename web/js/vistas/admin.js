@@ -12,7 +12,7 @@
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
 import { esc, aviso } from "../ui.js";
-import { reportes, modera, desbanea, datosAdmin } from "../nube.js";
+import { reportes, modera, desbanea, datosAdmin, opinionesRanking } from "../nube.js";
 import * as social from "../social.js";
 import * as Z from "../zona.js";
 import { yoMismo } from "../almacen.js";
@@ -22,7 +22,7 @@ await estilos();
 
 let datos = null, ocupado = false, pestana = "reportes", ultimoParam = null;
 let general = null, dias = 14, orden = "visto", filtro = "", funcs = null;
-const PESTANAS = { reportes: "Reportes", usuarios: "Usuarios", uso: "Uso de AniList" };
+const PESTANAS = { reportes: "Reportes", usuarios: "Usuarios", uso: "Uso de AniList", opiniones: "Opiniones" };
 
 const cuando = (iso) => new Date(iso).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const avatar = (p) => p?.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span>${esc((p?.nombre?.[0] || "?").toUpperCase())}</span>`;
@@ -48,7 +48,7 @@ export function pinta(raiz, { param } = {}) {
     ultimoParam = pestana === "reportes" ? null : pestana;
     pinta(raiz, { param: ultimoParam });
   }));
-  if (pestana === "reportes") carga(raiz); else cargaGeneral(raiz);
+  if (pestana === "reportes") carga(raiz); else if (pestana === "opiniones") opiniones(raiz); else cargaGeneral(raiz);
 }
 
 function cabecera() {
@@ -56,6 +56,7 @@ function cabecera() {
     reportes: "Comentarios reportados como spoiler. Ocultar quita el comentario a todos menos a su dueño (si lo reescribe, vuelve a verse). Banear, además, le deja sin parte social mientras dure.",
     usuarios: "Cada cuenta con su actividad. «Visto» es la última vez que su navegador mandó datos de uso (como mucho cada 5 minutos con la pestaña abierta).",
     uso: "Peticiones a AniList que salen de los navegadores (las manda cada uno; solo números). Sirve para saber si hace falta la caché compartida.",
+    opiniones: "Lo que cada uno escribió del ranking de operadores al leer el aviso de honestidad (0.9.9). Es opcional: cuántos lo han leído y quién opinó.",
   }[pestana];
   return `<header class="vista-cab"><h1 class="vista-tit"><span>Admin</span><i>管理</i></h1>
     <p class="vista-sub">${sub}</p>
@@ -122,6 +123,22 @@ function dibuja(caja, raiz) {
     ocupado = false;
     carga(raiz);
   }));
+}
+
+// ── Opiniones del ranking (0.9.9) ────────────────────────────────────────
+async function opiniones(raiz) {
+  const caja = raiz.querySelector("#adm");
+  let l;
+  try { l = await opinionesRanking(); }
+  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
+  if (!caja?.isConnected || pestana !== "opiniones") return;
+  if (l === null) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">誠</div><p>Falta ejecutar la migración 2026-12-15-ranking-mes.sql.</p></div>`; return; }
+  const con = l.filter((x) => x.opinion.trim());
+  caja.innerHTML = `<p class="adm-cuenta">${l.length} ${l.length === 1 ? "cuenta ha leído" : "cuentas han leído"} el aviso · ${con.length} con opinión</p>
+    ${con.length ? `<ul class="adm-op">${con.map((x) => `<li class="panel">
+      <a href="#/@${esc(x.perfil?.alias || "")}" class="bz-av">${avatar(x.perfil)}</a>
+      <div><b>${esc(x.perfil?.nombre || "Cuenta borrada")}</b> <small>@${esc(x.perfil?.alias || "?")} · ${esc(cuando(x.leido))}</small>
+        <blockquote>${esc(x.opinion)}</blockquote></div></li>`).join("")}</ul>` : `<div class="vacio"><div class="vacio-jp">誠</div><p>Aún nadie ha dejado su opinión.</p></div>`}`;
 }
 
 // ── Usuarios y uso (0.9.5) ───────────────────────────────────────────────

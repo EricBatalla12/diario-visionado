@@ -30,6 +30,18 @@ export function preguntaAnimaciones() {
   aviso("Tu sistema tiene las animaciones quitadas, así que KIROKU tampoco las enseña. ¿Quieres verlas? (se cambia en ⋮ → Animaciones)",
     { accion: "Verlas", alPulsar: () => { ponAnimaciones("siempre"); aviso("Animaciones activadas en este navegador."); }, dura: 14000 });
 }
+// Rayitas de pantalla (0.9.9, Eric 12-12: a su madre le molestan, y
+// seguramente a la gente mayor): las líneas de barrido del fondo, de la ficha y
+// del resumen, y la rejilla del fondo. Por defecto, puestas; el CSS lo mira en
+// <html data-rayas="no">. Se guarda en este navegador, como las animaciones.
+const CLAVE_RAYAS = "kiroku:rayas";
+export function rayas() { try { return localStorage.getItem(CLAVE_RAYAS) !== "no"; } catch { return true; } }
+function aplicaRayas(si) { if (si) delete document.documentElement.dataset.rayas; else document.documentElement.dataset.rayas = "no"; }
+aplicaRayas(rayas());
+export function ponRayas(si) {
+  try { if (si) localStorage.removeItem(CLAVE_RAYAS); else localStorage.setItem(CLAVE_RAYAS, "no"); } catch {}
+  aplicaRayas(si);
+}
 export const reducido = () => modoAnima === "nunca" || (modoAnima === "sistema" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 // Resumen del año (0.9.2, Eric): solo en diciembre y la primera semana de

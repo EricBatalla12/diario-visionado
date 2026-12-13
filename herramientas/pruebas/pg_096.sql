@@ -14,7 +14,7 @@ grant execute on function t_ok(text, boolean), t_err(text) to anon, authenticate
 insert into auth.users values (:A), (:B), (:C), (:D), (:E);
 -- A y C, cuentas viejas; B y D, nuevas (D después que B); E, de hace 10 días
 insert into perfiles (id, alias, privado, creado) values (:A, 'a096', false, now() - interval '60 days'), (:B, 'b096', false, now() - interval '1 hour'),
-  (:C, 'c096', false, now() - interval '30 days'), (:D, 'd096', false, now()), (:E, 'e096', false, now() - interval '10 days');
+  (:C, 'c096', false, now() - interval '40 days'), (:D, 'd096', false, now()), (:E, 'e096', false, now() - interval '10 days');
 update perfiles set ve_archivo = 'todos' where id in (:A, :B, :C, :D, :E);
 create or replace function t_filas(n integer, estado text, desde integer default 1) returns jsonb language sql as $$
   select jsonb_agg(jsonb_build_object('media_id', 9600 + desde + i, 'titulo', 'T' || i, 'tipo', 'anime', 'estado', estado, 'progreso', 0, 'media', '{}'::jsonb))
@@ -111,7 +111,7 @@ select t_ok('11 filas de golpe (importar) no cuentan', t_sem(:C) = '236/50/1');
 set role authenticated; set request.jwt.claim.sub = :B;
 select count(*) from kiroku_guarda('[{"media_id": 9801, "titulo": "Nuevo", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]');
 reset role;
-select t_ok('una cuenta de menos de 7 días no cuenta', t_sem(:B) = '0/0/0');
+select t_ok('una cuenta de menos de un mes no cuenta', t_sem(:B) = '0/0/0');
 select id as eb from entradas where usuario = :B and media_id = 9801 \gset
 set role authenticated; set request.jwt.claim.sub = :C;
 select count(*) from kiroku_guarda(format('[{"id": "%s", "media_id": 9801, "titulo": "Ajeno", "tipo": "anime", "estado": "visto", "anio": 2026, "progreso": 12, "media": {"episodes": 12}}]', :'eb')::jsonb);

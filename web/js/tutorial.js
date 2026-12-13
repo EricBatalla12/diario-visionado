@@ -53,11 +53,11 @@ const CAPITULOS = [
     { sel: ".p-logros", titulo: "Logros", jp: "実績",
       texto: "Se consiguen usando KIROKU, dan experiencia y no se pierden." },
   ] },
-  { jp: "格", nombre: "Tier y temporada", pasos: [
+  { jp: "格", nombre: "Tier y Explorar", pasos: [
     { ruta: "tier", sel: ".tiers", titulo: "Tier list", jp: "格付け",
       texto: "Sale sola de tus notas. Fíltrala por año o por tipo, o junta cada saga en una portada." },
-    { ruta: "temporada", sel: "#catalogo", titulo: "Temporada", jp: "季",
-      texto: "Lo que se emite ahora, lo que viene y lo de otros años. Arriba, lo que sigues, lo que continúa algo que ya viste y los pendientes que acaban de terminar." },
+    { ruta: "temporada", sel: ".ex-esta", titulo: "Explorar", jp: "探索",
+      texto: "Todo AniList con filtros, y con «Esta temporada» lo que se emite ahora (y lo de otras temporadas). Arriba, lo que continúa algo que ya viste y los pendientes que acaban de terminar." },
   ] },
   { jp: "運", nombre: "Gacha", ruta: "gacha", pasos: [
     { sel: "#altar", titulo: "Invocar", jp: "召喚",

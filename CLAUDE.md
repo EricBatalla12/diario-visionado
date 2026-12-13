@@ -1,8 +1,8 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. **Estado al 13-12-2026**:
+Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»** (lo que lleva, en «0.9.9 «Retoques» publicada», tras la zona +18).
 
-## POR HACER (lista de Eric del 12-12, sacada de sus notas de WhatsApp; A hecha en `pruebas` el 12-13, falta que Eric la vea)
+## Lista de Eric del 12-12 (de sus notas de WhatsApp): A publicada como 0.9.8 y B como 0.9.9, el 13-12. Queda C
 
 Publicada la 0.9.7 (abajo). Lo siguiente, en este orden salvo que Eric diga otra cosa. Cada punto, en `pruebas`, con su
 prueba y capturas de PC y móvil, y se publica cuando Eric lo pida.
@@ -30,7 +30,10 @@ contárselo a Eric; y **enseñarle una maqueta del estilo** antes de montarlo (c
 - **Decisiones de Eric (12-12, tras la maqueta)**: el estilo sí, pero **sin el nombre «Alcoba»**: el logo de KIROKU
   de siempre en rosa y con un corazón; se entra por el **menú ⋮**; lleva **notas y comentarios, y los elegidos los
   ven**; se puede **exportar**.
-- **Hecho el 12-13 en `pruebas` (sin commit, sin publicar)**: migración `2026-12-14-zona-adulta.sql` (también al final
+- **0.9.8 «Zona +18 (beta)» publicada el 13-12** (commit `9c4e5d7`, huellas `2ff5b859c4963c11`, 75 de 75 comprobadas;
+  migración ejecutada por Eric, `listo = true`, y comprobada desde fuera: tablas y funciones → 42501). Parche
+  `2026-12-14`: según Eric, «función exclusiva de algunos usuarios, los partners, que han ayudado a KIROKU; está en
+  beta y los partners tienen prioridad». Lo hecho: migración `2026-12-14-zona-adulta.sql` (también al final
   de `esquema.sql`): `funciones` + `kiroku_funcion` (solo admin), `kiroku_zona_lee(dueno)` (solo responde por quien
   llama), `adulto_entradas` (tope 2000), `adulto_permisos` (tope 50; el invitado puede irse), `adulto_ajustes` (edad y
   velo). Sin la función no se lee ni se escribe nada; quitarla deja los datos sin acceso. Prueba `pg_zona.sql` (51 en
@@ -43,8 +46,7 @@ contárselo a Eric; y **enseñarle una maqueta del estilo** antes de montarlo (c
   **Ojo (12-13, sin investigar)**: `pg.sh` con todas las pruebas juntas (092, 094, 095, 096, 097, fotos, recuerdos)
   da fallos en `pg_096` (el ranking de la semana) **también en el commit publicado, sin la zona**; `pg_096` sola
   pasa. Parece que depende del orden (o de la fecha: se lanzó un domingo pasada la medianoche).
-  **Falta**: que Eric la vea y diga; nota del parche y pregunta en la ayuda (¿se anuncia a todos que existe?);
-  ejecutar la migración antes de publicar.
+  Sin pregunta en la ayuda (no se pidió). Nadie la tiene aún: Eric se la da en Admin → Usuarios.
 - **Condiciones (leídas el 12-12)**:
   - **AniList** (`docs.anilist.co/guide/terms-of-use`, leída en el navegador; con `fetch` da 403): no dice nada del
     contenido adulto. **Pero prohíbe usar la API en servicios que compitan con AniList, «incluidas las listas o
@@ -64,6 +66,53 @@ contárselo a Eric; y **enseñarle una maqueta del estilo** antes de montarlo (c
   - **Maqueta** «Alcoba» (艶): `web/_prueba/maqueta-alcoba.html` (local); capturas en `docs/ideas/maqueta-alcoba/`.
     Vino `#1a0710`, rosa `#ff8fb1`, oro rosa `#d9a27e`; Cormorant Garamond en cursiva (Google Fonts: cabe en la CSP) +
     Zen Kaku; kanji en Shippori Mincho; portadas con **arco** arriba y velo (desenfoque) que se quita al pulsar.
+
+**0.9.9 «Retoques» publicada el 13-12** (Eric: «cuando acabe todo, actualiza el CLAUDE.md y publica»; commit «La 0.9.9: …»,
+parche `2026-12-15`, `VERSION` 0.9.9, huellas `8a2ada454cc475f2`, 75 archivos; `main` y `pruebas` en el mismo commit): toda la
+lista B, más dos cosas que pidió Eric el 13-12: **marcos nuevos** (Sombra, el oscuro mínimo;
+Tinta, Carmesí y Jade: `MARCOS` en `cosmeticos.js` y `.marco-*` en `kiroku.css`; la base de datos acepta cualquier
+nombre de 2-16 letras, sin migración) y **Gente más rápida**. Migración `2026-12-15-ranking-mes.sql` **ejecutada por Eric el 13-12** y comprobada desde fuera
+(`ranking_aviso` → 42501, una inventada → PGRST205; va en una transacción, así que también los cuerpos nuevos de
+`kiroku_cuenta_semana` y `kiroku_semana`). Lo hecho, por punto:
+- B1 `hecho` = tienes todas las cartas del set ahora (`vistas/gacha.js`; título «Premio ya cobrado» si no). B17
+  `purgaBusca()` en `cambios.js` (al leer intercambios y cuando cambian tus cartas).
+- B2 «Rayitas de pantalla» en el ⋮ (`rayas()`/`ponRayas()` en `ui.js`, `<html data-rayas="no">`, CSS al final de
+  `kiroku.css` y `aparte.css`: fondo, rejilla, banner y consola de la ficha, pantallas del resumen). B3 fuera el aviso.
+- B4/B7/B8 `vistas/temporada.js`: la pestaña se llama **Explorar** (`探`, ruta `#/temporada`), se abre siempre en
+  Explorar; «Esta temporada» (`.ex-esta`) es un filtro que dura hasta recargar; «Ya terminados» y «Continúa» arriba.
+  «Cargar más» añade sin repintar (`anadeCartas`). **Medido** (`medir-explorar.mjs`, móvil CPU ×4): cada «Cargar más»
+  de 78-420 ms a 30-150; al bajar, ningún fotograma > 50 ms antes ni después (portadas de 1 px; en móvil real, sin medir).
+  `content-visibility` se probó y lo empeoraba (media de 17 a 25 ms): **quitado**.
+- B5/B6 `ficha.js` `formSaga`: «Nota y comentario por temporada» como botón destacado; al abrirlo (`unaAUna`) se
+  esconde la barra de la saga y cada temporada lleva mini portada, barra (`input range`) y cifra; la que no tenga nota
+  entra sin nota.
+- B9 `.ops-indice` en Gente (≤ 1320 px). B10/B11 `panel-cosmeticos.js`: filas Nombre (`.cs-nombre`, `ponOperador`) y
+  Foto de perfil (`data-foto-de`); `#op-nombre` ya no es `contenteditable`.
+- B12 Eclipse en el móvil revisada a 390 y 360 (fotogramas): cabe; los avisos la tapaban → `body:has(.eclipse-capa)
+  .avisos { visibility: hidden }`. B13 `META_DONAR_2` (25, Play Store) en los dos `config.js`, `.ap-meta-2` y pregunta
+  en la ayuda.
+- B14 `kiroku_cuenta_semana` 7 → 30 días y `kiroku_semana` no enseña cuentas de < 30 días (ni a sí mismas); tabla
+  `ranking_aviso (usuario, leido, opinion ≤ 1000)`: cada uno inserta la suya una vez, la lee él y el admin. Web:
+  `social.avisoRanking()` tras las normas (una vez por cuenta; `kiroku:ranking-aviso:<id>`), nota «entra el …» en el
+  ranking, pestaña Admin → Opiniones. `lib.mjs` lo da por leído (como las normas). `pg_099.sql` (+ `pg_096` con C a 40
+  días). Imitación con `fake-sin099`.
+- B15 (Eric, 13-12: «que cuente como el Archivo»): Coleccionista, Archivista y Alejandría miden `s.titulos` (saga = 1,
+  pendientes incluidos, como «Todos» del Archivo) y no `s.total` (cada entrada). Su enlace público el 13-12: 279 títulos,
+  407 terminados, 53 pendientes, 7 viendo; antes el logro daba ~465. Los logros ya conseguidos no se pierden (tabla `logros`).
+- B16 `hoy.js`: `.cal-fin` («¡Solo una semana más!» en el penúltimo, «Último episodio») y `acaba(e)` en Viendo.
+- B18 `anchura.mjs` (todas las vistas a 390 y 360, **sin** la red de seguridad): el Álbum medía 1030 px (`.album` y
+  `.gacha` sin `minmax(0, 1fr)`) y Comparar 369 a 360 px (cabecera); arreglados, y red `@media (max-width: 720px)
+  { .vista { overflow-x: clip } }`.
+- Gente: `directorio()` en una sola tanda y páginas de tres en tres (`todasYa` en `nube.js`); con lo ya leído pinta al
+  momento y refresca por detrás; precarga al pasar por la pestaña. **Medido** (`medir-gente.mjs`, 10 personas, 4400
+  registros, 190 ms por petición, CPU ×4): primera visita 3,2 → 2,1 s; volver, ~90 ms (antes, pasado un minuto, 3 s).
+- Pruebas nuevas: `v099.mjs` (60), `anchura.mjs`, `pg_099.sql`; cambiadas `explorar`, `cosm`, `gacha092`, `varios`,
+  `invitar` (las cuentas del ranking, de hace más de un mes) y `v095` (lo ya conseguido sale de «La busco»). Batería
+  antes de publicar: las **39** de `todo.sh` en verde (1674 ✓); tras el cambio del logro se repitieron `cuentas`,
+  `operadores`, `comparar`, `resumen` y `hoy`. `pg.sh` con todo: 687 ✓ y los fallos de siempre de `pg_096`/`pg_097` al ir
+  juntas con las demás (ver «Ojo» arriba); solas, en verde. Probado solo en el Chrome de las pruebas, no en Safari ni en
+  un móvil de verdad.
+  Capturas en `docs/ideas/capturas-099/`. Modo demo: grupo «Lo del 12-12 (0.9.9)».
 
 **B. Arreglos y cambios pedidos** (de las capturas):
 1. **Set completo y cartas cambiadas**: si cambias una carta de un set ya completo, el set no debe salir completo.
@@ -674,7 +723,7 @@ de la auditoría entra **solo supabase-js propio**.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-13`, «Pulido», v0.9.7): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-15`, «Retoques», v0.9.9): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno

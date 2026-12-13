@@ -211,9 +211,11 @@ const nivelSinLogros = (s) => Math.floor(Math.sqrt(s.xp / 25));
 export const LOGROS = [
   // Primeros pasos y cantidad
   { id: "primer",  jp: "初", nombre: "Primer contacto",      desc: "Termina tu primer título",            mide: (s) => [s.terminados, 1] },
-  { id: "colec",   jp: "蔵", nombre: "Coleccionista",        desc: "100 títulos en el archivo",           mide: (s) => [s.total, 100] },
-  { id: "archiv",  jp: "庫", nombre: "Archivista",           desc: "250 títulos en el archivo",           mide: (s) => [s.total, 250] },
-  { id: "alejan",  jp: "館", nombre: "Alejandría",           desc: "500 títulos en el archivo",           mide: (s) => [s.total, 500] },
+  // Títulos como los cuenta el Archivo: cada saga, uno (0.9.9, Eric 13-12; antes
+  // contaba cada entrada y a Eric le salían ~465 con 279 títulos)
+  { id: "colec",   jp: "蔵", nombre: "Coleccionista",        desc: "100 títulos en el archivo",           mide: (s) => [s.titulos, 100] },
+  { id: "archiv",  jp: "庫", nombre: "Archivista",           desc: "250 títulos en el archivo",           mide: (s) => [s.titulos, 250] },
+  { id: "alejan",  jp: "館", nombre: "Alejandría",           desc: "500 títulos en el archivo",           mide: (s) => [s.titulos, 500] },
   // Episodios y horas
   { id: "marat",   jp: "走", nombre: "Maratón",              desc: "100 episodios vistos",                mide: (s) => [s.eps, 100] },
   { id: "sinvida", jp: "籠", nombre: "Sin vida social",      desc: "1.000 episodios vistos",              mide: (s) => [s.eps, 1000] },

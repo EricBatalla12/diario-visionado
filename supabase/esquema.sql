@@ -1777,8 +1777,9 @@ declare
   term   integer := 0;
   v_lunes date := public.kiroku_lunes();
 begin
-  -- Las cuentas nuevas están rellenando su archivo con lo que ya vieron
-  if coalesce((select creado from public.perfiles where id = yo), now()) > now() - interval '7 days' then return; end if;
+  -- Las cuentas nuevas están rellenando su archivo con lo que ya vieron: no
+  -- cuentan hasta pasado un mes (0.9.9, Eric 12-12; antes, 7 días)
+  if coalesce((select creado from public.perfiles where id = yo), now()) > now() - interval '30 days' then return; end if;
   for r in select * from jsonb_populate_recordset(null::public.entradas, p_filas) loop
     continue when r.media_id is null;
     select * into viejo from public.entradas e where e.id = r.id;
@@ -2324,11 +2325,13 @@ as $$
     'esta', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'alias', p.alias, 'nombre', p.nombre, 'avatar_url', p.avatar_url,
                 'episodios', s.episodios, 'capitulos', s.capitulos, 'terminados', s.terminados))
               from public.semana s join public.perfiles p on p.id = s.usuario
-             where s.lunes = (select lunes from l) and s.usuario in (select id from v)), '[]'::jsonb),
+             where s.lunes = (select lunes from l) and s.usuario in (select id from v)
+               and p.creado <= now() - interval '30 days'), '[]'::jsonb),
     'pasada', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'alias', p.alias, 'nombre', p.nombre, 'avatar_url', p.avatar_url,
                 'episodios', s.episodios, 'capitulos', s.capitulos, 'terminados', s.terminados))
               from public.semana s join public.perfiles p on p.id = s.usuario
-             where s.lunes = (select lunes from l) - 7 and s.usuario in (select id from v)), '[]'::jsonb))
+             where s.lunes = (select lunes from l) - 7 and s.usuario in (select id from v)
+               and p.creado <= now() - interval '30 days'), '[]'::jsonb))
    where auth.uid() is not null;
 $$;
 revoke all on function public.kiroku_semana() from public, anon;
@@ -2491,3 +2494,23 @@ drop policy if exists "adulto_ajustes: los míos" on public.adulto_ajustes;
 create policy "adulto_ajustes: los míos" on public.adulto_ajustes for all to authenticated
   using (usuario = (select auth.uid()) and public.kiroku_zona_lee(usuario))
   with check (usuario = (select auth.uid()) and public.kiroku_zona_lee(usuario));
+
+-- ── Aviso de honestidad del ranking (0.9.9) ────────────────────────────────
+-- Una fila por cuenta: cuándo leyó el aviso («Lo he leído») y, si quiso, su
+-- opinión sobre el ranking. Cada uno solo escribe la suya, una vez; la lee él
+-- (para no repetir el aviso) y el admin.
+create table if not exists public.ranking_aviso (
+  usuario uuid primary key default auth.uid() references public.perfiles (id) on delete cascade,
+  leido   timestamptz not null default now(),
+  opinion text not null default '' check (char_length(opinion) <= 1000)
+);
+alter table public.ranking_aviso enable row level security;
+revoke all on public.ranking_aviso from anon, authenticated;
+grant select on public.ranking_aviso to authenticated;
+grant insert (usuario, opinion) on public.ranking_aviso to authenticated;
+drop policy if exists "ranking_aviso: leer" on public.ranking_aviso;
+create policy "ranking_aviso: leer" on public.ranking_aviso for select to authenticated
+  using (usuario = (select auth.uid()) or public.kiroku_soy_admin());
+drop policy if exists "ranking_aviso: apuntar" on public.ranking_aviso;
+create policy "ranking_aviso: apuntar" on public.ranking_aviso for insert to authenticated
+  with check (usuario = (select auth.uid()));

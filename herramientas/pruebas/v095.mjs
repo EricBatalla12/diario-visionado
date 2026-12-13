@@ -94,7 +94,8 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   // ── 3. «La busco»: quién la tiene y «Lo buscas» ─────────────────────────
   ok(await p.evaluate(() => !!document.querySelector('[data-f="ver"][data-v="buscas"]')), `${w}: en el álbum de Kai, chip «Lo buscas»`);
   await pulsa(p, '[data-f="ver"][data-v="buscas"]', 500);
-  ok(await p.evaluate((id) => { const l = [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => +b.dataset.abre); return l.length === 1 && l[0] === id; }, ms[80].id), `${w}: «Lo buscas» deja solo las que buscas`, await p.evaluate(() => [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => b.dataset.abre).join()));
+  // 0.9.9: ms[80] ya es de Eric (se la cambió Kai), así que ha salido de su «La busco»
+  ok(await p.evaluate((ids) => { const l = [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => +b.dataset.abre); return l.every((x) => ids.includes(x)) && !l.includes(ids[0]); }, [ms[80].id, ms[81].id]), `${w}: «Lo buscas» deja solo las que aún buscas (no la que ya consiguió)`, await p.evaluate(() => [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => b.dataset.abre).join()));
   await pulsa(p, '[data-f="ver"][data-v=""]', 300);
   // ms[80] ya es de Eric (se la cambió Kai): en su «La busco» queda ms[81]; Mio la tiene, pero es su Eclipse única
   await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 1200);

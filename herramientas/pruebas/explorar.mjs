@@ -16,8 +16,11 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   pedidas = []; nulos = [];
   const db = dbBase(30); db.entradas.push({ ...db.entradas[0], id: "11111111-0000-4000-8000-999999999999", media_id: 10001, media: M(10001, "ANIME"), titulo: "Título 10001", estado: "pendiente" });
   const t = await abre({ db, w, h, movil, anilist }), { p } = t;
-  await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector("[data-modo]"); await espera(400);
-  await p.evaluate(() => document.querySelector('[data-modo="explorar"]').click()); await p.waitForSelector(".ex-filtros"); await espera(500);
+  await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector(".ex-filtros"); await espera(500);
+  // 0.9.9: la pestaña se llama Explorar, se abre en Explorar y «Esta temporada» es un botón grande
+  ok(await p.evaluate(() => document.querySelector(".vista-tit span")?.textContent === "Explorar" && !document.querySelector("[data-modo]") && /Esta temporada/.test(document.querySelector("[data-esta]")?.textContent || "")),
+    `${w}: se abre en Explorar, con el botón «Esta temporada»`);
+  ok(await p.evaluate(() => [...document.querySelectorAll(".nav .pestana")].some((b) => /Explorar/.test(b.textContent))), `${w}: la pestaña se llama Explorar`);
   ok(pedidas.length === 1 && pedidas[0].t === "ANIME" && !("g" in pedidas[0]) && pedidas[0].o[0] === "POPULARITY_DESC", `${w}: Explorar pide anime por popularidad`, JSON.stringify(pedidas[0]));
   ok(await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 24, `${w}: 24 títulos`);
   // Filtros: género, año, orden
@@ -25,8 +28,10 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await pon("genero", "Romance"); await espera(300); await pon("anio", "2024"); await espera(300); await pon("orden", "SCORE_DESC"); await espera(500);
   const u = pedidas.at(-1);
   ok(u.g?.[0] === "Romance" && u.d1 === 20240000 && u.d2 === 20250000 && u.o[0] === "SCORE_DESC", `${w}: filtros en la petición`, JSON.stringify(u));
-  // Cargar más
+  // Cargar más (0.9.9: añade lo nuevo sin repintar lo de antes)
+  await p.evaluate(() => { window.__primera = document.querySelector("#catalogo .t-carta"); });
   const n0 = pedidas.length; await p.evaluate(() => document.querySelector("[data-mas]").click()); await espera(600);
+  ok(await p.evaluate(() => window.__primera.isConnected && window.__primera === document.querySelector("#catalogo .t-carta")), `${w}: «Cargar más» no repinta las cartas de antes`);
   ok(pedidas.length === n0 + 1 && pedidas.at(-1).p === 2 && await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 48 && !await p.evaluate(() => document.querySelector("[data-mas]")), `${w}: cargar más (página 2) y se acaba`);
   // Manga: formato de manga y país
   await p.evaluate(() => document.querySelector('[data-tipo="MANGA"]').click()); await espera(500);
@@ -49,9 +54,12 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${S}/explorar-${w}.png` });
   // Recuerda la pestaña
   await p.evaluate(() => { location.hash = "#/hoy"; }); await espera(400); await p.evaluate(() => { location.hash = "#/temporada"; }); await espera(600);
-  ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && document.querySelector("[data-ocultar]").checked), `${w}: recuerda la pestaña y los filtros`);
-  await p.evaluate(() => document.querySelector('[data-modo="temporada"]').click()); await espera(400);
-  ok(await p.evaluate(() => !!document.querySelector(".selector-temp") && !document.querySelector(".ex-filtros")), `${w}: y vuelve a Temporada`);
+  ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && document.querySelector("[data-ocultar]").checked), `${w}: recuerda los filtros`);
+  await p.evaluate(() => document.querySelector("[data-esta]").click()); await espera(600);
+  ok(await p.evaluate(() => !!document.querySelector(".selector-temp") && !document.querySelector(".ex-filtros") && document.querySelector("[data-esta]").getAttribute("aria-pressed") === "true"), `${w}: «Esta temporada» enseña la temporada (con ◀ ▶)`);
+  ok(pedidas.length >= 0 && await p.evaluate(() => !!document.querySelector("#catalogo")), `${w}: …con su catálogo`);
+  await p.evaluate(() => document.querySelector("[data-esta]").click()); await espera(600);
+  ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && !document.querySelector(".selector-temp")), `${w}: pulsarlo otra vez vuelve a todo AniList`);
   ok(!nulos.length, `${w}: ningún filtro va a null ni sobra en la consulta`, nulos.join(","));
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
 }

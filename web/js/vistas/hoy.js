@@ -126,6 +126,19 @@ function viendo(lista) {
       : que !== "todo" ? `<p class="tenue">No tienes ningún ${que} a medias.</p>` : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
 }
 
+// Cuándo acaba lo que se está emitiendo (0.9.9, discreto en Viendo): con el
+// total y el próximo episodio, uno por semana; si no, la fecha de fin de AniList
+function acaba(e) {
+  const m = e.media;
+  if (!m || m.status !== "RELEASING" || seLee(e)) return "";
+  const n = m.nextAiringEpisode, tot = m.episodes;
+  let t = n && tot && tot >= n.episode ? (n.airingAt + (tot - n.episode) * 7 * 86400) * 1000 : null;
+  if (!t && m.endDate?.year && m.endDate?.month && m.endDate?.day) t = new Date(m.endDate.year, m.endDate.month - 1, m.endDate.day).getTime();
+  if (!t || t < Date.now() - 864e5) return "";
+  const d = new Date(t), mismoAnio = d.getFullYear() === new Date().getFullYear();
+  return "el " + d.toLocaleDateString("es-ES", { day: "numeric", month: "short", ...(mismoAnio ? {} : { year: "numeric" }) });
+}
+
 function item({ e, em, alDia }) {
   const total = totalDe(e), p = e.progreso || 0, n = e.media?.nextAiringEpisode, ahora = Date.now() / 1000;
   const faltan = em != null ? em - p : null;
@@ -136,7 +149,7 @@ function item({ e, em, alDia }) {
   const aldia = porEpisodios(e) && faltan > 1 && e.media?.status === "RELEASING";
   return `<article class="vh ${alDia ? "al-dia" : ""} desliza" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}">
     <button class="vh-abre" aria-label="Abrir «${esc(e.titulo)}»"><span class="vh-img">${cartel(e)}</span>
-      <span class="vh-t"><b>${esc(e.titulo)}</b><small>${pie}</small>
+      <span class="vh-t"><b>${esc(e.titulo)}</b><small>${pie}</small>${acaba(e) ? `<small class="vh-acaba">Acaba ${acaba(e)}</small>` : ""}
       ${porEpisodios(e) ? `<span class="vh-prog"><span class="vh-barra"><i style="width:${total ? Math.min(100, p / total * 100) : 0}%"></i>${em != null && total && em < total ? `<u style="left:${em / total * 100}%"></u>` : ""}</span><em>${p}/${total || "?"}</em></span>` : ""}</span></button>
     <div class="vh-acc ${aldia ? "doble" : ""}">
       <button class="vh-mas" data-mas="${esc(e.uid)}" aria-label="${porEpisodios(e) ? `Sumar un ${seLee(e) ? "capítulo" : "episodio"} a` : "Marcar como vista"} «${esc(e.titulo)}»">${porEpisodios(e) ? `+1<small>${unidad(e)}</small>` : `✓<small>vista</small>`}</button>
@@ -177,11 +190,13 @@ function calendario(lista) {
     ${que === "manga" ? `<p class="tenue">AniList no publica el horario de los capítulos de manga: aquí solo sale anime.</p>` : sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
       <h3><i>${DIAS_JP[i]}</i><b>${DIAS[i]}</b><small>${x.d.getDate()}</small></h3>
       <div class="cal-eps">${x.items.map((it) => { const e = por.get(it.id), salio = it.t <= ahora, visto = (e.progreso || 0) >= it.ep;
+        // 0.9.9 (Eric, 12-12): si después de este solo queda uno, se avisa; y el último, también
+        const tot = e.media?.episodes, fin = tot && !visto ? (it.ep === tot ? `<small class="cal-fin">Último episodio</small>` : it.ep === tot - 1 ? `<small class="cal-fin">¡Solo una semana más!</small>` : "") : "";
         const estado = visto ? "✓ Visto" : salio ? "Ya está" : new Date(it.t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
         return `<button class="cal-ep ${visto ? "visto" : salio ? "salio" : ""} ${e.estado === "pendiente" ? "pend" : ""}" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}" title="${esc(e.titulo)} · episodio ${it.ep} · ${estado.toLowerCase()}${e.estado === "pendiente" ? " · en pendientes" : ""}">
           <span class="cal-img">${cartel(e)}</span><span class="cal-num">EP ${it.ep}</span><span class="cal-hora">${visto ? "✓" : salio ? "Ya" : estado}</span>
-          <span class="cal-t">${e.estado === "pendiente" && !visto ? `<small>En pendientes</small>` : ""}<b>${esc(e.titulo)}</b></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
-    </div>`).join("")}</div>` : `<p class="tenue">Nada de lo que tienes en Viendo o Pendiente está en emisión. En <a href="#/temporada">Temporada</a> está lo que se emite ahora.</p>`}`;
+          <span class="cal-t">${fin}${e.estado === "pendiente" && !visto ? `<small>En pendientes</small>` : ""}<b>${esc(e.titulo)}</b></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
+    </div>`).join("")}</div>` : `<p class="tenue">Nada de lo que tienes en Viendo o Pendiente está en emisión. En <a href="#/temporada">Explorar → Esta temporada</a> está lo que se emite ahora.</p>`}`;
 }
 
 // En el móvil la semana es una tira: empieza en hoy (o en lo primero que venga)

@@ -3,7 +3,7 @@
 // el buzón. Aquí va también «La busco» (hasta 12 cartas que quieres, a la vista
 // de los demás). Las reglas las pone la base de datos; aquí solo se pinta.
 import { esc, aviso, tituloApi } from "./ui.js";
-import { yoMismo, coleccionPropia, coleccionSujeto, aplicaGacha, recarga, esPropio } from "./almacen.js";
+import { yoMismo, coleccionPropia, coleccionSujeto, aplicaGacha, recarga, esPropio, escucha as alCambiarArchivo } from "./almacen.js";
 import { intercambiosDe, propone, intercambia, retiraCambio, ponBusca, hayRecuerdos, cupoCambios, avisosCambio, borraAvisosCambio, cambiosHechos, fechaLibre, quienTiene } from "./nube.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
 import { RAREZA, POZOS, rarezaDe } from "./gacha.js";
@@ -72,6 +72,7 @@ export function lee() {
     avisaRespuestas(respuestas);
     leido = true;
     avisa();
+    purgaBusca();
   }).catch(() => {}).finally(() => { enCurso = null; });
   return enCurso;
 }
@@ -163,6 +164,23 @@ export async function alternaBusca(c) {
   aplicaGacha({ gacha: await ponBusca(n) });
 }
 async function quitaBusca(id) { aplicaGacha({ gacha: await ponBusca(busco().filter((x) => x.id !== id)) }); }
+
+// Lo que ya has conseguido sale de «La busco» en la base de datos, no solo al
+// pintar (Eric, 12-12: seguía ocupando sitio de los 12 y los demás la veían).
+// Se mira al leer los intercambios (al arrancar y cada pocos minutos) y cada
+// vez que cambian tus cartas (invocar, intercambio, regalo).
+let purgando = false;
+export async function purgaBusca() {
+  const col = coleccionPropia();
+  if (purgando || !col.listo || !hayRecuerdos()) return;
+  const tengo = new Set(col.cartas.map((c) => c.mediaId)), l = busco();
+  if (!l.some((x) => tengo.has(x.id))) return;
+  purgando = true;
+  try { aplicaGacha({ gacha: await ponBusca(l.filter((x) => !tengo.has(x.id))) }); }
+  catch {}   // sin red: se reintenta la próxima vez
+  finally { purgando = false; }
+}
+alCambiarArchivo((motivo) => { if (motivo === "gacha") purgaBusca(); });
 
 // En tu álbum, lo que buscas (se quita pulsando); en el de otro, lo que busca
 // él, con lo que tú le podrías dar

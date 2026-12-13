@@ -933,6 +933,12 @@ kbd {
 .marco-abismo { --mk: linear-gradient(135deg, #0b1b4a, #2b6bff 55%, #39d8ff); }
 .marco-oro { --mk: linear-gradient(135deg, #fff3b0, #ffd23f 45%, #b57b12); }
 .marco-prisma { --mk: conic-gradient(#ff4f9a, #ffd23f, #37f29a, #39d8ff, #a77bff, #ff4f9a); }
+/* 0.9.9: Sombra, el oscuro mínimo (un filo gris muy apagado, sin brillo);
+   Tinta, el mínimo claro; Carmesí y Jade */
+.marco-sombra { --mk: linear-gradient(135deg, #3b3b48, #17171f 60%, #2a2a35); }
+.marco-tinta { --mk: linear-gradient(135deg, #f4f1ea, #9a98a8); }
+.marco-carmesi { --mk: linear-gradient(135deg, #ff5a76, #c3102f 50%, #5c0716); }
+.marco-jade { --mk: linear-gradient(135deg, #b8ffdf, #2fc58a 50%, #0b5a3e); }
 .op-nv.marco { border-color: transparent; background: linear-gradient(var(--panel-3), var(--panel-3)) padding-box, var(--mk) border-box; border-width: 2px; }
 
 /* ── Misiones ─────────────────────────────────────────────────────────── */
@@ -958,6 +964,23 @@ kbd {
 
 /* ── Temporada ────────────────────────────────────────────────────────── */
 .selector-temp { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+/* «Esta temporada» (0.9.9): el filtro rápido de Explorar, a la vista y grande */
+.ex-esta-caja { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0; }
+.ex-esta {
+  flex: 1 1 340px; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 12px 20px; text-align: left;
+  border: 1px solid rgba(255, 107, 26, .55); background: linear-gradient(100deg, rgba(255, 107, 26, .16), rgba(255, 107, 26, .03) 70%), var(--panel);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  transition: background .2s, border-color .2s, transform var(--d-rapida);
+}
+.ex-esta:hover { border-color: var(--naranja); background: linear-gradient(100deg, rgba(255, 107, 26, .26), rgba(255, 107, 26, .06) 70%), var(--panel); }
+.ex-esta:active { transform: scale(.99); }
+.ex-esta > i { font: 34px/1 var(--f-jp); font-style: normal; color: var(--naranja); text-shadow: 0 0 18px rgba(255, 107, 26, .5); }
+.ex-esta b { display: block; font: 700 21px/1.15 var(--f-display); color: var(--texto); }
+.ex-esta small { display: block; margin-top: 3px; font-size: 13px; color: var(--texto-2); }
+.ex-esta.on { background: var(--naranja); border-color: var(--naranja); }
+.ex-esta.on > i, .ex-esta.on b { color: var(--negro); text-shadow: none; }
+.ex-esta.on small { color: rgba(6, 6, 9, .75); }
+.ex-esta-caja .selector-temp { margin-left: 0; }
 /* Temporada / Explorar (0.9.3, B14) */
 .tm-modos { display: flex; gap: 2px; align-self: center; }
 .tm-modos button { padding: 8px 14px; font: 600 12px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); background: none; border: 0; border-bottom: 2px solid transparent; }
@@ -1023,7 +1046,7 @@ kbd {
 .cargar-mas { display: grid; place-items: center; margin-top: 26px; }
 
 /* ── Gacha ────────────────────────────────────────────────────────────── */
-.gacha { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
+.gacha { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .altar {
   --rr: var(--naranja);
   position: relative; min-height: 600px; overflow: hidden;
@@ -1299,6 +1322,9 @@ dialog.gch-canje { width: min(440px, 100vw - 24px); }
 /* En columna: astro, texto, carta y pie; el cielo, detrás */
 .eclipse-capa { position: fixed; inset: 0; z-index: 980; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 3vh, 28px); overflow: hidden; background: #000; cursor: pointer; animation: ecEntra .5s ease-out both; }
 .eclipse-capa.fuera { opacity: 0; transition: opacity .5s; }
+/* Mientras dura la ceremonia no se ven los avisos (0.9.9, B12: en el móvil,
+   «¡SSR nueva!» se quedaba encima, abajo). Salen al cerrarla. */
+body:has(.eclipse-capa, .ecl-entrada) .avisos { visibility: hidden; }
 .ec-cielo { position: absolute; inset: 0; }
 .ec-cielo i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0; animation: ecEstrella 2.4s ease-in-out var(--t) infinite alternate; }
 .ec-astro { position: relative; flex: none; width: min(34vh, 60vw, 300px); aspect-ratio: 1; margin-bottom: 4vh; }
@@ -1415,7 +1441,9 @@ dialog.gch-canje { width: min(440px, 100vw - 24px); }
 @keyframes eb-texto { 0% { opacity: 0; transform: scale(2.6); letter-spacing: .8em; } 14% { opacity: 1; transform: scale(1); } 78% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.1); } }
 
 /* Álbum */
-.album { display: grid; gap: 18px; }
+/* minmax(0, 1fr): sin él, la columna crecía con el título más largo de «La busco»
+   y la página se hacía más ancha que el móvil (0.9.9, B18) */
+.album { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .album-cifras { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: 16px 20px; }
 .album-cifras div { display: grid; }
 .album-cifras b { font: 800 26px/1 var(--f-mono); }
@@ -1496,13 +1524,32 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 /* Editar perfil: la vista previa es para ver el aspecto, sin cifras (auditoría R6) */
 .ed-previa .xp, .ed-previa .id-cifras, .ed-previa .id-acc { display: none; }
 /* Saga: nota y comentario por temporada (plegado) */
-.sgf-cada summary { cursor: pointer; font: 700 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--naranja); }
-.sgf-cada summary small { text-transform: none; letter-spacing: 0; color: var(--texto-3); font-weight: 400; }
+/* «Nota y comentario por temporada», destacado (0.9.9, Eric 12-12): un botón
+   grande que abre el modo una a una */
+.sgf-cada summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border: 1px solid rgba(255, 107, 26, .55); background: rgba(255, 107, 26, .08); color: var(--texto);
+  transition: background .15s, border-color .15s;
+}
+.sgf-cada summary::-webkit-details-marker { display: none; }
+.sgf-cada summary::after { content: "▾"; margin-left: auto; color: var(--naranja); transition: transform .15s; }
+.sgf-cada[open] summary::after { transform: rotate(180deg); }
+.sgf-cada summary:hover { background: rgba(255, 107, 26, .14); border-color: var(--naranja); }
+.sgf-cada summary > i { font: 22px/1 var(--f-jp); font-style: normal; color: var(--naranja); }
+.sgf-cada summary > span { display: grid; gap: 2px; font: 700 14.5px var(--f-hud); }
+.sgf-cada summary small { font: 400 12px var(--f-texto); color: var(--texto-2); }
+.sgf-cada[open] summary { background: rgba(255, 107, 26, .16); border-color: var(--naranja); }
 .sgf-cada-l { display: grid; gap: 8px; margin-top: 10px; }
-.sgf-c { display: grid; grid-template-columns: auto minmax(0, 1fr) 64px; gap: 6px 10px; align-items: center; padding: 8px; border: 1px solid var(--linea); background: rgba(3, 3, 6, .6); }
-.sgf-c > b { font: 800 13px var(--f-mono); color: var(--naranja); }
-.sgf-c .sgf-nom { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sgf-c input { width: 100%; padding: 5px 6px; text-align: center; font: 700 14px var(--f-mono); color: var(--texto); background: var(--negro); border: 1px solid var(--linea-2); }
+.sgf-c { display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-areas: "img nom" "img nota" "com com"; gap: 6px 12px; align-items: center; padding: 8px; border: 1px solid var(--linea); background: rgba(3, 3, 6, .6); }
+.sgf-c-img { grid-area: img; width: 46px; aspect-ratio: 2 / 3; overflow: hidden; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--linea-2); }
+.sgf-c-img img { width: 100%; height: 100%; object-fit: cover; }
+.sgf-c-img b, .sgf-c .sgf-nom b { font: 800 13px var(--f-mono); color: var(--naranja); }
+.sgf-c .sgf-nom { grid-area: nom; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sgf-c-nota { grid-area: nota; display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 10px; align-items: center; }
+.sgf-c-nota input[type=range] { width: 100%; height: 28px; padding: 0; accent-color: var(--naranja); background: none; border: 0; }
+.sgf-c-nota input[type=range][data-vacia] { opacity: .45; }
+.sgf-c textarea { grid-area: com; }
+.sgf-c input:not([type=range]) { width: 100%; padding: 5px 6px; text-align: center; font: 700 14px var(--f-mono); color: var(--texto); background: var(--negro); border: 1px solid var(--linea-2); }
 .sgf-c textarea { grid-column: 1 / -1; width: 100%; padding: 6px 8px; resize: vertical; font: 12.5px/1.5 var(--f-mono); color: var(--texto); background: var(--negro); border: 1px solid var(--linea-2); }
 /* Borrar, en rojo desde el principio (Eric, 9-12: se perdía en gris); al
    pulsarlo una vez, macizo y latiendo mientras espera la confirmación */
@@ -2418,7 +2465,7 @@ body.visitando .vista { --naranja: var(--cian); }
 @media (max-width: 1100px) {
   .p-sinc { grid-column: span 12; grid-row: auto; }
   .p-radar, .p-notas, .p-estudios, .p-meses { grid-column: span 6; }
-  .gacha { grid-template-columns: 1fr; }
+  .gacha { grid-template-columns: minmax(0, 1fr); }
   .gacha-lado { position: static; }
   .fila { grid-template-columns: 46px minmax(0, 2fr) 120px minmax(0, 1fr) 60px; }
   .fila-ep { display: none; }
@@ -3001,3 +3048,26 @@ html.vt-vista::view-transition-new(vista) { animation: vtEntra var(--d-lenta) va
   }
 }
 @keyframes bordesDesliza { 0% { --borde-i: 0px; --borde-d: 28px; } 6%, 94% { --borde-i: 28px; --borde-d: 28px; } 100% { --borde-i: 28px; --borde-d: 0px; } }
+
+/* ── Sin rayitas (⋮ → Rayitas de pantalla, 0.9.9) ─────────────────────────
+   Fuera las líneas de barrido (fondo, banner y consola de la ficha) y la
+   rejilla del fondo; el oscurecido de los bordes se queda. */
+html[data-rayas="no"] .amb-rejilla { display: none; }
+html[data-rayas="no"] .amb-crt { background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+html[data-rayas="no"] .fi-banner::after { background: none; }
+html[data-rayas="no"] .reg-log textarea { background: rgba(3, 3, 6, .85); }
+
+/* Aviso de honestidad del ranking (0.9.9) */
+.rk-op { display: grid; gap: 6px; margin: 6px 0 14px; font-size: 13.5px; color: var(--texto-2); }
+.rk-op small { color: var(--texto-3); }
+.rk-op textarea { width: 100%; resize: vertical; padding: 8px 10px; font: 14px/1.5 var(--f-texto); color: var(--texto); background: var(--negro); border: 1px solid var(--linea-2); }
+.rk-op textarea:focus { outline: none; border-color: var(--naranja); }
+.sem-entras { color: var(--naranja-2) !important; }
+/* Hoy (0.9.9): los últimos episodios en el calendario y cuándo acaba en Viendo */
+.cal-t small.cal-fin { color: var(--oro); font-weight: 700; }
+.vh-t small.vh-acaba { color: var(--texto-3); font-size: 11.5px; }
+
+/* Red de seguridad en el móvil (0.9.9, B18): si algo se sale a lo ancho, se
+   recorta en la vista en vez de ensanchar la página (que dejaba alejar el zoom
+   y desplazarse de lado). clip no crea desplazamiento: lo pegajoso sigue igual */
+@media (max-width: 720px) { .vista { overflow-x: clip; } }

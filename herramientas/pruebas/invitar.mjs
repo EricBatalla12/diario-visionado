@@ -10,8 +10,11 @@ const fila = (u, i, estado) => ({ id: crypto.randomUUID(), usuario: u, media_id:
 const lunes = (atras = 0) => { const h = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) + "T12:00:00Z"); h.setUTCDate(h.getUTCDate() - ((h.getUTCDay() + 6) % 7) - atras * 7); return h.toISOString().slice(0, 10); };
 const base = () => {
   const db = dbBase(121);
-  db.perfiles.push(perfil(NANAMI, "nanami", "Nanami", { creado: hace(3) }), perfil(RYO, "ryo", "Ryo", { creado: hace(40) }),
-    perfil(HANA, "hana", "Hana", { creado: hace(1) }), perfil(TOJI, "toji", "Toji", { creado: hace(2) }));
+  // 0.9.9: el ranking pide un mes de cuenta: quien sale en él, de hace más de un
+  // mes (Toji pasa a tener 2 días justo antes de su parte, «¿Te invitó alguien?»)
+  for (const x of db.perfiles) x.creado = hace(60);
+  db.perfiles.push(perfil(NANAMI, "nanami", "Nanami", { creado: hace(40) }), perfil(RYO, "ryo", "Ryo", { creado: hace(40) }),
+    perfil(HANA, "hana", "Hana", { creado: hace(40) }), perfil(TOJI, "toji", "Toji", { creado: hace(40) }));
   for (let i = 0; i < 10; i++) db.entradas.push(fila(NANAMI, i, "visto"));
   for (let i = 0; i < 4; i++) db.entradas.push(fila(HANA, 20 + i, "viendo"));
   const L = lunes(), P = lunes(1), s = (u, l, e, c, t) => ({ usuario: u, lunes: l, episodios: e, capitulos: c, terminados: t });
@@ -126,6 +129,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     ok(despues === antes + 3, `${w}: avanzar 3 episodios suma 3 a la semana`, `${antes} → ${despues}`);
 
     // Cuenta nueva sin invitador (Toji, 2 días): puede decir quién le invitó
+    await p.evaluate((id, c) => { const db = window.__fakeDb(); db.perfiles.find((x) => x.id === id).creado = c; window.__fakeReset(db); }, TOJI, hace(2));
     await soy(p, TOJI, "#/operadores");
     await p.waitForSelector("[data-inv-form]", { timeout: 8000 }).catch(() => {});
     ok(await p.evaluate(() => Boolean(document.querySelector("[data-inv-form]"))), `${w}: cuenta de 2 días: «¿Te invitó alguien?»`);

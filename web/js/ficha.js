@@ -797,8 +797,11 @@ function formSaga(d, id, s, f) {
   const titulo = (n) => n.title.english || n.title.romaji || n.title.native || "";
   const hoy = new Date().getFullYear();
   let estado = faltan.length ? "visto" : null, nota = null, anio = null;
-  // Nota y comentario de cada temporada (opcional; Eric, 3-12): pisan la de la saga
+  // Nota y comentario de cada temporada (opcional; Eric, 3-12): pisan la de la saga.
+  // Con «una a una» abierto (0.9.9, Eric 12-12) no hay nota de saga: cada una
+  // lleva su mini portada y su propia barra, y la que no tenga nota entra sin nota.
   const cada = new Map();   // id → { nota, com }
+  let unaAUna = false;
   const marcadas = new Set(faltan.filter((n) => n.status !== "NOT_YET_RELEASED").map((n) => n.id));
   // Cómo entra cada una según lo elegido
   const comoEntra = (n) => estado === "pendiente" || n.status === "NOT_YET_RELEASED" ? "pendiente" : n.status === "RELEASING" ? "viendo" : "visto";
@@ -814,7 +817,7 @@ function formSaga(d, id, s, f) {
       <div class="sgf-lista">${faltan.map((n) => `<button class="sgf-t" data-sgf-t="${n.id}" title="${esc(titulo(n))}">
         <span class="sgf-caja"></span><b>${s.cadena.indexOf(n) + 1}</b><span class="sgf-nom">${esc(titulo(n))}</span><small data-sgf-como="${n.id}"></small></button>`).join("")}</div>
     </div>` : ""}
-    <div class="sgf-fila" data-sgf-solo-visto>
+    <div class="sgf-fila" data-sgf-solo-visto data-sgf-nota-saga>
       <span class="sgf-etq">Nota para toda la saga</span>
       <div class="reg-dial sin-nota" style="--nota:0">
         <div class="dial-lectura">
@@ -832,7 +835,7 @@ function formSaga(d, id, s, f) {
         <small>(${tuyas.map((e) => fmtNota(e.nota)).join(" · ")})</small></label>` : ""}
     </div>
     ${faltan.length ? `<div class="sgf-fila" data-sgf-solo-visto>
-      <details class="sgf-cada"><summary>Nota y comentario por temporada <small>(si no, vale la de la saga)</small></summary>
+      <details class="sgf-cada"><summary><i aria-hidden="true">各</i><span>Nota y comentario por temporada<small>Puntúa cada una por separado (si no, vale la de la saga)</small></span></summary>
         <div class="sgf-cada-l" data-sgf-cada></div></details>
     </div>` : ""}
     ${faltan.length ? `<div class="sgf-fila" data-sgf-solo-visto>
@@ -860,6 +863,8 @@ function formSaga(d, id, s, f) {
     // Nota y fecha solo tienen sentido si entran como vistas (o para las que ya tienes)
     const conVisto = estado === "visto" || !faltan.length;
     $$f("[data-sgf-solo-visto]").forEach((x) => (x.hidden = !conVisto));
+    // Una a una: sin la barra de la saga
+    const ns = $f("[data-sgf-nota-saga]"); if (ns) ns.hidden = !conVisto || unaAUna;
     // La misma barra de nota que en Tu registro
     const r = rango(nota), caja = $f(".reg-dial");
     caja.className = "reg-dial " + (r ? r.clase : "sin-nota") + (arrastrando ? " arrastrando" : "");
@@ -874,7 +879,7 @@ function formSaga(d, id, s, f) {
     }
     pintaCada();
     const ok = $f("[data-sgf-ok]");
-    const nTambien = conVisto && nota != null && tambien() ? tuyas.length : 0;
+    const nTambien = conVisto && nota != null && tambien() && !unaAUna ? tuyas.length : 0;
     ok.disabled = !nSel && !nTambien;
     ok.textContent = nSel ? `Añadir ${nSel === 1 ? "1 temporada" : nSel + " temporadas"}${nTambien ? ` · nota a ${nTambien} más` : ""}` : nTambien ? `Poner ${fmtNota(nota)} a ${nTambien === 1 ? "1 temporada" : nTambien + " temporadas"}` : faltan.length ? "Marca alguna temporada" : "Elige una nota";
   };
@@ -885,19 +890,32 @@ function formSaga(d, id, s, f) {
     const caja = $f("[data-sgf-cada]");
     if (!caja) return;
     const l = faltan.filter((n) => marcadas.has(n.id) && comoEntra(n) !== "pendiente");
-    const firma = l.map((n) => n.id).join() + "|" + (nota ?? "");
+    const firma = l.map((n) => n.id).join() + "|" + (nota ?? "") + "|" + unaAUna;
     if (firma === firmaCada) return;
     firmaCada = firma;
-    caja.innerHTML = l.length ? l.map((n) => { const x = cada.get(n.id) || {};
-      return `<div class="sgf-c"><b>${s.cadena.indexOf(n) + 1}</b><span class="sgf-nom">${esc(titulo(n))}</span>
-        <input data-sgf-cn="${n.id}" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="${nota == null ? "—" : fmtNota(nota)}" value="${x.nota == null ? "" : fmtNota(x.nota)}" aria-label="Nota de la temporada ${s.cadena.indexOf(n) + 1}">
-        <textarea data-sgf-cc="${n.id}" rows="2" maxlength="600" placeholder="Comentario (opcional)" aria-label="Comentario de la temporada ${s.cadena.indexOf(n) + 1}">${esc(x.com || "")}</textarea></div>`; }).join("")
+    caja.innerHTML = l.length ? l.map((n) => { const x = cada.get(n.id) || {}, num = s.cadena.indexOf(n) + 1, img = n.coverImage?.large || n.coverImage?.medium;
+      return `<div class="sgf-c">
+        <span class="sgf-c-img">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<b>${num}</b>`}</span>
+        <span class="sgf-nom"><b>${num}</b> ${esc(titulo(n))}</span>
+        <span class="sgf-c-nota">
+          <input type="range" data-sgf-cr="${n.id}" min="0" max="10" step="0.1" value="${x.nota ?? 0}" ${x.nota == null ? "data-vacia" : ""} aria-label="Nota de la temporada ${num}">
+          <input data-sgf-cn="${n.id}" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="${nota == null || unaAUna ? "—" : fmtNota(nota)}" value="${x.nota == null ? "" : fmtNota(x.nota)}" aria-label="Nota de la temporada ${num} (escrita)">
+        </span>
+        <textarea data-sgf-cc="${n.id}" rows="2" maxlength="600" placeholder="Comentario (opcional)" aria-label="Comentario de la temporada ${num}">${esc(x.com || "")}</textarea></div>`; }).join("")
       : `<p class="tenue">Marca alguna temporada que entre como vista.</p>`;
+    // La barra y la cifra de cada temporada van a la par
+    const pon = (id, v) => {
+      cada.set(id, { ...cada.get(id), nota: v });
+      const r = caja.querySelector(`[data-sgf-cr="${id}"]`), i = caja.querySelector(`[data-sgf-cn="${id}"]`);
+      if (r) { r.value = v ?? 0; r.toggleAttribute("data-vacia", v == null); }
+      if (i && document.activeElement !== i) i.value = v == null ? "" : fmtNota(v);
+    };
     caja.querySelectorAll("[data-sgf-cn]").forEach((i) => i.addEventListener("change", () => {
       const t = i.value.trim().replace(",", "."), v = t && Number.isFinite(+t) ? Math.min(10, Math.max(0, Math.round(+t * 10) / 10)) : null;
       i.value = v == null ? "" : fmtNota(v);
-      cada.set(+i.dataset.sgfCn, { ...cada.get(+i.dataset.sgfCn), nota: v });
+      pon(+i.dataset.sgfCn, v);
     }));
+    caja.querySelectorAll("[data-sgf-cr]").forEach((r) => r.addEventListener("input", () => pon(+r.dataset.sgfCr, Math.round(+r.value * 10) / 10)));
     caja.querySelectorAll("[data-sgf-cc]").forEach((t) => t.addEventListener("input", () => cada.set(+t.dataset.sgfCc, { ...cada.get(+t.dataset.sgfCc), com: t.value.slice(0, 600) })));
   }
   const num = $f("#sgf-num");
@@ -934,6 +952,7 @@ function formSaga(d, id, s, f) {
     ponNota(t && Number.isFinite(+t) ? +t : null);
   });
   $f("[data-sgf-tambien]")?.addEventListener("change", pinta);
+  $f(".sgf-cada")?.addEventListener("toggle", (ev) => { unaAUna = ev.currentTarget.open; pinta(); });
   $$f("[data-sgf-anio]").forEach((b) => b.addEventListener("click", () => {
     anio = Math.min(hoy, Math.max(1960, anio ? anio + +b.dataset.sgfAnio : hoy)); pinta();
   }));
@@ -970,13 +989,13 @@ function formSaga(d, id, s, f) {
       // La nota vale para lo visto y lo que estás viendo; el año, solo para lo visto
       if (como !== "pendiente" && conVisto) {
         const x = cada.get(nid);
-        alta.nota = x?.nota ?? nota;
+        alta.nota = unaAUna ? x?.nota ?? null : x?.nota ?? nota;
         if (x?.com?.trim()) alta.comentario = x.com.trim();
       }
       if (como === "visto") Object.assign(alta, { anio, mes: null });
       lista.push(alta);
     }
-    const cambios = conVisto && nota != null && tambien() ? Object.fromEntries(tuyas.map((e) => [e.uid, { nota }])) : {};
+    const cambios = conVisto && nota != null && tambien() && !unaAUna ? Object.fromEntries(tuyas.map((e) => [e.uid, { nota }])) : {};
     if (!lista.length && !Object.keys(cambios).length) { aviso("No había nada que añadir."); pinta(); return; }
     const nuevas = anadeLote(lista, cambios), op = operacion();
     const nC = Object.keys(cambios).length, serie = s.cadena[0] ? titulo(s.cadena[0]) : "la saga";

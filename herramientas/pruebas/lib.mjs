@@ -73,8 +73,8 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
     localStorage.setItem("fake-sb-db", JSON.stringify(db));
     if (ses) localStorage.setItem("fake-sb-sesion", JSON.stringify({ user: { id: ses, user_metadata: { full_name: "Eric" } }, access_token: "falso" }));
     localStorage.setItem("kiroku:tutorial", "1"); localStorage.setItem("kiroku:parche-visto", parche);
-    // Las normas de la 0.9.4 (sale una vez por cuenta): vistas, salvo que la prueba diga otra cosa en `ls`
-    for (const id of [ses, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]) if (id) localStorage.setItem("kiroku:normas:" + id, "1");
+    // Las normas de la 0.9.4 y el aviso del ranking de la 0.9.9 (una vez por cuenta): vistos, salvo que la prueba diga otra cosa en `ls`
+    for (const id of [ses, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]) if (id) { localStorage.setItem("kiroku:normas:" + id, "1"); localStorage.setItem("kiroku:ranking-aviso:" + id, "1"); }
     localStorage.setItem("kiroku:sinc:" + ses, String(Date.now())); localStorage.setItem("kiroku:sinc-emision:" + ses, String(Date.now()));
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
   }, db, ses, ls, PARCHE);

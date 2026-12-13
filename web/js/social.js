@@ -3,7 +3,7 @@
 // ve el admin en el menú ⋮. Todo lo impone la base de datos; aquí se pinta.
 import { esc, aviso } from "./ui.js";
 import { yoMismo, ponPerfil } from "./almacen.js";
-import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos } from "./nube.js";
+import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos, avisoRankingLeido, apuntaAvisoRanking } from "./nube.js";
 
 const oyentes = new Set();
 export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
@@ -52,6 +52,53 @@ export function normas() {
     });
     d.showModal();
     d.querySelector("[data-ok]").focus();
+  });
+}
+
+// ── Aviso de honestidad del ranking (0.9.9, Eric 11-12 y 12-12) ──────────
+// Una vez por cuenta (también a las que ya existían), tras las normas: hay que
+// pulsar «Lo he leído». Con un cuadro opcional para opinar del ranking de
+// operadores, que lee el admin. Sin la migración, no sale.
+export const MES_RANKING = 30;   // días de cuenta para entrar en el ranking (kiroku_cuenta_semana)
+const CLAVE_RANKING = () => `kiroku:ranking-aviso:${yoMismo().id}`;
+export const entraRanking = (yo = yoMismo()) => new Date(Date.parse(yo?.creado || 0) + MES_RANKING * 864e5);
+export async function avisoRanking() {
+  try { if (localStorage.getItem(CLAVE_RANKING())) return; } catch {}
+  if (document.querySelector(".rk-aviso")) return;
+  let leido;
+  try { leido = await avisoRankingLeido(yoMismo().id); } catch { return; }
+  if (leido === null) return;   // sin la migración
+  if (leido) { try { localStorage.setItem(CLAVE_RANKING(), "1"); } catch {} return; }
+  if (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 1500));
+  const entra = entraRanking(), nueva = entra > new Date();
+  return new Promise((listo) => {
+    const d = document.createElement("dialog");
+    d.className = "rk-aviso aviso-modal";
+    d.setAttribute("aria-labelledby", "rk-tit");
+    d.innerHTML = `<div class="am-cab"><i aria-hidden="true">誠</i><h2 id="rk-tit">El ranking, con sinceridad</h2></div>
+      <p>El ranking de la semana es para pasarlo bien. Para que sea justo para todos:</p>
+      <ul class="normas-l">
+        <li><i>視</i><span><b>Apunta con sinceridad</b> lo que has visto, y cuando lo has visto.</span></li>
+        <li><i>∞</i><span>Lo que viste hace tiempo, márcalo como <b>«∞ Atemporal»</b>: así no cuenta para la semana.</span></li>
+        <li><i>月</i><span>Las cuentas no entran en el ranking hasta <b>un mes</b> después de crearlas${nueva ? `: la tuya entra el <b>${esc(entra.toLocaleDateString("es-ES", { day: "numeric", month: "long" }))}</b>` : ""}.</span></li>
+      </ul>
+      <label class="rk-op"><span>¿Qué te parece el ranking de operadores? <small>Opcional. Lo lee el admin.</small></span>
+        <textarea maxlength="1000" rows="3" placeholder="Tu opinión (si quieres)"></textarea></label>
+      <div class="fi-acc"><button class="btn primario" data-ok>Lo he leído</button></div>`;
+    document.body.append(d);
+    d.addEventListener("cancel", (ev) => ev.preventDefault());
+    const ok = d.querySelector("[data-ok]");
+    ok.addEventListener("click", async () => {
+      ok.disabled = true;
+      const opinion = d.querySelector("textarea").value.trim();
+      try { await apuntaAvisoRanking(opinion); }
+      catch (err) { ok.disabled = false; aviso("No se pudo guardar: " + err.message); return; }
+      try { localStorage.setItem(CLAVE_RANKING(), "1"); } catch {}
+      d.close(); d.remove(); listo();
+      if (opinion) aviso("Gracias por tu opinión.");
+    });
+    d.showModal();
+    ok.focus();
   });
 }
 

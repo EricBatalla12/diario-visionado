@@ -7,9 +7,48 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.8";
+export const VERSION = "0.9.9";
 
 export const PARCHES = [
+  {
+    id: "2026-12-15",
+    version: "0.9.9",
+    fecha: "diciembre de 2026",
+    titulo: "Retoques",
+    jp: "調",
+    secciones: [
+      { titulo: "Explorar", ico: "探", items: [
+        "La pestaña **Temporada** ahora es **Explorar**: se abre con todo AniList y sus filtros, y **«Esta temporada»** es un botón grande arriba (con ◀ ▶ para otras temporadas).",
+        "**«Cargar más»** añade lo nuevo sin volver a cargar lo de antes: va mucho más rápido.",
+      ] },
+      { titulo: "Gente y ranking", ico: "友", items: [
+        "**Carga más rápido**, y al volver sale al momento.",
+        "En el móvil, un **índice arriba** para ir directo al ranking, a invitar o a la actividad.",
+        "El **ranking de la semana** pide ahora **un mes** de cuenta (antes, una semana), también a las cuentas que ya existían. Al entrar sale un aviso para jugar limpio, con un hueco para opinar del ranking si quieres.",
+      ] },
+      { titulo: "Perfil", ico: "人", items: [
+        "El **nombre** se cambia en Editar perfil → Aspecto (ya no pulsándolo en el perfil, que se cambiaba sin querer).",
+        "La **foto de perfil** va en su fila, aparte de la minifoto.",
+        "**Cuatro marcos nuevos**: Sombra (oscuro y discreto), Tinta, Carmesí y Jade.",
+        "Los logros de **títulos en el archivo** (Coleccionista, Archivista, Alejandría) cuentan como el Archivo: cada saga es un título. Los que ya tenías no se pierden.",
+      ] },
+      { titulo: "Hoy y sagas", ico: "今", items: [
+        "En el calendario, **«¡Solo una semana más!»** y **«Último episodio»**; en Viendo, cuándo acaba lo que se emite.",
+        "Al añadir una saga, **«Nota y comentario por temporada»** destaca más y deja puntuar cada una con su propia barra.",
+      ] },
+      { titulo: "Gacha", ico: "運", items: [
+        "Un set solo sale **completo** si tienes todas sus cartas ahora (si cambias una, deja de estarlo; el premio cobrado se queda).",
+        "Lo que consigues sale solo de **«La busco»**, y deja el hueco libre.",
+        "La ceremonia de la **Eclipse** ya no queda tapada por los avisos en el móvil.",
+      ] },
+      { titulo: "Para todos", ico: "全", items: [
+        "**Rayitas de pantalla** (menú ⋮): quita las líneas finas del fondo si te molestan.",
+        "Fuera el aviso de que la hora del móvil va adelantada (KIROKU lo sigue corrigiendo solo).",
+        "En el móvil, **ninguna página es más ancha que la pantalla** (el Álbum se podía desplazar de lado).",
+        "Apoyar KIROKU tiene un **segundo objetivo**: 25 para subirla a la Play Store.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-14",
     version: "0.9.8",

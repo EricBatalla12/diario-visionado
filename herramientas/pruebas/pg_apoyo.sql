@@ -24,7 +24,9 @@ select t_ok('repetida (Ko-fi reintenta), una vez', kiroku_kofi('secreto-123', '{
 select t_ok('una cuota mensual de 5 €', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"t2","amount":"5","currency":"eur","type":"Subscription"}') = 'ok');
 select t_ok('una venta de la tienda se apunta…', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"t3","amount":"20.00","currency":"EUR","type":"Shop Order"}') = 'ok');
 select t_ok('una en dólares se apunta…', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"t4","amount":"4.00","currency":"USD","type":"Donation"}') = 'ok');
-select t_ok('el pago de prueba del panel, no', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"00000000-1111-2222-3333-444444444444","amount":"3.00","currency":"USD","type":"Donation"}') = 'prueba');
+select t_ok('el pago de prueba del panel se apunta aparte', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"00000000-1111-2222-3333-444444444444","message_id":"msg-a","amount":"3.00","currency":"EUR","type":"Donation"}') = 'prueba');
+select t_ok('otra prueba (otro message_id), también', kiroku_kofi('secreto-123', '{"kofi_transaction_id":"00000000-1111-2222-3333-444444444444","message_id":"msg-b","amount":"3.00","currency":"EUR","type":"Donation"}') = 'prueba');
+select t_ok('…y kiroku_apoyo cuenta 2 pruebas y la hora del último aviso', (kiroku_apoyo()->>'pruebas')::int = 2 and kiroku_apoyo()->>'ultimo_aviso' is not null);
 select t_ok('sin id, error', t_err($$select kiroku_kofi('secreto-123', '{"amount":"3.00"}')$$) like '%sin id%');
 select t_ok('cantidad rara, error', t_err($$select kiroku_kofi('secreto-123', '{"kofi_transaction_id":"t5","amount":"mucho"}')$$) like '%cantidad%');
 select t_ok('cantidad negativa, error', t_err($$select kiroku_kofi('secreto-123', '{"kofi_transaction_id":"t6","amount":"-5"}')$$) <> 'bien');

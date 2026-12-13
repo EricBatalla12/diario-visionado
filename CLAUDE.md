@@ -39,8 +39,13 @@ Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»*
    y `kofi.mjs` (el Worker en Node con Supabase de imitación, y la página Apoyar; en `todo.sh`); imitación
    `kiroku_apoyo` y `fake-sinapoyo`. Nota en la 0.9.9 («Para todos»). Probado con wrangler 4 (`--dry-run` y `dev`: la
    web y sus cabeceras igual, `/index.html` 307, `/api/kofi` 405/403/400). Migración ejecutada por Eric el 13-12
-   (`kiroku_apoyo` da 1 €; tablas 42501). **Falta**: el token de Ko-fi (Eric no lo encontraba) y poner la URL del
+   (`kiroku_apoyo` da 1 €; tablas 42501). **Publicado** el 13-12 (commit `f16f8c8`, huellas `ed00d03581baa7a1`;
+   en producción `/api/kofi` da 405 a GET y 403 con token malo). **Falta**: el token de Ko-fi (Eric no lo encontraba) y poner la URL del
    webhook en Ko-fi; hasta entonces, cada aviso da 403 y no suma.
+   Eric puso el token y la URL el 13-12. Migración `2026-12-17b-apoyo-pruebas.sql` (ejecutada; **sin commit**): el
+   pago de prueba de Ko-fi se apunta como tipo «Prueba» (no suma) y `kiroku_apoyo` da `pruebas` y `ultimo_aviso`.
+   **La primera prueba de Eric no llegó** (pruebas 0, ultimo_aviso null, 12:23): por mirar si el token cuadra y qué
+   dice Ko-fi.
 3. **Investigado el 13-12** (Eric pidió TMDB, la ley española y el plan B, y propuestas de mejora): todo en
    `docs/ideas/investigacion-13-12.md`. En corto: TMDB gratis si no es comercial (Ko-fi, zona gris: preguntarles),
    caché ≤ 6 meses, CORS abierto. El proyecto de ley de menores **decayó** con la disolución de las Cortes

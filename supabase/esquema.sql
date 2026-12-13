@@ -2613,6 +2613,7 @@ on conflict (id) do nothing;
 
 -- La llama el Worker con lo que manda Ko-fi. Solo apunta si el token cuadra;
 -- el mismo pago dos veces (Ko-fi reintenta con el mismo) se apunta una.
+-- 2026-12-17b: el pago de prueba de Ko-fi se apunta aparte, sin sumar
 create or replace function public.kiroku_kofi(p_token text, p_datos jsonb)
 returns text
 language plpgsql security definer set search_path = public
@@ -2621,37 +2622,39 @@ declare
   v_id text := left(coalesce(nullif(p_datos->>'kofi_transaction_id', ''), p_datos->>'message_id'), 100);
   can numeric;
   cuando timestamptz;
+  prueba boolean;
 begin
   if not exists (select 1 from public.apoyo_ajustes
                  where token_sha = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')) then
     raise exception 'kiroku_kofi: token';
   end if;
   if v_id is null then raise exception 'kiroku_kofi: sin id'; end if;
-  -- El pago de prueba del panel de Ko-fi
-  if v_id = '00000000-1111-2222-3333-444444444444' then return 'prueba'; end if;
+  -- El pago de prueba del panel de Ko-fi: se apunta como «Prueba», que no
+  -- suma, con su message_id (cada prueba trae uno)
+  prueba := v_id = '00000000-1111-2222-3333-444444444444';
+  if prueba then v_id := left('prueba-' || coalesce(nullif(p_datos->>'message_id', ''), md5(random()::text)), 100); end if;
   begin can := (p_datos->>'amount')::numeric; exception when others then raise exception 'kiroku_kofi: cantidad'; end;
   begin cuando := coalesce((p_datos->>'timestamp')::timestamptz, now()); exception when others then cuando := now(); end;
   insert into public.apoyo (id, cantidad, moneda, tipo, creado)
-  values (v_id, can, upper(coalesce(p_datos->>'currency', 'EUR')), left(coalesce(p_datos->>'type', 'Donation'), 40), least(cuando, now()))
+  values (v_id, can, upper(coalesce(p_datos->>'currency', 'EUR')),
+          case when prueba then 'Prueba' else left(coalesce(p_datos->>'type', 'Donation'), 40) end, least(cuando, now()))
   on conflict (id) do nothing;
-  return 'ok';
+  return case when prueba then 'prueba' else 'ok' end;
 end $$;
 revoke all on function public.kiroku_kofi(text, jsonb) from public, anon, authenticated;
 grant execute on function public.kiroku_kofi(text, jsonb) to anon;
 
--- Lo que enseña Apoyar: el total en euros de propinas y cuotas (las ventas de
--- la tienda o encargos, si algún día los hay, no cuentan). Lo puede ver
--- cualquiera, también sin sesión.
 create or replace function public.kiroku_apoyo()
 returns jsonb
 language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object(
-    'total', coalesce(sum(cantidad) filter (where moneda = 'EUR'), 0),
-    'pagos', count(*) filter (where moneda = 'EUR'),
-    'ultimo', max(creado))
+    'total', coalesce(sum(cantidad) filter (where moneda = 'EUR' and tipo in ('Donation', 'Subscription')), 0),
+    'pagos', count(*) filter (where moneda = 'EUR' and tipo in ('Donation', 'Subscription')),
+    'ultimo', max(creado) filter (where tipo in ('Donation', 'Subscription')),
+    'pruebas', count(*) filter (where tipo = 'Prueba'),
+    'ultimo_aviso', max(creado) filter (where id <> 'previo-2026-12-13'))
   from public.apoyo
-  where tipo in ('Donation', 'Subscription')
 $$;
 revoke all on function public.kiroku_apoyo() from public, anon, authenticated;
 grant execute on function public.kiroku_apoyo() to anon, authenticated;

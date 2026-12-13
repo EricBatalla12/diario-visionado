@@ -32,6 +32,10 @@ export async function kofi(req, fetchSb = fetch) {
   try { aviso = await leeAviso(req); } catch { return new Response("No entiendo el aviso", { status: 400 }); }
   if (!aviso || typeof aviso !== "object") return new Response("No entiendo el aviso", { status: 400 });
   const datos = Object.fromEntries(CAMPOS.filter((k) => aviso[k] != null).map((k) => [k, String(aviso[k]).slice(0, 200)]));
+  // Ko-fi dice que las propinas llegan como «Tip», pero su propio ejemplo
+  // (13-12) trae «Donation»: las dos son propinas, y la base de datos suma
+  // «Donation» y «Subscription»
+  if (datos.type === "Tip") datos.type = "Donation";
   let r;
   try {
     r = await fetchSb(`${SUPABASE_URL}/rest/v1/rpc/kiroku_kofi`, {

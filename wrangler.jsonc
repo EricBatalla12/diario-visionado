@@ -6,5 +6,9 @@
   "name": "kiroku",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "./web" }
+  "assets": { "directory": "./web" },
+  // Registro de cada petición que llega al código (hoy, /api/kofi) en el panel
+  // de Cloudflare → Observability. Lo estático no pasa por aquí, así que no
+  // cuenta para el límite gratis de registros.
+  "observability": { "logs": { "enabled": true, "invocation_logs": true } }
 }

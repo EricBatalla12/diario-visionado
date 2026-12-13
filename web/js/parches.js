@@ -46,6 +46,7 @@ export const PARCHES = [
         "Fuera el aviso de que la hora del móvil va adelantada (KIROKU lo sigue corrigiendo solo).",
         "En el móvil, **ninguna página es más ancha que la pantalla** (el Álbum se podía desplazar de lado).",
         "Apoyar KIROKU tiene un **segundo objetivo**: 25 para subirla a la Play Store.",
+        "Si KIROKU se actualiza mientras lo tienes abierto, **se pone al día solo** al volver a la pestaña o a la app (nunca a mitad de algo: si estás escribiendo o con una ficha abierta, espera a que cambies de pestaña).",
         "La barra de Apoyar **se actualiza sola** con cada café de Ko-fi (lo que pase del primer objetivo va al segundo), y la mascotita ya no tapa el texto.",
       ] },
     ],

@@ -28,6 +28,7 @@ import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
 import * as desplegable from "./desplegable.js";
 import * as uso from "./uso.js";
+import * as version from "./version.js";
 import * as zona from "./zona.js";
 // Como espacio de nombres: si a config.js le falta DONAR (copias viejas,
 // página de pruebas) no rompe el arranque
@@ -742,6 +743,7 @@ async function inicio() {
   avisosDeEmision();
   (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
   uso.arranca(parches.VERSION);
+  const recargada = version.arranca();
   // 0.9.6: invitaciones (cobra lo cumplido y apunta el enlace con el que entraste)
   setTimeout(() => invitar.arranca().catch(() => {}), nuevo ? 3500 : 2500);
   // Parche nuevo desde la última vez: un aviso con enlace a las notas. A una
@@ -750,6 +752,8 @@ async function inicio() {
   else if (parches.hayNuevo() && vista !== "novedades") {
     setTimeout(() => aviso(`KIROKU se ha actualizado: ${parches.ultimo().titulo}.`, { accion: "Ver novedades", alPulsar: () => { location.hash = "#/novedades"; } }), 1800);
   }
+  // Recarga sola con una versión nueva al volver a la pestaña (13-12)
+  else if (recargada) setTimeout(version.avisaRecargada, 1500);
   setTimeout(cargaAparte, 1200);
   setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);

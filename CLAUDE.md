@@ -42,10 +42,22 @@ Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»*
    (`kiroku_apoyo` da 1 €; tablas 42501). **Publicado** el 13-12 (commit `f16f8c8`, huellas `ed00d03581baa7a1`;
    en producción `/api/kofi` da 405 a GET y 403 con token malo). **Falta**: el token de Ko-fi (Eric no lo encontraba) y poner la URL del
    webhook en Ko-fi; hasta entonces, cada aviso da 403 y no suma.
-   Eric puso el token y la URL el 13-12. Migración `2026-12-17b-apoyo-pruebas.sql` (ejecutada; **sin commit**): el
-   pago de prueba de Ko-fi se apunta como tipo «Prueba» (no suma) y `kiroku_apoyo` da `pruebas` y `ultimo_aviso`.
-   **La primera prueba de Eric no llegó** (pruebas 0, ultimo_aviso null, 12:23): por mirar si el token cuadra y qué
-   dice Ko-fi.
+   Eric puso el token el 13-12; la **Webhook URL no estaba guardada** en Ko-fi (la puso Claude con permiso de Eric,
+   desde el panel del navegador con su sesión). Leído en `ko-fi.com/manage/webhooks`: formulario con `data` = JSON;
+   `type` = Tip, Subscription, Commission o Shop Order según el texto, pero su ejemplo trae «Donation» (el Worker
+   pasa «Tip» a «Donation»); la prueba trae `kofi_transaction_id` 0000…4444 y USD. Migración
+   `2026-12-17b-apoyo-pruebas.sql` (ejecutada): la prueba se apunta como «Prueba» (no suma) y `kiroku_apoyo` da
+   `pruebas` y `ultimo_aviso`. Registros del Worker encendidos en `wrangler.jsonc`. Commit `5268575`. **Comprobado
+   el 13-12 a las 12:39**: «Send single tip test» → `pruebas: 1`, total sigue en 1 €. Funciona de punta a punta.
+5. **Recarga sola con versión nueva** (Eric, 13-12: «que si hay una versión nueva al entrar se le recargue»). Al
+   abrir ya llegaba la última (Cloudflare: `max-age=0, must-revalidate`; el SW no se mete con red); el hueco era la
+   pestaña o la app instalada abierta días. `web/js/version.js`: al arrancar lee el `id` de `version.json`; al volver
+   a la pestaña (como mucho cada 2 min) y cada 30 min a la vista, lo vuelve a mirar. Si cambió: recarga al volver si
+   no hay `dialog[open]`, `.tuto`, `body.arrastrando`, foco en un campo ni nada sin guardar (`A.pendientes()`, espera
+   a `A.guardado`); si no, en el próximo `hashchange`. Nunca con la pestaña a la vista y quieta. Una vez por versión y
+   sesión (`sessionStorage["kiroku:version-recargada"]`) y aviso «se ha puesto al día» tras recargar (salvo el de
+   novedades). En `_prueba`, apagado salvo `localStorage["kiroku:prueba-version"]`. `modulepreload` en `index.html`.
+   Prueba `version.mjs` (en `todo.sh`). Nota en la 0.9.9. Publicado el 13-12 (huellas `8419361c97cba75f`, 76 archivos).
 3. **Investigado el 13-12** (Eric pidió TMDB, la ley española y el plan B, y propuestas de mejora): todo en
    `docs/ideas/investigacion-13-12.md`. En corto: TMDB gratis si no es comercial (Ko-fi, zona gris: preguntarles),
    caché ≤ 6 meses, CORS abierto. El proyecto de ley de menores **decayó** con la disolución de las Cortes

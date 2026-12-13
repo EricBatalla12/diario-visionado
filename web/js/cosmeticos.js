@@ -4,7 +4,7 @@
 // minifoto de un personaje, con su carta brillante. Lo que manda
 // es la base de datos (kiroku_cosmeticos): aquí solo se pinta, y un marco o un
 // fondo que no esté en estas listas no pinta nada.
-export const PIDE = { marco: 1, fondo: 1, emblema: 1, titulo: 5 };
+export const PIDE = { marco: 1, fondo: 1, emblema: 1, foto: 1, titulo: 5 };
 export const MARCOS = [
   { id: "neon", nombre: "Neón", jp: "灯" }, { id: "aurora", nombre: "Aurora", jp: "極光" }, { id: "sakura", nombre: "Sakura", jp: "桜" },
   { id: "abismo", nombre: "Abismo", jp: "深淵" }, { id: "oro", nombre: "Oro", jp: "金" }, { id: "prisma", nombre: "Prisma", jp: "虹" },

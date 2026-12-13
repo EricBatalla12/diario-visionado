@@ -1,6 +1,36 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»** (lo que lleva, en «0.9.9 «Retoques» publicada», tras la zona +18).
+Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»** (lo que lleva, en «0.9.9 «Retoques» publicada», tras la zona +18), **y encima, el mismo día, la foto de perfil aparte** (dentro de la nota de la 0.9.9, por petición de Eric; ver «Lista del 13-12»).
+
+## Lista de Eric del 13-12 (tras publicar la 0.9.9)
+
+1. **Foto de perfil aparte de la minifoto** (Eric, con captura: «que no dependa de la minifoto, que vaya aparte
+   porque se bugea bastante; que requiera la brillante»). **Publicado el 13-12** dentro de la nota de la 0.9.9
+   (`2026-12-15`, sin id nuevo: Eric pidió meterlo ahí, así que no sale el aviso de novedades; `VERSION` sigue 0.9.9,
+   huellas `6facb7269fbba77d`, 75 archivos). Batería antes de publicar: 39 de 40 en verde y `vuelo` sola, en verde
+   (con la máquina cargada va justa de tiempos); `pg.sh` con todo, los fallos de orden de siempre en `pg_096`,
+   `pg_097` y `pg_099` (las tres solas, en verde). El fallo: la foto de
+   personaje solo podía ser la minifoto; al cambiar o quitar la minifoto, el trigger `kiroku_avatar` dejaba la foto
+   en blanco y la web seguía enseñando la vieja (`kiroku_emblema` solo devolvía el emblema). Migración
+   `2026-12-16-foto-perfil.sql` (también al final de `esquema.sql`; **sin ejecutar**): columna `perfiles.foto`
+   (solo la cambia `kiroku_foto(url, media, cuenta)`, con la brillante; con url null vuelve a la de Discord/Google),
+   el trigger acepta `foto` (y la minifoto, para la web de antes), a quien llevaba la minifoto de foto se le copia, y
+   `kiroku_emblema` devuelve también `avatar_url`. **Migración ejecutada por Eric el 13-12** y comprobada desde fuera
+   (`perfiles.foto` y `kiroku_foto` → 42501; inventadas → 42703/PGRST202). Web: `panel-cosmeticos.js` (fila «Foto de perfil»: La de tu
+   cuenta / personaje, `data-foto-cuenta` y `data-foto-pj`; `eligeFoto(…, deFoto)`), `ponFotoPerfil` y `hayFoto()`
+   (nivel 5 de `COLS_PERFIL`) en `nube.js`, `PIDE.foto`. Sin la migración, la fila de antes, pero ya no se queda con
+   la foto borrada. Imitación con `fake-sinfoto`. Pruebas: `pg_foto.sql` (pg.sh con `pg_recuerdos` y `pg_092`: 189 ✓)
+   y `foto.mjs` (en `todo.sh`); `gacha092.mjs` cambiada.
+2. **Pelis: fechas de España** (Eric: «las pelis salen antes en Japón; que en la web estén para España»). Sin
+   empezar: AniList solo da la fecha de Japón (`startDate`, sin países). La fuente sería TMDB (`release_dates` por
+   país); necesita clave de Eric y casar cada peli por título y año. Pendiente de que Eric diga dónde lo vio y si
+   quiere TMDB.
+3. **Investigado el 13-12** (Eric pidió TMDB, la ley española y el plan B, y propuestas de mejora): todo en
+   `docs/ideas/investigacion-13-12.md`. En corto: TMDB gratis si no es comercial (Ko-fi, zona gris: preguntarles),
+   caché ≤ 6 meses, CORS abierto. El proyecto de ley de menores **decayó** con la disolución de las Cortes
+   (RD 806/2026, leído en el BOE); hoy pesa el art. 186 del Código Penal (no exhibir pornografía a menores), y la
+   zona +18 por invitación ya lo cubre. Plan B: Shikimori (CORS abierto, cubre casi todo) o MAL oficial; Kitsu
+   prohíbe mostrar su contenido fuera; Jikan es scraping de MAL (prohibido). Diez mejoras propuestas, sin empezar.
 
 ## Lista de Eric del 12-12 (de sus notas de WhatsApp): A publicada como 0.9.8 y B como 0.9.9, el 13-12. Queda C
 
@@ -67,7 +97,7 @@ contárselo a Eric; y **enseñarle una maqueta del estilo** antes de montarlo (c
     Vino `#1a0710`, rosa `#ff8fb1`, oro rosa `#d9a27e`; Cormorant Garamond en cursiva (Google Fonts: cabe en la CSP) +
     Zen Kaku; kanji en Shippori Mincho; portadas con **arco** arriba y velo (desenfoque) que se quita al pulsar.
 
-**0.9.9 «Retoques» publicada el 13-12** (Eric: «cuando acabe todo, actualiza el CLAUDE.md y publica»; commit «La 0.9.9: …»,
+**0.9.9 «Retoques» publicada el 13-12** (Eric: «cuando acabe todo, actualiza el CLAUDE.md y publica»; commit `83548e4` (75 de 75 huellas comprobadas en la web publicada),
 parche `2026-12-15`, `VERSION` 0.9.9, huellas `8a2ada454cc475f2`, 75 archivos; `main` y `pruebas` en el mismo commit): toda la
 lista B, más dos cosas que pidió Eric el 13-12: **marcos nuevos** (Sombra, el oscuro mínimo;
 Tinta, Carmesí y Jade: `MARCOS` en `cosmeticos.js` y `.marco-*` en `kiroku.css`; la base de datos acepta cualquier

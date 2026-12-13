@@ -64,9 +64,10 @@ for (const [w, alto, movil] of [[1400, 1000, false], [390, 844, true]]) {
   ok(await p.evaluate(() => !!document.querySelector('#privacidad [data-col="recibe_recos"]') && !document.querySelector("#ajustes-recos") && !!document.querySelector("#ajustes-publico") && document.querySelectorAll(".ed-pest").length === 5), "Privacidad junta lo de antes; el enlace viejo lleva allí (5 pestañas, con Fotos y Cuenta)");
   await ir(p, "#/perfil/editar-aspecto", "#ajustes-aspecto .cs-fila");
   ok(await p.evaluate(() => !/Fondo del perfil/.test(document.querySelector("#ajustes-aspecto").textContent)), "sin fila de fondos");
-  ok(await p.evaluate(() => { const f = document.querySelector(".cs-fila-foto"); return f && !/Minifoto/.test(f.querySelector("h3").textContent) && f.querySelectorAll("[data-foto-de]").length === 2; }), "0.9.9: la foto de perfil, en su fila aparte de la minifoto");
-  await p.evaluate(() => document.querySelector('[data-foto-de="minifoto"]').click()); await espera(600);
-  ok((await db_(p)).perfiles[0].avatar_url === PJ, "la minifoto, como foto de perfil");
+  // Desde 2026-12-16 la foto va aparte de la minifoto (lo prueba foto.mjs)
+  ok(await p.evaluate(() => { const f = document.querySelector(".cs-fila-foto"); return f && !/Minifoto/.test(f.querySelector("h3").textContent) && !!f.querySelector("[data-foto-cuenta]") && !!f.querySelector("[data-foto-pj]"); }), "la foto de perfil, en su fila aparte de la minifoto");
+  await p.evaluate(() => document.querySelector("[data-foto-pj]").click()); await p.waitForSelector("dialog[open] .cs-cara"); await p.evaluate(() => document.querySelector("dialog[open] .cs-cara").click()); await espera(700);
+  ok((await db_(p)).perfiles[0].avatar_url === PJ, "un personaje, como foto de perfil");
   // Intercambio: su carta brillante única, por una mía de la misma rareza que no es repetida
   await ir(p, "#/@kai/gacha", "[data-cambia]");
   await p.evaluate((id) => document.querySelector(`[data-cambia="${id}"]`).click(), vistas[2].id); await espera(400);

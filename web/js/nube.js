@@ -114,7 +114,9 @@ const COLS_PERFIL_BASE = "id, alias, nombre, avatar_url, privado, recibe_recos, 
 // no se han ejecutado, la base de datos no tiene esas columnas y se pide lo de antes.
 // 0.9.4 (2026-12-10-amigos): privacidad por amistad, normas y baneo
 const COLS_PERFIL = [COLS_PERFIL_BASE, COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner", COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema",
-  COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema, ve_archivo, ve_comentarios, normas, baneado_hasta"];
+  COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema, ve_archivo, ve_comentarios, normas, baneado_hasta",
+  // 2026-12-16-foto-perfil: la foto de personaje, aparte de la minifoto
+  COLS_PERFIL_BASE + ", marco, fondo, titulo, escaparate, publico, banner, emblema, ve_archivo, ve_comentarios, normas, baneado_hasta, foto"];
 const sinColumna = (error) => error?.code === "42703" || /column .* does not exist/.test(error?.message || "");
 let nivel = COLS_PERFIL.length - 1;
 export const hayFase2 = () => nivel >= 1;
@@ -123,6 +125,8 @@ export const hayBanner = () => nivel >= 2;
 export const hayRecuerdos = () => nivel >= 3;
 // Amigos, comentarios privados, me gusta, normas y reportes (0.9.4)
 export const hay094 = () => nivel >= 4;
+// La foto de perfil aparte de la minifoto (2026-12-16-foto-perfil)
+export const hayFoto = () => nivel >= 5;
 async function conPerfil(consulta) {
   for (;;) {
     const n = nivel, r = await consulta(COLS_PERFIL[n]);
@@ -476,6 +480,9 @@ export const pule = (id) => llama("kiroku_pule", { p_media: id });
 export const recibeRegalo = (reco) => llama("kiroku_recibe_regalo", { p_reco: reco });
 export const ponBusca = (items) => llama("kiroku_busca", { p_items: items });
 export const ponEmblema = (url, id) => llama("kiroku_emblema", { p_url: url, p_media: id });
+// La foto de perfil: un personaje (con la brillante de su título) o, con url
+// null, la de tu cuenta de Discord o Google
+export const ponFotoPerfil = async (url, id) => llama("kiroku_foto", { p_url: url, p_media: id, p_cuenta: url ? null : await avatarProveedor() });
 
 // Intercambios: las propuestas que me hacen y las que hago (sin hacer)
 const COLS_CAMBIO = "id, de, para, da, pide, rareza, da_media, pide_media, hecho, creado";

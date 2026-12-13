@@ -28,7 +28,7 @@ export const PARCHES = [
       ] },
       { titulo: "Perfil", ico: "人", items: [
         "El **nombre** se cambia en Editar perfil → Aspecto (ya no pulsándolo en el perfil, que se cambiaba sin querer).",
-        "La **foto de perfil** va en su fila, aparte de la minifoto.",
+        "La **foto de perfil** va aparte de la minifoto: puede ser la de tu cuenta o **cualquier personaje** de un título del que tengas la brillante. Cambiar o quitar la minifoto ya no te deja sin foto.",
         "**Cuatro marcos nuevos**: Sombra (oscuro y discreto), Tinta, Carmesí y Jade.",
         "Los logros de **títulos en el archivo** (Coleccionista, Archivista, Alejandría) cuentan como el Archivo: cada saga es un título. Los que ya tenías no se pierden.",
       ] },

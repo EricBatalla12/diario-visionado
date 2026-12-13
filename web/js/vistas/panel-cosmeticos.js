@@ -2,7 +2,7 @@
 // propio, según tus cartas brillantes y despertadas.
 import { esc, aviso, tituloApi } from "../ui.js";
 import { yoMismo, coleccionPropia, ponLocal, propias, ponPerfil, operador, ponOperador } from "../almacen.js";
-import { cosmeticos, ponEmblema, hayFase2, hayBanner, hayRecuerdos, avatarProveedor } from "../nube.js";
+import { cosmeticos, ponEmblema, ponFotoPerfil, hayFase2, hayBanner, hayRecuerdos, hayFoto, avatarProveedor } from "../nube.js";
 import { detalle } from "../anilist.js";
 import { MARCOS, PIDE, bannerFiable, emblema, emblemaFiable } from "../cosmeticos.js";
 import { estilos } from "../estilos.js";
@@ -23,8 +23,20 @@ export function panel(caja) {
     <div class="cs-tira">${tuBanner ? `<button class="cs-banner on" data-quita-banner title="Quitar el banner"><img src="${tuBanner}" alt=""><b>✕ Quitar</b></button>` : ""}${misBanners.filter((e) => e.media.bannerImage !== tuBanner).slice(0, tuBanner ? 4 : 5).map((e) => `<button class="cs-banner" data-pon-banner="${esc(e.media.bannerImage)}"><img src="${esc(e.media.bannerImage)}" alt="" loading="lazy"><b>${esc(e.titulo)}</b></button>`).join("")}<button class="cs-mas ${tuBanner ? "on" : ""}" data-banner aria-pressed="${Boolean(tuBanner)}">${misBanners.length > 5 ? `Ver los ${misBanners.length}` : "Elegir"} ▸</button></div></div>` : "";
   const fila = (k, l, muestra) => `<div class="cs-fila ${n >= PIDE[k] ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
     <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
+  // La foto de perfil (Eric, 13-12: «que no dependa de la minifoto, que vaya
+  // aparte»): la de tu cuenta o un personaje de un título del que tienes la
+  // brillante. Antes tenía que ser la misma que la minifoto, y al cambiar o
+  // quitar la minifoto la base de datos borraba la foto sin que la web lo
+  // supiera. Sin la migración 2026-12-16, como antes: la minifoto de foto.
+  const personaje = emblemaFiable(yo.avatar_url), deCuenta = !personaje;
+  const filaFoto = hayFoto() ? `<div class="cs-fila cs-fila-foto ${n ? "" : "cerrada"}"><h3>Foto de perfil <small>${PIDE.foto} ✦</small>${falta("foto")}</h3>
+      <div class="cs-ops"><button class="cs-op ${deCuenta ? "on" : ""}" data-foto-cuenta aria-pressed="${deCuenta}" title="La de tu cuenta de Discord o Google"><span class="opt-av cs-av" data-cara-cuenta>${deCuenta ? cara : ""}</span><small>La de tu cuenta</small></button>
+      <button class="cs-op ${personaje ? "on" : ""}" data-foto-pj aria-pressed="${Boolean(personaje)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="${personaje ? "opt-av cs-av" : "cs-foto"}">${personaje ? `<img src="${esc(personaje)}" alt="">` : "＋"}</span><small>${personaje ? "Cambiar" : "Elegir"}</small></button></div></div>`
+    : `<div class="cs-fila cs-fila-foto"><h3>Foto de perfil${yo.emblema ? "" : "<em>Con una minifoto, también puede ser tu foto</em>"}</h3>
+      <div class="cs-ops"><button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "" : "on"}" data-foto-de="proveedor" aria-pressed="${!(yo.avatar_url === yo.emblema && yo.emblema)}" title="La de tu cuenta de Discord o Google"><span class="opt-av cs-av">${yo.avatar_url && yo.avatar_url !== yo.emblema ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : cara}</span><small>La de tu cuenta</small></button>
+      <button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "on" : ""}" data-foto-de="minifoto" aria-pressed="${Boolean(yo.emblema && yo.avatar_url === yo.emblema)}" ${yo.emblema ? "" : "disabled"} title="Tu minifoto como foto de perfil"><span class="opt-av cs-av">${yo.emblema ? `<img src="${esc(yo.emblema)}" alt="">` : "？"}</span><small>Tu minifoto</small></button></div></div>`;
   caja.innerHTML = `<h2 class="p-tit"><span>Aspecto</span><i>装飾</i><small>${n} ✦ brillante${n === 1 ? "" : "s"}</small></h2>
-    <p class="priv-nota cs-nota">La primera carta brillante abre marcos y la minifoto de su título (que también puede ser tu foto); el título propio pide 5. No se gastan. <b>Cada carta despertada te da su banner.</b></p>
+    <p class="priv-nota cs-nota">La primera carta brillante abre marcos y los personajes de su título, de minifoto o de foto de perfil; el título propio pide 5. No se gastan. <b>Cada carta despertada te da su banner.</b></p>
     <!-- 0.9.9 (Eric, 12-12): el nombre se cambia aquí, no pulsándolo en el perfil -->
     <div class="cs-fila cs-fila-nombre"><h3>Nombre<em>El que se ve en tu perfil y en Gente; tu @${esc(yo.alias)} no cambia</em></h3>
       <form class="cs-titulo cs-nombre"><input name="n" maxlength="24" value="${esc(operador())}" aria-label="Nombre" autocomplete="off" spellcheck="false" required><button class="btn">Guardar</button></form></div>
@@ -33,10 +45,7 @@ export function panel(caja) {
     ${hayRecuerdos() ? `<div class="cs-fila ${n ? "" : "cerrada"}"><h3>Minifoto <small>${PIDE.emblema} ✦</small>${falta("emblema")}</h3>
       <div class="cs-ops"><button class="cs-op ${yo.emblema ? "" : "on"}" data-sin-emblema aria-pressed="${!yo.emblema}"><span class="opt-av cs-av">${cara}</span><small>Ninguna</small></button>
       <button class="cs-op ${yo.emblema ? "on" : ""}" data-emblema aria-pressed="${Boolean(yo.emblema)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="cs-foto">${emblema(yo) || "＋"}</span><small>${yo.emblema ? "Cambiar" : "Elegir"}</small></button></div></div>
-    <!-- 0.9.9 (Eric, 12-12): la foto, en su fila, aparte de la minifoto -->
-    <div class="cs-fila cs-fila-foto"><h3>Foto de perfil${yo.emblema ? "" : "<em>Con una minifoto, también puede ser tu foto</em>"}</h3>
-      <div class="cs-ops"><button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "" : "on"}" data-foto-de="proveedor" aria-pressed="${!(yo.avatar_url === yo.emblema && yo.emblema)}" title="La de tu cuenta de Discord o Google"><span class="opt-av cs-av">${yo.avatar_url && yo.avatar_url !== yo.emblema ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : cara}</span><small>La de tu cuenta</small></button>
-      <button class="cs-op ${yo.avatar_url === yo.emblema && yo.emblema ? "on" : ""}" data-foto-de="minifoto" aria-pressed="${Boolean(yo.emblema && yo.avatar_url === yo.emblema)}" ${yo.emblema ? "" : "disabled"} title="Tu minifoto como foto de perfil"><span class="opt-av cs-av">${yo.emblema ? `<img src="${esc(yo.emblema)}" alt="">` : "？"}</span><small>Tu minifoto</small></button></div></div>` : ""}
+    ${filaFoto}` : ""}
     <div class="cs-fila ${n >= PIDE.titulo ? "" : "cerrada"}"><h3>Título propio <small>${PIDE.titulo} ✦</small>${falta("titulo")}</h3>
       <form class="cs-titulo"><input name="t" maxlength="28" value="${esc(yo.titulo || "")}" placeholder="p. ej. Guardián del Shinkai" aria-label="Título propio" autocomplete="off" ${n >= PIDE.titulo ? "" : "disabled"}><button class="btn" ${n >= PIDE.titulo ? "" : "disabled"}>Poner</button></form></div>`;
 
@@ -52,9 +61,32 @@ export function panel(caja) {
   caja.querySelectorAll("[data-pon-banner]").forEach((b) => b.addEventListener("click", () => pon({ fondo: "banner", banner: b.dataset.ponBanner })));
   caja.querySelector("[data-quita-banner]")?.addEventListener("click", () => pon({ fondo: null, banner: null }));
   caja.querySelector("[data-banner]")?.addEventListener("click", () => eligeBanner(yo.banner, (u) => pon({ fondo: "banner", banner: u })));
-  const ponFoto = async (url, id) => { try { ponLocal(await ponEmblema(url, id)); return true; } catch (err) { aviso("No se pudo poner: " + err.message); } };
-  caja.querySelector("[data-sin-emblema]")?.addEventListener("click", () => { if (yo.emblema) ponFoto(null, null); });
-  caja.querySelector("[data-emblema]")?.addEventListener("click", () => eligeFoto(yo.emblema, ponFoto));
+  // La minifoto. La base de datos nueva devuelve también la foto como queda;
+  // la de antes de 2026-12-16 la borra si era la minifoto vieja y no lo dice:
+  // aquí se hace lo mismo para no enseñar una foto que ya no está.
+  const ponMinifoto = async (url, id) => {
+    try {
+      const r = await ponEmblema(url, id);
+      ponLocal("avatar_url" in r ? r : { ...r, ...(emblemaFiable(yo.avatar_url) && yo.avatar_url !== r.emblema ? { avatar_url: null } : {}) });
+      return true;
+    } catch (err) { aviso("No se pudo poner: " + err.message); }
+  };
+  caja.querySelector("[data-sin-emblema]")?.addEventListener("click", () => { if (yo.emblema) ponMinifoto(null, null); });
+  caja.querySelector("[data-emblema]")?.addEventListener("click", () => eligeFoto(yo.emblema, ponMinifoto));
+  // La foto de perfil, aparte (2026-12-16)
+  const ponFoto = async (url, id) => { try { ponLocal(await ponFotoPerfil(url, id)); return true; } catch (err) { aviso("No se pudo poner: " + err.message); } };
+  caja.querySelector("[data-foto-pj]")?.addEventListener("click", () => eligeFoto(personaje, ponFoto, true));
+  caja.querySelector("[data-foto-cuenta]")?.addEventListener("click", async (ev) => {
+    if (deCuenta) return;
+    ev.currentTarget.disabled = true;
+    if (await ponFoto(null, null)) aviso("Vuelve la foto de tu cuenta.");
+    else ev.currentTarget.disabled = false;
+  });
+  // Con un personaje de foto, la de la cuenta se pide a Discord o Google
+  if (hayFoto() && !deCuenta) avatarProveedor().then((u) => {
+    const c = caja.querySelector("[data-cara-cuenta]");
+    if (c) c.innerHTML = u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<span class="av-ini">${esc((yo.nombre[0] || "?").toUpperCase())}</span>`;
+  }).catch(() => {});
   // La minifoto como foto de perfil (0.9.2): la base de datos solo la deja si
   // es la misma dirección que la minifoto. Al quitarla, vuelve la de Discord o Google.
   caja.querySelectorAll("[data-foto-de]").forEach((b) => b.addEventListener("click", async () => {
@@ -130,18 +162,18 @@ function eligeBanner(actual, pon) {
 // ── Elegir la minifoto ───────────────────────────────────────────────────
 // Primero el título (de los que tienes la brillante) y luego el personaje
 let dlgF = null;
-function eligeFoto(actual, pon) {
+function eligeFoto(actual, pon, deFoto = false) {
   if (!dlgF) {
     dlgF = document.createElement("dialog");
     dlgF.className = "importar";
-    dlgF.setAttribute("aria-label", "Elegir la minifoto");
     document.body.append(dlgF);
     dlgF.addEventListener("click", (ev) => { if (ev.target === dlgF) dlgF.close(); });
   }
-  const l = coleccionPropia().cartas.filter((c) => c.brillante);
+  const l = coleccionPropia().cartas.filter((c) => c.brillante), nombre = deFoto ? "Foto de perfil" : "Minifoto";
   let turno = 0;
+  dlgF.setAttribute("aria-label", `Elegir la ${nombre.toLowerCase()}`);
   dlgF.innerHTML = `<div class="imp-caja panel">
-    <header class="imp-cab"><h2 class="p-tit"><span>Minifoto</span><i>人物</i><small>${l.length}</small></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
+    <header class="imp-cab"><h2 class="p-tit"><span>${nombre}</span><i>人物</i><small>${l.length}</small></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
     <label class="sel"><span>De tu brillante</span><select>${l.map((c) => `<option value="${c.mediaId}">${esc(tituloApi(c.media))}</option>`).join("")}</select></label>
     <div class="cs-caras" role="group" aria-label="Personajes"></div></div>`;
   const caras = dlgF.querySelector(".cs-caras"), sel = dlgF.querySelector("select");
@@ -160,7 +192,7 @@ function eligeFoto(actual, pon) {
     const b = ev.target.closest("[data-u]");
     if (!b) return;
     caras.querySelectorAll("button").forEach((y) => (y.disabled = true));
-    if (await pon(b.dataset.u, +sel.value)) { dlgF.close(); aviso(`Minifoto: ${b.title}.`); }
+    if (await pon(b.dataset.u, +sel.value)) { dlgF.close(); aviso(`${nombre}: ${b.title}.`); }
     else caras.querySelectorAll("button").forEach((y) => (y.disabled = false));
   });
   dlgF.showModal();

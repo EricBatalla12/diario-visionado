@@ -2514,3 +2514,72 @@ create policy "ranking_aviso: leer" on public.ranking_aviso for select to authen
 drop policy if exists "ranking_aviso: apuntar" on public.ranking_aviso;
 create policy "ranking_aviso: apuntar" on public.ranking_aviso for insert to authenticated
   with check (usuario = (select auth.uid()));
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- La foto de perfil, aparte de la minifoto (2026-12-16-foto-perfil.sql)
+-- ════════════════════════════════════════════════════════════════════════════
+
+alter table public.perfiles add column if not exists foto text;
+do $$ begin
+  alter table public.perfiles add constraint perfiles_foto_check check (foto is null or (char_length(foto) <= 200
+    and foto ~ '^https://s[0-9]+\.anilist\.co/file/anilistcdn/character/(large|medium)/[A-Za-z0-9._-]+$'));
+exception when duplicate_object then null; end $$;
+
+-- Quien llevaba la minifoto de foto, la conserva como foto propia
+update public.perfiles set foto = emblema
+ where foto is null and emblema is not null and avatar_url = emblema;
+
+-- La foto vale si es de Discord o Google, la elegida con kiroku_foto o (para
+-- la web de antes) la misma que la minifoto
+create or replace function public.kiroku_avatar()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.avatar_url is not null
+     and new.avatar_url !~ '^https://(cdn\.discordapp\.com|lh[0-9]+\.googleusercontent\.com)/'
+     and new.avatar_url is distinct from new.foto
+     and new.avatar_url is distinct from new.emblema then
+    new.avatar_url := null;
+  end if;
+  return new;
+end $$;
+revoke all on function public.kiroku_avatar() from public, anon, authenticated;
+
+-- Poner de foto un personaje (con la brillante de su título) o volver a la de
+-- tu cuenta (p_url null y p_cuenta = la de Discord o Google; si no lo es, el
+-- trigger la deja sin foto)
+create or replace function public.kiroku_foto(p_url text, p_media integer default null, p_cuenta text default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare yo uuid := auth.uid(); r public.perfiles;
+begin
+  if yo is null then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
+  if p_url is not null and not exists (select 1 from public.cartas where usuario = yo and media_id = p_media and brillante) then
+    raise exception 'kiroku_cosmetico: la foto de personaje pide la carta brillante de ese título';
+  end if;
+  update public.perfiles set foto = p_url, avatar_url = coalesce(p_url, p_cuenta) where id = yo returning * into r;
+  if not found then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
+  return jsonb_build_object('foto', r.foto, 'avatar_url', r.avatar_url);
+end $$;
+revoke all on function public.kiroku_foto(text, integer, text) from public, anon;
+grant execute on function public.kiroku_foto(text, integer, text) to authenticated;
+
+-- La minifoto devuelve también la foto como queda, para que la web no se
+-- quede con una que la base de datos ya no tiene
+create or replace function public.kiroku_emblema(p_url text, p_media integer default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare yo uuid := auth.uid(); r public.perfiles;
+begin
+  if yo is null then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
+  if p_url is not null and not exists (select 1 from public.cartas where usuario = yo and media_id = p_media and brillante) then
+    raise exception 'kiroku_cosmetico: la minifoto pide la carta brillante de ese título';
+  end if;
+  update public.perfiles set emblema = p_url where id = yo returning * into r;
+  if not found then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
+  return jsonb_build_object('emblema', r.emblema, 'avatar_url', r.avatar_url);
+end $$;
+revoke all on function public.kiroku_emblema(text, integer) from public, anon;
+grant execute on function public.kiroku_emblema(text, integer) to authenticated;
+

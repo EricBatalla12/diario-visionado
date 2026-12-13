@@ -58,6 +58,50 @@ Lee esto antes de nada. **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»*
    sesión (`sessionStorage["kiroku:version-recargada"]`) y aviso «se ha puesto al día» tras recargar (salvo el de
    novedades). En `_prueba`, apagado salvo `localStorage["kiroku:prueba-version"]`. `modulepreload` en `index.html`.
    Prueba `version.mjs` (en `todo.sh`). Nota en la 0.9.9. Publicado el 13-12 (huellas `8419361c97cba75f`, 76 archivos).
+6. **Edit de la Eclipse** (Eric, 13-12: vitrina aparte de la Eclipse con un ▶ que, tras una animación del eclipse,
+   reproduce un TikTok que asigna el admin). Decidido: **solo enlaces de TikTok**, sin archivos (Supabase gratis: 1 GB,
+   5 GB de bajada al mes, 50 MB por archivo; y alojar clips de anime sería distribuirlos). Reproductor oficial
+   `tiktok.com/player/v1/<id>` con `postMessage` (`play`, `unMute`; eventos `onPlayerReady`, `onPlayerError`); hará
+   falta `frame-src https://www.tiktok.com` en la CSP; los enlaces cortos (`vm.tiktok.com`) los resolvería el Worker.
+   **Maqueta** `web/_prueba/maqueta-eclipse.html` (local; capturas en `docs/ideas/maqueta-eclipse/`): la carta es el
+   sol, la luna la tapa, corona y anillo de diamante, y la luna se abre en la pantalla 9:16 del vídeo (~3,8 s; tocar
+   salta; sin animaciones, directo). **Sin comprobar que el vídeo se vea**: desde este PC (Chrome sin cabeza y el panel)
+   TikTok contesta 429 a `player/api/v1/items` incluso desde example.com (error 2005 TOO_MANY_REQUESTS). Eric la abrió
+   en su navegador y le pasa lo mismo. Medido: el 429 dice «request quota exceeded» (`bd-tt-error-code` 42901) con
+   `retry-after` hasta las 00:00 UTC, también abriendo el reproductor como página principal (con cookies de TikTok) y
+   con otro id de vídeo: es un **cupo diario por IP (o de toda la red de casa)**, no de la maqueta ni de las cookies de
+   terceros. En el móvil de Eric con datos (Brave), abrir `player/v1/<id>` suelto da «Mira este vídeo en TikTok» (lo
+   mismo que salía aquí con el cupo agotado: no aclara nada). Por eso la maqueta admite también **YouTube** (Shorts,
+   youtu.be, watch: `youtube-nocookie.com/embed/<id>?enablejsapi=1`, `postMessage` en texto JSON: `listening`,
+   `playVideo`, `unMute`): **probado**, en PC y móvil empieza solo al abrirse la pantalla (`playerState` 1); el sonido,
+   sin comprobar (Chrome sin cabeza). Por probar: TikTok en el PC de Eric pasada la medianoche UTC.
+   **Eric eligió «los dos» (TikTok y YouTube) y está hecho en `pruebas`, sin commit ni publicar** (13-12 por la tarde):
+   migración `2026-12-18-edit-eclipse.sql` (también al final de `esquema.sql`; **sin ejecutar**): tabla `edits (usuario
+   pk, red 'tt'|'yt', video = solo el id, puesto, por)` que leen todos los que tienen sesión; solo la cambia
+   `kiroku_edit(usuario, red, video)` (admin; `red` null = quitar) y `kiroku_eclipses()` dice al admin quién tiene la
+   Eclipse (aunque el archivo esté cerrado; a los demás, nada). Web: `js/edit.js` (enlaces, datos, animación en un
+   `<dialog class="ecp">` y los dos reproductores), widget **`eclipse`** del escaparate (`vistas/escaparate.js`: sale el
+   primero también en escaparates ya guardados, `puestos()`; si el dueño lo quita se guarda `escaparate.ne = 1` y la
+   Eclipse vuelve al pedestal de la vitrina; con el widget puesto, la Eclipse no sale en la de cartas; en el editor
+   solo lo ve quien tiene la Eclipse), Admin → Usuarios (`formEdit`/`conectaEdit`: campo a quien tiene la Eclipse,
+   chip «蝕 Con Eclipse · N»; lo hecho se dice en el propio formulario porque los avisos tapaban los botones),
+   `/api/tiktok?u=` en `worker/index.js` (sigue los cortos `vm|vt.tiktok.com` y `tiktok.com/t/` sin salir de
+   tiktok.com; 403 si `sec-fetch-site` no es same-origin), CSP con `frame-src https://www.tiktok.com
+   https://www.youtube-nocookie.com` (los dos `index.html`), CSS al final de `aparte.css` (`.wg-eclipse`, `.ecv-*`,
+   `.ecp-*`, `.adm-u-e`), línea en la nota de la 0.9.9 (Gacha) y pregunta en la ayuda. Sin la migración, la vitrina
+   sale sin botón y el admin sin campo. Imitación: `edits`, `kiroku_edit`, `kiroku_eclipses` y `fake-sinedit` en
+   `fake-sb.js`; modo demo «El edit de la Eclipse (13-12)». `lib.mjs` admite `otras(r)` para contestar peticiones de
+   fuera. Pruebas: `pg_edit.sql` (pg.sh, 47 ✓) y `edit.mjs` (86 ✓, en `todo.sh`; reproductores de imitación que
+   contestan por `postMessage` como los de verdad, y el Worker). **Sin comprobar**: TikTok y YouTube de verdad dentro
+   de KIROKU (en local la maqueta sí con YouTube), el sonido, que `tiktok.com/@/video/<id>` (enlace «Ver en TikTok»)
+   abra el vídeo (da 200) y un enlace corto real (ninguno a mano; uno inventado da 404 bien).
+   Comprobado con la red de verdad (Chrome sin cabeza, página de pruebas): **YouTube dentro de KIROKU funciona** (tras
+   la animación, `playerState` 1 y el propio reproductor dice `muted: false, volume: 100`; oírlo, sin comprobar);
+   TikTok seguía en el cupo (2005) y sale el aviso con el enlace. Batería relacionada en verde (perfil, escaparate,
+   cosm, gacha092, zona, anchura, demo, ayuda, parche, foto, kofi, version, v096, v099). **Reposo** del perfil en el
+   móvil (CPU ×4): la Eclipse en el pedestal de antes 6,4-6,5 %; en la vitrina aparte sin edit 7,6-7,7 %, con el botón
+   8,9-9,0 % (sin Eclipse, 1,5 %: casi todo es la carta Eclipse, que ya estaba). Girar el botón a saltos no se notó
+   (dentro del ruido): se dejó suave.
 3. **Investigado el 13-12** (Eric pidió TMDB, la ley española y el plan B, y propuestas de mejora): todo en
    `docs/ideas/investigacion-13-12.md`. En corto: TMDB gratis si no es comercial (Ko-fi, zona gris: preguntarles),
    caché ≤ 6 meses, CORS abierto. El proyecto de ley de menores **decayó** con la disolución de las Cortes

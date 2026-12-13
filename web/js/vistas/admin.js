@@ -8,20 +8,23 @@
 //    llega un aviso que ve al entrar.
 //  · Usuarios (0.9.5): cada cuenta con su actividad, cifras y uso de AniList.
 //    Desde la 0.9.8, con el botón para habilitar o quitar la zona +18 a cada
-//    uno (kiroku_funcion; sin la migración de la zona, no sale).
+//    uno (kiroku_funcion; sin la migración de la zona, no sale). Desde el
+//    13-12, a quien tiene la Eclipse, el campo para ponerle su edit (un enlace
+//    de TikTok o de YouTube; edit.js), y un filtro para ver solo a esos.
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
 import { esc, aviso } from "../ui.js";
 import { reportes, modera, desbanea, datosAdmin, opinionesRanking } from "../nube.js";
 import * as social from "../social.js";
 import * as Z from "../zona.js";
+import * as E from "../edit.js";
 import { yoMismo } from "../almacen.js";
 import { estilos } from "../estilos.js";
 
 await estilos();
 
 let datos = null, ocupado = false, pestana = "reportes", ultimoParam = null;
-let general = null, dias = 14, orden = "visto", filtro = "", funcs = null;
+let general = null, dias = 14, orden = "visto", filtro = "", funcs = null, eds = null, soloEcl = false;
 const PESTANAS = { reportes: "Reportes", usuarios: "Usuarios", uso: "Uso de AniList", opiniones: "Opiniones" };
 
 const cuando = (iso) => new Date(iso).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -144,7 +147,7 @@ async function opiniones(raiz) {
 // ── Usuarios y uso (0.9.5) ───────────────────────────────────────────────
 async function cargaGeneral(raiz) {
   const caja = raiz.querySelector("#adm"), p = pestana;
-  try { [general, funcs] = await Promise.all([datosAdmin(dias), p === "usuarios" ? Z.funcionesDeTodos().catch(() => null) : funcs]); }
+  try { [general, funcs, eds] = await Promise.all([datosAdmin(dias), p === "usuarios" ? Z.funcionesDeTodos().catch(() => null) : funcs, p === "usuarios" ? E.paraAdmin().catch(() => null) : eds]); }
   catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
   if (!caja?.isConnected || pestana !== p) return;
   if (p === "usuarios") usuarios(caja, raiz); else uso(caja, raiz);
@@ -164,12 +167,14 @@ const ORDENES = {
 function usuarios(caja, raiz) {
   const l = general.usuarios.map((u) => ({ ...u, t: Math.max(Date.parse(u.visto) || 0, Date.parse(u.editado) || 0) || null }));
   const f = filtro.trim().toLowerCase().replace(/^@/, "");
-  const vis = l.filter((u) => !f || u.alias.includes(f) || u.nombre.toLowerCase().includes(f)).sort(ORDENES[orden][1]);
+  const conEcl = (u) => eds && (eds.eclipses.has(u.id) || eds.edits.has(u.id)), nEcl = l.filter(conEcl).length;
+  if (!nEcl) soloEcl = false;
+  const vis = l.filter((u) => (!f || u.alias.includes(f) || u.nombre.toLowerCase().includes(f)) && (!soloEcl || conEcl(u))).sort(ORDENES[orden][1]);
   const pct = (a, b) => b ? `${Math.round((a / b) * 100)} %` : "—";
   caja.innerHTML = `<div class="adm-barra">
       <label class="campo-busca"><span>⌕</span><input type="search" data-adm-busca placeholder="@alias o nombre" value="${esc(filtro)}" autocomplete="off" aria-label="Buscar usuario"></label>
       <label class="sel"><span>Orden</span><select data-adm-orden>${Object.entries(ORDENES).map(([k, [t]]) => `<option value="${k}" ${k === orden ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      ${selDias()}</div>
+      ${selDias()}${nEcl ? `<button class="chip ${soloEcl ? "activo" : ""}" data-adm-ecl aria-pressed="${soloEcl}">蝕 Con Eclipse · ${nEcl}</button>` : ""}</div>
     <p class="adm-cuenta">${vis.length === l.length ? `${l.length} usuarios` : `${vis.length} de ${l.length} usuarios`} · AniList y días activo de los últimos ${general.dias} días</p>
     <ul class="adm-us">${vis.map((u) => `<li class="adm-u panel ${social.baneado(u) ? "baneado" : ""}">
       <a href="#/@${esc(u.alias)}" class="bz-av">${avatar(u)}</a>
@@ -187,10 +192,12 @@ function usuarios(caja, raiz) {
         ${u.reportado ? `<div><dt>Reportes</dt><dd class="rojo">${num(u.reportado)}</dd></div>` : ""}
       </dl>${funcs ? `<div class="adm-u-f">${funcs.get(u.id)?.has("adulto")
         ? `<small class="adm-et">ZONA +18</small><button class="btn" data-zona-f="${esc(u.id)}" data-activa="0" data-nombre="${esc(u.nombre)}">Quitar zona +18</button>`
-        : `<button class="btn" data-zona-f="${esc(u.id)}" data-activa="1" data-nombre="${esc(u.nombre)}">Habilitar zona +18</button>`}</div>` : ""}</li>`).join("") || `<li class="tenue">Nadie con ese nombre.</li>`}</ul>`;
+        : `<button class="btn" data-zona-f="${esc(u.id)}" data-activa="1" data-nombre="${esc(u.nombre)}">Habilitar zona +18</button>`}</div>` : ""}${conEcl(u) ? formEdit(u) : ""}</li>`).join("") || `<li class="tenue">Nadie con ese nombre.</li>`}</ul>`;
   const inp = caja.querySelector("[data-adm-busca]");
   inp.addEventListener("input", () => { filtro = inp.value; const pos = inp.selectionStart; usuarios(caja, raiz); const n = caja.querySelector("[data-adm-busca]"); n.focus(); n.setSelectionRange(pos, pos); });
   caja.querySelector("[data-adm-orden]").addEventListener("change", (ev) => { orden = ev.target.value; usuarios(caja, raiz); });
+  caja.querySelector("[data-adm-ecl]")?.addEventListener("click", () => { soloEcl = !soloEcl; usuarios(caja, raiz); });
+  caja.querySelectorAll("[data-edit-u]").forEach((fm) => conectaEdit(fm, caja, raiz));
   caja.querySelectorAll("[data-zona-f]").forEach((b) => b.addEventListener("click", async () => {
     const activa = b.dataset.activa === "1";
     b.disabled = true;
@@ -203,6 +210,45 @@ function usuarios(caja, raiz) {
     } catch (err) { b.disabled = false; aviso("No se pudo: " + err.message); }
   }));
   conectaDias(caja, raiz);
+}
+
+// El edit de la Eclipse (13-12): se pega el enlace (TikTok, también el corto
+// de «Compartir», o YouTube) y se guarda solo la red y el id del vídeo
+function formEdit(u) {
+  const v = eds.edits.get(u.id), ecl = eds.eclipses.has(u.id);
+  return `<form class="adm-u-e" data-edit-u="${esc(u.id)}" data-nombre="${esc(u.nombre)}" novalidate>
+    <label><span><b>蝕 Edit de la Eclipse</b>${ecl ? "" : " (ya no tiene la Eclipse)"} · ${v ? `ahora, <a href="${esc(E.enlace(v))}" target="_blank" rel="noopener">uno de ${E.sitio(v)}</a>` : "sin edit"}</span>
+      <input type="url" inputmode="url" name="url" placeholder="Enlace de TikTok o de YouTube" autocomplete="off" spellcheck="false" aria-label="Enlace del edit de ${esc(u.nombre)}" value="${v ? esc(E.enlace(v)) : ""}"></label>
+    <button class="btn" type="submit">Guardar</button>
+    ${v ? `<button class="btn" type="button" data-edit-quita>Quitar</button>` : ""}
+    <p class="adm-e-estado" role="status"></p></form>`;
+}
+function conectaEdit(fm, caja, raiz) {
+  const estado = (t, mal = false) => { const e = fm.querySelector(".adm-e-estado"); e.textContent = t; e.classList.toggle("mal", mal); };
+  // Lo hecho se dice en el mismo formulario (un aviso abajo taparía los botones de otros)
+  const hecho = async (texto) => {
+    const id = fm.dataset.editU;
+    eds = await E.paraAdmin().catch(() => eds); usuarios(caja, raiz);
+    const e = caja.querySelector(`[data-edit-u="${CSS.escape(id)}"] .adm-e-estado`);
+    if (e) { e.textContent = texto; e.classList.add("bien"); } else aviso(texto);
+  };
+  const botones = (si) => fm.querySelectorAll("button").forEach((b) => { b.disabled = !si; });
+  fm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const url = fm.elements.url.value.trim();
+    if (!url) return estado("Pega el enlace del vídeo.", true);
+    botones(false); estado(E.esCorto(url) ? "Abriendo el enlace corto…" : "Guardando…");
+    try {
+      const v = await E.resuelve(url);
+      await E.pon(fm.dataset.editU, v);
+      await hecho(`${fm.dataset.nombre} ya tiene su edit de ${E.sitio(v)} en la Eclipse.`);
+    } catch (err) { botones(true); estado(err.message, true); }
+  });
+  fm.querySelector("[data-edit-quita]")?.addEventListener("click", async () => {
+    botones(false); estado("Quitando…");
+    try { await E.pon(fm.dataset.editU, null); await hecho(`${fm.dataset.nombre} ya no tiene edit en la Eclipse.`); }
+    catch (err) { botones(true); estado(err.message, true); }
+  });
 }
 
 // Uso de AniList (0.9.6, Eric: «desglosar más y mejorar la interfaz»). Todo

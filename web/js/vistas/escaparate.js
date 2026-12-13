@@ -12,6 +12,7 @@ import { limpiaBusca, sePuedeDar } from "../cambios.js";
 import { RAREZAS } from "../gacha.js";
 import { bannerFiable } from "../cosmeticos.js";
 import { LOGROS } from "../stats.js";
+import * as E from "../edit.js";
 import * as L from "../listas.js";
 import { estilos } from "../estilos.js";
 
@@ -27,6 +28,7 @@ const VISTO = (e) => e.estado === "visto" || e.estado === "revisto";
 // ── Los widgets ──────────────────────────────────────────────────────────
 // `elige`: lo que se puede elegir de él al editar
 export const WIDGETS = {
+  eclipse:   { nombre: "Eclipse", jp: "蝕", desc: "Tu carta Eclipse, aparte, con su edit si el admin te ha puesto uno" },
   favoritos: { nombre: "Favoritos", jp: "殿堂", desc: "Tus 5 títulos: número uno, carrusel, estantería o ranking", elige: "dialogo" },
   cartas:    { nombre: "Vitrina", jp: "札", desc: "Tus 5 cartas, en ocho vitrinas distintas", elige: "dialogo" },
   busco:     { nombre: "La busco", jp: "探", desc: "Las cartas que buscas, para que te las cambien" },
@@ -107,8 +109,13 @@ async function conectaPj(caja) {
   datos = new Map(ids.map((id) => [id, r.find((d) => d?.id === id) || {}]));
   if (caja.isConnected) pinta();
 }
-const DE_SERIE = ["favoritos", "cartas", "busco", "viendo", "ultimos"];
-export const puestos = (perfil) => { const w = perfil?.escaparate?.w; return Array.isArray(w) ? [...new Set(w)].filter((k) => WIDGETS[k]) : DE_SERIE; };
+// La Eclipse (13-12) sale la primera también en los escaparates ya
+// guardados, hasta que su dueño la quite o la mueva (`ne` = la quitó)
+const DE_SERIE = ["eclipse", "favoritos", "cartas", "busco", "viendo", "ultimos"];
+export const puestos = (perfil) => {
+  const e = perfil?.escaparate, w = Array.isArray(e?.w) ? [...new Set(e.w)].filter((k) => WIDGETS[k]) : DE_SERIE;
+  return w.includes("eclipse") || e?.ne ? w : ["eclipse", ...w];
+};
 
 // Qué se enseña: lo elegido que siga existiendo o, si no hay nada, lo mejor
 export function elegidos(perfil, lista, cartas) {
@@ -170,6 +177,34 @@ export function vitrina(l, { modelo = "abanico", eclipse = null } = {}) {
   return pedestal + `<div class="ep-cartas vt" style="--n:${n}">${l.map((x, i) => { const d = i - c; return vtBoton(x, "", `style="--d:${d};--ad:${Math.abs(d)};z-index:${10 - Math.round(Math.abs(d) * 2)}"`); }).join("")}<i class="vt-suelo" aria-hidden="true"></i></div>`;
 }
 
+// ── La Eclipse, aparte (13-12, Eric: «que tenga una vitrina apartada y con un
+// botón de play se inicie el edit») ─────────────────────────────────────
+// La carta en su pedestal y, al lado, el botón del edit (un eclipse pequeño),
+// que se lee al pintar (edit.js). Sin edit: al dueño se le dice; a los demás,
+// solo la carta.
+function eclipse(c, perfil) {
+  if (!c) return "";
+  const nombre = perfil?.nombre || perfil?.alias || "";
+  return `<div class="ecv" data-ecv="${esc(perfil?.id || "")}" data-ecv-carta="${c.mediaId}">
+    <div class="vt-pedestal">${vtBoton(c, "vt-eclipse")}<i class="vt-ped-base" aria-hidden="true"></i></div>
+    <div class="ecv-lado">
+      <p class="ecv-tit">${esPropio() ? "Tu Eclipse" : `La Eclipse de ${esc(nombre)}`}<small>${esc(tituloApi(c.media))}</small></p>
+      <div class="ecv-edit" data-ecv-edit></div>
+    </div></div>`;
+}
+async function conectaEclipse(caja) {
+  const perfil = sujetoActual(), propio = esPropio(), sitio = caja.querySelector("[data-ecv-edit]");
+  let v = null;
+  try { v = await E.de(caja.dataset.ecv); } catch { /* sin red: sin botón */ }
+  if (!caja.isConnected) return;
+  if (!v) { if (propio && E.hay()) sitio.innerHTML = `<p class="ecv-sin">Tu Eclipse aún no tiene edit. Cuando el admin te ponga uno, saldrá aquí con su botón.</p>`; return; }
+  const nombre = propio ? (yoMismo()?.nombre || "ti") : (perfil?.nombre || perfil?.alias || "");
+  sitio.innerHTML = `<div class="ecv-fila"><button class="ecv-play" aria-label="Ver el edit${propio ? "" : ` de ${esc(nombre)}`}"><i aria-hidden="true"></i><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 10 6 0 12z" fill="currentColor"/></svg></button>
+    <p>Ver el edit<span>De ${E.sitio(v)}, aquí mismo</span></p></div>`;
+  const c = (propio ? coleccionPropia() : coleccionSujeto()).cartas.find((x) => x.mediaId === +caja.dataset.ecvCarta);
+  sitio.querySelector(".ecv-play").addEventListener("click", () => E.abre({ v, nombre, portada: c?.media?.coverImage?.extraLarge || c?.media?.coverImage?.large, titulo: tituloApi(c?.media) }));
+}
+
 // ── El resto ─────────────────────────────────────────────────────────────
 // Viendo ahora (0.9.6, Eric): el dueño elige en Editar si salen todos, solo
 // anime (con las pelis) o solo manga (`escaparate.vf`; lo de serie no se
@@ -225,7 +260,10 @@ const hueco = () => `<div data-wg-lista><div class="cargando"><span></span>Leyen
 
 function cuerpo(k, { perfil, lista, col, x, stats }) {
   if (k === "favoritos") return favoritos(x.favoritos, { estilo: perfil?.escaparate?.fs });
-  if (k === "cartas") return vitrina(x.cartas, { modelo: perfil?.escaparate?.vt, eclipse: col.cartas.find((c) => c.eclipse) || null });
+  // Con la vitrina de la Eclipse puesta, la Eclipse no sale también en la de cartas
+  if (k === "cartas") { const ecl = col.cartas.find((c) => c.eclipse) || null, aparte = ecl && puestos(perfil).includes("eclipse");
+    return vitrina(aparte ? x.cartas.filter((c) => !c.eclipse) : x.cartas, { modelo: perfil?.escaparate?.vt, eclipse: aparte ? null : ecl }); }
+  if (k === "eclipse") return eclipse(col.cartas.find((c) => c.eclipse), perfil);
   if (k === "busco") return busco(col);
   if (k === "viendo") return viendo(perfil, lista);
   if (k === "ultimos") return ultimos(lista);
@@ -260,7 +298,7 @@ export function html(stats) {
 // los últimos. En una columna (el móvil), como siempre.
 // Se recoloca al cambiar el ancho, al cargar algo dentro (imágenes, la lista,
 // las fotos, «Ver más») y al quitarse un widget.
-const ANCHO_WG = { favoritos: 620, cartas: 430, resena: 420, personajes: 400, lista: 380, busco: 380, ultimos: 380, logros: 380, fotos: 380 };
+const ANCHO_WG = { eclipse: 430, favoritos: 620, cartas: 430, resena: 420, personajes: 400, lista: 380, busco: 380, ultimos: 380, logros: 380, fotos: 380 };
 const COL_MIN = 360, HUECO = 14, FILA = 2;
 export function sinHuecos(caja) {
   const coloca = () => {
@@ -325,6 +363,7 @@ export function conecta(raiz, abreFicha) {
   const caja = raiz.querySelector("[data-wg-lista]");
   if (caja) pintaLista(caja);
   raiz.querySelectorAll("[data-pj-ficha]").forEach(conectaPj);
+  raiz.querySelectorAll("[data-ecv]").forEach(conectaEclipse);
   const ft = raiz.querySelector("[data-wg-fotos]");
   if (ft) pintaFotos(ft);
   raiz.querySelectorAll(".escaparate > .wgs").forEach(sinHuecos);
@@ -404,8 +443,11 @@ const opciones = (clave, todas, v) => `<select data-estilo="${clave}" aria-label
 const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV], ps: ["ficha", ESTILOS_PJ], vf: ["todo", FILTROS_VIENDO] };
 export async function editor(caja, stats) {
   const act = () => borrador || yoMismo().escaparate || {};
+  // La Eclipse solo sale en la lista a quien la tiene
+  const sale = (k) => k !== "eclipse" || coleccionPropia().cartas.some((c) => c.eclipse);
+  const enUso = () => puestos({ escaparate: act() }).filter(sale);
   const pinta = () => {
-    const e = act(), on = puestos({ escaparate: e }), orden = [...on, ...Object.keys(WIDGETS).filter((k) => !on.includes(k))];
+    const e = act(), on = enUso(), orden = [...on, ...Object.keys(WIDGETS).filter((k) => !on.includes(k) && sale(k))];
     const col = coleccionPropia(), x = elegidos({ escaparate: e }, propias(), col.cartas);
     const pie = (k) => {
       const w = WIDGETS[k];
@@ -427,8 +469,9 @@ export async function editor(caja, stats) {
   };
   pinta();
   caja.onclick = (ev) => {
-    const on = puestos({ escaparate: act() }), p = ev.target.closest("[data-pone]"), m = ev.target.closest("[data-mueve]"), d = ev.target.closest("[data-elige]");
-    if (p) { const k = p.dataset.pone; cambia({ w: on.includes(k) ? on.filter((y) => y !== k) : [...on, k] }); pinta(); caja.querySelector(`[data-pone="${k}"]`)?.focus({ preventScroll: true }); }
+    const on = enUso(), p = ev.target.closest("[data-pone]"), m = ev.target.closest("[data-mueve]"), d = ev.target.closest("[data-elige]");
+    if (p) { const k = p.dataset.pone, fuera = on.includes(k);
+      cambia({ w: fuera ? on.filter((y) => y !== k) : [...on, k], ...(k === "eclipse" ? { ne: fuera ? 1 : undefined } : {}) }); pinta(); caja.querySelector(`[data-pone="${k}"]`)?.focus({ preventScroll: true }); }
     if (m) { const k = m.dataset.mueve, i = on.indexOf(k), j = i + +m.dataset.a; [on[i], on[j]] = [on[j], on[i]]; cambia({ w: on }); pinta(); }
     if (d) edita(d.dataset.elige, act(), (l) => { cambia({ [d.dataset.elige]: l }); pinta(); });
     if (ev.target.closest("[data-pj]")) eligePersonajes(pjDe(act()), (l) => { cambia({ pj: aGuardar(l) }); pinta(); });

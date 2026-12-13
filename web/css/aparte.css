@@ -1227,3 +1227,111 @@ html[data-rayas="no"] .wr-pant::before, html[data-rayas="no"] .wr-pant::after { 
   .cp-centro > b { font-size: 46px; }
   .cp-centro > b small { font-size: 20px; }
 }
+
+/* ── El edit de la Eclipse (13-12, edit.js) ───────────────────────────────
+   La vitrina aparte: la carta en su pedestal y, al lado, el botón del edit,
+   que es un eclipse pequeño (luna negra con la corona de oro; al pasar por
+   encima, asoma el sol). Con poco ancho, una cosa debajo de la otra. */
+.wg-eclipse { container-type: inline-size; position: relative; isolation: isolate; border-color: #3a2a08;
+  background: radial-gradient(90% 120% at 18% 50%, rgba(255, 210, 63, .10), transparent 60%), linear-gradient(180deg, #0d0b07, #060504); }
+.wg-eclipse:hover { border-color: #5a4210; }
+.wg-eclipse::after { content: "蝕"; position: absolute; z-index: -1; right: -2%; bottom: -14%; font: 400 min(220px, 40cqi)/1 var(--f-jp); color: rgba(255, 210, 63, .05); pointer-events: none; }
+.wg-eclipse h3, .wg-eclipse h3 i { color: var(--oro); }
+.ecv { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: clamp(16px, 5cqi, 40px); align-items: center; }
+.ecv .vt-pedestal { margin: 0; padding: 4px 0 6px; }
+.ecv .vt-pedestal .vt-c { width: 100%; max-width: 180px; }
+.ecv-lado { display: grid; gap: 14px; justify-items: start; min-width: 0; }
+.ecv-tit { margin: 0; font: 800 clamp(21px, 7cqi, 30px)/1.1 var(--f-display); text-wrap: balance; overflow-wrap: anywhere; }
+.ecv-tit small { display: block; margin-top: 6px; font: 500 13.5px/1.4 var(--f-texto); color: var(--texto-2); }
+.ecv-edit:empty { display: none; }
+.ecv-fila { display: flex; align-items: center; gap: 18px; }
+.ecv-fila p { margin: 0; font: 600 15px/1.35 var(--f-hud); }
+.ecv-fila p span { display: block; font: 400 12.5px var(--f-texto); color: var(--texto-3); }
+.ecv-sin { margin: 0; font: 13.5px/1.5 var(--f-texto); color: var(--texto-2); max-width: 40ch; }
+.ecv-play { --d: 74px; position: relative; width: var(--d); height: var(--d); flex: none; margin: 9px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; color: var(--oro); }
+.ecv-play::before { content: ""; position: absolute; inset: -9px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 220, 120, .7) 0 3deg, transparent 3deg 11deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 58%, #000 60% 66%, transparent 72%); mask: radial-gradient(circle, transparent 0 58%, #000 60% 66%, transparent 72%);
+  animation: ecGira 30s linear infinite; }
+.ecv-play::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #1c170d, #000 70%);
+  box-shadow: 0 0 0 2px var(--oro), 0 0 26px 2px rgba(255, 210, 63, .55), inset 0 0 14px rgba(255, 190, 60, .25); transition: box-shadow .25s, transform .25s; }
+.ecv-play svg { position: absolute; z-index: 1; inset: 0; margin: auto; width: 34%; translate: 8% 0; filter: drop-shadow(0 0 6px rgba(255, 210, 63, .7)); }
+.ecv-play i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #fffbe8 0 30%, #ffd23f 60%, #ff8a1f); opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.ecv-play:hover i, .ecv-play:focus-visible i { opacity: 1; transform: translate(7px, -5px); }
+.ecv-play:hover::after, .ecv-play:focus-visible::after { box-shadow: 0 0 0 2px var(--oro), 0 0 40px 8px rgba(255, 210, 63, .7), inset 0 0 14px rgba(255, 190, 60, .25); }
+.ecv-play:active::after { transform: scale(.94); }
+.ecv-play:focus-visible { outline: 2px solid var(--naranja); outline-offset: 12px; }
+@container (max-width: 420px) {
+  .ecv { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .ecv > .vt-pedestal { width: 100%; }
+  .ecv .vt-pedestal .vt-c { max-width: 160px; }
+  .ecv-lado { justify-items: center; }
+  .ecv-fila { text-align: left; }
+}
+
+/* La animación (un <dialog> a pantalla completa): la luna tapa la carta, sale
+   la corona y la sombra de la luna se abre en la pantalla del vídeo, que ya
+   mide lo del vídeo (9:16) y se recorta en círculo; al abrirse, el recorte
+   pasa a rectángulo. */
+dialog.ecp { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #000; animation: ecEntra .35s ease-out both; }
+dialog.ecp[open] { display: grid; place-items: center; }
+dialog.ecp::backdrop { background: #000; }
+.ecp.fuera { opacity: 0; transition: opacity .3s; }
+.ecp .ec-cielo i { animation-duration: 2.4s; }
+.ecp-escena { --D: min(46vmin, 300px); --W: min(92vw, calc((100dvh - 150px) * 9 / 16), 420px); --H: calc(var(--W) * 16 / 9);
+  position: relative; width: var(--W); height: var(--H); display: grid; place-items: center; }
+.ecp-escena > * { grid-area: 1 / 1; }
+.ecp-sol { position: relative; width: var(--D); aspect-ratio: 1; border-radius: 50%; background: var(--portada, none) center / cover, #ffd23f;
+  box-shadow: 0 0 0 3px #ffd23f; animation: ecpSol .7s cubic-bezier(.2, .8, .2, 1) .15s both; }
+/* El resplandor, con un degradado (una sombra tan grande salía cuadrada en algún Chrome) */
+.ecp-sol::before { content: ""; position: absolute; z-index: -1; inset: -45%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 190, 60, .6) 55%, rgba(255, 150, 30, .18) 75%, transparent); }
+.ecp-sol::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 251, 232, .35), rgba(255, 210, 63, .45) 65%, rgba(255, 138, 31, .7)); mix-blend-mode: screen; }
+.ecp-corona { width: calc(var(--D) * 1.8); aspect-ratio: 1; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 220, 120, .55) 0 2deg, transparent 2deg 9deg), radial-gradient(circle, rgba(255, 230, 150, .95) 0 27%, rgba(255, 190, 60, .35) 36%, transparent 62%);
+  -webkit-mask: radial-gradient(circle, transparent 0 27%, #000 28%); mask: radial-gradient(circle, transparent 0 27%, #000 28%);
+  opacity: 0; animation: ecpCorona 2s ease-out 1.95s both, ecGira 40s linear 1.95s infinite; }
+.ecp-diamante { width: calc(var(--D) * .2); aspect-ratio: 1; border-radius: 50%; translate: calc(var(--D) * .36) calc(var(--D) * -.3);
+  background: radial-gradient(circle, #fff 0 20%, rgba(255, 255, 255, .6) 35%, transparent 70%); opacity: 0; animation: ecDiamante .9s ease-out 1.75s both; }
+.ecp-luna { position: relative; width: var(--W); height: var(--H); overflow: hidden; background: radial-gradient(circle at 42% 44%, #17130b, #000 60%);
+  --rx: calc((var(--W) - var(--D)) / 2); --ry: calc((var(--H) - var(--D)) / 2);
+  clip-path: inset(var(--ry) var(--rx) round calc(var(--D) / 2));
+  animation: ecpLuna 1.75s cubic-bezier(.45, 0, .2, 1) .35s both, ecpAbre .75s cubic-bezier(.7, 0, .15, 1) 3.05s forwards; }
+.ecp-luna iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .5s; }
+.ecp.listo.abierto .ecp-luna iframe { opacity: 1; }
+.ecp-carga { position: absolute; inset: 0; display: grid; place-items: center; font: 400 54px var(--f-jp); color: rgba(255, 210, 63, .25); opacity: 0; transition: opacity .4s; }
+.ecp.abierto:not(.listo) .ecp-carga { opacity: 1; animation: ecLatido 1.6s ease-in-out infinite; }
+.ecp-filo { width: var(--W); height: var(--H); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 1.5px var(--oro), 0 0 46px -6px rgba(255, 210, 63, .75); opacity: 0; transition: opacity .6s .1s; }
+.ecp.abierto .ecp-filo { opacity: 1; }
+.ecp-texto { display: grid; justify-items: center; gap: 4px; opacity: 0; translate: 0 calc(var(--D) * .95 + 40px); animation: ecpTexto 1.3s ease 2.2s both; pointer-events: none; }
+.ecp-texto b { font: 400 clamp(34px, 7vmin, 64px)/1 var(--f-jp); color: var(--oro); text-shadow: 0 0 26px rgba(255, 210, 63, .8); }
+.ecp-texto span { font: 800 clamp(17px, 2.6vmin, 22px)/1.2 var(--f-display); color: #fff; text-align: center; }
+.ecp-pie { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 18px; align-items: center; flex-wrap: wrap; margin: 0; padding: 0 16px;
+  font: 500 13px var(--f-texto); color: var(--texto-2); opacity: 0; transition: opacity .5s .3s; }
+.ecp.abierto .ecp-pie { opacity: 1; }
+.ecp-pie a, .ecp-aviso a { color: var(--oro); }
+.ecp-cierra { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #3a2a08; background: rgba(0, 0, 0, .6); color: var(--texto); font-size: 20px; cursor: pointer; }
+.ecp-cierra:focus-visible, .ecp-salta:focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
+.ecp-salta { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; border: 0; background: none; color: var(--texto-3); font: 500 12.5px var(--f-texto); cursor: pointer; padding: 10px 14px; }
+.ecp.abierto .ecp-salta { display: none; }
+.ecp-aviso { position: absolute; top: 50%; left: 50%; translate: -50% -50%; z-index: 1; width: 80%; margin: 0; text-align: center; font: 500 14px/1.45 var(--f-texto); color: var(--texto); }
+@keyframes ecpSol { from { opacity: 0; transform: scale(.6); filter: brightness(2); } }
+@keyframes ecpLuna { from { translate: calc(var(--D) * -1.5) calc(var(--D) * .12); } }
+@keyframes ecpCorona { 0% { opacity: 0; scale: .85; } 25% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; scale: 1.5; } }
+@keyframes ecpAbre { to { clip-path: inset(0 round 14px); } }
+@keyframes ecpTexto { 0% { opacity: 0; translate: 0 calc(var(--D) * .95 + 58px); } 35%, 70% { opacity: 1; translate: 0 calc(var(--D) * .95 + 40px); } 100% { opacity: 0; translate: 0 calc(var(--D) * .95 + 40px); } }
+/* Saltar o sin animaciones: directo a la pantalla */
+.ecp.ya, .ecp.ya * { animation: none !important; }
+.ecp.ya :is(.ecp-sol, .ecp-corona, .ecp-diamante, .ecp-texto) { opacity: 0; }
+.ecp.ya .ecp-luna { clip-path: inset(0 round 14px); }
+
+/* Admin → Usuarios: el edit de quien tiene la Eclipse */
+.adm-u-e { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; padding-top: 12px; margin-top: 4px; border-top: 1px dashed #3a2a08; }
+.adm-u-e label { display: grid; gap: 6px; min-width: 0; font: 500 12.5px var(--f-texto); color: var(--texto-2); }
+.adm-u-e label b { color: var(--oro); font-weight: 600; }
+.adm-u-e label a { color: var(--oro); overflow-wrap: anywhere; }
+.adm-u-e input { min-width: 0; padding: 9px 11px; font: 13.5px var(--f-mono); color: var(--texto); background: #08080c; border: 1px solid var(--linea); }
+.adm-u-e input:focus { outline: none; border-color: var(--naranja); }
+.adm-u-e .adm-e-estado { grid-column: 1 / -1; margin: 0; min-height: 1.4em; font: 12.5px/1.4 var(--f-texto); color: var(--texto-2); }
+.adm-u-e .adm-e-estado.mal { color: var(--rojo); }
+.adm-u-e .adm-e-estado.bien { color: var(--verde); }
+@media (max-width: 620px) { .adm-u-e { grid-template-columns: 1fr 1fr; } .adm-u-e label { grid-column: 1 / -1; } }

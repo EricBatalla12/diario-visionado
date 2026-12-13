@@ -40,6 +40,7 @@ export const PARCHES = [
         "Un set solo sale **completo** si tienes todas sus cartas ahora (si cambias una, deja de estarlo; el premio cobrado se queda).",
         "Lo que consigues sale solo de **«La busco»**, y deja el hueco libre.",
         "La ceremonia de la **Eclipse** ya no queda tapada por los avisos en el móvil.",
+        "Quien tiene la **Eclipse** la enseña en su perfil en una **vitrina aparte**, con un botón para ver **su edit** (un vídeo de TikTok o de YouTube que pone el admin) tras una animación del eclipse. Se quita o se mueve en Editar perfil → Escaparate.",
       ] },
       { titulo: "Para todos", ico: "全", items: [
         "**Rayitas de pantalla** (menú ⋮): quita las líneas finas del fondo si te molestan.",

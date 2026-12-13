@@ -1,6 +1,6 @@
 // Worker de KIROKU en Cloudflare. La web es estática (web/, la sirve
 // Cloudflare sin pasar por aquí): este código solo corre con las direcciones
-// que no son un archivo de la web. Hoy, una: /api/kofi.
+// que no son un archivo de la web: /api/kofi y /api/tiktok.
 //
 // /api/kofi (13-12, Eric: «automatiza» lo recaudado de Apoyar): Ko-fi avisa
 // de cada pago con un POST (webhook). Se pasa tal cual a kiroku_kofi de
@@ -51,10 +51,39 @@ export async function kofi(req, fetchSb = fetch) {
   return new Response("Supabase falló", { status: 502 });
 }
 
+// /api/tiktok?u=<enlace corto> (13-12, el edit de la Eclipse): los enlaces de
+// «Compartir» de TikTok son cortos (vm.tiktok.com/ZM…/) y solo dicen a qué
+// vídeo llevan al seguirlos, cosa que el navegador no puede (TikTok no da
+// CORS). Aquí se siguen, sin salir de tiktok.com, y se devuelve el id del
+// vídeo. Solo enlaces cortos de TikTok y solo desde la propia web: no es un
+// proxy para cualquier dirección.
+const CORTO = /^https:\/\/(?:(?:vm|vt)\.tiktok\.com\/|(?:www\.|m\.)?tiktok\.com\/t\/)[A-Za-z0-9]{4,24}\/?$/;
+const LARGO = /^https:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]*\/video\/(\d{8,25})(?:[/?#]|$)/;
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": status === 200 ? "public, max-age=86400" : "no-store" } });
+export async function tiktok(req, pide = fetch) {
+  if (req.method !== "GET") return json({ error: "Solo GET" }, 405);
+  const sitio = req.headers.get("sec-fetch-site");
+  if (sitio && sitio !== "same-origin") return json({ error: "Solo desde KIROKU" }, 403);
+  let u = String(new URL(req.url).searchParams.get("u") || "").trim().replace(/^http:/, "https:").replace(/[?#].*$/, "");
+  if (!CORTO.test(u)) return json({ error: "No es un enlace corto de TikTok" }, 400);
+  for (let i = 0; i < 4; i++) {
+    let r;
+    try { r = await pide(u, { method: "GET", redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (compatible; KIROKU)" } }); } catch { return json({ error: "TikTok no responde" }, 502); }
+    const sig = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!sig) break;
+    try { u = new URL(sig, u).href; } catch { break; }
+    const id = u.match(LARGO)?.[1];
+    if (id) return json({ id });
+    if (!/^https:\/\/([\w-]+\.)*tiktok\.com\//.test(u)) break;
+  }
+  return json({ error: "Ese enlace no lleva a un vídeo" }, 404);
+}
+
 export default {
   async fetch(req) {
     const { pathname } = new URL(req.url);
     if (pathname === "/api/kofi") return kofi(req);
+    if (pathname === "/api/tiktok") return tiktok(req);
     return new Response("No encontrado", { status: 404 });
   },
 };

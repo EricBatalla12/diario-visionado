@@ -939,6 +939,8 @@ kbd {
 .marco-tinta { --mk: linear-gradient(135deg, #f4f1ea, #9a98a8); }
 .marco-carmesi { --mk: linear-gradient(135deg, #ff5a76, #c3102f 50%, #5c0716); }
 .marco-jade { --mk: linear-gradient(135deg, #b8ffdf, #2fc58a 50%, #0b5a3e); }
+/* 0.9.10, Navidad: blanco de nieve con un filo de hielo (pide el set Invierno) */
+.marco-nieve { --mk: linear-gradient(135deg, #ffffff, #d9f1ff 40%, #7cc8ff 70%, #eaf6ff); }
 .op-nv.marco { border-color: transparent; background: linear-gradient(var(--panel-3), var(--panel-3)) padding-box, var(--mk) border-box; border-width: 2px; }
 
 /* ── Misiones ─────────────────────────────────────────────────────────── */
@@ -3071,3 +3073,85 @@ html[data-rayas="no"] .reg-log textarea { background: rgba(3, 3, 6, .85); }
    recorta en la vista en vez de ensanchar la página (que dejaba alejar el zoom
    y desplazarse de lado). clip no crea desplazamiento: lo pegajoso sigue igual */
 @media (max-width: 720px) { .vista { overflow-x: clip; } }
+
+
+/* ── 0.9.10: evento de Navidad (del 20-12 al 6-1; adviento.js) ───────── */
+/* Calendario de adviento: en Hoy, arriba de todo; y en el lado del Gacha */
+.hoy-adv { margin-bottom: 14px; padding: 18px 20px; min-width: 0; }
+@media (max-width: 720px) { .hoy-adv { padding: 12px; } }
+.adviento { display: grid; gap: 10px; }
+.adv-gacha { margin-top: 12px; padding: 12px; border: 1px solid #2c4a66; background: linear-gradient(180deg, rgba(124, 200, 255, .06), transparent 70%), var(--negro); }
+.adv-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adv-cab b { font: 800 22px/1.1 var(--f-display); letter-spacing: -.01em; color: #eaf6ff; }
+.adv-gacha .adv-cab b { font-size: 16px; }
+.adv-cab b i { margin-left: 6px; font: 700 .8em "Zen Kaku Gothic New", sans-serif; font-style: normal; color: #7cc8ff; }
+.adv-cab small { font: 600 11px var(--f-mono); color: var(--texto-3); }
+.adv-dias { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.adv-gacha .adv-dias { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.adv-dias li { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; padding: 7px 1px; border: 1px solid var(--linea); background: var(--panel); }
+.adv-dias small { font: 600 9px var(--f-mono); color: var(--texto-3); white-space: nowrap; }
+.adv-dias b { font: 800 13px var(--f-mono); color: #b9e3ff; }
+.adv-dias .a-esp { border-color: #8a6a1c; background: linear-gradient(160deg, rgba(255, 210, 63, .14), transparent 70%), var(--panel); }
+.adv-dias .a-esp b { color: var(--oro); }
+.adv-dias .a-abierta { background: rgba(124, 200, 255, .1); border-color: #2c4a66; }
+.adv-dias .a-abierta b { color: #7cc8ff; }
+.adv-dias .a-perdida, .adv-dias .a-futura:not(.a-esp) { opacity: .5; }
+.adv-dias .a-hoy { border-color: #7cc8ff; box-shadow: 0 0 0 1px #7cc8ff inset; }
+/* La que se puede abrir late: solo cambia la opacidad de un brillo aparte (con
+   box-shadow animado, el reposo de Hoy subía a 2,4 % en el móvil; medir-nieve.mjs) */
+.adv-dias .a-puede { position: relative; }
+.adv-dias .a-puede::after { content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: 0; will-change: opacity;
+  box-shadow: 0 0 14px -2px #7cc8ff, 0 0 0 1px #7cc8ff inset; animation: advLate 2.4s ease-in-out infinite; }
+.adv-dias .a-esp.a-puede { border-color: var(--oro); }
+.adv-dias .a-esp.a-puede::after { box-shadow: 0 0 14px -2px var(--oro), 0 0 0 1px var(--oro) inset; }
+@keyframes advLate { 50% { opacity: 1; } }
+.adv-abre { justify-self: start; }
+.adv-abre-esp { --mk: var(--oro); }
+.adv-hecho, .adv-nota { margin: 0; font-size: 13px; color: var(--texto-2); }
+.adv-nota { font-size: 12.5px; color: var(--texto-3); }
+@media (max-width: 900px) {
+  /* Las 18 casillas no caben: una tira que se desliza */
+  .adv-hoy .adv-dias { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 46px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+}
+@media (max-width: 720px) { .adv-abre { justify-self: stretch; text-align: center; } }
+
+/* Insignia «Navidad 2026» (10 casillas): junto a la de la Eclipse */
+.insignia-nav { display: inline-grid; place-items: center; margin-left: .35em; padding: .12em .32em; vertical-align: .15em; font: 400 .55em/1 var(--f-jp); color: #dff3ff; background: #0a1420; border: 1px solid #7cc8ff; box-shadow: 0 0 12px -3px #7cc8ff; }
+.op-nombre .insignia-nav { font-size: 10px; vertical-align: 1px; }
+
+/* Nieve en la cabecera: dos capas de copos que caen moviéndose solo con
+   transform (no repinta nada en cada fotograma). Sin animaciones, quieta. */
+@media (min-width: 721px) { html[data-navidad] .cab { position: relative; } }
+.nieve { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.nieve::before, .nieve::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -100%; height: 200%; will-change: transform;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, .85) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 37% 31%, rgba(255, 255, 255, .7) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 63% 17%, rgba(255, 255, 255, .8) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 84% 42%, rgba(255, 255, 255, .6) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 24% 66%, rgba(255, 255, 255, .75) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 52% 79%, rgba(255, 255, 255, .65) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 91% 88%, rgba(255, 255, 255, .8) 0 1.3px, transparent 1.9px);
+  background-size: 220px 120px;
+  animation: nieveCae 16s linear infinite;
+}
+.nieve::after { background-size: 310px 170px; opacity: .55; animation-duration: 26s; transform: translateX(40px); }
+@keyframes nieveCae { from { transform: translateY(0); } to { transform: translateY(50%); } }
+.nieve::after { animation-name: nieveCae2; }
+@keyframes nieveCae2 { from { transform: translate(40px, 0); } to { transform: translate(10px, 50%); } }
+html[data-navidad] .cab > :not(.nieve) { position: relative; z-index: 1; }
+html[data-anima="nunca"] .nieve::before, html[data-anima="nunca"] .nieve::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-anima="siempre"]) .nieve::before, :root:not([data-anima="siempre"]) .nieve::after { animation: none; } }
+/* Con «Rayitas: no», tampoco nieve (es más ruido de pantalla) */
+html[data-rayas="no"] .nieve { display: none; }
+
+/* El gorro del logo */
+html[data-navidad] .logo { position: relative; }
+html[data-navidad] .logo::before {
+  content: ""; position: absolute; z-index: 2; left: -11px; top: -15px; width: 30px; height: 26px; pointer-events: none;
+  transform: rotate(-24deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 26'%3E%3Cpath d='M3 19 C6 9 13 3 22 4 C26 5 27 9 25 12 C22 9 18 9 15 12 C12 15 11 17 11 19 Z' fill='%23d81f3a'/%3E%3Cpath d='M14 6 C19 4 23 5 24 8' stroke='%23ff5a6e' stroke-width='1.2' fill='none' opacity='.7'/%3E%3Crect x='1' y='17.5' width='15' height='6' rx='3' fill='%23f4f4f8'/%3E%3Ccircle cx='25.5' cy='12.5' r='3.6' fill='%23f4f4f8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (max-width: 720px) { html[data-navidad] .logo::before { left: -8px; top: -11px; width: 22px; height: 19px; } }
+

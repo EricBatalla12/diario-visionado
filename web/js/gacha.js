@@ -13,6 +13,7 @@
 import { gql } from "./anilist.js";
 import * as cache from "./cache.js";
 import { temporadaActual, TEMPORADAS } from "./anilist.js";
+import * as adviento from "./adviento.js";
 
 export const RAREZAS = [
   { id: "ssr", nombre: "SSR", estrellas: 5, min: 85, tasa: 3,  diaria: 15, desc: "8,5 o más en AniList" },
@@ -133,6 +134,12 @@ export const SETS = {
     { id: "romance", nombre: "Corazones", jp: "恋", desc: "Romance", n: 24, args: g("Romance") },
     { id: "mente", nombre: "Mente retorcida", jp: "心", desc: "Psicológico", n: 20, args: g("Psychological") },
     { id: "isekai", nombre: "Otro mundo", jp: "異世界", desc: "Isekai", n: 20, args: 'tag: "Isekai", sort: POPULARITY_DESC' },
+    // Evento de Navidad (0.9.10): AniList no tiene etiqueta de Navidad; «Snowscape»
+    // (paisajes nevados) trae Frieren, Vinland Saga, Mushishi, Haruhi (la
+    // desaparición pasa en Navidad) y Tokyo Godfathers (el 28.º, comprobado el
+    // 18-12). Es banner durante el evento y no entra en la rotación de la
+    // semana; después se queda en el álbum. Completarlo da el marco «Nieve».
+    { id: "invierno", nombre: "Invierno", jp: "雪", desc: "Paisajes nevados: las 30 más populares", n: 30, args: 'tag_in: ["Snowscape"], sort: POPULARITY_DESC', evento: true },
   ],
   manga: [
     { id: "leyendas-m", nombre: "Leyendas del manga", jp: "伝説", desc: "Los 30 mejor valorados", n: 30, args: "sort: SCORE_DESC", pop: 40000 },
@@ -200,8 +207,10 @@ export const recuerdos = (pozo, lista) => {
 };
 
 export function setsDeLaSemana(pozo) {
-  const l = SETS[pozo], i = (semana() * 2) % l.length;
-  return [l[i], l[(i + 1) % l.length]];
+  const l = SETS[pozo].filter((s) => !s.evento), i = (semana() * 2) % l.length;
+  // Durante la Navidad, el set Invierno va primero en el banner de anime
+  const ev = adviento.activo() ? SETS[pozo].filter((s) => s.evento) : [];
+  return [...ev, l[i], l[(i + 1) % l.length]];
 }
 
 // ── Sorteo ───────────────────────────────────────────────────────────────
@@ -318,8 +327,9 @@ export function tickets(stats, estado) {
   const porNotas = Math.floor((stats.notas?.length || 0) / NOTAS_TICKET);
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
   const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0, porCalendario = e.cal_tickets || 0, porInvitaciones = e.invitaciones || 0;   // ya en tickets: los cuenta la base de datos
-  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario + porInvitaciones, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, porInvitaciones, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porAdviento = e.adviento_tickets || 0;   // 0.9.10, Navidad
+  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario + porInvitaciones + porAdviento, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, porInvitaciones, porAdviento, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
 }
 
 // ── Calendario (0.9.2) ───────────────────────────────────────────────────

@@ -39,7 +39,7 @@ export function entradas(usuario, n = semilla.length, mod = (e) => e) {
 }
 export const dbBase = (n, mod) => ({ perfiles: [perfil(ERIC, "eric", "Eric"), perfil(KAI, "kai", "Kai"), perfil(MIO, "mio", "Mio")], entradas: [...entradas(ERIC, n, mod), ...entradas(KAI, 60, (e, i) => ({ ...e, nota: e.nota == null ? null : Math.max(0, Math.min(10, e.nota + ((i % 5) - 2))) }))], cartas: [], gacha: [], permisos: [], permisos_reco: [], recomendaciones: [] });
 const PIX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false, imagenes = false, otras = null } = {}) {
+export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false, imagenes = false, otras = null, fecha = null } = {}) {
   const srv = await sirve(dir);
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: mkdtempSync(join(tmpdir(), "kt-")), args: ["--no-sandbox", "--hide-scrollbars", "--enable-precise-memory-info"] });
   const p = await b.newPage();
@@ -70,6 +70,8 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
       return r.abort();
     } catch {}
   });
+  // `fecha` (p. ej. "2026-12-20T12:00:00+01:00"): finge ese momento con un Date de imitación, en cada carga
+  if (fecha) await p.evaluateOnNewDocument((f) => { const D = Date, delta = D.parse(f) - D.now(); window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() + delta); } static now() { return D.now() + delta; } }; }, fecha);
   await p.evaluateOnNewDocument((db, ses, ls, parche) => {
     if (sessionStorage.getItem("__listo")) return;
     sessionStorage.setItem("__listo", "1"); sessionStorage.setItem("kiroku:arrancado", "1");

@@ -13,6 +13,7 @@ import { RAREZAS } from "../gacha.js";
 import { bannerFiable } from "../cosmeticos.js";
 import { LOGROS } from "../stats.js";
 import * as E from "../edit.js";
+import { esAdmin } from "../social.js";
 import * as L from "../listas.js";
 import { estilos } from "../estilos.js";
 
@@ -110,10 +111,14 @@ async function conectaPj(caja) {
   if (caja.isConnected) pinta();
 }
 // La Eclipse (13-12) sale la primera también en los escaparates ya
-// guardados, hasta que su dueño la quite o la mueva (`ne` = la quitó)
+// guardados, hasta que su dueño la quite o la mueva (`ne` = la quitó).
+// Hasta la 1.0 (Eric, 13-12: «de momento que no lo pueda usar la gente, solo
+// yo»), solo la ve el admin; los demás ven la Eclipse en el pedestal, como antes.
+export const conEdit = () => esAdmin();
 const DE_SERIE = ["eclipse", "favoritos", "cartas", "busco", "viendo", "ultimos"];
 export const puestos = (perfil) => {
   const e = perfil?.escaparate, w = Array.isArray(e?.w) ? [...new Set(e.w)].filter((k) => WIDGETS[k]) : DE_SERIE;
+  if (!conEdit()) return w.filter((k) => k !== "eclipse");
   return w.includes("eclipse") || e?.ne ? w : ["eclipse", ...w];
 };
 
@@ -444,7 +449,7 @@ const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV
 export async function editor(caja, stats) {
   const act = () => borrador || yoMismo().escaparate || {};
   // La Eclipse solo sale en la lista a quien la tiene
-  const sale = (k) => k !== "eclipse" || coleccionPropia().cartas.some((c) => c.eclipse);
+  const sale = (k) => k !== "eclipse" || (conEdit() && coleccionPropia().cartas.some((c) => c.eclipse));
   const enUso = () => puestos({ escaparate: act() }).filter(sale);
   const pinta = () => {
     const e = act(), on = enUso(), orden = [...on, ...Object.keys(WIDGETS).filter((k) => !on.includes(k) && sale(k))];

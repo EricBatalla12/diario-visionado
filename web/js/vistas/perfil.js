@@ -6,9 +6,11 @@ import { aviso, reducido, anioResumen } from "../ui.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
 import * as amigos from "../amigos.js";
-import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia } from "../cosmeticos.js";
+import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia, insigniaNavidad } from "../cosmeticos.js";
+import { insignia as deNavidad } from "../adviento.js";
 
 const conEclipse = () => (esPropio() ? coleccionPropia() : coleccionSujeto()).cartas.some((c) => c.eclipse);
+const conNavidad = () => deNavidad((esPropio() ? coleccionPropia() : coleccionSujeto()).gacha);
 
 // Entrada de eclipse al visitar a quien tiene una (0.9.2): medio segundo, una
 // vez por perfil y sesión, y nada sin animaciones
@@ -37,7 +39,7 @@ function identidad(s, { previa = false } = {}) {
     <div class="id-datos">
       <div class="id-cab">
       <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
-      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}
+      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>

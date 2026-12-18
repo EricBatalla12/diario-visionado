@@ -433,7 +433,9 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
-let conMisiones = true, conRegalos = true, con092 = true;   // lo que tiene la base de datos
+let conMisiones = true, conRegalos = true, con092 = true, conNavidad = true;   // lo que tiene la base de datos
+// 0.9.10 (2026-12-19-navidad.sql): el adviento de Navidad
+export const hayNavidad = () => conNavidad;
 // 0.9.2 (2026-12-08-perfil-gacha.sql): Eclipse, calendario y brillante en el intercambio
 export const hay092 = () => con092;
 
@@ -450,6 +452,13 @@ export async function cartasDe(usuario) {
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
+  // 0.9.10: el adviento de Navidad (sin la migración, sin él)
+  if (conNavidad && con096 && conMisiones && conRegalos && con092) {
+    const r = await pide(COLS_GACHA + ", misiones, regalos, busca, calendario, cal_dia, cal_tickets, invitaciones, adviento, adviento_tickets");
+    if (!r.error) return r.data;
+    if (!sinColumna(r.error)) throw r.error;
+    conNavidad = false;
+  }
   // 0.9.6: los tickets de las invitaciones
   if (con096 && conMisiones && conRegalos && con092) {
     const r = await pide(COLS_GACHA + ", misiones, regalos, busca, calendario, cal_dia, cal_tickets, invitaciones");
@@ -475,6 +484,13 @@ export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: ticke
 // Calendario (0.9.2): `dia` es la fecha de hoy del navegador
 export const calendario = (dia) => llama("kiroku_calendario", { p_dia: dia });
 export const premia = (set) => llama("kiroku_premio", { p_set: set });
+// Navidad (0.9.10): abrir la casilla `dia`; en la del 25 y la del 6, con la carta que sale
+export async function adviento(dia, carta = null) {
+  const { data, error } = await sb.rpc("kiroku_adviento", { p_dia: dia, p_carta: carta });
+  if (error && sinFuncion(error)) { conNavidad = false; throw new Error("El calendario de adviento aún no está listo. Vuelve a intentarlo en un rato."); }
+  if (error) throw traduceGacha(error);
+  return data;
+}
 export const despierta = (ids) => llama("kiroku_despierta", { p_ids: ids });
 export const pule = (id) => llama("kiroku_pule", { p_media: id });
 export const recibeRegalo = (reco) => llama("kiroku_recibe_regalo", { p_reco: reco });
@@ -579,6 +595,12 @@ function traduceGacha(error) {
   if (/kiroku_regalo/.test(m)) return new Error("Ese regalo ya no está.");
   if (/kiroku_cambio_repetida/.test(m)) return new Error("Una de las dos cartas ya no está (o ya no es brillante).");
   if (/kiroku_cambio_eclipse/.test(m)) return new Error("La carta Eclipse no se cambia.");
+  if (/kiroku_adviento_abierta/.test(m)) return new Error("Esa casilla ya está abierta.");
+  if (/kiroku_adviento_carta: esa ya/.test(m)) return new Error("Esa carta ya la tienes brillante: vuelve a intentarlo.");
+  if (/kiroku_adviento_carta/.test(m)) return new Error("No se pudo preparar la carta: vuelve a intentarlo.");
+  if (/kiroku_adviento_fecha: aún/.test(m)) return new Error("Esa casilla aún no se puede abrir.");
+  if (/kiroku_adviento_fecha: el evento/.test(m)) return new Error("El calendario de adviento no está abierto ahora.");
+  if (/kiroku_adviento_fecha/.test(m)) return new Error("Esa casilla no es la de hoy. Si es medianoche, espera un minuto; si no, revisa la hora de tu dispositivo.");
   if (/kiroku_calendario: el de hoy/.test(m)) return new Error("El calendario de hoy ya está recogido.");
   if (/kiroku_calendario: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_cambio_rareza/.test(m)) return new Error("Las dos tienen que ser de la misma rareza.");

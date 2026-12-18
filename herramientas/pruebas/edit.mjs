@@ -10,7 +10,8 @@ const TT = "6718335390845095173", TT_MAL = "1111111111", YT = "dQw4w9WgXcQ";
 const carta = (u, m, i, mas = {}) => ({ usuario: u, media_id: m.id, pozo: "anime", rareza: ["ssr", "sr", "r", "n"][i % 4], media: m, numero: i + 1, veces: 1, brillante: false, eclipse: false, despierta: "x", regalo_de: null, creado: "2026-11-28T10:00:00Z", ...mas });
 const G = (u) => ({ usuario: u, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0, busca: [] });
 // Eric con la Eclipse (la primera carta) y, si se pide, su edit; Kai, con otra Eclipse
-const base = ({ edit = null, kaiEdit = null, eclipse = true, admin = false, esc = null } = {}) => {
+// Hasta la 1.0 solo lo ve el admin: por defecto, Eric lo es
+const base = ({ edit = null, kaiEdit = null, eclipse = true, admin = true, esc = null } = {}) => {
   const db = dbBase(60);
   db.perfiles[1].ve_archivo = "todos";
   db.cartas = [...ms.slice(0, 6).map((m, i) => carta(ERIC, m, i, { eclipse: eclipse && i === 0 })), ...ms.slice(6, 9).map((m, i) => carta(KAI, m, i, { eclipse: i === 0 }))];
@@ -128,6 +129,17 @@ for (const [w, h, movil] of [[1400, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => /de Kai/.test(document.querySelector(".ecv-play").getAttribute("aria-label"))), "la de Kai con edit: el botón");
   await pulsa(p, ".ecv-play"); await p.waitForSelector("dialog.ecp[open]");
   ok(await p.evaluate(() => /El edit de Kai/.test(document.querySelector(".ecp-texto").textContent)), "«El edit de Kai» en la animación");
+  await t.cierra(); }
+
+// 5b. Hasta la 1.0, quien no es admin no lo ve: la Eclipse en el pedestal, como antes
+{ const t = await abreCon({ db: base({ edit: ["tt", TT], kaiEdit: ["tt", TT], admin: false }) }), { p } = t;
+  await aPerfil(p); await espera(400);
+  ok(await p.evaluate((id) => !document.querySelector(".wg-eclipse") && !document.querySelector(".ecv-play") && Boolean(document.querySelector(`.wg-cartas .vt-pedestal [data-carta-ep="${id}"]`)), ECL), "sin ser admin: sin vitrina aparte ni botón; la Eclipse en su pedestal");
+  await p.evaluate(() => { location.hash = "#/@kai"; }); await p.waitForSelector(".escaparate"); await espera(700);
+  ok(await p.evaluate(() => !document.querySelector(".wg-eclipse") && !document.querySelector(".ecv-play")), "ni en el perfil de otro con edit");
+  await p.evaluate(() => { location.hash = "#/perfil/editar-escaparate"; }); await p.waitForSelector(".ed-wgs"); await espera(400);
+  ok(await p.evaluate(() => !document.querySelector('[data-pone="eclipse"]')), "ni en el editor");
+  ok(!t.errores.length, "sin errores", t.errores.join(" | "));
   await t.cierra(); }
 
 // 6. Sin animaciones: directo a la pantalla

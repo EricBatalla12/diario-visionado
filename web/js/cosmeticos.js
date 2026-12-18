@@ -12,6 +12,9 @@ export const MARCOS = [
   // acepta cualquier nombre de 2 a 16 letras: no hace falta migración
   { id: "sombra", nombre: "Sombra", jp: "影" }, { id: "tinta", nombre: "Tinta", jp: "墨" },
   { id: "carmesi", nombre: "Carmesí", jp: "紅" }, { id: "jade", nombre: "Jade", jp: "翡翠" },
+  // 0.9.10, Navidad: no pide brillante sino completar el set Invierno del Gacha
+  // (kiroku_cosmeticos). Se queda para siempre, también después del evento.
+  { id: "nieve", nombre: "Nieve", jp: "雪", set: "invierno" },
 ];
 // Los fondos de perfil se quitaron en la 0.9.2 (Eric, 3-12): solo queda el banner
 const hay = (l, id) => l.some((x) => x.id === id);
@@ -30,5 +33,7 @@ export const tituloPropio = (p) => typeof p?.titulo === "string" ? p.titulo.slic
 const PERSONAJE = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/character\/(large|medium)\/[\w.-]+$/;
 // Insignia de quien tiene una carta Eclipse (0.9.2): junto al nombre
 export const insignia = (si) => si ? `<span class="insignia-ecl" title="Tiene una carta Eclipse (1 de cada 1000)" aria-label="Eclipse">蝕</span>` : "";
+// Insignia «Navidad 2026» (0.9.10): 10 casillas del adviento abiertas
+export const insigniaNavidad = (si) => si ? `<span class="insignia-nav" title="Navidad 2026: abrió 10 casillas del adviento" aria-label="Navidad 2026">冬</span>` : "";
 export const emblemaFiable = (u) => typeof u === "string" && u.length <= 200 && PERSONAJE.test(u) ? u : null;
 export const emblema = (p) => emblemaFiable(p?.emblema) && (p?.avatar_url ?? p?.avatar) !== p?.emblema ? `<img class="emblema" src="${emblemaFiable(p.emblema)}" alt="" loading="lazy" decoding="async">` : "";

@@ -564,6 +564,12 @@ alter table public.gacha add column if not exists cal_dia date;
 alter table public.gacha add column if not exists cal_tickets integer not null default 0 check (cal_tickets >= 0);
 -- Invitaciones (0.9.6): tickets por invitar o ser invitado
 alter table public.gacha add column if not exists invitaciones integer not null default 0 check (invitaciones >= 0);
+-- Evento de Navidad (0.9.10, 2026-12-19-navidad.sql): casillas abiertas del adviento y sus tickets
+alter table public.gacha add column if not exists adviento date[] not null default '{}';
+alter table public.gacha add column if not exists adviento_tickets integer not null default 0;
+do $$ begin
+  alter table public.gacha add constraint gacha_adviento_check check (cardinality(adviento) <= 40 and adviento_tickets between 0 and 100);
+exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.gacha add constraint gacha_busca_check check (jsonb_typeof(busca) = 'array' and jsonb_array_length(busca) <= 12 and pg_column_size(busca) <= 4000);
 exception when duplicate_object then null; end $$;
@@ -624,7 +630,8 @@ as $$
   -- 0.9.2: 2 por terminado, 3 por saga completa (como mucho una por cada dos
   -- terminados), 1 por logro (64 como mucho), 1 por cada 10 notas y el calendario
   select least(1000000, 2 * floor(sqrt(s.xp / 25)) + 2 * s.terminados + ceil(1.5 * s.terminados) + 64 + floor(s.notas / 10) + 10
-         + coalesce((select canjeados + 3 * cardinality(premios) + misiones + regalos + cal_tickets + invitaciones from public.gacha where usuario = quien), 0))::integer
+         + coalesce((select canjeados + 3 * cardinality(premios) + misiones + regalos + cal_tickets + invitaciones + adviento_tickets
+                       from public.gacha where usuario = quien), 0))::integer
     from s;
 $$;
 revoke all on function public.kiroku_techo_tickets(uuid) from public, anon, authenticated;
@@ -790,7 +797,7 @@ begin
   end if;
   -- Solo los sets que existen (SETS en web/js/gacha.js): al añadir uno allí, hay que añadirlo aquí
   if p_set is null or not (p_set in ('leyendas', 'ghibli', 'noventa', 'dosmil', 'pelis', 'mecha', 'deporte', 'terror', 'romance',
-       'mente', 'isekai', 'leyendas-m', 'manhwa', 'manhua', 'clasicos-m', 'seinen', 'terror-m', 'romance-m', 'deporte-m', 'mente-m', 'risa-m')
+       'mente', 'isekai', 'invierno', 'leyendas-m', 'manhwa', 'manhua', 'clasicos-m', 'seinen', 'terror-m', 'romance-m', 'deporte-m', 'mente-m', 'risa-m')
        or (p_set ~ '^temporada-(winter|spring|summer|fall)-20[0-9]{2}$'
            and right(p_set, 4)::integer between 2026 and extract(year from now())::integer + 1)) then
     raise exception 'kiroku_gacha_set: set no válido';
@@ -1009,7 +1016,13 @@ declare
 begin
   if yo is null then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
   select count(*) into n from public.cartas where usuario = yo and brillante;
-  if p_marco is not null and n < 1 then raise exception 'kiroku_cosmetico: el marco pide 1 carta brillante'; end if;
+  -- 0.9.10: el marco «Nieve» pide el set Invierno completo; los demás, una brillante
+  if p_marco = 'nieve' then
+    if not exists (select 1 from public.gacha where usuario = yo and 'invierno' = any (premios))
+       and not exists (select 1 from public.perfiles where id = yo and marco = 'nieve') then
+      raise exception 'kiroku_cosmetico: el marco Nieve pide completar el set Invierno';
+    end if;
+  elsif p_marco is not null and n < 1 then raise exception 'kiroku_cosmetico: el marco pide 1 carta brillante'; end if;
   -- Los fondos se quitaron en la 0.9.2: solo queda el banner
   if p_fondo is not null and p_fondo <> 'banner' then raise exception 'kiroku_cosmetico: ese fondo ya no existe'; end if;
   if t is not null and n < 5 then raise exception 'kiroku_cosmetico: el título propio pide 5 cartas brillantes'; end if;
@@ -2707,3 +2720,90 @@ as $$
 $$;
 revoke all on function public.kiroku_eclipses() from public, anon;
 grant execute on function public.kiroku_eclipses() to authenticated;
+
+
+-- ── Evento de Navidad (2026-12-19-navidad.sql) ───────────────────────────────
+-- Del 20-12-2026 al 6-1-2027, hora de Madrid. Las columnas `adviento` y
+-- `adviento_tickets` van con las del Gacha; el set «Invierno» en kiroku_premio y
+-- el marco «Nieve» en kiroku_cosmeticos.
+-- El día en Madrid dentro de `margen` (las pruebas la sustituyen para fingir la fecha)
+create or replace function public.kiroku_dia_madrid(margen interval default interval '0')
+returns date
+language sql stable
+as $$ select ((now() + margen) at time zone 'Europe/Madrid')::date $$;
+revoke all on function public.kiroku_dia_madrid(interval) from public, anon, authenticated;
+
+-- Abrir la casilla `p_dia`. En la del 25 y la del 6, `p_carta` es la carta que
+-- sale ({ media_id, pozo, rareza, media }), que se guarda brillante.
+-- Devuelve { gacha, tickets, carta }.
+create or replace function public.kiroku_adviento(p_dia date, p_carta jsonb default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo      uuid := auth.uid();
+  inicio  constant date := date '2026-12-20';
+  fin     constant date := date '2027-01-06';
+  -- El día de Madrid, con un margen de 15 minutos por si el reloj del
+  -- dispositivo va un poco adelantado o atrasado a medianoche
+  antes   date := public.kiroku_dia_madrid(interval '-15 minutes');
+  despues date := public.kiroku_dia_madrid(interval '15 minutes');
+  especial boolean := p_dia in (date '2026-12-25', date '2027-01-06');
+  est     public.gacha;
+  fila    public.cartas;
+  v_pozo  text;
+  nueva   boolean;
+  t       integer := 0;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_gacha_sesion: hace falta un perfil'; end if;
+  if p_dia is null or p_dia < inicio or p_dia > fin then raise exception 'kiroku_adviento_fecha: esa casilla no existe'; end if;
+  if despues < inicio or antes > fin then raise exception 'kiroku_adviento_fecha: el evento no está abierto'; end if;
+  -- Las normales, solo su día; las especiales, desde su día hasta el final
+  if especial then
+    if despues < p_dia then raise exception 'kiroku_adviento_fecha: aún no se puede abrir'; end if;
+  elsif p_dia not in (antes, despues) then
+    raise exception 'kiroku_adviento_fecha: esa casilla no es la de hoy';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_gacha:' || yo::text, 0));
+  insert into public.gacha (usuario) values (yo) on conflict (usuario) do nothing;
+  select * into est from public.gacha where usuario = yo;
+  if p_dia = any (est.adviento) then raise exception 'kiroku_adviento_abierta: esa casilla ya está abierta'; end if;
+
+  if not especial then
+    t := 2;
+    update public.gacha set adviento = adviento || p_dia, adviento_tickets = adviento_tickets + t, editado = now()
+     where usuario = yo returning * into est;
+    return jsonb_build_object('gacha', to_jsonb(est), 'tickets', t, 'carta', null);
+  end if;
+
+  -- La carta brillante
+  if p_carta is null or jsonb_typeof(p_carta) <> 'object' or jsonb_typeof(p_carta->'media') <> 'object'
+     or coalesce(p_carta->>'media_id', '') !~ '^[0-9]{1,9}$' or (p_carta->>'media_id')::integer < 1
+     or (p_carta->>'pozo') not in ('anime', 'manga') or (p_carta->>'rareza') not in ('n', 'r', 'sr', 'ssr') then
+    raise exception 'kiroku_adviento_carta: falta la carta';
+  end if;
+  v_pozo := p_carta->>'pozo';
+  select * into fila from public.cartas where usuario = yo and media_id = (p_carta->>'media_id')::integer;
+  nueva := not found;
+  if not nueva and fila.brillante then raise exception 'kiroku_adviento_carta: esa ya la tienes brillante'; end if;
+  if nueva then
+    if (select count(*) from public.cartas where usuario = yo) >= 8000 then raise exception 'kiroku_gacha_tope: límite de 8000 cartas'; end if;
+    insert into public.cartas (usuario, media_id, pozo, rareza, media, numero, brillante, despierta)
+    values (yo, (p_carta->>'media_id')::integer, v_pozo, p_carta->>'rareza', p_carta->'media',
+            coalesce((select max(numero) from public.cartas where usuario = yo and pozo = v_pozo), 0) + 1,
+            true, case when public.kiroku_visto(yo, (p_carta->>'media_id')::integer) then now() end)
+    returning * into fila;
+  else
+    -- La tenías sin brillo: ahora brilla, y cuenta como repetida (un fragmento)
+    update public.cartas set veces = veces + 1, rareza = p_carta->>'rareza', media = p_carta->'media', brillante = true, editado = now()
+     where usuario = yo and media_id = fila.media_id
+    returning * into fila;
+  end if;
+  update public.gacha set adviento = adviento || p_dia, fragmentos = fragmentos + case when nueva then 0 else 1 end, editado = now()
+   where usuario = yo returning * into est;
+  return jsonb_build_object('gacha', to_jsonb(est), 'tickets', 0,
+    'carta', to_jsonb(fila) || jsonb_build_object('nueva', nueva, 'brilla', true, 'eclipsa', false));
+end $$;
+revoke all on function public.kiroku_adviento(date, jsonb) from public, anon;
+grant execute on function public.kiroku_adviento(date, jsonb) to authenticated;

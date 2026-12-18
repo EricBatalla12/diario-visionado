@@ -7,9 +7,30 @@
 
 // Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.9";
+export const VERSION = "0.9.10";
 
 export const PARCHES = [
+  {
+    id: "2026-12-20",
+    version: "0.9.10",
+    fecha: "diciembre de 2026",
+    titulo: "Navidad en KIROKU",
+    jp: "冬",
+    secciones: [
+      { titulo: "Calendario de adviento", ico: "冬", items: [
+        "Del **20 de diciembre al 6 de enero**, en Hoy, una **casilla cada día**: ábrela y te llevas **2 tickets**. Cada una solo se abre su día, como un calendario de adviento de verdad.",
+        "El **25** y el **6** traen un regalo especial: **una carta brillante** de una que aún no tengas brillante. Esas dos se pueden abrir **cualquier día hasta el 6 de enero**, por si no entras en Navidad o en Reyes.",
+        "Abre **10 casillas** y te llevas la insignia **«Navidad 2026»** 冬 junto a tu nombre. Solo se consigue este año.",
+      ] },
+      { titulo: "Gacha", ico: "雪", items: [
+        "Nuevo set **Invierno** 雪: las 30 más populares con paisajes nevados (Frieren, Vinland Saga, Mushishi, Tokyo Godfathers…). Es banner mientras dura el evento y después se queda en el álbum.",
+        "Complétalo y, además de sus 3 tickets, te llevas el marco **Nieve** (Editar perfil → Aspecto). No pide brillante.",
+      ] },
+      { titulo: "Ambiente", ico: "✦", items: [
+        "**Nieve** en la cabecera y gorro en el logo hasta Reyes. Si tienes las animaciones apagadas, la nieve se queda quieta; con «Rayitas de pantalla» apagadas, no sale.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-15",
     version: "0.9.9",
@@ -40,7 +61,6 @@ export const PARCHES = [
         "Un set solo sale **completo** si tienes todas sus cartas ahora (si cambias una, deja de estarlo; el premio cobrado se queda).",
         "Lo que consigues sale solo de **«La busco»**, y deja el hueco libre.",
         "La ceremonia de la **Eclipse** ya no queda tapada por los avisos en el móvil.",
-        "Quien tiene la **Eclipse** la enseña en su perfil en una **vitrina aparte**, con un botón para ver **su edit** (un vídeo de TikTok o de YouTube que pone el admin) tras una animación del eclipse. Se quita o se mueve en Editar perfil → Escaparate.",
       ] },
       { titulo: "Para todos", ico: "全", items: [
         "**Rayitas de pantalla** (menú ⋮): quita las líneas finas del fondo si te molestan.",

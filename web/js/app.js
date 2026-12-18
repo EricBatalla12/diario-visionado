@@ -17,8 +17,9 @@ import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import * as despertar from "./despertar.js";
 import * as cambios from "./cambios.js";
-import { claseMarco, insignia } from "./cosmeticos.js";
+import { claseMarco, insignia, insigniaNavidad } from "./cosmeticos.js";
 import { recuerdoPendiente } from "./gacha.js";
+import * as adviento from "./adviento.js";
 import * as recos from "./recos.js";
 import * as amigos from "./amigos.js";
 import * as social from "./social.js";
@@ -87,10 +88,17 @@ function exclama() {
   if (!A.esPropio() || !c.listo) return "";
   return recuerdoPendiente(c.gacha) ? "Recuerdo de hoy sin usar" : "";
 }
+// Navidad (0.9.10): con una casilla del adviento sin abrir, la de Hoy
+function exclamaHoy() {
+  const c = A.coleccionPropia();
+  if (!A.esPropio() || !c.listo) return "";
+  return adviento.pendiente(c.gacha) ? "Casilla del adviento sin abrir" : "";
+}
+const exclamaciones = () => exclama() + "|" + exclamaHoy();
 
 function pintaNav() {
-  const ajeno = !A.esPropio(), ex = exclama();
-  exclamaPintada = ex;
+  const ajeno = !A.esPropio(), ex = exclama(), exHoy = exclamaHoy();
+  exclamaPintada = ex + "|" + exHoy;
   const claves = ajeno ? VISTAS_AJENAS : Object.keys(VISTAS);
   const s = A.sujetoActual();
   // De quién es el archivo: en escritorio va dentro de la barra; en el móvil,
@@ -100,7 +108,7 @@ function pintaNav() {
       ${visita}` : "") +
     claves.map((k) => { const v = ajeno && k === "gacha" ? { ...vistaDe(k), nombre: "Cartas", jp: "札" } : vistaDe(k);
       return `<a href="${ruta(k)}" class="pestana ${k === vista ? "on" : ""}" ${k === vista ? 'aria-current="page"' : ""}>
-        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${k === "gacha" && ex ? `<span class="exclama" title="${ex}"><span aria-hidden="true">!</span><span class="solo-lector">${ex}</span></span>` : ""}</a>`; }).join("");
+        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${(k === "gacha" && ex) || (k === "hoy" && exHoy) ? `<span class="exclama" title="${k === "hoy" ? exHoy : ex}"><span aria-hidden="true">!</span><span class="solo-lector">${k === "hoy" ? exHoy : ex}</span></span>` : ""}</a>`; }).join("");
   $("#visita-movil").innerHTML = visita;
   document.body.classList.toggle("visitando", ajeno);
 }
@@ -110,7 +118,7 @@ function pintaCabecera() {
   $("#op").innerHTML = `
     <a class="op-enlace" href="#/perfil" title="Tu perfil">
     <div class="op-nv ${claseMarco(yo)}">${yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>NV</small><b>${op.nivel}</b></div>
-    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}${insignia(A.coleccionPropia().cartas.some((c) => c.eclipse))}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
+    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}${insignia(A.coleccionPropia().cartas.some((c) => c.eclipse))}${insigniaNavidad(adviento.insignia(A.coleccionPropia().gacha))}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
       <div class="op-xp" title="${op.xp.toLocaleString("es-ES")} / ${op.hasta.toLocaleString("es-ES")} XP">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(op.k * 20) ? "on" : ""}"></i>`).join("")}</div></div>
     <span class="op-pct" aria-hidden="true">${Math.floor(op.k * 100)}<small>%</small></span></a>`;
 }
@@ -743,6 +751,7 @@ async function inicio() {
   avisosDeEmision();
   (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
   uso.arranca(parches.VERSION);
+  adviento.ambiente();   // 0.9.10: nieve y gorro durante la Navidad
   const recargada = version.arranca();
   // 0.9.6: invitaciones (cobra lo cumplido y apunta el enlace con el que entraste)
   setTimeout(() => invitar.arranca().catch(() => {}), nuevo ? 3500 : 2500);
@@ -758,7 +767,7 @@ async function inicio() {
   setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);
   setInterval(refrescaEmision, 30 * 60 * 1000);
-  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); if (exclama() !== exclamaPintada) pintaNav(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
+  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); if (exclamaciones() !== exclamaPintada) pintaNav(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
 }
 
 inicio();

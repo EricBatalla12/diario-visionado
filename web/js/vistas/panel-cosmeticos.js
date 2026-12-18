@@ -2,7 +2,7 @@
 // propio, según tus cartas brillantes y despertadas.
 import { esc, aviso, tituloApi } from "../ui.js";
 import { yoMismo, coleccionPropia, ponLocal, propias, ponPerfil, operador, ponOperador } from "../almacen.js";
-import { cosmeticos, ponEmblema, ponFotoPerfil, hayFase2, hayBanner, hayRecuerdos, hayFoto, avatarProveedor } from "../nube.js";
+import { cosmeticos, ponEmblema, ponFotoPerfil, hayFase2, hayBanner, hayRecuerdos, hayFoto, avatarProveedor, hayNavidad } from "../nube.js";
 import { detalle } from "../anilist.js";
 import { MARCOS, PIDE, bannerFiable, emblema, emblemaFiable } from "../cosmeticos.js";
 import { estilos } from "../estilos.js";
@@ -16,13 +16,17 @@ export function panel(caja) {
   const yo = yoMismo(), n = coleccionPropia().cartas.filter((c) => c.brillante).length;
   const falta = (k) => n >= PIDE[k] ? "" : `<em>te falta${PIDE[k] - n === 1 ? "" : "n"} ${PIDE[k] - n} ✦</em>`;
   const cara = yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span class="av-ini">${esc((yo.nombre[0] || "?").toUpperCase())}</span>`;
-  const abre = (k, id) => n >= PIDE[k] || (k === "fondo" && !id);   // «Ninguno» siempre se puede
+  // 0.9.10: el marco Nieve no pide brillante sino el set Invierno del Gacha
+  // completo (sin la migración de Navidad no sale)
+  const nieve = yo.marco === "nieve" || (coleccionPropia().gacha?.premios || []).includes("invierno");
+  const marcos = MARCOS.filter((x) => !x.set || hayNavidad());
+  const abre = (k, id) => (k === "marco" && id === "nieve") ? nieve : n >= PIDE[k] || (k === "fondo" && !id);   // «Ninguno» siempre se puede
   const misBanners = banners(), tuBanner = yo.fondo === "banner" ? bannerFiable(yo.banner) : null;
   // El banner va en su fila: no depende de las brillantes
   const filaBanner = hayBanner() ? `<div class="cs-fila cs-fila-banner"><h3>Banner del perfil <small>${misBanners.length} tuyo${misBanners.length === 1 ? "" : "s"}</small><em>${misBanners.length ? "" : "Con la carta de algo que hayas terminado"}</em></h3>
     <div class="cs-tira">${tuBanner ? `<button class="cs-banner on" data-quita-banner title="Quitar el banner"><img src="${tuBanner}" alt=""><b>✕ Quitar</b></button>` : ""}${misBanners.filter((e) => e.media.bannerImage !== tuBanner).slice(0, tuBanner ? 4 : 5).map((e) => `<button class="cs-banner" data-pon-banner="${esc(e.media.bannerImage)}"><img src="${esc(e.media.bannerImage)}" alt="" loading="lazy"><b>${esc(e.titulo)}</b></button>`).join("")}<button class="cs-mas ${tuBanner ? "on" : ""}" data-banner aria-pressed="${Boolean(tuBanner)}">${misBanners.length > 5 ? `Ver los ${misBanners.length}` : "Elegir"} ▸</button></div></div>` : "";
-  const fila = (k, l, muestra) => `<div class="cs-fila ${n >= PIDE[k] ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
-    <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
+  const fila = (k, l, muestra) => `<div class="cs-fila ${n >= PIDE[k] || (k === "marco" && nieve) ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
+    <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.set ? `${x.nombre}: ${abre(k, x.id) ? "set Invierno completo" : "completa el set Invierno del Gacha"}` : x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
   // La foto de perfil (Eric, 13-12: «que no dependa de la minifoto, que vaya
   // aparte»): la de tu cuenta o un personaje de un título del que tienes la
   // brillante. Antes tenía que ser la misma que la minifoto, y al cambiar o
@@ -41,7 +45,7 @@ export function panel(caja) {
     <div class="cs-fila cs-fila-nombre"><h3>Nombre<em>El que se ve en tu perfil y en Gente; tu @${esc(yo.alias)} no cambia</em></h3>
       <form class="cs-titulo cs-nombre"><input name="n" maxlength="24" value="${esc(operador())}" aria-label="Nombre" autocomplete="off" spellcheck="false" required><button class="btn">Guardar</button></form></div>
     ${filaBanner}
-    ${fila("marco", MARCOS, (x) => `<span class="opt-av cs-av ${x.id ? `marco marco-${x.id}` : ""}">${cara}</span>`)}
+    ${fila("marco", marcos, (x) => `<span class="opt-av cs-av ${x.id ? `marco marco-${x.id}` : ""}">${cara}</span>`)}
     ${hayRecuerdos() ? `<div class="cs-fila ${n ? "" : "cerrada"}"><h3>Minifoto <small>${PIDE.emblema} ✦</small>${falta("emblema")}</h3>
       <div class="cs-ops"><button class="cs-op ${yo.emblema ? "" : "on"}" data-sin-emblema aria-pressed="${!yo.emblema}"><span class="opt-av cs-av">${cara}</span><small>Ninguna</small></button>
       <button class="cs-op ${yo.emblema ? "on" : ""}" data-emblema aria-pressed="${Boolean(yo.emblema)}" ${n ? "" : "disabled"} title="Un personaje de un título del que tienes la brillante"><span class="cs-foto">${emblema(yo) || "＋"}</span><small>${yo.emblema ? "Cambiar" : "Elegir"}</small></button></div></div>

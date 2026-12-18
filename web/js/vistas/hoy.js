@@ -1,7 +1,8 @@
 // 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
 // episodios de la semana, qué ver si no sabes qué, y las misiones.
 import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen } from "../ui.js";
-import { propias, actualiza, deshaz, operacion, entrada } from "../almacen.js";
+import { propias, actualiza, deshaz, operacion, entrada, coleccionPropia } from "../almacen.js";
+import * as Adv from "../adviento.js";
 import { suma, alDia, emitidos, porEpisodios } from "../progreso.js";
 import { conectaDeslizar } from "../deslizar.js";
 import { horario, deFichas, lunes, sigo } from "../episodios.js";
@@ -42,6 +43,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     <div class="chips hoy-que-es" role="group" aria-label="Qué enseñar en Viendo y Esta semana">${Object.entries(QUE).map(([k, n]) => `<button class="chip ${que === k ? "on" : ""}" data-que-es="${k}" aria-pressed="${que === k}">${n}</button>`).join("")}</div>
   </header>
   ${heroResumen(lista)}
+  ${adviento()}
   <div class="hoy">
     <div class="hoy-col">
       <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
@@ -53,6 +55,10 @@ export function pinta(raiz, { abreFicha, stats }) {
     </aside>
   </div>`;
 
+  // Navidad (0.9.10): la casilla de hoy se abre aquí; la del 25 y la del 6, en el Gacha
+  raiz.querySelector("[data-adviento]")?.addEventListener("click", (ev) => Adv.abre(ev.currentTarget.dataset.adviento, ev.currentTarget));
+  raiz.querySelector("[data-adviento-ir]")?.addEventListener("click", (ev) => Adv.pide(ev.currentTarget.dataset.advientoIr));
+  Adv.centra(raiz);
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   // Solo se repintan los dos paneles: lo demás no cambia
   raiz.querySelector(".hoy-que-es").addEventListener("click", (ev) => {
@@ -172,6 +178,12 @@ function animaProgreso(caja) {
     el.querySelector(".vh-prog em")?.classList.add("sube");
   });
   previos = nuevos;
+}
+
+// ── Adviento de Navidad (0.9.10), arriba de todo mientras dura ──────────
+function adviento() {
+  const h = Adv.html(coleccionPropia().gacha, { donde: "hoy" });
+  return h ? `<section class="panel hoy-adv">${h}</section>` : "";
 }
 
 // ── Calendario ───────────────────────────────────────────────────────────

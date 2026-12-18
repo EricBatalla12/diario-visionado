@@ -11,7 +11,8 @@
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
-import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube } from "../nube.js";
+import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
+import * as Adv from "../adviento.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
 import * as G from "../gacha.js";
@@ -120,6 +121,12 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   conecta(raiz, propio);
   if (modo === "album") cargaSets(pozo, propio);
   if (revelado && modo === "invocar") rellenaSinopsis(raiz);
+  // El regalo del 25 o del 6 pedido desde Hoy
+  const pedido = propio && Adv.tomaPedido();
+  if (pedido) {
+    if (modo !== "invocar") { pref.modo = "invocar"; guardaPref(); pinta(raiz, { ...ctx, propio }); }
+    regaloNavidad(pedido);
+  }
 }
 
 // Tickets y fragmentos, con de dónde salen
@@ -137,6 +144,7 @@ function cuenta(t, est) {
           ${t.porLogros ? `<div><dt>1 por logro</dt><dd>+${t.porLogros}</dd></div>` : ""}
           ${t.porNotas ? `<div><dt>1 por cada ${G.NOTAS_TICKET} notas</dt><dd>+${t.porNotas}</dd></div>` : ""}
           ${t.porCalendario ? `<div><dt>Calendario</dt><dd>+${t.porCalendario}</dd></div>` : ""}
+          ${t.porAdviento ? `<div><dt>Adviento de Navidad</dt><dd>+${t.porAdviento}</dd></div>` : ""}
           ${t.porRegalos ? `<div><dt>Regalos que han terminado</dt><dd>+${t.porRegalos}</dd></div>` : ""}
           ${t.porInvitaciones ? `<div><dt>Invitaciones</dt><dd>+${t.porInvitaciones}</dd></div>` : ""}
           ${t.porCanjes ? `<div><dt>Canjeados con fragmentos</dt><dd>+${t.porCanjes}</dd></div>` : ""}
@@ -216,6 +224,7 @@ function invocar(pozo, col, t, stats) {
         <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
         ${diariaHecha ? "" : EXCLAMA}
       </button>
+      ${Adv.html(est, { donde: "gacha" })}
       ${calendarioHTML(est)}
       ${banner ? "" : `<h2 class="p-tit"><span>Tasas</span><i>確率</i></h2>
       <ul class="tasas">${G.RAREZAS.map((r) => `<li class="r-${r.id}"><b>${r.nombre}</b><span>${"★".repeat(r.estrellas)}</span>
@@ -247,6 +256,56 @@ async function recogeCalendario(b) {
     aplicaGacha({ gacha: r.gacha });
     aviso(r.fragmentos ? `暦 Séptimo día: ${r.tickets} tickets y ${r.fragmentos} fragmentos.` : `暦 Calendario: +${r.tickets} ticket.`, { tipo: "logro" });
   } catch (err) { aviso(err.message); b.disabled = false; }
+}
+
+// ── Navidad (0.9.10): el regalo del 25 y del 6 ──────────────────────────
+// Una tirada del pozo que tengas elegido, con brillante asegurada, de una carta
+// que no tengas ya brillante. La carta la elige la web (como en invocar) y la
+// base de datos la guarda brillante (kiroku_adviento). Misma animación que una
+// invocación con brillante.
+async function regaloNavidad(dia) {
+  if (girando || !aLaVista()) return;
+  const col = coleccionPropia(), pozo = pref.pozo;
+  if (!Adv.estado(col.gacha).puede.some((d) => d.dia === dia)) return;
+  girando = true;
+  const raiz = ctx.raiz, altar = raiz.querySelector("#altar");
+  raiz.querySelectorAll("[data-invoca], [data-diaria], [data-adviento-esp]").forEach((b) => (b.disabled = true));
+  const boton = raiz.querySelector("[data-adviento-esp]");
+  if (boton) { boton.classList.add("espera"); boton.textContent = "Abriendo el regalo…"; }
+  alAltar(true);
+  const anima = !reducido();
+  try {
+    const brillan = new Set(col.cartas.filter((c) => c.brillante).map((c) => c.mediaId)), mias = new Set(col.cartas.map((c) => c.mediaId));
+    let carta = null;
+    for (let i = 0; i < 6 && !carta; i++) {
+      const [c] = await G.tira(pozo, 1, { tengo: mias });
+      if (c && !brillan.has(c.media_id)) carta = c;
+    }
+    if (!carta) throw new Error("AniList no ha devuelto cartas.");
+    await guardado();
+    const res = await advientoNube(dia, { media_id: carta.media_id, pozo, rareza: carta.rareza, media: carta.media });
+    const c = res.carta;
+    if (anima && altar) {
+      altar.className = `altar invocando presagio r-${c.rareza} presagio-brillo`;
+      raiz.querySelector("#revelada").innerHTML = "";
+      alAltar();
+      await espera(1500 + 900);
+      altar.classList.add("destello");
+      await espera(350);
+    }
+    revelado = { pozo, cartas: [c], i: 0, diaria: false, adviento: dia, estreno: true };
+    historial.unshift(c);
+    historial = historial.slice(0, 30);
+    girando = false;
+    aplicaGacha({ gacha: res.gacha, cartas: [c] });
+    alAltar();
+    setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos([c]).fin);
+  } catch (err) {
+    girando = false;
+    aviso("No se pudo abrir el regalo: " + err.message);
+    if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
+    recarga().catch(() => {});
+  }
 }
 
 // ── Eclipse (0.9.2) ──────────────────────────────────────────────────────
@@ -291,6 +350,7 @@ function revela(c, rev) {
     c.brillante ? `<span class="gc-etq brilla">✦ Brillante</span>` : "",
     terminado(e) ? `<span class="gc-etq desp">覚醒 Despertada${bannerFiable(e.media?.bannerImage) ? " · banner tuyo" : ""}</span>` : !e ? `<span class="gc-etq descubre">Sin ver</span>` : "",
     rev.diaria ? `<span class="gc-etq dia">憶 Recuerdo</span>` : "",
+    rev.adviento ? `<span class="gc-etq dia">冬 Regalo de Navidad</span>` : "",
   ].join("");
   const generos = (m.genres || []).map(genero).join(" · ");
   const estreno = estrenoActivo(rev), giro = estreno ? tiempos(rev.cartas).giros[0] : 0;
@@ -610,7 +670,7 @@ async function compruebaSets(pozo) {
     try {
       const est = await premia(s.id);
       aplicaGacha({ gacha: est });
-      aviso(`Set completo: ${s.nombre}. +${G.TICKETS_SET} tickets`, { tipo: "logro" });
+      aviso(`Set completo: ${s.nombre}. +${G.TICKETS_SET} tickets${s.id === Adv.SET ? " y el marco Nieve (en Editar perfil → Aspecto)" : ""}`, { tipo: "logro" });
     } catch (err) { aviso("No se pudo cobrar el set: " + err.message); }
     finally { premiando.delete(s.id); }
   }
@@ -675,6 +735,8 @@ function conecta(raiz, propio) {
   raiz.querySelectorAll("[data-invoca]").forEach((b) => b.addEventListener("click", () => invoca(+b.dataset.invoca)));
   raiz.querySelector("[data-diaria]")?.addEventListener("click", () => invoca(1, { diaria: true }));
   raiz.querySelector("[data-calendario]")?.addEventListener("click", (ev) => recogeCalendario(ev.currentTarget));
+  raiz.querySelector("[data-adviento]")?.addEventListener("click", (ev) => Adv.abre(ev.currentTarget.dataset.adviento, ev.currentTarget));
+  raiz.querySelector("[data-adviento-esp]")?.addEventListener("click", (ev) => regaloNavidad(ev.currentTarget.dataset.advientoEsp));
   raiz.querySelector("[data-canjea]")?.addEventListener("click", canjear);
   raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
   raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });

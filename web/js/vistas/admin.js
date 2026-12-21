@@ -14,7 +14,7 @@
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
 import { esc, aviso } from "../ui.js";
-import { reportes, modera, desbanea, datosAdmin, opinionesRanking } from "../nube.js";
+import { reportes, modera, desbanea, datosAdmin, opinionesRanking, reportesMensajes, moderaMensaje } from "../nube.js";
 import * as social from "../social.js";
 import * as Z from "../zona.js";
 import * as E from "../edit.js";
@@ -69,15 +69,18 @@ function cabecera() {
 // ── Reportes ─────────────────────────────────────────────────────────────
 async function carga(raiz) {
   const caja = raiz.querySelector("#adm");
-  try { datos = await reportes(); }
+  try {
+    const [d, m] = await Promise.all([reportes(), reportesMensajes().catch(() => null)]);
+    datos = { ...d, mensajes: m || [] };
+  }
   catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
-  social.ponAbiertos(datos.reportes.length);
+  social.ponAbiertos(datos.reportes.length + datos.mensajes.length);
   if (caja?.isConnected && pestana === "reportes") dibuja(caja, raiz);
 }
 
 function dibuja(caja, raiz) {
-  const { reportes: l, baneados } = datos;
-  caja.innerHTML = (l.length ? l.map((r) => `<article class="adm-rep panel" data-entrada="${esc(r.entrada)}">
+  const { reportes: l, baneados, mensajes: lm } = datos;
+  caja.innerHTML = (l.length || lm.length ? l.map((r) => `<article class="adm-rep panel" data-entrada="${esc(r.entrada)}">
       <p class="bz-de"><a href="#/@${esc(r.autor.alias)}" class="bz-av">${avatar(r.autor)}</a><span><b>${esc(r.autor.nombre)}</b> <small>@${esc(r.autor.alias)}${social.baneado(r.autor) ? ` · baneado ${esc(hasta(r.autor.baneado_hasta))}` : ""}</small></span>
         <em class="adm-n" title="${esc(r.quienes.map((q) => q.nombre).join(", "))}">⚑ ${r.n} reporte${r.n === 1 ? "" : "s"}</em></p>
       <h3>${esc(r.titulo || "Sin título")}</h3>
@@ -93,7 +96,21 @@ function dibuja(caja, raiz) {
           <select data-dias aria-label="Cuánto tiempo"><option value="7">7 días</option><option value="30">30 días</option><option value="0">para siempre</option></select></span>
       </div>
     </article>`).join("")
-    : `<div class="vacio"><div class="vacio-jp">静</div><p>No hay comentarios reportados.</p></div>`)
+    + (lm.length ? `<h2 class="p-tit"><span>Mensajes reportados</span><i>便</i><small>${lm.length}</small></h2>` + lm.map((r) => `<article class="adm-rep panel" data-msj="${esc(r.id)}">
+      <p class="bz-de"><a href="#/@${esc(r.autor.alias)}" class="bz-av">${avatar(r.autor)}</a><span><b>${esc(r.autor.nombre)}</b> <small>@${esc(r.autor.alias)}${social.baneado(r.autor) ? ` · baneado ${esc(hasta(r.autor.baneado_hasta))}` : ""}</small></span>
+        <em class="adm-n">⚑ mensaje privado</em></p>
+      <blockquote class="adm-texto">${esc(r.texto)}</blockquote>
+      ${r.existe ? "" : `<p class="tenue">Ya no existe: lo ha borrado quien lo escribió.</p>`}
+      <p class="adm-quien">Lo reporta quien lo recibió: @${esc(r.reporta.alias)} · ${esc(cuando(r.creado))}. Solo ves este mensaje, no la conversación.</p>
+      <div class="fi-acc adm-acc">
+        <button class="btn" data-acc-m="descarta">No pasa nada</button>
+        <button class="btn" data-acc-m="borra">Borrarlo</button>
+        <button class="btn" data-acc-m="avisa">Borrar y avisar</button>
+        <span class="adm-ban"><button class="btn peligro" data-acc-m="banea">Borrar y banear</button>
+          <select data-dias aria-label="Cuánto tiempo"><option value="7">7 días</option><option value="30">30 días</option><option value="0">para siempre</option></select></span>
+      </div>
+    </article>`).join("") : "")
+    : `<div class="vacio"><div class="vacio-jp">静</div><p>No hay comentarios ni mensajes reportados.</p></div>`)
     + (baneados.length ? `<h2 class="p-tit"><span>Baneados</span><i>禁止</i><small>${baneados.length}</small></h2><ul class="am-lista">${baneados.map((p) => `<li class="am-fila"><a href="#/@${esc(p.alias)}" class="bz-av">${avatar(p)}</a>
         <span class="am-d"><b>${esc(p.nombre)}</b><small>@${esc(p.alias)} · ${esc(hasta(p.hasta))}</small></span><span class="am-acc"><button class="btn" data-desbanea="${esc(p.id)}" data-nombre="${esc(p.nombre)}">Quitar baneo</button></span></li>`).join("")}</ul>` : "");
 
@@ -115,6 +132,28 @@ function dibuja(caja, raiz) {
     try {
       await modera(entrada, acc, texto, dias);
       aviso({ descarta: "Reporte descartado.", oculta: "Comentario ocultado.", avisa: "Comentario ocultado y aviso enviado.", banea: `${r.autor.nombre}, baneado.` }[acc]);
+    } catch (err) { aviso(err.message); }
+    ocupado = false;
+    carga(raiz);
+  }));
+  caja.querySelectorAll("[data-acc-m]").forEach((b) => b.addEventListener("click", async () => {
+    if (ocupado) return;
+    const art = b.closest("[data-msj]"), id = art.dataset.msj, acc = b.dataset.accM;
+    const r = datos.mensajes.find((x) => x.id === id);
+    let texto = null, dias = null;
+    if (acc === "avisa" || acc === "banea") {
+      texto = prompt(acc === "avisa" ? "Mensaje del aviso (lo verá al entrar):" : "Motivo del baneo (lo verá al entrar):", "Un mensaje que mandaste no respeta las normas.");
+      if (texto === null) return;
+      if (acc === "banea") {
+        dias = +art.querySelector("[data-dias]").value;
+        if (!confirm(`¿Banear a ${r.autor.nombre} ${dias ? `${dias} días` : "para siempre"}?`)) return;
+      }
+    }
+    ocupado = true;
+    art.querySelectorAll("button, select").forEach((x) => (x.disabled = true));
+    try {
+      await moderaMensaje(id, acc, texto, dias);
+      aviso({ descarta: "Reporte descartado.", borra: "Mensaje borrado.", avisa: "Mensaje borrado y aviso enviado.", banea: `${r.autor.nombre}, baneado.` }[acc]);
     } catch (err) { aviso(err.message); }
     ocupado = false;
     carga(raiz);
@@ -294,8 +333,22 @@ function uso(caja, raiz) {
   const hace = (u, dias) => vistoT(u) && Date.now() - vistoT(u) < dias * 864e5;
   const tramos = [["Hoy", us.filter((u) => hace(u, 1)).length], ["Esta semana", us.filter((u) => hace(u, 7) && !hace(u, 1)).length],
     ["Este mes", us.filter((u) => hace(u, 30) && !hace(u, 7)).length], ["Hace más", us.filter((u) => vistoT(u) && !hace(u, 30)).length], ["Nunca", us.filter((u) => !vistoT(u)).length]];
-  const versiones = Object.entries(us.filter((u) => u.version && hace(u, general.dias)).reduce((a, u) => ((a[u.version] = (a[u.version] || 0) + 1), a), {}))
-    .sort(([a], [b]) => b.localeCompare(a, "es", { numeric: true }));
+  // La versión es la del último día que entró cada uno: quien no ha vuelto desde
+  // que salió la nueva sale con la vieja (Eric, 20-12: «¿cómo es posible que haya
+  // gente que no tenga la última?»). Por eso, de cada versión vieja, cuándo entró
+  // por última vez el último de ellos; y si alguno entró con ella después de que
+  // alguien ya estuviera en la nueva (señal de que se ha quedado atascado), aviso.
+  // El umbral es la primera «última vez» de los de la nueva: cae después de
+  // publicarla, así que no da falsos avisos (aunque puede no ver alguno).
+  const versiones = Object.entries(us.filter((u) => u.version && hace(u, general.dias)).reduce((a, u) => ((a[u.version] ||= []).push(u), a), {}))
+    .sort(([a], [b]) => b.localeCompare(a, "es", { numeric: true })).map(([v, l]) => [v, l.length, l]);
+  const nuevaDesde = versiones.length ? Math.min(...versiones[0][2].map(vistoT)) : 0;
+  const diaCorto = (t) => new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  const notaVersion = (l) => {
+    const ultima = Math.max(...l.map(vistoT)), tarde = l.filter((u) => vistoT(u) > nuevaDesde);
+    return tarde.length ? `<small class="adm-v-nota mal">⚠ ${tarde.length === 1 ? `@${esc(tarde[0].alias)} entró` : `${tarde.length} entraron`} con ella después de salir la v${esc(versiones[0][0])} (el ${diaCorto(Math.max(...tarde.map(vistoT)))})</small>`
+      : `<small class="adm-v-nota">No ${l.length === 1 ? "ha" : "han"} vuelto desde el ${diaCorto(ultima)}</small>`;
+  };
   const top = [...us].filter((u) => u.anilist || u.cache).sort((a, b) => b.anilist - a.anilist).slice(0, 10), maxTop = Math.max(1, ...top.map((u) => u.anilist + u.cache));
   const tarjeta = (k, v, sub = "", clase = "") => `<div class="panel ${clase}"><dt>${k}</dt><dd>${v}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
 
@@ -329,8 +382,8 @@ function uso(caja, raiz) {
         <ul class="adm-tramos">${tramos.map(([k, v]) => `<li><span>${k}</span><i style="--p:${(v / Math.max(1, us.length)) * 100}%"></i><b>${v}</b></li>`).join("")}</ul>
       </section>
       <section class="panel adm-graf">
-        <h2 class="p-tit"><span>Versiones</span><i>版</i><small>de quien entró en el periodo</small></h2>
-        ${versiones.length ? `<ul class="adm-tramos">${versiones.map(([v, n], i) => `<li class="${i ? "vieja" : ""}"><span>v${esc(v)}${i ? "" : " · la última"}</span><i style="--p:${(n / Math.max(...versiones.map(([, k]) => k))) * 100}%"></i><b>${n}</b></li>`).join("")}</ul>`
+        <h2 class="p-tit"><span>Versiones</span><i>版</i><small>la de la última vez que entró cada uno</small></h2>
+        ${versiones.length ? `<ul class="adm-tramos">${versiones.map(([v, n, l], i) => `<li class="${i ? "vieja" : ""}"><span>v${esc(v)}${i ? "" : " · la última"}</span><i style="--p:${(n / Math.max(...versiones.map(([, k]) => k))) * 100}%"></i><b>${n}</b>${i ? notaVersion(l) : ""}</li>`).join("")}</ul>`
           : `<p class="tenue">Nadie ha mandado datos de uso en el periodo.</p>`}
       </section>
     </div>

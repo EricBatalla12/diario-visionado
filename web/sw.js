@@ -84,7 +84,8 @@ self.addEventListener("fetch", (ev) => {
   const q = ev.request, u = new URL(q.url);
   if (q.method !== "GET") return;
   if (u.origin === "https://fonts.googleapis.com") return ev.respondWith(fuente(ev));
-  if (u.origin !== location.origin || u.pathname.startsWith("/_prueba/")) return;
+  // La visita (/visita/, 1.0 AA) tampoco: va siempre de la red
+  if (u.origin !== location.origin || u.pathname.startsWith("/_prueba/") || u.pathname.startsWith("/visita/")) return;
   if (q.mode === "navigate") return ev.respondWith(u.pathname === "/" || u.pathname === "/index.html" ? navega(ev) : fetch(q));
   // Con conexión, el resto ni pasa por aquí
   if (deCopia.has(ev.clientId) || !navigator.onLine) ev.respondWith(guardado(u.pathname).then((r) => r || fetch(q)));

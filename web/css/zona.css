@@ -299,3 +299,7 @@ html[data-zona] .avisos { bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .zn *, .zn-ficha * { transition: none !important; } }
 html[data-anima="nunca"] .zn *, html[data-anima="nunca"] .zn-ficha * { transition: none !important; }
+/* 1.0 (X): con la letra grande del móvil (pantalla efectiva de 300 px o menos) */
+@media (max-width: 340px) { .zn-campo { flex-basis: 100%; min-width: 0; } .zn-campo input { min-width: 0; width: 100%; } }
+@media (max-width: 340px) { .zn-cab { flex-wrap: wrap; gap: 10px; } .zn-pest { flex-wrap: wrap; gap: 10px 18px; } }
+@media (max-width: 340px) { .zn-fila { flex-wrap: wrap; } .zn-chip { min-width: 0; max-width: 100%; overflow-wrap: anywhere; } }

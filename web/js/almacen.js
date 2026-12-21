@@ -9,6 +9,7 @@
 import { sb, entradasDe, guardaFilas, perfilPorAlias, cambiaPerfil, traduce, puedoVer, aciertosDe, cartasDe, gachaDe, logrosDe } from "./nube.js";
 import { saneaMedia, mismaFicha, igual, entero, enRango } from "./sanea.js";
 import * as copiaLocal from "./copia.js";
+import { apartadosDe } from "./ui.js";
 
 const oyentes = new Set();
 export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
@@ -45,6 +46,10 @@ const deFila = (r) => { const editado = Date.parse(r.editado) || 0; return {
   anio: r.anio, mes: r.mes, generos: r.generos || [], recomendadoPor: r.recomendado_por || null,
   // 0.9.4: comentario ocultado por el admin (solo llega en los tuyos)
   oculto: Boolean(r.oculto),
+  // 1.0 (D): «Solo yo», un título que nadie más ve
+  soloYo: Boolean(r.solo_yo),
+  // 1.0 (H): nota por apartados (undefined si la base de datos no la tiene: así no se manda y no se borra)
+  ...("apartados" in r ? { apartados: apartadosDe(r.apartados) } : {}),
   creado: Date.parse(r.creado) || 0, editado,
   // Cuándo la tocó alguien por última vez según la base de datos: dice si otro
   // dispositivo la ha cambiado desde que la leímos (null = aún no está allí)
@@ -60,6 +65,10 @@ const aFila = (e) => ({
   anio: enRango(e.anio, 1900, 2200), mes: enRango(e.mes, 1, 12),
   generos: (Array.isArray(e.generos) ? e.generos : []).slice(0, 20),
   recomendado_por: e.recomendadoPor || null, creado: new Date(e.creado || Date.now()).toISOString(),
+  // Siempre (true o false): sin la clave, la base de datos lo deja como estaba
+  solo_yo: Boolean(e.soloYo),
+  // Solo si se conocen: una copia de antes sin ellos no los borra
+  ...(e.apartados !== undefined ? { apartados: apartadosDe(e.apartados) } : {}),
 });
 
 // ── Carga ────────────────────────────────────────────────────────────────
@@ -116,7 +125,10 @@ export async function cargaCopia(id) {
 // Lo pendiente de otra vez, sobre lo recién leído. Si otro dispositivo ha
 // tocado lo mismo desde entonces, vale lo suyo y el cambio de aquí se descarta
 // (se dice cuántos).
-const MISMO = ["titulo", "tipo", "estado", "nota", "comentario", "progreso", "anio", "mes"];
+const MISMO = ["titulo", "tipo", "estado", "nota", "comentario", "progreso", "anio", "mes", "apartados"];
+// (los apartados son un objeto: se comparan limpios; sin ellos en lo de aquí, no se sabían y no cuentan)
+const igualK = (k, a, b) => k !== "apartados" ? (a ?? null) === (b ?? null)
+  : b === undefined || JSON.stringify(apartadosDe(a)) === JSON.stringify(apartadosDe(b));
 function concilia(pendientes) {
   let aplicados = 0, descartados = 0;
   for (const p of pendientes) {
@@ -131,10 +143,10 @@ function concilia(pendientes) {
       // Estaba allí y ya no: se borró en otro dispositivo
       if (base) { descartados++; continue; }
       mias.push({ ...p.e, media: saneaMedia(p.e.media) });
-    } else if (MISMO.every((k) => (srv[k] ?? null) === (p.e[k] ?? null))) continue;   // ya había llegado
+    } else if (MISMO.every((k) => igualK(k, srv[k], p.e[k]))) continue;   // ya había llegado
     // Que la base haya cambiado no es de otro si lo que hay allí es justo lo
     // último que se mandó desde aquí (la pestaña se cerró sin ver la respuesta)
-    else if (base && srv.base !== base && !(p.env && MISMO.every((k) => (srv[k] ?? null) === (p.env[k] ?? null)))) { descartados++; continue; }
+    else if (base && srv.base !== base && !(p.env && MISMO.every((k) => igualK(k, srv[k], p.env[k])))) { descartados++; continue; }
     else mias[i] = { ...p.e, media: saneaMedia(p.e.media), base: srv.base };
     encola(p.uid, "guarda");
     aplicados++;
@@ -499,7 +511,8 @@ export function aplicaFichas(fichas, { marca = true } = {}) {
 
 // Sagas: `marcas` es Map(mediaId → marca | null). null = calculada y sin
 // saga (un título suelto), para no volver a calcularla en cada arranque.
-export const sinSaga = () => mias.filter((e) => e.mediaId && e.media && !("saga" in e.media)).map((e) => e.mediaId);
+// Sin saga calculada, o calculada antes de la 1.0 (sin `p`: canon, especial o alternativa)
+export const sinSaga = () => mias.filter((e) => e.mediaId && e.media && (!("saga" in e.media) || (e.media.saga && !e.media.saga.p))).map((e) => e.mediaId);
 export function ponSagas(marcas) {
   let n = 0;
   for (const e of mias) {
@@ -532,7 +545,7 @@ export function exporta() {
 const EST_ANTIGUO = { "Visto": "visto", "Revisto": "revisto", "Viendo": "viendo", "Por ver": "pendiente", "Dropeado": "abandonado" };
 const TIPO_ANTIGUO = { "Anime": "anime", "Serie": "serie", "Película": "peli", "Manga": "manga" };
 const MES_ANTIGUO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const ESTADOS = new Set(["visto", "viendo", "pendiente", "revisto", "abandonado"]);
+const ESTADOS = new Set(["visto", "viendo", "pausa", "pendiente", "revisto", "abandonado"]);
 const TIPOS = new Set(["anime", "manga", "peli", "serie"]);
 const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -554,6 +567,7 @@ export async function importa(fichero) {
       estado: x.estado, nota: typeof x.nota === "number" ? Math.min(10, Math.max(0, x.nota)) : null, comentario: String(x.comentario || ""),
       progreso: entero(x.progreso, 0, 100000) ?? 0, anio: enRango(x.anio, 1900, 2200), mes: enRango(x.mes, 1, 12),
       generos: Array.isArray(x.generos) ? x.generos.filter((g) => typeof g === "string") : [],
+      ...(x.apartados ? { apartados: apartadosDe(x.apartados) } : {}),
     } : {
       mediaId: null, media: null, titulo: x.titulo, tipo: TIPO_ANTIGUO[x.tipo] || "anime",
       estado: EST_ANTIGUO[x.estado] || "visto", nota: typeof x.nota === "number" ? Math.min(10, Math.max(0, x.nota)) : null, comentario: String(x.comentario || ""),

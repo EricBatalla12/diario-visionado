@@ -1,16 +1,19 @@
 // 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
+import { paraStats } from "../reto.js";
 import { esc, aviso, fmtNota, ESTADOS, rango, reducido } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
 import { calcula } from "../stats.js";
 import { imagenFiable } from "../sanea.js";
 import { afinidad } from "../afinidad.js";
-import { claseMarco, tituloPropio, bannerFiable, emblema, insignia } from "../cosmeticos.js";
+import { claseMarco, tituloPropio, bannerFiable, emblema, insignia, insigniaAnios, aniosDe } from "../cosmeticos.js";
 import { estilos } from "../estilos.js";
 import * as amigos from "../amigos.js";
 import * as social from "../social.js";
 import * as invitar from "../invitar.js";
+import * as reac from "../reacciones.js";
+import * as votacion from "../votacion.js";
 
 await estilos();
 
@@ -38,7 +41,7 @@ export function pinta(raiz) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Gente</span><i>仲間</i></h1>
-    <button class="btn vista-accion" data-copia>⧉ Copiar enlace para invitar</button>
+    <button class="btn vista-accion" data-copia ${location.pathname.startsWith("/visita/") ? "hidden" : ""}>⧉ Copiar enlace para invitar</button>
   </header>
   <div id="op-cuerpo"><div class="cargando"><span></span>Consultando el registro de operadores…</div></div>`;
   raiz.querySelector("[data-copia]").addEventListener("click", async () => {
@@ -58,6 +61,8 @@ const trae = () => trayendo ||= Promise.all([directorio(yoMismo().id), leeSemana
   .then(([d, sem]) => { cache = d; semanaCache = sem; cargado = Date.now(); })
   .finally(() => { trayendo = null; });
 const viejo = () => !cache || Date.now() - cargado > 60000;
+// 1.0 (H): al bloquear o desbloquear, lo leído ya no vale
+export function olvida() { cache = null; semanaCache = null; cargado = 0; }
 export function precarga() { if (viejo() && yoMismo()) trae().catch(() => {}); }
 
 async function carga(caja) {
@@ -103,7 +108,7 @@ function pintaGente(caja) {
 
   const ops = cache.perfiles.map((p) => {
     const lista = porUsuario.get(p.id) || [];
-    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id) });
+    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id), reto: paraStats(p.id === yo.id ? yoMismo() : p, lista) });
     const ultima = lista.reduce((a, e) => Math.max(a, e.editado || 0), 0);
     const viendo = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
     // Privado y sin permiso: la base de datos no ha mandado sus entradas
@@ -127,6 +132,7 @@ function pintaGente(caja) {
   <!-- 0.9.9 (Eric, 12-12): en el móvil, lo de al lado va debajo de toda la
        gente; un índice para ir directo sin bajar hasta abajo -->
   <nav class="ops-indice" aria-label="Ir a">
+    <button class="chip" data-ir=".ops-voto" data-ir-voto hidden><i>票</i>Temporada</button>
     ${hay096() && semanaCache ? `<button class="chip" data-ir=".ops-sem"><i>週</i>Ranking</button><button class="chip" data-ir=".ops-inv"><i>招</i>Invitar</button>` : ""}
     <button class="chip" data-ir=".ops-feed"><i>活</i>Actividad</button>
   </nav>
@@ -135,6 +141,8 @@ function pintaGente(caja) {
     <!-- 0.9.7: lo primero es la gente. La semana e invitar, al lado (debajo en
          el móvil), por delante de la actividad -->
     <aside class="ops-lado">
+    <!-- 1.0 (AB): el anime de la temporada; sin la migración, no sale -->
+    <section class="panel ops-voto" hidden></section>
     ${hay096() && semanaCache ? `<div class="ops-sem"></div><div class="ops-inv"></div>` : ""}
     <section class="panel ops-feed">
       <h2 class="p-tit"><span>Actividad</span><i>活動</i></h2>
@@ -143,6 +151,7 @@ function pintaGente(caja) {
           <div><p><a href="#/@${esc(p.alias)}">${esc(p.nombre)}</a> · <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
           ${f.nota != null ? `<b class="${rango(+f.nota).clase}">${fmtNota(+f.nota)}</b>` : ""}</p>
           <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p><span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
+          ${reac.puede(f.estado) ? reac.hueco(f.id) : ""}
           <small>${hace(Date.parse(f.editado))}</small></div></li>`; }).join("")}</ol>`
         : `<p class="tenue">Aún no hay actividad de otros operadores. Pásales el enlace.</p>`}
     </section></aside>
@@ -164,6 +173,7 @@ function pintaGente(caja) {
   const pintaInv = () => { if (!cajaInv?.isConnected) return; cajaInv.innerHTML = invitar.panel(); invitar.conectaPanel(cajaInv, pintaInv); };
   pintaLista();
   pintaSemana();
+  votacion.panel(caja.querySelector(".ops-voto")).then(() => { const v = caja.querySelector(".ops-voto"), c = caja.querySelector("[data-ir-voto]"); if (c && v) c.hidden = v.hidden; });
   if (cajaInv) {
     // El panel ya tiene su «Copiar»: el de la cabecera sobra
     caja.parentElement?.querySelector("[data-copia]")?.remove();
@@ -182,6 +192,7 @@ function pintaGente(caja) {
   }));
   caja.querySelector("[data-ops-busca]").addEventListener("input", (ev) => { filtro.q = ev.target.value; guardaFiltro(); pintaLista(); });
   megustaFeed(caja);
+  reac.monta(caja.querySelector(".ops-feed"));
 }
 
 // Filtro de Gente (0.9.5): todos o solo amigos, y lo que buscas. Se recuerda
@@ -241,7 +252,7 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
     <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
     <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span>${emblema(p)}</div>
     <div class="opt-d">
-      <h3>${esc(p.nombre)} ${insignia(eclipse)} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
+      <h3>${esc(p.nombre)} ${insignia(eclipse)}${insigniaAnios(aniosDe(p.creado))} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
       ${af ? `<div class="opt-af"><span>Afinidad</span>${af.pct == null

@@ -34,6 +34,17 @@ const PERSONAJE = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/character\/(l
 // Insignia de quien tiene una carta Eclipse (0.9.2): junto al nombre
 export const insignia = (si) => si ? `<span class="insignia-ecl" title="Tiene una carta Eclipse (1 de cada 1000)" aria-label="Eclipse">蝕</span>` : "";
 // Insignia «Navidad 2026» (0.9.10): 10 casillas del adviento abiertas
+// 1.0 (AC): los años en KIROKU, por la fecha de alta (el aniversario, en aniversario.js)
+// Años cumplidos el día `hoy` con la fecha de alta `creado`
+export function aniosDe(creado, hoy = new Date()) {
+  const a = new Date(creado);
+  if (!Number.isFinite(a.getTime())) return 0;
+  let n = hoy.getFullYear() - a.getFullYear();
+  if (hoy.getMonth() < a.getMonth() || (hoy.getMonth() === a.getMonth() && hoy.getDate() < a.getDate())) n--;
+  return Math.max(0, n);
+}
+export const insigniaAnios = (n) => n >= 1 ? `<span class="insignia-an" title="${n} ${n === 1 ? "año" : "años"} en KIROKU" aria-label="${n} ${n === 1 ? "año" : "años"} en KIROKU">${n}<i>年</i></span>` : "";
+
 export const insigniaNavidad = (si) => si ? `<span class="insignia-nav" title="Navidad 2026: abrió 10 casillas del adviento" aria-label="Navidad 2026">冬</span>` : "";
 export const emblemaFiable = (u) => typeof u === "string" && u.length <= 200 && PERSONAJE.test(u) ? u : null;
 export const emblema = (p) => emblemaFiable(p?.emblema) && (p?.avatar_url ?? p?.avatar) !== p?.emblema ? `<img class="emblema" src="${emblemaFiable(p.emblema)}" alt="" loading="lazy" decoding="async">` : "";

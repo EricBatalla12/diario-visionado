@@ -88,7 +88,7 @@ export async function apunta(alias, { callado = false } = {}) {
 // Tras arrancar: el estado, el enlace pendiente (si aún se puede) y vigilar el
 // archivo para cobrar en cuanto llegues a los 10
 export async function arranca() {
-  if (!hay096()) return;
+  if (!hay096() || location.pathname.startsWith("/visita/")) return;   // en la visita (1.0, AA) no se invita
   const e = await lee();
   if (!e) return;
   const pendiente = delEnlace();
@@ -111,7 +111,7 @@ const avatar = (p) => p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" loa
 const barra = (n) => `<span class="inv-barra" role="img" aria-label="${Math.min(n, TITULOS)} de ${TITULOS} títulos"><i style="width:${Math.min(100, n / TITULOS * 100)}%"></i></span>`;
 
 export function panel(e = estado) {
-  if (!e) return "";
+  if (!e || location.pathname.startsWith("/visita/")) return "";
   const yo = yoMismo(), url = enlace(yo.alias);
   const cobradas = e.invitados.filter((x) => x.cobrada).length;
   const puede = !e.invita && Date.parse(e.plazo) > Date.now();

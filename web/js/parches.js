@@ -5,11 +5,72 @@
 //
 // En los textos, **así** va en negrita; el resto se escapa al pintar.
 
-// Versión de KIROKU: sigue en beta (0.9.x) hasta que no queden cambios grandes.
+// Versión de KIROKU: la beta fue la 0.9.x; desde la 1.0 ya no lleva «β».
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "0.9.10";
+export const VERSION = "1.0";
+export const esBeta = (v = VERSION) => /^0\./.test(String(v));
 
 export const PARCHES = [
+  {
+    id: "1.0",
+    version: "1.0",
+    fecha: "diciembre de 2026",
+    titulo: "KIROKU 1.0",
+    jp: "壱",
+    secciones: [
+      { titulo: "Antes de nada", ico: "⚠", items: [
+        "La 1.0 trae **muchas cosas nuevas a la vez**, y aunque está probada, **puede haber fallos**. Si ves algo raro (algo que no se guarda, una pantalla que no carga, un botón que no hace nada), cuéntalo por Discord a **ratixx_batalla**, con qué hacías y en qué móvil o navegador. Se irá arreglando sobre la marcha.",
+      ] },
+      { titulo: "Tu archivo", ico: "蔵", items: [
+        "Estado nuevo, **En pausa** 休止: para lo que dejas a medias con idea de volver. En Hoy sale plegado con «Retomar», y sumar un episodio lo retoma solo. Al importar de AniList o MyAnimeList, lo que tenías en pausa llega en pausa.",
+        "**Tu diario**, en el Perfil: un mapa del año con los días que viste algo, tus semanas seguidas y a qué hora sueles ver. Toca un día para ver qué viste. Empieza a contar desde ahora.",
+        "**Reto del año**, en Hoy: eliges cuántos títulos terminar (o cuántas horas ver) en el año y una barra te dice si vas al día. Cuenta también lo que ya llevas. Cumplirlo da el logro nuevo **誓 Palabra cumplida**.",
+        "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música, Personajes y Disfrute. La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
+        "**🔒 Solo yo**: un título puede quedar solo para ti, sin que salga en tu perfil, en Gente, en Comparar ni en el ranking.",
+        "Ordenar el Archivo por **Episodios** cuenta todos los del título (con sagas, la suma).",
+        "Las **sagas** distinguen lo que es canon: las OVA y los especiales salen pero no cuentan para terminarla, y una peli que cuenta lo mismo que una serie vale por ella. Cada ficha dice qué es («Canon · temporada 2 de 4», «Especial»…).",
+      ] },
+      { titulo: "Fichas", ico: "詳", items: [
+        "**Notas por episodio**: deja una nota en el episodio al que has llegado y lee las de los demás hasta donde vas tú; las de más adelante se quedan cerradas para que no te destripen nada. Se puede contestar. Al llegar a un episodio con notas, te avisa en Hoy.",
+        "**Tráiler** dentro de la ficha, y la **sinopsis en español**: en Chrome de ordenador la traduce el propio navegador, sin mandarla a ningún sitio; en los demás, un enlace a Google Translate.",
+        "**Si te gustó esto**: al final de la ficha, 6 recomendaciones de la gente de AniList, sin lo que ya tienes, con «＋ Pendiente».",
+        "**Lo que opinan los demás**: en «Otros operadores» salen sus comentarios, con me gusta. Si aún no lo has terminado, los que avisan de spoiler salen tapados.",
+        "El **formato, la temporada, el estudio y los géneros** de la ficha llevan a Explorar con ese filtro puesto.",
+        "**共有 Compartir como imagen** (en Tu registro): una imagen para historias con la portada, tu nota, el estado y, si quieres, tu comentario.",
+      ] },
+      { titulo: "Explorar", ico: "探", items: [
+        "**混 Haz una mezcla**: elige 2 o 3 títulos de tu archivo y KIROKU junta lo que la gente recomienda de cada uno, con lo que sale en más de uno arriba.",
+        "**🚫 Géneros fuera**: marca los géneros que no quieres ver y no te saldrán en Explorar, en Esta temporada ni en la mezcla.",
+        "«Ocultar lo que ya tengo» ya no deja la lista vacía: busca hasta llenarla.",
+      ] },
+      { titulo: "Gente", ico: "友", items: [
+        "**Mensajes** entre amigos, en el Buzón (o «Escribir» en su perfil). Solo de dos en dos, y se pueden borrar y reportar. No van cifrados: lo dice la ayuda.",
+        "**Reacciones**: 🔥 😭 😂 😱 ❤️ a lo que terminan tus amigos, en la actividad y en su ficha.",
+        "**Bloquear** a alguien (⋮ en su perfil): deja de verte, de escribirte y de recomendarte. Se deshace en Privacidad.",
+        "**票 Anime de la temporada**: las dos últimas semanas de cada temporada, en Gente, votas tu favorito de lo que has visto de ella. Votar da 1 ticket, y al cerrar sale el podio.",
+        "**記念 Aniversario**: el día que tu cuenta cumple un año, un resumen de ese año, 5 tickets y una insignia con los años junto a tu nombre.",
+      ] },
+      { titulo: "Hoy y el móvil", ico: "今", items: [
+        "**Noticias** de anime en Hoy y en ⋮ → Noticias de anime, de webs en español (y en inglés si quieres), con «De lo que sigues». Solo el titular y un enlace a la web que la publicó.",
+        "**Calendario en tu móvil** (Editar perfil → Cuenta): un enlace para Google Calendar o el calendario del iPhone con los episodios de lo que estás viendo.",
+        "**Instalar KIROKU** en el ⋮, para tenerlo como una app.",
+        "En el móvil, la barra de abajo ya no desaparece al cambiar de pestaña, el ⋮ queda fijo y todo cabe también en pantallas estrechas o con la letra grande.",
+      ] },
+      { titulo: "Cuenta", ico: "鍵", items: [
+        "Ya se puede **entrar con Google**, y enlazarlo con tu cuenta de Discord en Editar perfil → Cuenta.",
+        "**Privacidad y aviso legal** (en el pie y en el ⋮): qué se guarda, quién lo ve y cómo borrarlo.",
+        "**Borrar la cuenta** lo borra ya todo, también los datos con los que entrabas, y antes te deja **descargar tu archivo**.",
+        "Las cuentas nuevas empiezan con **«¿Qué has visto ya?»**: tocas lo que ya viste de lo más popular y entra en tu archivo de golpe. Y quien aún no tiene cuenta puede **echar un vistazo** con un archivo de ejemplo.",
+      ] },
+      { titulo: "Retoques", ico: "調", items: [
+        "Apuntar algo como **Visto** desde el buscador abre su ficha en la nota, para puntuarlo al momento.",
+        "**Borrar** un título es al momento, con Deshacer durante 8 segundos.",
+        "Al ver el archivo de otro, una franja dice **«Estás viendo a…»**, con ✕ para volver al tuyo.",
+        "En «Carta despertada», tocar fuera o Esc pasa a la siguiente.",
+        "Las normas salen al apuntar tu primer título y el aviso del ranking al cumplir el mes, no nada más entrar.",
+      ] },
+    ],
+  },
   {
     id: "2026-12-20",
     version: "0.9.10",
@@ -175,7 +236,7 @@ export const PARCHES = [
         "**Amigos**: pide amistad desde el perfil de cualquiera. Cuando la acepte, os veis lo que solo enseñáis a los amigos. Las solicitudes y tu lista están en el **Buzón**, y la lista solo la ves tú.",
         "**Privacidad nueva**: tu archivo, tus comentarios, quién te recomienda y tus fotos, cada uno para **todos**, solo tus **amigos** o **solo tú** (Editar perfil → Privacidad).",
         "Las listas de antes («pueden ver mi archivo» y «pueden recomendarme») se han convertido en **solicitudes de amistad**. Hasta que se respondan, todo sigue como estaba.",
-        "**Editar perfil → Cuenta**: con qué entras. Cuando se active Google, desde ahí podrás enlazarlo a tu cuenta y entrar con cualquiera de los dos.",
+        "**Editar perfil → Cuenta**: con qué entras. Desde ahí enlazas Google (o Discord) a tu cuenta y entras con cualquiera de los dos.",
       ] },
       { titulo: "Comentarios", ico: "筆", items: [
         "**Me gusta** en los comentarios, en la ficha de otro y en la actividad de Gente. En los tuyos ves cuántos y de quién.",

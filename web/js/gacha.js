@@ -328,8 +328,9 @@ export function tickets(stats, estado) {
   const porCanjes = e.canjeados || 0, porSets = TICKETS_SET * (e.premios?.length || 0);
   const porMisiones = e.misiones || 0, porRegalos = e.regalos || 0, porCalendario = e.cal_tickets || 0, porInvitaciones = e.invitaciones || 0;   // ya en tickets: los cuenta la base de datos
   const porAdviento = e.adviento_tickets || 0;   // 0.9.10, Navidad
-  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario + porInvitaciones + porAdviento, gastados = e.gastados || 0;
-  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, porInvitaciones, porAdviento, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
+  const porExtra = e.extra_tickets || 0;   // 1.0: votar el anime de la temporada y el aniversario
+  const ganados = porNivel + porTerminados + porSagas + porLogros + porNotas + porCanjes + porSets + porMisiones + porRegalos + porCalendario + porInvitaciones + porAdviento + porExtra, gastados = e.gastados || 0;
+  return { porNivel, porTerminados, porSagas, porLogros, porNotas, porCanjes, porSets, porMisiones, porRegalos, porCalendario, porInvitaciones, porAdviento, porExtra, ganados, gastados, quedan: Math.max(0, ganados - gastados) };
 }
 
 // ── Calendario (0.9.2) ───────────────────────────────────────────────────

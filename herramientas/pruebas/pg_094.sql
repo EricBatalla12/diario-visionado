@@ -223,6 +223,8 @@ select t_ok('antes: C ve a B por el permiso viejo', public.kiroku_puede_ver(:B))
 reset role;
 set client_min_messages = warning;
 \o /dev/null
+-- La vista de ahora tiene más columnas (1.0: solo_yo) y una vista no deja quitarlas
+drop view if exists public.entradas_ver;
 \i /kiroku-supabase/migraciones/2026-12-10-amigos.sql
 \o
 select t_ok('recibe_recos lista → amigos', (select recibe_recos from perfiles where id = :B) = 'amigos');
@@ -239,6 +241,8 @@ select t_ok('…porque el permiso viejo se ha borrado', not exists (select 1 fro
 select t_ok('volver a ejecutar no crea más', (select count(*) from amistades) = 1);
 set client_min_messages = warning;
 \o /dev/null
+-- La vista de ahora tiene más columnas (1.0: solo_yo) y una vista no deja quitarlas
+drop view if exists public.entradas_ver;
 \i /kiroku-supabase/migraciones/2026-12-10-amigos.sql
 \o
 select t_ok('…(después de otra vez)', (select count(*) from amistades) = 1);

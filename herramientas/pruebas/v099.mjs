@@ -36,21 +36,35 @@ const D = (p) => p.evaluate(() => window.__fakeDb());
 const ve = async (p, h, ms_ = 1500) => { await p.evaluate((h) => { location.hash = h; }, h); await espera(ms_); };
 const pulsa = async (p, s, ms_ = 600) => { const si = await p.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, s); await espera(ms_); return si; };
 
+// ── B14 y 1.0 (K): el aviso del ranking sale cuando la cuenta cumple el mes ──
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const n = `${w}:`;
-  // El aviso del ranking sale (no se da por leído en esta prueba)
-  const t = await abre({ db: base(), w, h, movil, anilist, imagenes: Boolean(process.env.IMG), ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }), { p } = t;
+  // Cuenta del 1-12: el 18-12 aún no le toca
+  let t = await abre({ db: base(), w, h, movil, anilist, fecha: "2026-12-18T12:00:00+01:00", ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }), p = t.p;
   await p.waitForSelector(".hoy"); await espera(3500);
-
-  // ── B14: aviso de honestidad del ranking ────────────────────────────────
-  ok(await p.evaluate(() => !!document.querySelector("dialog.rk-aviso[open]")), `${n} B14: sale el aviso del ranking al entrar`);
+  ok(await p.evaluate(() => !document.querySelector("dialog.rk-aviso")), `${n} K: con menos de un mes de cuenta, el aviso del ranking aún no sale`);
+  await t.cierra();
+  // El 2-1 ya ha cumplido el mes: sale, diciendo que ya entra
+  t = await abre({ db: base(), w, h, movil, anilist, fecha: "2027-01-02T12:00:00+01:00", ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }); p = t.p;
+  await p.waitForSelector(".hoy"); await espera(3500);
+  ok(await p.evaluate(() => !!document.querySelector("dialog.rk-aviso[open]")), `${n} B14/K: al cumplir el mes, sale el aviso del ranking`);
   const txt = await p.evaluate(() => document.querySelector("dialog.rk-aviso")?.textContent || "");
-  ok(/sinceridad/.test(txt) && /Atemporal/.test(txt) && /un mes/.test(txt) && /la tuya entra el/.test(txt), `${n} B14: sinceridad, Atemporal, un mes y cuándo entra la tuya`);
+  ok(/ya entra en el ranking/.test(txt) && /sinceridad/.test(txt) && /Atemporal/.test(txt) && /un mes/.test(txt) && !/la tuya entra el/.test(txt), `${n} B14/K: «Tu cuenta ya entra», sinceridad, Atemporal y un mes`);
   if (movil) await p.screenshot({ path: `${S}/v099-aviso-ranking-${w}.png` });
   await p.evaluate(() => { document.querySelector("dialog.rk-aviso textarea").value = "Me gusta, pero con trampas no"; document.querySelector("dialog.rk-aviso [data-ok]").click(); }); await espera(900);
-  let db = await D(p);
-  ok(db.ranking_aviso.length === 1 && db.ranking_aviso[0].opinion === "Me gusta, pero con trampas no", `${n} B14: «Lo he leído» lo apunta, con la opinión`);
+  const d0 = await D(p);
+  ok(d0.ranking_aviso.length === 1 && d0.ranking_aviso[0].opinion === "Me gusta, pero con trampas no", `${n} B14: «Lo he leído» lo apunta, con la opinión`);
   ok(await p.evaluate(() => !document.querySelector("dialog.rk-aviso")), `${n} B14: y se cierra`);
+  await t.cierra();
+}
+
+for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
+  const n = `${w}:`;
+  // La opinión que se dejó al leer el aviso (arriba, en otra sesión), para que el admin la lea
+  const db0 = base(); db0.ranking_aviso = [{ usuario: ERIC, leido: "2027-01-02T11:00:00Z", opinion: "Me gusta, pero con trampas no" }];
+  const t = await abre({ db: db0, w, h, movil, anilist, imagenes: Boolean(process.env.IMG) }), { p } = t;
+  await p.waitForSelector(".hoy"); await espera(3500);
+  let db;
 
   // ── B17: lo que ya tienes sale de «La busco» en la base de datos ────────
   db = await D(p);

@@ -51,6 +51,11 @@ function ceremonia(filas) {
   capa.setAttribute("aria-label", "Carta despertada");
   document.body.append(capa);
   capa.addEventListener("close", () => capa.remove());
+  // 1.0 (AE, Eric 17-12): tocar fuera de la carta (el fondo) o Esc hacen lo
+  // mismo que «Siguiente»: la siguiente despertada o, con la última, cerrar
+  const sigue = () => { if (++i < filas.length) pinta(); else capa.close(); };
+  capa.addEventListener("click", (ev) => { if (ev.target === capa) sigue(); });
+  capa.addEventListener("cancel", (ev) => { ev.preventDefault(); sigue(); });
   const pinta = () => {
     const f = filas[i], m = f.media, e = visto(f.media_id), b = bannerFiable(e?.media?.bannerImage), c = imagenFiable(m.coverImage?.extraLarge) || imagenFiable(m.coverImage?.large);
     capa.className = `despertar r-${f.rareza} ${f.brilla ? "brilla" : ""}`;
@@ -61,7 +66,7 @@ function ceremonia(filas) {
       <h2>${esc(tituloApi(m))}</h2>
       <p class="ds-pie">${b ? "Su banner ya es tuyo." : "Este título no tiene banner en AniList."}${f.brilla ? " Y con la brillante, la minifoto de sus personajes." : ""}</p>
       <div class="fi-acc">${b ? `<button class="btn" data-pon>Ponerlo en mi perfil</button>` : ""}<button class="btn primario" data-sigue autofocus>${i < filas.length - 1 ? `Siguiente (${i + 1}/${filas.length})` : "Seguir"}</button></div></div>`;
-    capa.querySelector("[data-sigue]").addEventListener("click", () => { if (++i < filas.length) pinta(); else capa.close(); });
+    capa.querySelector("[data-sigue]").addEventListener("click", sigue);
     capa.querySelector("[data-pon]")?.addEventListener("click", async (ev) => {
       ev.currentTarget.disabled = true;
       const yo = yoMismo();

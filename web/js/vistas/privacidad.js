@@ -147,7 +147,10 @@ function pinta094(caja) {
           `<button role="radio" aria-checked="${v === k}" class="${v === k ? "on" : ""}" data-col="${a.col}" data-v="${k}"><i aria-hidden="true">${jp}</i>${esc(a.nombres?.[k] || t)}</button>`).join("")}</div></div>`; }).join("")}</div>
     ${valor("recibe_recos") !== "nadie" ? `<label class="sel rc-max"><span>Recomendaciones pendientes como máximo de cada operador</span>
       <select data-max>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${max === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>` : ""}
-    ${valor("ve_comentarios") === "todos" && valor("ve_archivo") !== "todos" ? `<p class="priv-nota pv-nota">Tus comentarios siguen a tu archivo: ahora los ven ${valor("ve_archivo") === "amigos" ? "solo tus amigos" : "solo tú"}.</p>` : ""}`;
+    ${valor("ve_comentarios") === "todos" && valor("ve_archivo") !== "todos" ? `<p class="priv-nota pv-nota">Tus comentarios siguen a tu archivo: ahora los ven ${valor("ve_archivo") === "amigos" ? "solo tus amigos" : "solo tú"}.</p>` : ""}
+    <div data-bloqueados></div>`;
+  // 1.0 (H): la lista de bloqueados, aparte (sin la migración no sale)
+  import("../bloqueos.js").then((b) => b.panel(caja.querySelector("[data-bloqueados]"))).catch(() => {});
   caja.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", async () => {
     const col = b.dataset.col, v = b.dataset.v;
     if (ocupado || valor(col) === v) return;

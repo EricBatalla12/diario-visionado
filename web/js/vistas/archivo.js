@@ -1,8 +1,8 @@
 // 02 · ARCHIVO — la colección: cifras del HUD, filtros y cartas holográficas
 // (o la vista "dossier", en filas).
-import { esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, subtitulo, tinte, cuenta, genero, formato, totalDe, unidad, seLee, infoTipo } from "../ui.js";
+import { esc, aviso, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, subtitulo, tinte, cuenta, genero, formato, totalDe, unidad, seLee, infoTipo } from "../ui.js";
 import { entradas, esPropio, sujetoActual, propias } from "../almacen.js";
-import { episodios, generosDe, titulos, titulosPorEstado, estadoSaga } from "../stats.js";
+import { episodios, generosDe, titulos, titulosPorEstado, estadoSaga, resumenSaga } from "../stats.js";
 import { esReciente } from "../terminados.js";
 import { conectaArrastre } from "../arrastre.js";
 import { conectaDeslizar } from "../deslizar.js";
@@ -14,6 +14,8 @@ let f = { ...def };
 // Al visitar a otro: solo lo que tú no has terminado (Eric, 3-12). No se guarda:
 // es de cada visita
 let noVisto = false;
+// 1.0 (D): en tu archivo, solo lo que tienes como «Solo yo»
+let soloOcultos = false;
 try { f = { ...def, ...JSON.parse(localStorage.getItem(CLAVE_F) || "{}"), texto: "" }; } catch {}
 const guardaF = () => { try { localStorage.setItem(CLAVE_F, JSON.stringify({ ...f, texto: "" })); } catch {} };
 
@@ -59,7 +61,8 @@ function filtra(lista) {
   if (deSaga) for (const t of titulos(lista).values()) if (t.estado === f.estado) t.miembros.forEach((e) => deSaga.add(e));
   // Visitando, «No lo he visto»: fuera lo que ya terminaste tú
   const yaVisto = noVisto && !esPropio() ? new Set(propias().filter((e) => e.mediaId && (e.estado === "visto" || e.estado === "revisto")).map((e) => e.mediaId)) : null;
-  return lista.filter((e) => (!yaVisto || !yaVisto.has(e.mediaId)) &&
+  const ocultos = soloOcultos && esPropio();
+  return lista.filter((e) => (!yaVisto || !yaVisto.has(e.mediaId)) && (!ocultos || e.soloYo) &&
     (f.estado === "todos" || (deSaga ? deSaga.has(e) : e.estado === f.estado)) &&
     (f.tipo === "todos" || e.tipo === f.tipo) &&
     (f.anio === "todos" || (f.anio === "sin" ? !e.anio : String(e.anio) === f.anio)) &&
@@ -74,7 +77,23 @@ const ORDENES = {
   delta:   { nombre: "Discrepancia",      fn: (a, b) => dif(b) - dif(a) },
   titulo:  { nombre: "Título (A-Z)",      fn: (a, b) => a.titulo.localeCompare(b.titulo, "es") },
   estreno: { nombre: "Año de estreno",    fn: (a, b) => (b.media?.seasonYear ?? 0) - (a.media?.seasonYear ?? 0) },
+  // 1.0 (N, Eric 17-12 y 18-12: «que cuenten siempre todos los caps»): lo largo que
+  // es (episodios; en el manga, capítulos), también en lo que estás viendo. Si aún
+  // no se sabe el total (en emisión), lo que llevas. Con «⧉ Sagas», la suma.
+  episodios: { nombre: "Episodios",       fn: (a, b) => largo(b) - largo(a) || clave(b) - clave(a) },
 };
+const epsDe = (e) => totalDe(e) || e.progreso || 0;
+let sumas = null;   // saga → episodios de todas sus temporadas (las tuyas), solo con «⧉ Sagas»
+const largo = (e) => sumas && sagaDe(e) && sumas.has(sagaDe(e)) ? sumas.get(sagaDe(e)) : epsDe(e);
+// El comparador del orden elegido (con «Episodios» y sagas, prepara las sumas)
+function comparador() {
+  sumas = null;
+  if (f.orden === "episodios" && f.agrupa && f.modo === "cartas") {
+    sumas = new Map();
+    for (const e of entradas()) { const s = sagaDe(e); if (s) sumas.set(s, (sumas.get(s) || 0) + epsDe(e)); }
+  }
+  return (ORDENES[f.orden] || ORDENES.fecha).fn;
+}
 function dif(e) { return e.nota != null && e.media?.averageScore ? Math.abs(e.nota - e.media.averageScore / 10) : -1; }
 
 // Solo lo que se puede sumar cede el gesto horizontal (en las demás, el dedo hace lo de siempre)
@@ -94,6 +113,7 @@ export function carta(e, { indice = 0, clase = "" } = {}) {
       <div class="carta-img">${cartel(e)}</div>
       <div class="carta-brillo"></div>
       <span class="carta-estado" style="--c:${es.color}"><i>${es.jp}</i>${es.nombre}</span>
+      ${e.soloYo && esPropio() ? `<span class="carta-solo" title="Solo yo: nadie más lo ve" aria-label="Solo yo">🔒</span>` : ""}
       ${r ? `<span class="carta-rango"><b>${fmtNota(e.nota)}</b><i>${r.r}</i></span>` : ""}
       ${sig ? `<span class="carta-emision">EP ${sig.episode} · ${diasA(sig.airingAt)}</span>`
         : esReciente(e) ? `<span class="carta-emision completo" title="Terminó de emitirse: ya puedes verlo de tirón">✓ Completo</span>` : ""}
@@ -112,7 +132,8 @@ function cartaSaga(g, indice) {
   const notas = ms.filter((e) => e.nota != null).map((e) => e.nota);
   const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : null;
   const r = rango(media);
-  const vistas = ms.filter((e) => e.estado === "visto" || e.estado === "revisto").length;
+  // 1.0: solo las que cuentan (sin especiales; una versión alternativa vale por la suya)
+  const { tiene, vistas, especiales } = resumenSaga(ms);
   // El mismo estado con el que cuenta en los chips (stats.js)
   const estado = estadoSaga(ms);
   const es = ESTADOS[estado];
@@ -125,10 +146,11 @@ function cartaSaga(g, indice) {
       <div class="carta-brillo"></div>
       <span class="carta-estado" style="--c:${es.color}"><i>${es.jp}</i>${es.nombre}</span>
       ${r ? `<span class="carta-rango" title="Nota media de la saga"><b>${fmtNota(media)}</b><i>${r.r}</i></span>` : ""}
+      ${esPropio() && ms.some((e) => e.soloYo) ? `<span class="carta-solo" title="${ms.every((e) => e.soloYo) ? "Solo yo: nadie más la ve" : "Alguna temporada es «Solo yo»"}" aria-label="Solo yo">🔒</span>` : ""}
       <span class="carta-saga-n">${ms.length}<small>${abierta ? "▴" : "▾"}</small></span>
       <div class="carta-pie">
         <h3>${esc(titulo)}</h3>
-        <p>Saga · ${ms.length} de ${sg.de} · ${vistas} vista${vistas === 1 ? "" : "s"}</p>
+        <p>Saga · ${tiene} de ${sg.de} · ${vistas} vista${vistas === 1 ? "" : "s"}${especiales ? ` · +${especiales} especial${especiales === 1 ? "" : "es"}` : ""}</p>
       </div>
     </div>
   </article>`;
@@ -143,7 +165,7 @@ function fila(e) {
   const ep = seLee(e) ? e.progreso || 0 : episodios(e);
   return `<article class="fila ${r ? r.clase : ""} ${desliza(e) ? "desliza" : ""}" data-uid="${esc(e.uid)}" tabindex="0" role="button" style="--tinte:${esc(tinte(e))}">
     <div class="fila-img">${cartel(e)}</div>
-    <div class="fila-t"><h3>${esc(e.titulo)}</h3><p>${esc(subtitulo(e))}</p></div>
+    <div class="fila-t"><h3>${e.soloYo && esPropio() ? `<span class="fila-solo" title="Solo yo: nadie más lo ve">🔒</span> ` : ""}${esc(e.titulo)}</h3><p>${esc(subtitulo(e))}</p></div>
     <span class="fila-estado" style="--c:${es.color}">${es.jp} ${es.nombre}</span>
     <div class="fila-ep">${total ? `<div class="barra"><span style="width:${Math.min(100, ep / total * 100)}%"></span></div><small>${ep}/${total}</small>` : `<small>${infoTipo(e.tipo).nombre}</small>`}</div>
     <p class="fila-com">${esc(e.comentario || "")}</p>
@@ -169,7 +191,7 @@ export function pinta(raiz, { stats, primera }) {
   if (f.tipo !== "todos" && !TIPOS[f.tipo]) f.tipo = "todos";
   if (f.estado !== "todos" && !ESTADOS[f.estado]) f.estado = "todos";
   if (!ORDENES[f.orden]) f.orden = "fecha";
-  const lista = filtra(todas).sort(ORDENES[f.orden].fn);
+  const lista = filtra(todas).sort(comparador());
   // Con ⧉ Sagas, los chips cuentan como las cartas: una saga es uno y está en
   // un solo estado (stats.js), así que los estados suman el total
   const porSagas = f.agrupa && f.modo === "cartas";
@@ -203,6 +225,7 @@ export function pinta(raiz, { stats, primera }) {
         <button class="${f.modo === "dossier" ? "on" : ""}" data-f="modo" data-v="dossier" title="Dossier">☰</button>
       </div>
       ${f.modo === "cartas" ? `<button class="btn-sagas ${f.agrupa ? "on" : ""}" data-agrupa aria-pressed="${f.agrupa}" title="Agrupar las temporadas de un mismo anime en una carta">⧉ Sagas</button>` : ""}
+      ${esPropio() && (soloOcultos || todas.some((e) => e.soloYo)) ? `<button class="btn-sagas btn-solo ${soloOcultos ? "on" : ""}" data-solo-yo aria-pressed="${soloOcultos}" title="Solo lo que tienes como «Solo yo» (nadie más lo ve)">🔒 Solo yo<small>${todas.filter((e) => e.soloYo).length}</small></button>` : ""}
       ${esPropio() ? "" : `<button class="btn-sagas btn-novisto ${noVisto ? "on" : ""}" data-novisto aria-pressed="${noVisto}" title="Solo lo que tú aún no has terminado">◌ No lo he visto</button>`}
       <button class="btn-filtros ${filtrosAbiertos ? "on" : ""}" data-filtros aria-expanded="${filtrosAbiertos}" aria-label="Tipo, año, género y orden" title="Tipo, año, género y orden">⚙${nActivos ? `<b>${nActivos}</b>` : ""}</button>
     </div>
@@ -261,6 +284,7 @@ export function pinta(raiz, { stats, primera }) {
   });
   raiz.querySelector("[data-agrupa]")?.addEventListener("click", () => { f.agrupa = !f.agrupa; guardaF(); repinta(); });
   raiz.querySelector("[data-novisto]")?.addEventListener("click", () => { noVisto = !noVisto; repinta(); });
+  raiz.querySelector("[data-solo-yo]")?.addEventListener("click", () => { soloOcultos = !soloOcultos; repinta(); });
   // Desplegar o plegar una saga: sus temporadas salen detrás de la carta
   const col = raiz.querySelector("#coleccion");
   // Se tocan solo esa carta y sus temporadas: repintar la colección entera
@@ -274,7 +298,7 @@ export function pinta(raiz, { stats, primera }) {
     const flecha = c.querySelector(".carta-saga-n small");
     if (flecha) flecha.textContent = abrir ? "▴" : "▾";
     if (!abrir) { col.querySelectorAll(`.saga-${id}`).forEach((x) => x.remove()); return; }
-    const l = filtra(todas).sort(ORDENES[f.orden]?.fn || ORDENES.fecha.fn);
+    const l = filtra(todas).sort(comparador());
     const g = agrupa(l).find((x) => x.saga === id);
     if (!g) return;
     c.insertAdjacentHTML("afterend", g.miembros.map((e, k) => carta(e, { indice: k, clase: `en-saga saga-${id}` })).join(""));
@@ -282,7 +306,7 @@ export function pinta(raiz, { stats, primera }) {
   col.onclick = (ev) => { const c = ev.target.closest("[data-saga]"); if (c) despliega(c); };
   // Mantener pulsada una carta para cambiarle el estado (solo en tu archivo)
   conectaArrastre(col, { miembrosSaga: (id) => {
-    const l = filtra(todas).sort(ORDENES[f.orden]?.fn || ORDENES.fecha.fn);
+    const l = filtra(todas).sort(comparador());
     return agrupa(l).find((x) => x.saga === id)?.miembros || [];
   } });
   // Deslizarla con el dedo suma un episodio
@@ -301,7 +325,7 @@ export function pinta(raiz, { stats, primera }) {
     espera = setTimeout(() => {       // al parar de teclear, no en cada letra
       if (!t.isConnected) return;
       tope = TANDA;
-      const l = filtra(todas).sort(ORDENES[f.orden].fn);
+      const l = filtra(todas).sort(comparador());
       monta(l);
       raiz.querySelector(".resultado-cuenta").innerHTML = resultado(l.length, todas.length);
     }, 110);
@@ -352,6 +376,7 @@ function cifra(et, jp, n, d, suf) {
   return `<div class="cifra panel"><span class="cifra-et">${et}<i>${jp}</i></span><b data-n="${n}" data-d="${d}">0</b><em>${suf}</em></div>`;
 }
 export function conectaVacio(raiz) {
+  raiz.querySelector("[data-arranque-rapido]")?.addEventListener("click", () => import("../arranque-rapido.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir. Recarga la página.")));
   raiz.querySelectorAll("[data-pulsa]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.pulsa)?.click()));
   raiz.querySelector("[data-acc-menu]")?.addEventListener("click", (ev) => document.querySelector(`#menu [data-acc="${ev.currentTarget.dataset.accMenu}"]`)?.click());
 }
@@ -361,7 +386,8 @@ export function vacio(hay) {
   // Archivo propio vacío: lo normal en un operador recién llegado
   return `<div class="vacio vacio-nuevo"><div class="vacio-jp">始</div><p>Tu archivo está vacío. Empieza por aquí:</p>
     <div class="vacio-acc">
-      <button class="btn primario" data-pulsa="btn-busca">⌕ Buscar en AniList</button>
+      <button class="btn primario" data-arranque-rapido>✓ Marcar los populares que ya has visto</button>
+      <button class="btn" data-pulsa="btn-busca">⌕ Buscar en AniList</button>
       <a class="btn" href="#/temporada">Ver la temporada</a>
       <button class="btn" data-acc-menu="cuentas">⇣ Traer mi lista de AniList o MyAnimeList</button>
       <button class="btn" data-pulsa="fichero">↑ Importar una copia o una lista</button>

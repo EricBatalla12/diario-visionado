@@ -9,14 +9,14 @@ export function episodios(e) {
   if (e.tipo === "manga") return 0;
   const total = e.media?.episodes ?? (e.tipo === "peli" ? 1 : null);
   if (e.estado === "visto" || e.estado === "revisto") return e.progreso || total || 0;
-  if (e.estado === "viendo" || e.estado === "abandonado") return e.progreso || 0;
+  if (e.estado === "viendo" || e.estado === "pausa" || e.estado === "abandonado") return e.progreso || 0;
   return 0;
 }
 // Capítulos leídos de un manga (manhwa, manhua), con las mismas reglas que los episodios
 export function capitulos(e) {
   if (e.tipo !== "manga") return 0;
   if (e.estado === "visto" || e.estado === "revisto") return e.progreso || e.media?.chapters || 0;
-  if (e.estado === "viendo" || e.estado === "abandonado") return e.progreso || 0;
+  if (e.estado === "viendo" || e.estado === "pausa" || e.estado === "abandonado") return e.progreso || 0;
   return 0;
 }
 // ── Títulos: una saga cuenta como uno ────────────────────────────────────
@@ -30,14 +30,54 @@ export function capitulos(e) {
 // la saga mixta iba a Viendo y llenaba el filtro de cosas que no veía.
 export const sagaDe = (e) => e.media?.saga?.id || e.sagaId || null;
 const terminada = (e) => e.estado === "visto" || e.estado === "revisto";
-export function estadoSaga(miembros) {
-  const est = miembros.map((e) => e.estado);
+
+// Qué es cada cosa dentro de su saga (1.0, Eric 20-12: «que los OVA no cuenten
+// para ver si una saga está vista»). Medido en AniList el 20-12: las pelis canon
+// (Mugen Ressha-hen, Kurenai Densetsu, Jujutsu Kaisen 0, la de Made in Abyss) van
+// unidas como precuela/secuela, que es lo único que sigue la saga; las de resumen
+// o no canon van con otra relación y ni entran. Así que:
+//   "c" canon: TV, series cortas, ONA, pelis (y manga). Cuentan.
+//   "e" especial: OVA, especiales y one-shots. Salen en la saga, pero no cuentan.
+//   "a" versión alternativa de otra de la saga (la peli y la serie de Mugen
+//       Ressha-hen): cuentan como la misma, con ver una basta. `saga.a` = la otra.
+// Lo calcula anilist.js (papeles) y va en media.saga.p; lo que se guardó antes de
+// la 1.0 no lo lleva y se deduce del formato (sin alternativas) hasta que se
+// vuelve a calcular.
+export const FORMATO_ESPECIAL = new Set(["OVA", "SPECIAL", "ONE_SHOT"]);
+export const papelDe = (e) => e.media?.saga?.p || (FORMATO_ESPECIAL.has(e.media?.format) ? "e" : "c");
+// Las que cuentan, juntando cada versión alternativa con la suya: [[miembros de la unidad], …]
+export function unidadesSaga(miembros) {
+  const u = new Map();
+  for (const e of miembros) {
+    if (papelDe(e) === "e") continue;
+    // Cada una es su propia unidad (la propia entrada como clave), salvo la alternativa, que va con la suya
+    const k = papelDe(e) === "a" && e.media?.saga?.a ? e.media.saga.a : (e.mediaId ?? e);
+    if (!u.has(k)) u.set(k, []);
+    u.get(k).push(e);
+  }
+  return [...u.values()];
+}
+function escala(est) {
   if (est.includes("viendo")) return "viendo";
+  if (est.includes("pausa")) return "pausa";   // 1.0 (B): lo dejaste a medias
   if (est.every((x) => x === "revisto")) return "revisto";
-  if (miembros.every(terminada)) return "visto";
+  if (est.every((x) => x === "visto" || x === "revisto")) return "visto";
   if (est.every((x) => x === "pendiente")) return "pendiente";
   if (est.includes("abandonado")) return "abandonado";
   return "pendiente";
+}
+// Una unidad (una temporada y sus versiones): terminada si lo está cualquiera
+const estadoUnidad = (u) => u.length === 1 ? u[0].estado
+  : u.some(terminada) ? (u.filter(terminada).every((e) => e.estado === "revisto") ? "revisto" : "visto") : escala(u.map((e) => e.estado));
+export function estadoSaga(miembros) {
+  const u = unidadesSaga(miembros);
+  // Si solo tienes especiales, va con lo que tengan ellos
+  return escala(u.length ? u.map(estadoUnidad) : miembros.map((e) => e.estado));
+}
+// Para la carta del Archivo: cuántas temporadas tienes y has terminado (las que cuentan) y cuántos especiales
+export function resumenSaga(miembros) {
+  const u = unidadesSaga(miembros);
+  return { tiene: u.length, vistas: u.filter((x) => x.some(terminada)).length, especiales: miembros.filter((e) => papelDe(e) === "e").length };
 }
 // Map clave del título → { estado, miembros }
 export function titulos(lista) {
@@ -108,7 +148,7 @@ export function nivelDe(xp) {
 // puntuó con 9 o más (sale de otros archivos, así que se pasa desde fuera).
 // `coleccion`: sus cartas del Gacha (ids de AniList) y los sets premiados.
 // `logros`: los que ya consiguió (Set de ids): esos no se pierden.
-export function calcula(lista, { aciertos = 0, coleccion = null, logros = null } = {}) {
+export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, reto = null } = {}) {
   const s = {
     aciertos,
     total: lista.length, porEstado: {}, porTipo: {}, eps: 0, caps: 0, minutos: 0, notas: [], largos: 0,
@@ -163,16 +203,17 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null }
   s.minNota = s.notas.length ? Math.min(...s.notas) : null;
   s.contra = s.pares.filter((p) => Math.abs(p.tuya - p.ellos) >= 1.5).length;
 
-  // Sagas completas: todas sus temporadas vistas (o revistas)
+  // Sagas completas: todas sus temporadas vistas (o revistas). Desde la 1.0, las
+  // que cuentan (sin especiales; una versión alternativa vale por la suya)
   const porSaga = new Map();
   for (const e of cuentan) {
     const sg = e.media?.saga;
     if (!sg || sg.de < 2) continue;
-    const x = porSaga.get(sg.id) || { de: sg.de, vistas: 0 };
-    if (e.estado === "visto" || e.estado === "revisto") x.vistas++;
+    const x = porSaga.get(sg.id) || { de: sg.de, miembros: [] };
+    x.miembros.push(e);
     porSaga.set(sg.id, x);
   }
-  s.sagasCompletas = [...porSaga.values()].filter((x) => x.vistas >= x.de).length;
+  s.sagasCompletas = [...porSaga.values()].filter((x) => resumenSaga(x.miembros).vistas >= x.de).length;
   s.maxMes = Math.max(0, ...s.porMes.values());
   s.maxEstudio = Math.max(0, ...[...s.estudios.values()].map((x) => x.n));
   // Para los logros de notas, épocas, manhwa, Ghibli, paciencia y comentarios
@@ -194,6 +235,8 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null }
   s.setsCompletos = (coleccion?.premios || []).length;
   s.despertadas = lista.filter((e) => e.mediaId && ids.has(e.mediaId) && (e.estado === "visto" || e.estado === "revisto")).length;
 
+  // 1.0 (Y): el reto del año en curso ({ anio, meta, tipo, hecho } de reto.js)
+  s.reto = reto;
   s.xp = Math.round(s.eps * 10 + s.terminados * 40 + s.notas.length * 5 + s.comentarios * 5);
   s.logros = LOGROS.map((l) => {
     const [a, b] = l.mide(s);
@@ -278,6 +321,8 @@ export const LOGROS = [
   { id: "soltar",  jp: "捨", nombre: "Sin miedo a soltar",   desc: "Abandona 5 títulos",                  mide: (s) => [s.porEstado.abandonado || 0, 5] },
   { id: "dejavu",  jp: "再", nombre: "Déjà vu",              desc: "Vuelve a ver 3 títulos",              mide: (s) => [s.porEstado.revisto || 0, 3] },
   { id: "monte",   jp: "山", nombre: "Montaña de pendientes",desc: "20 pendientes a la vez",              mide: (s) => [s.porEstado.pendiente || 0, 20] },
+  // 1.0 (Y): el reto del año (12 títulos o 50 horas como poco; sin reto, 0 de 1)
+  { id: "reto",    jp: "誓", nombre: "Palabra cumplida",     desc: "Cumple tu reto del año",              mide: (s) => s.reto ? [s.reto.hecho, s.reto.meta] : [0, 1] },
   // Gacha de cartas
   { id: "mazo",    jp: "札", nombre: "Mazo",                 desc: "100 cartas en el álbum del Gacha",    mide: (s) => [s.cartas, 100] },
   { id: "set",     jp: "揃", nombre: "Set completo",         desc: "Completa un set del Gacha",           mide: (s) => [s.setsCompletos, 1] },

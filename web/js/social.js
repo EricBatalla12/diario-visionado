@@ -76,6 +76,7 @@ export async function avisoRanking() {
     d.className = "rk-aviso aviso-modal";
     d.setAttribute("aria-labelledby", "rk-tit");
     d.innerHTML = `<div class="am-cab"><i aria-hidden="true">誠</i><h2 id="rk-tit">El ranking, con sinceridad</h2></div>
+      ${nueva ? "" : `<p class="rk-ya"><b>Tu cuenta ya entra en el ranking de la semana</b> (en Gente).</p>`}
       <p>El ranking de la semana es para pasarlo bien. Para que sea justo para todos:</p>
       <ul class="normas-l">
         <li><i>視</i><span><b>Apunta con sinceridad</b> lo que has visto, y cuando lo has visto.</span></li>
@@ -106,6 +107,14 @@ export async function avisoRanking() {
 function textoAviso(a) {
   const t = a.titulo ? `«${esc(a.titulo)}»` : "un título";
   const motivo = a.texto ? `<blockquote class="am-motivo">${esc(a.texto)}</blockquote>` : "";
+  // 1.0 (O): por un mensaje reportado (el mensaje ya se ha borrado)
+  if (a.tipo === "mensaje") return `<h3><i>警</i>Aviso del admin</h3><p>Se ha borrado un mensaje que mandaste: lo reportó quien lo recibió.</p>${motivo}
+      <p class="tenue">Si vuelve a pasar, te puede banear.</p>`;
+  if (a.tipo === "mensaje_baneo") {
+    const h = a.hasta === "infinity" ? Infinity : Date.parse(a.hasta);
+    return `<h3><i>禁</i>Estás baneado ${esc(fechaBaneo(h))}</h3><p>Por un mensaje que mandaste, que se ha borrado.</p>${motivo}
+      <p class="tenue">Mientras dure, no puedes escribir mensajes ni comentarios, recomendar, dar me gusta, reportar ni pedir amistad. Tu archivo y tu Gacha siguen igual.</p>`;
+  }
   if (a.tipo === "baneo") {
     const h = a.hasta === "infinity" ? Infinity : Date.parse(a.hasta);
     return `<h3><i>禁</i>Estás baneado ${esc(fechaBaneo(h))}</h3><p>Por un spoiler en tu comentario de ${t}, que se ha ocultado.</p>${motivo}

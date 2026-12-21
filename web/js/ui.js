@@ -56,6 +56,8 @@ export function anioResumen(d = new Date()) {
 export const ESTADOS = {
   visto:      { nombre: "Visto",      jp: "視聴済", color: "var(--e-visto)" },
   viendo:     { nombre: "Viendo",     jp: "視聴中", color: "var(--e-viendo)" },
+  // 1.0 (B): lo que dejaste a medias para seguir más adelante (ni Viendo ni Abandonado)
+  pausa:      { nombre: "En pausa",   jp: "休止",   color: "var(--e-pausa)" },
   pendiente:  { nombre: "Pendiente",  jp: "未視聴", color: "var(--e-pendiente)" },
   revisto:    { nombre: "Revisto",    jp: "再視聴", color: "var(--e-revisto)" },
   abandonado: { nombre: "Abandonado", jp: "中断",   color: "var(--e-abandonado)" },
@@ -78,6 +80,17 @@ export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Ju
   "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 export const FORMATOS = { TV: "TV", TV_SHORT: "TV corto", MOVIE: "Película", SPECIAL: "Especial",
   OVA: "OVA", ONA: "ONA", MUSIC: "Musical", MANGA: "Manga", NOVEL: "Novela", ONE_SHOT: "One-shot" };
+// 1.0 (H): la nota por apartados (entradas.apartados), de 0 a 10 en pasos de 0,5
+export const APARTADOS = [["historia", "Historia", "話"], ["animacion", "Animación", "画"], ["musica", "Música", "音"], ["personajes", "Personajes", "人"], ["disfrute", "Disfrute", "楽"]];
+// Lo que llega (de la base de datos o de otro) queda limpio: solo los cinco, números de 0 a 10; vacío = null
+export function apartadosDe(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const o = {};
+  for (const [k] of APARTADOS) { const v = Number(x[k]); if (x[k] != null && Number.isFinite(v) && v >= 0 && v <= 10) o[k] = Math.round(v * 2) / 2; }
+  return Object.keys(o).length ? o : null;
+}
+export const mediaApartados = (a) => { const l = Object.values(a || {}); return l.length ? Math.round(l.reduce((x, y) => x + y, 0) / l.length * 10) / 10 : null; };
+
 export const GENEROS_ES = {
   Action: "Acción", Adventure: "Aventura", Comedy: "Comedia", Drama: "Drama", Ecchi: "Ecchi",
   Fantasy: "Fantasía", Horror: "Terror", "Mahou Shoujo": "Mahō shōjo", Mecha: "Mecha", Music: "Música",

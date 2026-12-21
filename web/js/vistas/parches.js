@@ -5,7 +5,7 @@
 // Se ven los POR_TANDA últimos; "Cargar más" añade otra tanda debajo sin
 // repintar lo de arriba (así no se pierde por dónde ibas).
 import { esc } from "../ui.js";
-import { PARCHES, marcaVisto } from "../parches.js";
+import { PARCHES, marcaVisto, esBeta } from "../parches.js";
 
 const POR_TANDA = 5;
 let visibles = POR_TANDA;
@@ -17,7 +17,7 @@ const parche = (p, i) => `
     <article class="parche panel ${i === 0 ? "esquinas ultimo" : ""}">
       <header class="pc-cab">
         <span class="pc-jp" aria-hidden="true">${esc(p.jp)}</span>
-        <div><small>${p.version ? `v${esc(p.version)} β · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
+        <div><small>${p.version ? `v${esc(p.version)}${esBeta(p.version) ? " β" : ""} · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
       </header>
       ${p.secciones.map((s) => `<section class="pc-sec">
         <h3><i aria-hidden="true">${esc(s.ico)}</i>${esc(s.titulo)}</h3>

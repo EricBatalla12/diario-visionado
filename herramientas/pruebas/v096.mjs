@@ -21,9 +21,11 @@ const base = () => {
   db.admins = [{ usuario: ERIC }];
   db.amistades = []; db.avisos_cambio = [];
   db.intercambios = [
-    trato("bbbbbbbb-0000-4000-8000-000000000001", KAI, ERIC, ms[80], ms[0]),    // da: Eric ×3; recibe: nueva y la busca
-    trato("bbbbbbbb-0000-4000-8000-000000000002", KAI, ERIC, ms[82], ms[2]),    // da: la única de Eric
-    trato("bbbbbbbb-0000-4000-8000-000000000003", KAI, ERIC, ms[1], ms[0]),     // recibe: ya la tiene ×2
+    // Con horas distintas: el buzón las ordena de la más nueva a la más vieja (con la misma hora, el
+    // orden dependía de si se calculaban en el mismo milisegundo y la prueba fallaba a veces)
+    trato("bbbbbbbb-0000-4000-8000-000000000001", KAI, ERIC, ms[80], ms[0], { creado: hace(0.1) }),    // da: Eric ×3; recibe: nueva y la busca
+    trato("bbbbbbbb-0000-4000-8000-000000000002", KAI, ERIC, ms[82], ms[2], { creado: hace(0.11) }),   // da: la única de Eric
+    trato("bbbbbbbb-0000-4000-8000-000000000003", KAI, ERIC, ms[1], ms[0], { creado: hace(0.12) }),    // recibe: ya la tiene ×2
   ];
   const f = (d) => { const x = new Date(); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
   db.uso = [{ usuario: KAI, dia: f(0), anilist: 40, fallos: 4, cache: 60, version: "0.9.5", editado: hace(0.01) }, { usuario: KAI, dia: f(3), anilist: 10, fallos: 0, cache: 5, version: "0.9.5", editado: hace(3) },
@@ -150,6 +152,12 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true], [1000, 800, f
   await p.evaluate(() => { const s = document.querySelector("[data-adm-dias]"); s.value = "30"; s.dispatchEvent(new Event("change")); }); await espera(900);
   const d30 = await p.evaluate(() => [...document.querySelectorAll(".adm-barras:not(.act) .adm-b")].length);
   ok(d30 === 30 && !(await p.evaluate(() => /invalid/i.test(document.querySelector("#adm").innerText))), `${w}: 30 días: también bien`, d30);
+  // Versiones (20-12): de cada vieja, cuándo volvieron; y aviso si alguien entra con la vieja después de la nueva
+  ok(/v0\.9\.4.*No ha vuelto desde el \d{1,2} \w+/.test(uso.ver), `${w}: Versiones: la vieja dice cuándo volvió por última vez`, uso.ver);
+  await p.evaluate(() => { const db = window.__fakeDb(), hoy = new Date(); window.__fakeReset({ ...db, uso: [...db.uso, { usuario: db.uso.find((u) => u.version === "0.9.4").usuario, dia: `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`, anilist: 0, fallos: 0, cache: 0, version: "0.9.4", editado: new Date().toISOString() }] }); });
+  await p.evaluate(() => { const s = document.querySelector("[data-adm-dias]"); s.value = "14"; s.dispatchEvent(new Event("change")); }); await espera(900);
+  const atasco = await p.evaluate(() => document.querySelectorAll(".adm-tramos")[1]?.innerText.replace(/\n/g, " ") || "");
+  ok(/⚠ @mio entró con ella después de salir la v0\.9\.5/.test(atasco), `${w}: Versiones: avisa si alguien entra con la vieja después de salir la nueva`, atasco);
 
   // ── 7. Apoyar ────────────────────────────────────────────────────────────
   const enl = await p.evaluate(() => [...document.querySelectorAll("[data-donar]")].map((a) => `${a.getAttribute("href")}|${a.target}`));

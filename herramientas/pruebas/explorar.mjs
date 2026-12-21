@@ -23,6 +23,8 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => [...document.querySelectorAll(".nav .pestana")].some((b) => /Explorar/.test(b.textContent))), `${w}: la pestaña se llama Explorar`);
   ok(pedidas.length === 1 && pedidas[0].t === "ANIME" && !("g" in pedidas[0]) && pedidas[0].o[0] === "POPULARITY_DESC", `${w}: Explorar pide anime por popularidad`, JSON.stringify(pedidas[0]));
   ok(await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 24, `${w}: 24 títulos`);
+  // 1.0 (G): el «Por…» de la mezcla no sale fuera de ella (la posición de la lista se colaba como texto)
+  ok(await p.evaluate(() => !document.querySelector("#catalogo .mz-por")), `${w}: las cartas de Explorar no llevan «Por…»`);
   // Filtros: género, año, orden
   const pon = (k, v) => p.evaluate((k, v) => { const s = document.querySelector(`[data-f="${k}"]`); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, k, v);
   await pon("genero", "Romance"); await espera(300); await pon("anio", "2024"); await espera(300); await pon("orden", "SCORE_DESC"); await espera(500);
@@ -62,5 +64,24 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => !!document.querySelector(".ex-filtros") && !document.querySelector(".selector-temp")), `${w}: pulsarlo otra vez vuelve a todo AniList`);
   ok(!nulos.length, `${w}: ningún filtro va a null ni sobra en la consulta`, nulos.join(","));
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
+}
+
+// 1.0 (AH): con «Ocultar lo que ya tengo» y toda la primera tanda en el archivo,
+// salía «No hay nada». Ahora pide tandas hasta tener 12 que enseñar (como mucho 6).
+for (const [paginas, tengo, esperado] of [[6, 41, "rellena"], [2, 48, "todo"]]) {
+  let pids = [];
+  const al = async (q) => { if (/sort: \$o/.test(q.query)) { const v = q.variables; pids.push(v.p); const desde = (v.p - 1) * 24 + 10000;
+    return { Page: { pageInfo: { hasNextPage: v.p < paginas }, media: Array.from({ length: 24 }, (_, i) => M(desde + i, v.t)) } }; } return {}; };
+  const db = dbBase(5);
+  for (let i = 0; i < tengo; i++) db.entradas.push({ ...db.entradas[0], id: `11111111-0000-4000-8000-${String(900000 + i).padStart(12, "0")}`, media_id: 10000 + i, media: M(10000 + i, "ANIME"), titulo: `Título ${10000 + i}`, estado: "visto" });
+  const t = await abre({ db, anilist: al, ls: { "kiroku:explora": JSON.stringify({ ocultar: true }) } }), { p } = t;
+  await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector(".ex-filtros"); await espera(1200);
+  const r = await p.evaluate(() => ({ n: document.querySelectorAll("#catalogo .t-carta").length, nada: document.querySelector(".ex-nada")?.textContent || "", mas: !!document.querySelector("[data-mas]"), ocultar: document.querySelector("[data-ocultar]").checked }));
+  if (esperado === "rellena") {
+    ok(r.ocultar && r.n === 31 && JSON.stringify(pids) === "[1,2,3]" && !r.nada, "AH: con las 41 primeras ya tuyas, pide 3 tandas y enseña 31", JSON.stringify({ ...r, pids }));
+    const n0 = pids.length; await p.evaluate(() => document.querySelector("[data-mas]").click()); await espera(800);
+    ok(pids.length === n0 + 1 && await p.evaluate(() => document.querySelectorAll("#catalogo .t-carta").length) === 55, "AH: «Cargar más» sigue de una en una cuando ya hay de sobra", JSON.stringify(pids));
+  } else ok(r.n === 0 && /Ya tienes todo lo de aquí/.test(r.nada) && !r.mas && JSON.stringify(pids) === "[1,2]", "AH: si ya lo tienes todo, lo dice (no «No hay nada»)", JSON.stringify({ ...r, pids }));
+  ok(!t.errores.length, `AH (${esperado}): sin errores`, t.errores.join("|")); await t.cierra();
 }
 fin();

@@ -7,6 +7,10 @@
 # prueba en las dos.
 #     bash herramientas/pruebas/pg.sh "migración1.sql migración2.sql" prueba.sql…
 # Las migraciones, relativas a supabase/migraciones/. Imprime «Todo bien» o FALLA.
+# YA="m1.sql m2.sql" (opcional): las que ya están ejecutadas en Supabase, que se
+# aplican una sola vez antes de las nuevas (las nuevas, dos veces). Hace falta
+# cuando una nueva redefine una vista con una columna más: la de antes ya no se
+# puede volver a ejecutar encima, ni hace falta.
 set -u
 cd "$(dirname "$0")/../.."
 MIGS=$1; shift
@@ -28,8 +32,9 @@ monta() {   # $1 = base; el resto, ficheros en orden
 }
 VIEJO=$(mktemp); git show main:supabase/esquema.sql > "$VIEJO"
 LISTA=(); for m in $MIGS; do LISTA+=("supabase/migraciones/$m"); done
+PREVIAS=(); for m in ${YA:-}; do PREVIAS+=("supabase/migraciones/$m"); done
 monta nueva supabase/esquema.sql supabase/esquema.sql || fallos=1
-monta vieja "$VIEJO" "${LISTA[@]}" "${LISTA[@]}" || fallos=1
+monta vieja "$VIEJO" ${PREVIAS[@]+"${PREVIAS[@]}"} "${LISTA[@]}" "${LISTA[@]}" || fallos=1
 if [ $fallos = 0 ]; then
   estructura() { docker exec "$N" pg_dump -U postgres -s -d "$1" | grep -v '^--' | grep -v '^$' | grep -vE '^.(un)?restrict ' | sort; }
   if diff <(estructura nueva) <(estructura vieja) > /tmp/kiroku-pg-diff-$$.txt; then echo "✓ nueva ×2 y actualización dan la misma estructura"

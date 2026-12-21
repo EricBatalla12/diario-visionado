@@ -15,6 +15,7 @@ import { LOGROS } from "../stats.js";
 import * as E from "../edit.js";
 import { esAdmin } from "../social.js";
 import * as L from "../listas.js";
+import * as Reto from "../reto.js";
 import { estilos } from "../estilos.js";
 
 await estilos();
@@ -41,6 +42,7 @@ export const WIDGETS = {
   lista:     { nombre: "Una lista", jp: "名簿", desc: "Una de tus listas", elige: "lista" },
   fotos:     { nombre: "Fotos", jp: "写真", desc: "Hasta 3 fotos de eventos, con su pie", elige: "fotos" },
   personajes: { nombre: "Personajes", jp: "推し", desc: "Tus personajes favoritos: ficha, carrusel, galería o medallas", elige: "personajes" },
+  reto:      { nombre: "Reto del año", jp: "目標", desc: "Tu reto del año y cómo vas", elige: "reto" },
 };
 // Personajes (0.9.2, B3): en `escaparate.pj` va [archivo, nombre] de cada uno
 // (cabe en los 1000 bytes); la imagen se rehace con la dirección de AniList.
@@ -115,7 +117,7 @@ async function conectaPj(caja) {
 // Hasta la 1.0 (Eric, 13-12: «de momento que no lo pueda usar la gente, solo
 // yo»), solo la ve el admin; los demás ven la Eclipse en el pedestal, como antes.
 export const conEdit = () => esAdmin();
-const DE_SERIE = ["eclipse", "favoritos", "cartas", "busco", "viendo", "ultimos"];
+const DE_SERIE = ["eclipse", "reto", "favoritos", "cartas", "busco", "viendo", "ultimos"];   // el reto (1.0) solo sale si hay
 export const puestos = (perfil) => {
   const e = perfil?.escaparate, w = Array.isArray(e?.w) ? [...new Set(e.w)].filter((k) => WIDGETS[k]) : DE_SERIE;
   if (!conEdit()) return w.filter((k) => k !== "eclipse");
@@ -278,6 +280,7 @@ function cuerpo(k, { perfil, lista, col, x, stats }) {
   if (k === "lista") return L.hay() ? hueco() : "";
   if (k === "fotos") return hayFotos() ? `<div data-wg-fotos><div class="cargando"><span></span>Revelando…</div></div>` : "";
   if (k === "personajes") return personajes(perfil, col, lista);
+  if (k === "reto") return Reto.widget(perfil, lista, { mio: esPropio() });
   return "";
 }
 
@@ -461,6 +464,7 @@ export async function editor(caja, stats) {
       if (w.elige === "resena") { const l = conTexto(propias()).filter((y) => y.mediaId).sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1)).slice(0, 200); return l.length ? `<select data-resena aria-label="Qué reseña">${[`<option value="">La mejor nota</option>`, ...l.map((y) => `<option value="${y.mediaId}" ${y.mediaId === e.resena ? "selected" : ""}>${esc(y.titulo)}</option>`)].join("")}</select>` : `<small>No tienes comentarios</small>`; }
       if (w.elige === "viendo") return opciones("vf", FILTROS_VIENDO, e.vf || "todo");
       if (w.elige === "fotos") return `<a class="btn" href="#/perfil/editar-fotos">Subir o quitar</a>`;
+      if (w.elige === "reto") return `<button class="btn" data-rt-hoy>${Reto.retosDe(yoMismo()).length ? "Cambiarlo en Hoy" : "Ponérmelo en Hoy"}</button>`;
       if (w.elige === "personajes") { const n = pjDe(e).length; return `<button class="btn" data-pj>${n ? `${n} de ${MAX_PJ}` : "Elegir"}</button>${opciones("ps", ESTILOS_PJ, e.ps || "ficha")}`; }
       if (w.elige === "lista") { const l = L.enMemoria(); return l?.length ? `<select data-lista-ep aria-label="Qué lista">${[`<option value="">La última</option>`, ...l.map((y) => `<option value="${esc(y.id)}" ${y.id === e.lista ? "selected" : ""}>${esc(y.nombre)}</option>`)].join("")}</select>` : `<small>${l ? "No tienes listas" : "Leyendo…"}</small>`; }
       return "";
@@ -479,6 +483,7 @@ export async function editor(caja, stats) {
       cambia({ w: fuera ? on.filter((y) => y !== k) : [...on, k], ...(k === "eclipse" ? { ne: fuera ? 1 : undefined } : {}) }); pinta(); caja.querySelector(`[data-pone="${k}"]`)?.focus({ preventScroll: true }); }
     if (m) { const k = m.dataset.mueve, i = on.indexOf(k), j = i + +m.dataset.a; [on[i], on[j]] = [on[j], on[i]]; cambia({ w: on }); pinta(); }
     if (d) edita(d.dataset.elige, act(), (l) => { cambia({ [d.dataset.elige]: l }); pinta(); });
+    if (ev.target.closest("[data-rt-hoy]")) { Reto.vuelveAOfrecer(); location.hash = "#/hoy"; return; }
     if (ev.target.closest("[data-pj]")) eligePersonajes(pjDe(act()), (l) => { cambia({ pj: aGuardar(l) }); pinta(); });
   };
   caja.onchange = (ev) => {

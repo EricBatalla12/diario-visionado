@@ -39,6 +39,8 @@ export function cambiosProgreso(e, v) {
   v = Math.max(0, Math.min(total || 100000, Math.trunc(v) || 0));
   const cambios = { progreso: v };
   if (e.estado === "pendiente" && v > 0) cambios.estado = "viendo";
+  // 1.0 (B): sumar episodios a algo en pausa es retomarlo
+  if (e.estado === "pausa" && v > (e.progreso || 0)) cambios.estado = "viendo";
   if (terminado(e.estado) && total && v < total) cambios.estado = "viendo";
   // También si estaba en pendientes y se marca entero de golpe
   const termina = Boolean(total && v >= total && (e.estado === "viendo" || cambios.estado === "viendo"));
@@ -77,9 +79,12 @@ export function suma(uid, n = 1) {
     avisa(e, `«${e.titulo}» vista.`);
     return e;
   }
-  const { cambios, termina } = cambiosProgreso(e, (e.progreso || 0) + n);
-  if (cambios.progreso === (e.progreso || 0)) return null;
+  const antes = e.progreso || 0;
+  const { cambios, termina } = cambiosProgreso(e, antes + n);
+  if (cambios.progreso === antes) return null;
   actualiza(uid, cambios, { agrupa: true });
+  // 1.0 (A): si llegas a un episodio con notas de otros, te lo dice
+  import("./notas.js").then((m) => m.alLlegar(e, antes, cambios.progreso)).catch(() => {});
   if (termina) celebra(e);
   const total = totalDe(e);
   avisa(e, `«${e.titulo}»: ${unidad(e)} ${cambios.progreso}${total ? ` de ${total}` : ""}${termina ? (seLee(e) ? " · leído" : " · terminada") : ""}`);

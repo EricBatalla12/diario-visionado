@@ -3,6 +3,7 @@ import { execSync } from "node:child_process"; import { cpSync, writeFileSync, r
 const S = process.env.S, D = S + "/off"; rmSync(D, { recursive: true, force: true }); cpSync(WEB, D, { recursive: true });
 // La portada es la de pruebas; su carpeta se mueve para que el service worker no la trate como de pruebas
 let html = readFileSync(D + "/_prueba/index.html", "utf8"); cpSync(D + "/_prueba", D + "/falso", { recursive: true });
+cpSync(D + "/visita/fake-sb.js", D + "/falso/fake-sb.js");   // la de _prueba solo reexporta la de /visita/, que no entra en la copia sin conexión
 html = html.replaceAll("/_prueba/", "/falso/");
 const { createHash } = await import("node:crypto"); const mapa = /<script type="importmap">(.*?)<\/script>/s.exec(html)[1];
 html = html.replace(/'sha256-[^']+'/, `'sha256-${createHash("sha256").update(mapa).digest("base64")}'`); writeFileSync(D + "/index.html", html);

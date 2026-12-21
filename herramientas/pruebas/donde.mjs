@@ -43,7 +43,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(pedidas.length === 1, "una sola petición a AniList por la ficha", pedidas.length);
   // Kai comenta en la semilla: en la ficha de otro no sale su comentario
   const kai = db.entradas.find((e) => e.usuario === KAI && e.comentario && e.media?.type === "ANIME"); await ficha(kai.media, 1300);
-  ok(await p.evaluate((c) => document.querySelectorAll(".fi-otros li").length === 1 && !document.querySelector("#fi-otros").textContent.includes(c.slice(0, 20)), kai.comentario), "otros operadores, sin comentarios"); await ficha(ms[0], 1300); await p.evaluate(() => document.querySelector(".fd-mas").click());
+  ok(await p.evaluate((c) => document.querySelectorAll(".fi-otros li").length === 1 && document.querySelector("#fi-otros").textContent.includes(c.trim().slice(0, 20)), kai.comentario), "otros operadores, con su comentario (1.0, AD)"); await ficha(ms[0], 1300); await p.evaluate(() => document.querySelector(".fd-mas").click());
   // Lo que se despliega va debajo y los botones no se mueven
   await p.evaluate(() => document.querySelector("[data-ls-abre]").click()); await espera(400);
   const l2 = await caja("[data-ls-abre]"), ops = await caja(".ls-ops"); ok(l2.y === lis.y && l2.x === lis.x && ops.y >= l2.b, "Listas se abre debajo, sin moverse", JSON.stringify([lis, l2, ops])); await p.evaluate(() => document.querySelector("[data-ls]").click()); await espera(400); ok(/✓ Top/.test(await p.evaluate(() => document.querySelector("[data-ls]").textContent)), "y sigue añadiendo");

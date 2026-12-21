@@ -3,11 +3,14 @@
 import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen } from "../ui.js";
 import { propias, actualiza, deshaz, operacion, entrada, coleccionPropia } from "../almacen.js";
 import * as Adv from "../adviento.js";
+import * as instalar from "../instalar.js";
 import { suma, alDia, emitidos, porEpisodios } from "../progreso.js";
 import { conectaDeslizar } from "../deslizar.js";
 import { horario, deFichas, lunes, sigo } from "../episodios.js";
 import * as E from "../elegir.js";
 import * as misiones from "../misiones.js";
+import * as noticias from "../noticias.js";
+import * as R from "../reto.js";
 import { diasACambio } from "../gacha.js";
 import { vacio, conectaVacio } from "./archivo.js";
 
@@ -29,6 +32,12 @@ let que = "todo";
 try { const v = localStorage.getItem(CLAVE_QUE); if (QUE[v]) que = v; } catch {}
 const deEse = (e) => que === "todo" || (e.tipo === "manga") === (que === "manga");
 
+// 1.0 (Y): el reto del año
+function pintaReto(lista) {
+  const h = R.panel(lista);
+  return h ? `<section class="panel hoy-reto" id="hoy-reto">${h}</section>` : "";
+}
+
 export function pinta(raiz, { abreFicha, stats }) {
   const lista = propias();
   if (!lista.length) {
@@ -43,15 +52,19 @@ export function pinta(raiz, { abreFicha, stats }) {
     <div class="chips hoy-que-es" role="group" aria-label="Qué enseñar en Viendo y Esta semana">${Object.entries(QUE).map(([k, n]) => `<button class="chip ${que === k ? "on" : ""}" data-que-es="${k}" aria-pressed="${que === k}">${n}</button>`).join("")}</div>
   </header>
   ${heroResumen(lista)}
+  ${instalar.franja()}
   ${adviento()}
   <div class="hoy">
     <div class="hoy-col">
       <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
+      ${enPausa(lista)}
       <section class="panel hoy-cal" id="hoy-cal">${calendario(lista)}</section>
     </div>
     <aside class="hoy-col">
       <section class="panel hoy-que" id="hoy-que">${queVeo(lista)}</section>
+      ${pintaReto(lista)}
       <section class="panel hoy-misiones" id="hoy-misiones" hidden></section>
+      <section class="panel hoy-noticias" id="hoy-noticias" hidden></section>
     </aside>
   </div>`;
 
@@ -59,6 +72,7 @@ export function pinta(raiz, { abreFicha, stats }) {
   raiz.querySelector("[data-adviento]")?.addEventListener("click", (ev) => Adv.abre(ev.currentTarget.dataset.adviento, ev.currentTarget));
   raiz.querySelector("[data-adviento-ir]")?.addEventListener("click", (ev) => Adv.pide(ev.currentTarget.dataset.advientoIr));
   Adv.centra(raiz);
+  instalar.conecta(raiz);
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   // Solo se repintan los dos paneles: lo demás no cambia
   raiz.querySelector(".hoy-que-es").addEventListener("click", (ev) => {
@@ -83,9 +97,21 @@ export function pinta(raiz, { abreFicha, stats }) {
     if (x) abreFicha(x.dataset.uid);
   });
   conectaDeslizar(v, ".vh[data-uid]");
+  const hp = raiz.querySelector(".hoy-pausa");
+  if (hp) {
+    hp.addEventListener("toggle", () => { pausaAbierta = hp.open; });
+    hp.addEventListener("click", (ev) => {
+      const r = ev.target.closest("[data-retoma]");
+      if (r) { const e = entrada(r.dataset.retoma); actualiza(r.dataset.retoma, { estado: "viendo" }); const op = operacion(); aviso(`«${e?.titulo || ""}» vuelve a Viendo.`, { accion: "Deshacer", alPulsar: () => deshaz(op) }); return; }
+      const a = ev.target.closest("[data-uid]");
+      if (a) abreFicha(a.dataset.uid);
+    });
+  }
   animaProgreso(v);
   aHoy();
   pintaMisiones();
+  pintaNoticias();
+  R.conecta(raiz.querySelector("#hoy-reto"), () => { const c = raiz.querySelector("#hoy-reto"); if (!c) return; const h = R.panel(propias()); if (h) c.innerHTML = h; else c.remove(); });
   conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
   conectaCal(raiz.querySelector("#hoy-cal"), abreFicha);
 
@@ -130,6 +156,16 @@ function viendo(lista) {
       ${l.length > n ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
       <p class="vh-pista">Desliza a la derecha para sumar uno.</p>`
       : que !== "todo" ? `<p class="tenue">No tienes ningún ${que} a medias.</p>` : `<p class="tenue">No tienes nada a medias. Aquí abajo puedes elegir qué empezar.</p>`}`;
+}
+
+// 1.0 (B): lo que está en pausa, plegado debajo de Viendo, para retomarlo
+let pausaAbierta = false;
+function enPausa(lista) {
+  const l = lista.filter((e) => e.estado === "pausa" && deEse(e)).sort((a, b) => Date.parse(b.editado || 0) - Date.parse(a.editado || 0));
+  if (!l.length) return "";
+  return `<details class="panel hoy-pausa" ${pausaAbierta ? "open" : ""}><summary><b>En pausa</b><i>休止</i><small>${l.length}</small></summary>
+    <ul class="hp-lista">${l.map((e) => `<li><button class="hp-abre" data-uid="${esc(e.uid)}"><span class="hp-img">${cartel(e)}</span><span class="hp-t"><b>${esc(e.titulo)}</b><small>${e.progreso || 0}${totalDe(e) ? ` / ${totalDe(e)}` : ""} ${unidad(e)}</small></span></button>
+      <button class="btn hp-sigue" data-retoma="${esc(e.uid)}">▶ Retomar</button></li>`).join("")}</ul></details>`;
 }
 
 // Cuándo acaba lo que se está emitiendo (0.9.9, discreto en Viendo): con el
@@ -236,6 +272,22 @@ function conectaCal(caja, abreFicha) {
     const ahora = document.getElementById("hoy-cal");   // la vista puede haberse repintado entretanto
     if (ahora) { ahora.innerHTML = calendario(propias()); aHoy(); }
   }).catch(() => { if (horasDe === clave) horasDe = ""; });
+}
+
+// ── Noticias (1.0, J): las 5 últimas; sin el Worker (o si fallan), no sale ──
+async function pintaNoticias() {
+  const d = await noticias.carga();
+  const caja = document.getElementById("hoy-noticias");
+  if (!caja) return;
+  const l = noticias.lista(d);
+  caja.hidden = !l.length;
+  if (!l.length) return;
+  const { tarjeta } = await import("./noticias.js");
+  if (!caja.isConnected) return;
+  const sigo = l.filter((n) => n.sigues.length).length;
+  caja.innerHTML = `<h2 class="p-tit"><span>Noticias</span><i>報道</i>${sigo ? `<small class="nw-sigues">◆ ${sigo} de lo que sigues</small>` : ""}</h2>
+    <div class="nw-lista nw-mini">${l.slice(0, 5).map((n) => tarjeta(n, { mini: true })).join("")}</div>
+    <a class="enlace nw-todas" href="#/noticias">Ver todas →</a>`;
 }
 
 // ── Misiones de la semana ────────────────────────────────────────────────

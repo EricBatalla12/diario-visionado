@@ -33,7 +33,14 @@ const CAMPOS = {
     return r.extraLarge || r.large ? r : null;
   },
   // La saga la calcula KIROKU: { id, n, de, t }, o null si es un título suelto
-  saga: (v) => v && numero(v.id) && numero(v.de) ? { id: v.id, n: numero(v.n) || 1, de: v.de, t: texto(v.t, 200) || "" } : null,
+  // Desde la 1.0, también `p` (canon «c», especial «e» o alternativa «a») y `a` (la suya, si es alternativa)
+  saga: (v) => {
+    if (!(v && numero(v.id) && numero(v.de))) return null;
+    const o = { id: v.id, n: numero(v.n) || 1, de: v.de, t: texto(v.t, 200) || "" };
+    if (["c", "e", "a"].includes(v.p)) o.p = v.p;
+    if (o.p === "a" && numero(v.a)) o.a = v.a;
+    return o;
+  },
 };
 
 export function saneaMedia(m) {

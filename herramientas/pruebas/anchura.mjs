@@ -51,10 +51,15 @@ if (process.env.DEPURA) {
   await p.evaluate((w) => { document.documentElement.dataset.w = w; }, process.env.W || 390);
   await p.evaluate(() => { location.hash = "#/gacha"; }); await espera(1500);
   if (process.env.DEPURA === "album") { await p.evaluate(() => document.querySelector("[data-modo='album']")?.click()); await espera(1800); } else { await p.evaluate((h) => { location.hash = h; }, process.env.DEPURA); await espera(1800); }
+  if (process.env.HTML) console.log(await p.evaluate(() => [...document.querySelectorAll("#vista *")].filter((x) => x.getBoundingClientRect().right > +document.documentElement.dataset.w + 1).slice(0, 3).map((x) => x.outerHTML.slice(0, 400) + " | padre: " + x.parentElement.className + " | " + getComputedStyle(x.parentElement).display + " " + getComputedStyle(x.parentElement).gridTemplateColumns)));
   console.log(await p.evaluate(() => [...document.querySelectorAll("#vista *")].map((x) => [x.tagName + "." + String(x.className).slice(0, 40), Math.round(x.getBoundingClientRect().right)]).filter(([, r]) => r > (+document.documentElement.dataset.w || innerWidth) + 1).slice(0, 14)), await fuera(p));
   await t.cierra(); process.exit(0);
 }
-for (const w of [390, 360]) {
+// 1.0 (X): con la letra del móvil agrandada. En Chrome para Android agrandar el texto
+// hace zoom a toda la página: un móvil de 390 px con la letra a 1,3× o 1,6× es como una
+// pantalla de 300 o 244 px. ANCHOS=390,360 para pasar solo las de siempre.
+const ANCHOS = (process.env.ANCHOS || "390,360,300,244").split(",").map(Number);
+for (const w of ANCHOS) {
   const t = await abre({ db: base(), w, h: 800, movil: true, anilist }), { p } = t;
   await p.waitForSelector(".hoy"); await espera(1200);
   // Sin la red de seguridad (overflow-x: clip en .vista): así sale lo que de verdad se sale
@@ -75,6 +80,11 @@ for (const w of [390, 360]) {
   await p.evaluate(() => document.querySelector("#ficha")?.close()); await espera(400);
   await p.evaluate(() => document.querySelector("#btn-menu").click()); await espera(500);
   f = await fuera(p); ok(!f.length, `${w}: el menú ⋮ cabe`, f.join(", "));
+  // 1.0 (L): también con la letra grande del móvil (1,6×), centrado y sin salirse
+  await p.evaluate(() => { const s = document.createElement("style"); s.id = "letra-grande"; s.textContent = ".menu button, .menu a, .menu summary { font-size: 21px !important; }"; document.head.append(s); }); await espera(200);
+  const mg = await p.evaluate(() => { const r = document.querySelector("#menu").getBoundingClientRect(); return { izq: Math.round(r.left), der: Math.round(innerWidth - r.right), abajo: Math.round(r.bottom), alto: innerHeight }; });
+  ok(mg.izq >= 0 && mg.der >= 0 && Math.abs(mg.izq - mg.der) <= 2 && mg.abajo <= mg.alto, `${w}: con letra grande, el menú ⋮ cabe y va centrado`, JSON.stringify(mg));
+  await p.evaluate(() => document.querySelector("#letra-grande").remove());
   await p.evaluate(() => document.querySelector("#btn-menu").click()); await espera(300);
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join(" | "));
   await t.cierra();

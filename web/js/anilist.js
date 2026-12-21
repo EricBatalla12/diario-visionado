@@ -22,7 +22,7 @@ const HUECO_MS = 700;
 export const CAMPOS = `id idMal type format status episodes duration chapters season seasonYear countryOfOrigin
   genres averageScore popularity title { romaji english native }
   coverImage { extraLarge large color } bannerImage siteUrl
-  studios(isMain: true) { nodes { name } } nextAiringEpisode { airingAt episode } endDate { year month day }`;
+  studios(isMain: true) { nodes { id name } } nextAiringEpisode { airingAt episode } endDate { year month day }`;
 
 const colas = { urgente: [], fondo: [] };   // { query, variables, signal, intento, resolve, reject }
 const activas = { urgente: 0, fondo: 0 };
@@ -237,13 +237,27 @@ export async function explorar(f, page = 1) {
     g: f.genero ? [f.genero] : null, fo: f.formato ? [f.formato] : null, s: f.estado || null, c: f.pais || null,
     d1: f.anio ? +f.anio * 10000 : null, d2: f.anio ? (+f.anio + 1) * 10000 : null,
     o: [ORDENES[f.orden] ? f.orden : "POPULARITY_DESC", "ID"],
+    gn: Array.isArray(f.fuera) && f.fuera.length ? [...f.fuera].sort() : null,   // 1.0 (H): géneros que no quieres ver
   };
+  // 1.0 (AG): los títulos de un estudio. AniList no filtra la búsqueda por
+  // estudio, pero sí da los de uno, por páginas (los demás filtros no valen ahí)
+  const estudio = parseInt(f.estudio, 10);
+  if (estudio > 0) {
+    const ve = { e: estudio, p: page, o: v.o }, claveE = `exe:${JSON.stringify(ve)}`, ya = cache.lee(claveE, { dura: 7 * 864e5 });
+    if (ya) return ya;
+    const d = await gql(`query($e: Int, $p: Int, $o: [MediaSort]) { Studio(id: $e) { media(sort: $o, page: $p, perPage: 24, isMain: true) {
+      pageInfo { hasNextPage } nodes { isAdult ${CAMPOS} } } } }`, ve);
+    const c = d.Studio?.media;
+    const r = { media: (c?.nodes || []).filter((m) => m && !m.isAdult && m.format !== "MUSIC").map(({ isAdult, ...m }) => ficha(m)), hayMas: Boolean(c?.pageInfo?.hasNextPage) };
+    cache.guarda(claveE, r, { max: 30 });
+    return r;
+  }
   const clave = `exp:${JSON.stringify(v)}`, guardada = cache.lee(clave, { dura: 7 * 864e5 });
   if (guardada) return guardada;
   // Solo los filtros que tienen valor: desde el 9-12 AniList ya no ignora un
   // filtro a null (format_in da 500, las fechas 400, status y país, nada)
   const FILTROS = { g: ["[String]", "genre_in"], fo: ["[MediaFormat]", "format_in"], s: ["MediaStatus", "status"], c: ["CountryCode", "countryOfOrigin"],
-    d1: ["FuzzyDateInt", "startDate_greater"], d2: ["FuzzyDateInt", "startDate_lesser"] };
+    d1: ["FuzzyDateInt", "startDate_greater"], d2: ["FuzzyDateInt", "startDate_lesser"], gn: ["[String]", "genre_not_in"] };
   const usa = Object.keys(FILTROS).filter((k) => v[k] != null);
   const vars = { t: v.t, p: v.p, o: v.o };
   for (const k of usa) vars[k] = v[k];
@@ -253,6 +267,28 @@ export async function explorar(f, page = 1) {
   const r = { media: d.Page.media.map(ficha), hayMas: d.Page.pageInfo.hasNextPage };
   cache.guarda(clave, r, { max: 30 });
   return r;
+}
+
+// 1.0 (G, «Haz una mezcla»): las recomendaciones de la gente de AniList para cada
+// título (`Media.recommendations`, por votos). Las que falten, todas en una
+// consulta (un alias por título); cada una queda 7 días en la caché.
+// Devuelve Map id → [{ votos, media }] (sin +18 ni música).
+const REC_POR = 20;
+export async function recomendaciones(ids, { fondo = false } = {}) {
+  const out = new Map(), faltan = [];
+  for (const id of ids) { const ya = cache.lee(`rec:${id}`, { dura: 7 * 864e5 }); ya ? out.set(id, ya) : faltan.push(id); }
+  if (faltan.length) {
+    const d = await gql(`query { ${faltan.map((id) => `m${id}: Media(id: ${+id}) { id recommendations(sort: [RATING_DESC, ID], perPage: ${REC_POR}) {
+      nodes { rating mediaRecommendation { isAdult ${CAMPOS} } } } }`).join("\n")} }`, {}, { fondo });
+    for (const id of faltan) {
+      const l = (d[`m${id}`]?.recommendations?.nodes || [])
+        .filter((n) => n?.mediaRecommendation && !n.mediaRecommendation.isAdult && n.mediaRecommendation.format !== "MUSIC" && n.rating > 0)
+        .map((n) => { const { isAdult, ...m } = n.mediaRecommendation; return { votos: n.rating, media: ficha(m) }; });
+      cache.guarda(`rec:${id}`, l, { max: 12 });   // ~30 KB cada una
+      out.set(id, l);
+    }
+  }
+  return out;
 }
 
 export const TEMPORADAS = [
@@ -279,13 +315,15 @@ const CAMPOS_SAGA = `id type format status season seasonYear episodes chapters n
 // las sagas enteras. Un nodo vale 3 días; si está en emisión o por estrenar,
 // 12 horas o hasta que salga el episodio que anunciaba. Así una temporada
 // nueva anunciada aparece como mucho a los 3 días.
-const CLAVE_NODOS = "kiroku:nodos-saga:v2";
+// v3 (1.0): los nodos guardan también sus versiones alternativas (`alt`)
+const CLAVE_NODOS = "kiroku:nodos-saga:v3";
 const DURA_NODO = 3 * 864e5, DURA_NODO_VIVO = 12 * 36e5, MAX_GUARDADOS = 2000;
 const VIVO = new Set(["RELEASING", "NOT_YET_RELEASED", "HIATUS"]);
 const nodos = new Map();
 try {
   for (const [k, v] of JSON.parse(localStorage.getItem(CLAVE_NODOS) || "[]")) if (v && Date.now() - v.t < DURA_NODO) nodos.set(k, v);
   sessionStorage.removeItem("kiroku:nodos-saga:v1");   // la caché de antes, solo de la pestaña
+  localStorage.removeItem("kiroku:nodos-saga:v2");
 } catch {}
 const nodo = (id) => nodos.get(id)?.n || null;
 const fresco = (id) => {
@@ -308,11 +346,12 @@ const MAX_RONDAS = 8, MAX_NODOS = 60;
 const enlazable = (a, b) => a.type === b.type && (a.format === "NOVEL") === (b.format === "NOVEL") && b.format !== "MUSIC";
 
 function reduce(m) {
-  const pre = [], suc = [];
+  const pre = [], suc = [], alt = [];
   for (const ed of m.relations?.edges || []) {
     if (!ed.node || !enlazable(m, ed.node)) continue;
     if (ed.relationType === "PREQUEL") pre.push(ed.node.id);
     if (ed.relationType === "SEQUEL") suc.push(ed.node.id);
+    if (ed.relationType === "ALTERNATIVE") alt.push(ed.node.id);
   }
   const d = m.startDate || {};
   return {
@@ -320,7 +359,7 @@ function reduce(m) {
     nextAiringEpisode: m.nextAiringEpisode,
     episodes: m.episodes, chapters: m.chapters, title: m.title, coverImage: m.coverImage,
     inicio: (d.year || m.seasonYear || 9999) * 10000 + (d.month || 0) * 100 + (d.day || 0),
-    pre, suc,
+    pre, suc, alt,
   };
 }
 
@@ -402,6 +441,24 @@ export async function sagas(ids, { fondo = false, alAvanzar } = {}) {
 // serie, para pintar la carta de la saga sin volver a preguntar
 export function marcaSaga(s) {
   if (!s || s.cadena.length < 2) return null;
-  const r = s.cadena[0];
-  return { id: s.raiz, n: s.n, de: s.cadena.length, t: r.title?.english || r.title?.romaji || r.title?.native || "" };
+  const r = s.cadena[0], pp = papeles(s.cadena), mio = pp.get(s.cadena[s.n - 1]?.id) || { p: "c" };
+  // `de`: las que cuentan (sin especiales ni versiones alternativas)
+  const o = { id: s.raiz, n: s.n, de: Math.max(1, [...pp.values()].filter((x) => x.p === "c").length), t: r.title?.english || r.title?.romaji || r.title?.native || "", p: mio.p };
+  if (mio.a) o.a = mio.a;
+  return o;
+}
+
+// Los mismos que FORMATO_ESPECIAL de stats.js (aquí aparte: anilist.js no importa nada más,
+// y cola-anilist.mjs lo prueba suelto en Node)
+const FORMATO_ESPECIAL = new Set(["OVA", "SPECIAL", "ONE_SHOT"]);
+// Qué es cada una en su saga (ver stats.js, papelDe): id → { p, a }. Va en orden
+// de estreno: de dos versiones alternativas, la primera es la que cuenta.
+export function papeles(cadena) {
+  const out = new Map(), porId = new Map(cadena.map((n) => [n.id, n]));
+  for (const n of cadena) {
+    if (FORMATO_ESPECIAL.has(n.format)) { out.set(n.id, { p: "e" }); continue; }
+    const suya = (n.alt || []).map((x) => porId.get(x)).find((c) => c && out.get(c.id)?.p === "c");
+    out.set(n.id, suya ? { p: "a", a: suya.id } : { p: "c" });
+  }
+  return out;
 }

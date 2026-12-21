@@ -8,6 +8,15 @@ import { panel as panelPublico } from "./panel-publico.js";
 import { panel as panelFotos } from "./panel-fotos.js";
 import * as escaparate from "./escaparate.js";
 import { panel as panelCuenta } from "./panel-cuenta.js";
+import { panel as panelCalendario } from "./panel-calendario.js";
+import { enVisita, saleDeVisita } from "../visita.js";
+// La pestaña Cuenta en la visita (1.0, AA)
+function panelVisita(c) {
+  c.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i></h2>
+    <p class="tenue">Estás de visita: esta cuenta de ejemplo no tiene Discord ni Google, ni se puede borrar (se borra sola al cerrar la pestaña). Con tu propia cuenta, aquí eliges con qué entras, creas el calendario para el móvil y puedes borrarla.</p>
+    <p><button class="btn primario" type="button" data-vis-crea>Crear mi cuenta</button></p>`;
+  c.querySelector("[data-vis-crea]").addEventListener("click", () => saleDeVisita("/"));
+}
 import { hayFase2, hay094 } from "../nube.js";
 
 // `id`: el de la sección, que usan el tutorial y los enlaces
@@ -17,10 +26,13 @@ const PESTANAS = {
   fotos:      { nombre: "Fotos", jp: "写真", id: "ajustes-fotos", pinta: panelFotos },
   privacidad: { nombre: "Privacidad", jp: "公開", partes: [["privacidad", panelPrivacidad], ["ajustes-recos", panelRecos], ["ajustes-publico", panelPublico]] },
   // 0.9.4 (B2): Discord y Google en la misma cuenta
-  cuenta:     { nombre: "Cuenta", jp: "鍵", id: "ajustes-cuenta", pinta: panelCuenta },
+  // 1.0 (E): y el calendario en el móvil
+  cuenta:     { nombre: "Cuenta", jp: "鍵", partes: [["ajustes-cuenta", panelCuenta], ["ajustes-calendario", panelCalendario], ["ajustes-visita", panelVisita]] },
 };
 // Con la 0.9.4, «quién te recomienda» va dentro de Privacidad
-const parteVale = (id) => (hayFase2() || id !== "ajustes-publico") && !(hay094() && id === "ajustes-recos");
+const parteVale = (id) => (hayFase2() || id !== "ajustes-publico") && !(hay094() && id === "ajustes-recos")
+  // En la visita (1.0, AA) no hay cuenta: ni enlace público, ni con qué entras, ni calendario
+  && !(enVisita() ? ["ajustes-publico", "ajustes-cuenta", "ajustes-calendario"].includes(id) : id === "ajustes-visita");
 // Las pestañas de antes (enlaces guardados, el botón del Buzón): a su apartado
 const ANTES = { recos: "ajustes-recos", publico: "ajustes-publico" };
 export const esEditar = (param) => /^editar(-|$)/.test(param || "");

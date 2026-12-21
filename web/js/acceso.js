@@ -61,11 +61,13 @@ export async function pantallaEntrada(error) {
       ${visibles.map((p) => `<button class="ac-btn ${p.id}" data-prov="${p.id}">${ICONOS[p.id]}<span>Entrar con ${p.nombre}</span></button>`).join("")
         || `<p class="ac-error">▲ No hay ningún método de acceso activado todavía.</p>`}
     </div>
+    <a class="ac-visita" href="/visita/#/hoy"><b aria-hidden="true">訪</b><span>Echar un vistazo sin cuenta</span><small>Una cuenta de ejemplo para tocarlo todo. No se guarda nada.</small></a>
     ${error ? `<p class="ac-error">▲ ${esc(error)}</p>` : ""}
     ${delEnlace() ? `<p class="ac-inv"><b>招</b> Te ha invitado <b>@${esc(delEnlace())}</b>: cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno.</p>` : ""}
     <ul class="ac-notas">
       <li>Tu archivo lo ven los demás operadores con sesión iniciada; solo tú puedes cambiarlo.</li>
       <li>De tu cuenta de ${visibles.map((p) => p.nombre).join(" o ") || "Discord o Google"} solo se usan el nombre y la foto.</li>
+      <li><a href="#/privacidad" target="_blank" rel="noopener">Privacidad y aviso legal</a>: qué se guarda, quién lo ve y cómo borrarlo.</li>
     </ul>`);
   c.querySelectorAll("[data-prov]").forEach((b) => b.addEventListener("click", async () => {
     c.querySelectorAll("[data-prov]").forEach((x) => (x.disabled = true));
@@ -110,6 +112,7 @@ export function pantallaRegistro(user) {
         <label class="campo"><span>¿Te ha invitado alguien? · opcional</span>
           <div class="ac-alias"><b>@</b><input name="invita" maxlength="21" value="${esc(delEnlace() || "")}" autocomplete="off" spellcheck="false" placeholder="su alias"></div>
           <small class="ac-ayuda">Cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno</small></label>
+        <p class="ac-legal">Al crear tu expediente aceptas cómo se tratan tus datos: <a href="#/privacidad" target="_blank" rel="noopener">privacidad y aviso legal</a>. Hace falta tener al menos 14 años.</p>
         <button class="btn primario ac-crear" type="submit">Crear expediente ▸</button>
         <p class="ac-error" id="ac-error" hidden></p>
       </form>`);

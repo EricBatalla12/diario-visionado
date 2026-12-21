@@ -38,7 +38,7 @@ const l = await mias(), de = (m) => l.find((e) => e.media_id === m.id);
 ok(l.length === antes + 5, "entran 5 (sin repetir, sin adultos, sin los que ya estaban)", `${antes}→${l.length}`);
 ok(de(nuevos[0]).estado === "visto" && de(nuevos[0]).nota === 8.5 && de(nuevos[0]).anio === 2024 && de(nuevos[0]).mes === 6 && de(nuevos[0]).progreso === Math.max(3, nuevos[0].episodes || 0), "terminado: nota, fecha y episodios");
 ok(de(nuevos[1]).estado === "revisto", "repetido → revisto"); ok(de(nuevos[2]).estado === "pendiente" && de(nuevos[2]).nota == null && de(nuevos[2]).anio == null, "plan → pendiente sin nota ni fecha");
-ok(de(nuevos[3]).estado === "viendo" && de(nuevos[3]).progreso === 3 && de(nuevos[3]).mes === 5, "en pausa → viendo con su progreso"); ok(de(nuevos[4]).estado === "abandonado" && de(nuevos[4]).anio == null, "abandonado sin fecha → atemporal");
+ok(de(nuevos[3]).estado === "pausa" && de(nuevos[3]).progreso === 3 && de(nuevos[3]).mes === 5, "en pausa → En pausa (1.0, B), con su progreso"); ok(de(nuevos[4]).estado === "abandonado" && de(nuevos[4]).anio == null, "abandonado sin fecha → atemporal");
 ok(l.find((e) => e.id === tenida.id).nota === 7, "rellena la nota que faltaba en lo que ya tenías");
 await p.evaluate(() => [...document.querySelectorAll(".aviso button")].find((b) => b.textContent === "Deshacer").click()); await espera(1500);
 ok((await mias()).length === antes && (await mias()).find((e) => e.id === tenida.id).nota == null, "se deshace de una vez");
@@ -55,6 +55,6 @@ await (await p.$(".imp-subir input")).uploadFile(S + "/malo.xml"); await p.waitF
 await (await p.$(".imp-subir input")).uploadFile(S + "/mal.xml.gz"); await p.waitForSelector("[data-importa]"); console.log(await p.evaluate(() => document.querySelector(".importar .imp-intro").textContent));
 await p.evaluate(() => document.querySelector("[data-importa]").click()); await espera(1500);
 const l2 = await mias(), d2 = (m) => l2.find((e) => e.media_id === m.id);
-ok(d2(nuevos[6])?.estado === "visto" && d2(nuevos[6]).nota === 9 && d2(nuevos[6]).anio === 2023 && d2(nuevos[6]).mes === 4, "MAL terminado"); ok(d2(nuevos[7])?.estado === "viendo" && d2(nuevos[7]).nota == null && d2(nuevos[7]).anio == null, "MAL en pausa, sin nota");
+ok(d2(nuevos[6])?.estado === "visto" && d2(nuevos[6]).nota === 9 && d2(nuevos[6]).anio === 2023 && d2(nuevos[6]).mes === 4, "MAL terminado"); ok(d2(nuevos[7])?.estado === "pausa" && d2(nuevos[7]).nota == null && d2(nuevos[7]).anio == null, "MAL en pausa → En pausa, sin nota");
 if (manga) ok(d2(manga)?.tipo === "manga" && d2(manga).progreso === 7, "MAL manga");
 ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra(); fin();

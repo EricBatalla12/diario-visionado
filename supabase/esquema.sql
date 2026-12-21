@@ -31,6 +31,42 @@ create table if not exists public.perfiles (
   creado      timestamptz not null default now()
 );
 
+-- Bloqueos (1.0, H; 2026-12-24-reacciones-bloqueos.sql): van aquí porque la
+-- regla de lectura de perfiles los mira. Lo demás, al final.
+create table if not exists public.bloqueos (
+  quien    uuid not null references public.perfiles (id) on delete cascade,
+  a_quien  uuid not null references public.perfiles (id) on delete cascade,
+  creado   timestamptz not null default now(),
+  primary key (quien, a_quien),
+  check (quien <> a_quien)
+);
+create index if not exists bloqueos_a_quien_idx on public.bloqueos (a_quien);
+alter table public.bloqueos enable row level security;
+revoke all on public.bloqueos from anon, authenticated;
+
+-- ¿Hay un bloqueo entre los dos, en cualquier sentido?
+create or replace function public.kiroku_bloqueo(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.bloqueos where (quien = a and a_quien = b) or (quien = b and a_quien = a));
+$$;
+revoke all on function public.kiroku_bloqueo(uuid, uuid) from public, anon, authenticated;
+
+-- Con quién tienes un bloqueo tú, en cualquier sentido (lo usa la regla de
+-- perfiles, que va con los permisos de quien lee y no puede leer bloqueos)
+create or replace function public.kiroku_con_bloqueo()
+returns setof uuid
+language sql stable security definer set search_path = public
+as $$
+  select a_quien from public.bloqueos where quien = auth.uid()
+  union
+  select quien from public.bloqueos where a_quien = auth.uid();
+$$;
+revoke all on function public.kiroku_con_bloqueo() from public, anon;
+grant execute on function public.kiroku_con_bloqueo() to authenticated;
+
+
 -- ── Entradas del archivo ────────────────────────────────────────────────────
 -- `media` es la ficha de AniList cacheada (portada, episodios, géneros…):
 -- va con cada entrada para pintar sin preguntar a AniList y la refresca la web.
@@ -108,7 +144,7 @@ grant select, insert, update, delete on public.entradas to authenticated;
 
 drop policy if exists "perfiles: leer con sesión" on public.perfiles;
 create policy "perfiles: leer con sesión" on public.perfiles
-  for select to authenticated using (true);
+  for select to authenticated using (id = (select auth.uid()) or id not in (select public.kiroku_con_bloqueo()));
 
 drop policy if exists "perfiles: crear el propio" on public.perfiles;
 create policy "perfiles: crear el propio" on public.perfiles
@@ -239,7 +275,7 @@ begin
   if yo is null or not exists (select 1 from public.perfiles where id = yo) then
     raise exception 'kiroku_amistad_sesion: hace falta un perfil';
   end if;
-  if p_para is null or p_para = yo or not exists (select 1 from public.perfiles where id = p_para) then
+  if p_para is null or p_para = yo or not exists (select 1 from public.perfiles where id = p_para) or public.kiroku_bloqueo(yo, p_para) then
     raise exception 'kiroku_amistad_quien: ese operador no existe';
   end if;
   if public.kiroku_baneado(yo) then raise exception 'kiroku_baneado: estás baneado'; end if;
@@ -306,13 +342,13 @@ create or replace function public.kiroku_puede_ver(objetivo uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select auth.uid() is not null and (objetivo = auth.uid() or coalesce(
+  select auth.uid() is not null and (objetivo = auth.uid() or (not public.kiroku_bloqueo(objetivo, auth.uid()) and coalesce(
     (select case p.ve_archivo
               when 'todos' then true
               when 'amigos' then public.kiroku_son_amigos(objetivo, auth.uid())
                               or exists (select 1 from public.permisos where dueno = objetivo and invitado = auth.uid())
               else false end
-       from public.perfiles p where p.id = objetivo), false));
+       from public.perfiles p where p.id = objetivo), false)));
 $$;
 revoke all on function public.kiroku_puede_ver(uuid) from public, anon;
 grant execute on function public.kiroku_puede_ver(uuid) to authenticated;
@@ -324,11 +360,13 @@ language sql stable security definer set search_path = public
 as $$
   select p.id from public.perfiles p
    where auth.uid() is not null
-     and (p.id = auth.uid() or p.ve_archivo = 'todos'
-          or (p.ve_archivo = 'amigos' and (
-                exists (select 1 from public.amistades a where a.aceptada is not null
-                          and ((a.de = p.id and a.para = auth.uid()) or (a.para = p.id and a.de = auth.uid())))
-                or exists (select 1 from public.permisos q where q.dueno = p.id and q.invitado = auth.uid()))));
+     and (p.id = auth.uid() or (
+          not exists (select 1 from public.bloqueos b where (b.quien = auth.uid() and b.a_quien = p.id) or (b.quien = p.id and b.a_quien = auth.uid()))
+          and (p.ve_archivo = 'todos'
+               or (p.ve_archivo = 'amigos' and (
+                     exists (select 1 from public.amistades a where a.aceptada is not null
+                               and ((a.de = p.id and a.para = auth.uid()) or (a.para = p.id and a.de = auth.uid())))
+                     or exists (select 1 from public.permisos q where q.dueno = p.id and q.invitado = auth.uid()))))));
 $$;
 revoke all on function public.kiroku_visibles() from public, anon;
 grant execute on function public.kiroku_visibles() to authenticated;
@@ -352,11 +390,42 @@ $$;
 revoke all on function public.kiroku_comentarios_visibles() from public, anon;
 grant execute on function public.kiroku_comentarios_visibles() to authenticated;
 
+-- Columnas que usan las reglas de aquí abajo. Van aquí (y otra vez más abajo,
+-- donde nacieron) para que una instalación nueva salga en el mismo orden que una
+-- actualizada: recomendado_por (0.8), oculto (0.9.4) y solo_yo (1.0, D).
+alter table public.entradas add column if not exists recomendado_por uuid
+  references public.perfiles (id) on delete set null;
+alter table public.entradas add column if not exists oculto boolean not null default false;
+-- 1.0 (D, privacidad por título): «Solo yo». Nadie más lo ve: ni Gente, ni la
+-- actividad, ni el enlace público, ni el ranking, ni «quién lo ha visto», ni
+-- Comparar, ni el diario, ni las notas, ni las reacciones. Para ti cuenta igual.
+alter table public.entradas add column if not exists solo_yo boolean not null default false;
+-- 1.0 (H, nota por apartados): Historia, Animación, Música, Personajes y Disfrute,
+-- de 0 a 10. Null = sin apartados. Lo leen los mismos que la nota.
+create or replace function public.kiroku_apartados_validos(a jsonb)
+returns boolean
+language sql immutable set search_path = public
+as $$
+  select a is null or (jsonb_typeof(a) = 'object' and not exists (
+    select 1 from jsonb_each(a) x
+     where x.key not in ('historia', 'animacion', 'musica', 'personajes', 'disfrute')
+        or jsonb_typeof(x.value) <> 'number'
+        or (x.value)::text::numeric not between 0 and 10
+        or (x.value)::text::numeric * 10 <> round((x.value)::text::numeric * 10)))
+$$;
+revoke all on function public.kiroku_apartados_validos(jsonb) from public, anon, authenticated;
+grant execute on function public.kiroku_apartados_validos(jsonb) to authenticated;
+alter table public.entradas add column if not exists apartados jsonb;
+do $$ begin
+  alter table public.entradas add constraint entradas_apartados_check check (public.kiroku_apartados_validos(apartados));
+exception when duplicate_object then null; end $$;
+
 -- Las entradas se leen solo si el archivo es tuyo, público o te han dado permiso
+-- (y, desde la 1.0, si no es «Solo yo»)
 drop policy if exists "entradas: leer con sesión" on public.entradas;
 drop policy if exists "entradas: leer si se puede" on public.entradas;
 create policy "entradas: leer si se puede" on public.entradas
-  for select to authenticated using (usuario in (select public.kiroku_visibles()));
+  for select to authenticated using (usuario in (select public.kiroku_visibles()) and (not solo_yo or usuario = (select auth.uid())));
 
 -- Permisos: cada uno ve los que da y los que recibe; solo el dueño los crea;
 -- los borra el dueño (retirar) o el invitado (salirse)
@@ -441,7 +510,7 @@ create or replace function public.kiroku_acepta_recos(receptor uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select receptor <> auth.uid() and not public.kiroku_baneado(auth.uid()) and coalesce(
+  select receptor <> auth.uid() and not public.kiroku_baneado(auth.uid()) and not public.kiroku_bloqueo(receptor, auth.uid()) and coalesce(
     (select case p.recibe_recos
               when 'todos' then true
               when 'amigos' then public.kiroku_son_amigos(receptor, auth.uid())
@@ -567,6 +636,11 @@ alter table public.gacha add column if not exists invitaciones integer not null 
 -- Evento de Navidad (0.9.10, 2026-12-19-navidad.sql): casillas abiertas del adviento y sus tickets
 alter table public.gacha add column if not exists adviento date[] not null default '{}';
 alter table public.gacha add column if not exists adviento_tickets integer not null default 0;
+-- 1.0 (AB y AC): tickets por votar el anime de la temporada y por el aniversario
+alter table public.gacha add column if not exists extra_tickets integer not null default 0;
+do $$ begin
+  alter table public.gacha add constraint gacha_extra_check check (extra_tickets between 0 and 100000);
+exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.gacha add constraint gacha_adviento_check check (cardinality(adviento) <= 40 and adviento_tickets between 0 and 100);
 exception when duplicate_object then null; end $$;
@@ -630,7 +704,7 @@ as $$
   -- 0.9.2: 2 por terminado, 3 por saga completa (como mucho una por cada dos
   -- terminados), 1 por logro (64 como mucho), 1 por cada 10 notas y el calendario
   select least(1000000, 2 * floor(sqrt(s.xp / 25)) + 2 * s.terminados + ceil(1.5 * s.terminados) + 64 + floor(s.notas / 10) + 10
-         + coalesce((select canjeados + 3 * cardinality(premios) + misiones + regalos + cal_tickets + invitaciones + adviento_tickets
+         + coalesce((select canjeados + 3 * cardinality(premios) + misiones + regalos + cal_tickets + invitaciones + adviento_tickets + extra_tickets
                        from public.gacha where usuario = quien), 0))::integer
     from s;
 $$;
@@ -1139,12 +1213,13 @@ as $$
            -- Contemplativos (CONTEMPLATIVOS en stats.js): no suman horas, episodios, XP ni logros
            coalesce(x.media_id = any (array[501, 2471, 8687, 966, 138450]), false) as contemplativo
       from public.entradas x join p on p.id = x.usuario
+     where not x.solo_yo   -- 1.0 (D)
   ), h as (
     select e.*,
            case when tipo = 'manga' then 0 when estado in ('visto', 'revisto') then coalesce(nullif(progreso, 0), total, 0)
-                when estado in ('viendo', 'abandonado') then progreso else 0 end as eps,
+                when estado in ('viendo', 'pausa', 'abandonado') then progreso else 0 end as eps,
            case when tipo <> 'manga' then 0 when estado in ('visto', 'revisto') then coalesce(nullif(progreso, 0), caps, 0)
-                when estado in ('viendo', 'abandonado') then progreso else 0 end as leidos
+                when estado in ('viendo', 'pausa', 'abandonado') then progreso else 0 end as leidos
       from e
   ), g as (
     select left(x.g, 40) as g, count(*) as n
@@ -1604,14 +1679,14 @@ create or replace function public.kiroku_ve_fotos(dueno uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select auth.uid() is not null and dueno is not null and (dueno = auth.uid() or coalesce(
+  select auth.uid() is not null and dueno is not null and (dueno = auth.uid() or (not public.kiroku_bloqueo(dueno, auth.uid()) and coalesce(
     (select case p.fotos_ve
               when 'todos' then true
               when 'amigos' then public.kiroku_son_amigos(dueno, auth.uid())
                               or exists (select 1 from public.permisos q where q.dueno = kiroku_ve_fotos.dueno and q.invitado = auth.uid())
               when 'archivo' then public.kiroku_puede_ver(dueno)
               else false end
-       from public.perfiles p where p.id = dueno), false));
+       from public.perfiles p where p.id = dueno), false)));
 $$;
 revoke all on function public.kiroku_ve_fotos(uuid) from public, anon;
 grant execute on function public.kiroku_ve_fotos(uuid) to authenticated;
@@ -1706,9 +1781,12 @@ create or replace view public.entradas_ver with (security_barrier = true) as
               when not e.oculto and e.usuario in (select public.kiroku_comentarios_visibles()) then e.comentario
               else '' end as comentario,
          case when e.usuario = auth.uid() then e.oculto else false end as oculto,
-         e.progreso, e.anio, e.mes, e.generos, e.recomendado_por, e.creado, e.editado
+         e.progreso, e.anio, e.mes, e.generos, e.recomendado_por, e.creado, e.editado,
+         -- 1.0 (D): al final (una vista solo admite columnas nuevas detrás)
+         e.solo_yo,
+         e.apartados   -- 1.0 (H)
     from public.entradas e
-   where e.usuario in (select public.kiroku_visibles());
+   where e.usuario in (select public.kiroku_visibles()) and (not e.solo_yo or e.usuario = auth.uid());
 revoke all on public.entradas_ver from public, anon, authenticated;
 grant select on public.entradas_ver to authenticated;
 
@@ -1718,7 +1796,7 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from public.entradas e
-                  where e.id = p_entrada and btrim(e.comentario) <> '' and not e.oculto and e.usuario <> auth.uid()
+                  where e.id = p_entrada and btrim(e.comentario) <> '' and not e.oculto and not e.solo_yo and e.usuario <> auth.uid()
                     and e.usuario in (select public.kiroku_comentarios_visibles()));
 $$;
 revoke all on function public.kiroku_ve_comentario(uuid) from public, anon;
@@ -1809,6 +1887,9 @@ begin
     termina := coalesce(r.estado, 'pendiente') in ('visto', 'revisto') and not coalesce(marca.terminado, false)
        and not (habia and viejo.media_id = r.media_id and viejo.estado in ('visto', 'revisto'));
     atemporal := coalesce(r.estado, 'pendiente') in ('visto', 'revisto') and r.anio is null;
+    -- 1.0 (D): lo de «Solo yo» tampoco cuenta (ni para el ranking, que ven otros),
+    -- y quita lo que sumó esta semana. Sin la clave (web vieja), lo que había
+    atemporal := atemporal or coalesce(r.solo_yo, case when habia then viejo.solo_yo end, false);
     esta := hay_marca and marca.lunes is not distinct from v_lunes;
     if atemporal then
       -- No suma, y se quita lo que este título sumó esta semana
@@ -1859,19 +1940,29 @@ begin
   if jsonb_typeof(p_filas) is distinct from 'array' or jsonb_array_length(p_filas) > 200 then
     raise exception 'kiroku_guarda: de 1 a 200 filas' using errcode = '22023';
   end if;
-  if jsonb_array_length(p_filas) <= 10 then perform public.kiroku_cuenta_semana(auth.uid(), p_filas); end if;
+  if jsonb_array_length(p_filas) <= 10 then
+    perform public.kiroku_cuenta_semana(auth.uid(), p_filas);
+    -- 1.0 (C): el diario, con lo de antes de guardar (importar, más de 10, no)
+    perform public.kiroku_apunta_diario(auth.uid(), p_filas);
+  end if;
   return query
   with r as (
     select * from jsonb_populate_recordset(null::public.entradas, p_filas)
   ), puestas as (
-    insert into public.entradas as e (id, usuario, media_id, media, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, recomendado_por, creado)
+    insert into public.entradas as e (id, usuario, media_id, media, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, recomendado_por, creado, solo_yo, apartados)
     select coalesce(r.id, gen_random_uuid()), auth.uid(), r.media_id, r.media, r.titulo, coalesce(r.tipo, 'anime'), coalesce(r.estado, 'pendiente'),
-           r.nota, coalesce(r.comentario, ''), coalesce(r.progreso, 0), r.anio, r.mes, coalesce(r.generos, '{}'), r.recomendado_por, coalesce(r.creado, now())
+           r.nota, coalesce(r.comentario, ''), coalesce(r.progreso, 0), r.anio, r.mes, coalesce(r.generos, '{}'), r.recomendado_por, coalesce(r.creado, now()),
+           coalesce(r.solo_yo, false), r.apartados
       from r
     on conflict (id) do update set
       media_id = excluded.media_id, media = excluded.media, titulo = excluded.titulo, tipo = excluded.tipo, estado = excluded.estado,
       nota = excluded.nota, comentario = excluded.comentario, progreso = excluded.progreso, anio = excluded.anio, mes = excluded.mes,
-      generos = excluded.generos, recomendado_por = excluded.recomendado_por, creado = excluded.creado
+      generos = excluded.generos, recomendado_por = excluded.recomendado_por, creado = excluded.creado,
+      -- 1.0 (D): una web de antes no manda «solo_yo»: entonces se queda como estaba
+      solo_yo = coalesce((select x.solo_yo from r x where x.id = e.id limit 1), e.solo_yo),
+      -- 1.0 (H): igual con los apartados, pero aquí null también vale (quitarlos): se mira si viene la clave
+      apartados = case when exists (select 1 from jsonb_array_elements(p_filas) f where f->>'id' = e.id::text and f ? 'apartados')
+                       then excluded.apartados else e.apartados end
       where e.usuario = auth.uid()
     returning e.id, e.editado
   )
@@ -1983,7 +2074,7 @@ create policy "reportes: ver los míos" on public.reportes for select to authent
 create table if not exists public.avisos (
   id      uuid primary key default gen_random_uuid(),
   para    uuid not null references public.perfiles (id) on delete cascade,
-  tipo    text not null check (tipo in ('oculto', 'aviso', 'baneo')),
+  tipo    text not null check (tipo in ('oculto', 'aviso', 'baneo', 'mensaje', 'mensaje_baneo')),
   texto   text not null default '' check (char_length(texto) <= 600),
   titulo  text not null default '' check (char_length(titulo) <= 120),
   hasta   timestamptz,
@@ -2407,9 +2498,12 @@ as $$
   select exists (select 1 from public.funciones where usuario = auth.uid() and funcion = 'adulto')
      and (dueno = auth.uid()
           or (exists (select 1 from public.funciones where usuario = dueno and funcion = 'adulto')
+              and not public.kiroku_bloqueo(dueno, auth.uid())
               and exists (select 1 from public.adulto_permisos where adulto_permisos.dueno = kiroku_zona_lee.dueno
                                                                   and invitado = auth.uid())))
 $$;
+revoke all on function public.kiroku_zona_lee(uuid) from public, anon;
+grant execute on function public.kiroku_zona_lee(uuid) to authenticated;
 
 revoke all on function public.kiroku_zona_lee(uuid) from public, anon;
 grant execute on function public.kiroku_zona_lee(uuid) to authenticated;
@@ -2807,3 +2901,943 @@ begin
 end $$;
 revoke all on function public.kiroku_adviento(date, jsonb) from public, anon;
 grant execute on function public.kiroku_adviento(date, jsonb) to authenticated;
+
+
+-- ── Borrar cuenta, también la de acceso (2026-12-20-borrar-cuenta.sql) ────────
+-- Borra la fila de auth.users de quien llama; la cascada hace el resto.
+create or replace function public.kiroku_borra_cuenta()
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo uuid := auth.uid();
+begin
+  if yo is null then raise exception 'kiroku_gacha_sesion: hace falta una sesión'; end if;
+  delete from auth.users where id = yo;
+  if not found then raise exception 'kiroku_borra_cuenta: esa cuenta ya no existe'; end if;
+  return 'borrada';
+end $$;
+revoke all on function public.kiroku_borra_cuenta() from public, anon;
+grant execute on function public.kiroku_borra_cuenta() to authenticated;
+
+-- ── En pausa (2026-12-21-pausa.sql) ──────────────────────────────────────────
+-- Un estado más: lo que dejaste a medias para seguir más adelante. Ni Viendo ni
+-- Abandonado. Su progreso cuenta como el de Viendo (enlace público, techo de tickets).
+alter table public.entradas drop constraint if exists entradas_estado_check;
+alter table public.entradas add constraint entradas_estado_check check (estado in ('visto', 'viendo', 'pausa', 'pendiente', 'revisto', 'abandonado'));
+alter table public.adulto_entradas drop constraint if exists adulto_entradas_estado_check;
+alter table public.adulto_entradas add constraint adulto_entradas_estado_check check (estado in ('visto', 'viendo', 'pausa', 'pendiente', 'revisto', 'abandonado'));
+
+-- ── Diario con fechas (2026-12-22-diario.sql) ────────────────────────────────
+-- Qué día ves cada episodio: lo apunta kiroku_guarda (kiroku_apunta_diario), no
+-- la web. Lo lee quien ve tu archivo; la hora, solo tú. Atemporal no se apunta.
+create table if not exists public.visionados (
+  id        bigint generated always as identity primary key,
+  usuario   uuid not null references public.perfiles (id) on delete cascade,
+  media_id  integer not null,
+  manga     boolean not null default false,
+  desde     integer not null default 0 check (desde >= 0),
+  hasta     integer not null default 0 check (hasta >= desde),
+  termina   boolean not null default false,
+  cuando    timestamptz not null default now()
+);
+create index if not exists visionados_usuario_idx on public.visionados (usuario, cuando desc);
+create index if not exists visionados_media_idx on public.visionados (usuario, media_id, cuando desc);
+alter table public.visionados enable row level security;
+revoke all on public.visionados from anon, authenticated;
+
+-- Lo llama kiroku_guarda antes de guardar (lee cómo estaba cada fila)
+create or replace function public.kiroku_apunta_diario(yo uuid, p_filas jsonb)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  r       public.entradas;
+  viejo   public.entradas;
+  habia   boolean;
+  manga   boolean;
+  total   jsonb;
+  tope    integer;
+  antes   integer;
+  nuevo   integer;
+  sube    integer;
+  fin     boolean;
+  termina boolean;
+  puso    boolean := false;
+  v_hoy   date := public.kiroku_dia_madrid();
+begin
+  for r in select * from jsonb_populate_recordset(null::public.entradas, p_filas) loop
+    continue when r.media_id is null;
+    select * into viejo from public.entradas e where e.id = r.id;
+    habia := found;
+    continue when habia and viejo.usuario <> yo;
+    -- Cambiar a qué título apunta una entrada es una corrección, no haberlo visto
+    continue when habia and viejo.media_id is distinct from r.media_id;
+    fin := coalesce(r.estado, 'pendiente') in ('visto', 'revisto');
+    if fin and r.anio is null then
+      -- Atemporal: visto hace tiempo. Lo de esta semana de ese título sobra
+      delete from public.visionados v where v.usuario = yo and v.media_id = r.media_id and v.cuando > now() - interval '7 days';
+      continue;
+    end if;
+    manga := coalesce(r.tipo, 'anime') = 'manga';
+    total := case when manga then r.media->'chapters' else r.media->'episodes' end;
+    tope := case when jsonb_typeof(total) = 'number' then least((total #>> '{}')::numeric, 100000)::integer else 100000 end;
+    antes := least(case when habia then coalesce(viejo.progreso, 0) else 0 end, tope);
+    nuevo := greatest(least(coalesce(r.progreso, 0), tope), 0);
+    if nuevo < antes then
+      -- Quitar episodios recorta lo apuntado hoy (y deja de estar terminado)
+      delete from public.visionados v where v.usuario = yo and v.media_id = r.media_id
+         and (v.cuando at time zone 'Europe/Madrid')::date = v_hoy and v.desde >= nuevo;
+      update public.visionados v set hasta = greatest(nuevo, v.desde), termina = v.termina and fin
+       where v.usuario = yo and v.media_id = r.media_id and (v.cuando at time zone 'Europe/Madrid')::date = v_hoy and v.hasta > nuevo;
+      continue;
+    end if;
+    if not fin and habia and viejo.estado in ('visto', 'revisto') then
+      update public.visionados v set termina = false
+       where v.usuario = yo and v.media_id = r.media_id and (v.cuando at time zone 'Europe/Madrid')::date = v_hoy and v.termina;
+    end if;
+    -- Como mucho 200 de una vez (como el ranking)
+    sube := least(nuevo - antes, 200);
+    -- Terminar cuenta al llegar a Visto o Revisto; pasar de Visto a Revisto es
+    -- haberlo vuelto a ver, y lo demás (Revisto a Visto, Visto con otro año) no
+    termina := fin and not (habia and viejo.estado in ('visto', 'revisto')
+                            and (viejo.estado = r.estado or r.estado = 'visto'));
+    continue when sube <= 0 and not termina;
+    insert into public.visionados (usuario, media_id, manga, desde, hasta, termina)
+    values (yo, r.media_id, manga, antes, antes + greatest(sube, 0), termina);
+    puso := true;
+  end loop;
+  -- Unas 20 000 filas por persona (años de uso): lo más viejo se va
+  if puso then
+    delete from public.visionados v where v.usuario = yo and v.id in
+      (select w.id from public.visionados w where w.usuario = yo order by w.cuando desc, w.id desc offset 20000);
+  end if;
+end $$;
+revoke all on function public.kiroku_apunta_diario(uuid, jsonb) from public, anon, authenticated;
+
+-- Leer el diario de `p_usuario` desde `p_desde` (como mucho, ~2 años). El día va
+-- en hora de Madrid; `cuando` (con la hora) solo en el tuyo.
+create or replace function public.kiroku_diario(p_usuario uuid, p_desde date)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'dia', (v.cuando at time zone 'Europe/Madrid')::date, 'media_id', v.media_id, 'manga', v.manga,
+           'desde', v.desde, 'hasta', v.hasta, 'termina', v.termina)
+         || case when p_usuario = auth.uid() then jsonb_build_object('cuando', v.cuando) else '{}'::jsonb end
+         order by v.cuando, v.id), '[]'::jsonb)
+    from public.visionados v
+   where public.kiroku_puede_ver(p_usuario) and v.usuario = p_usuario
+     and v.cuando >= (greatest(coalesce(p_desde, current_date), current_date - 800))::timestamp at time zone 'Europe/Madrid'
+     and exists (select 1 from public.entradas e where e.usuario = v.usuario and e.media_id = v.media_id
+                   and (not e.solo_yo or v.usuario = auth.uid()));   -- 1.0 (D)
+$$;
+revoke all on function public.kiroku_diario(uuid, date) from public, anon;
+grant execute on function public.kiroku_diario(uuid, date) to authenticated;
+
+-- ── Notas por episodio (2026-12-23-notas.sql) ────────────────────────────────
+-- Una nota pegada a un episodio: la lee quien ve los comentarios del autor y ya ha
+-- llegado a ese episodio (lo mira la base de datos con su archivo). Con respuestas.
+create table if not exists public.notas_ep (
+  id          uuid primary key default gen_random_uuid(),
+  autor       uuid not null references public.perfiles (id) on delete cascade,
+  media_id    integer not null,
+  episodio    integer not null check (episodio between 1 and 100000),
+  texto       text not null check (char_length(btrim(texto)) between 1 and 500),
+  responde_a  uuid references public.notas_ep (id) on delete cascade,
+  creado      timestamptz not null default now()
+);
+create index if not exists notas_ep_media_idx on public.notas_ep (media_id, episodio);
+create index if not exists notas_ep_autor_idx on public.notas_ep (autor, creado desc);
+create index if not exists notas_ep_responde_idx on public.notas_ep (responde_a);
+alter table public.notas_ep enable row level security;
+revoke all on public.notas_ep from anon, authenticated;
+
+-- ¿Ha llegado `quien` al episodio `ep` de `media`? (en su archivo normal)
+create or replace function public.kiroku_llego(p_quien uuid, p_media integer, p_ep integer)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.entradas e where e.usuario = p_quien and e.media_id = p_media
+                   and (e.progreso >= p_ep or e.estado in ('visto', 'revisto')));
+$$;
+revoke all on function public.kiroku_llego(uuid, integer, integer) from public, anon, authenticated;
+
+-- 1.0 (D): ¿tiene `quien` el título `media` como «Solo yo»? Sus notas de ahí no las ve nadie más
+create or replace function public.kiroku_solo_yo(p_quien uuid, p_media integer)
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.entradas e where e.usuario = p_quien and e.media_id = p_media and e.solo_yo) $$;
+revoke all on function public.kiroku_solo_yo(uuid, integer) from public, anon, authenticated;
+
+-- Escribir una nota en el episodio `p_episodio` de `p_media`, o contestar a la
+-- nota `p_responde` (entonces el título y el episodio son los de esa nota).
+create or replace function public.kiroku_nota_escribe(p_media integer, p_episodio integer, p_texto text, p_responde uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo    uuid := auth.uid();
+  raiz  public.notas_ep;
+  fila  public.notas_ep;
+  t     text := btrim(coalesce(p_texto, ''));
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_nota_sesion: hace falta un perfil'; end if;
+  if public.kiroku_baneado(yo) then raise exception 'kiroku_baneado: estás baneado'; end if;
+  if char_length(t) not between 1 and 500 then raise exception 'kiroku_nota_texto: de 1 a 500 caracteres'; end if;
+  if p_responde is not null then
+    select * into raiz from public.notas_ep n where n.id = p_responde and n.responde_a is null;
+    if not found or not (raiz.autor = yo or (raiz.autor in (select public.kiroku_comentarios_visibles())
+                                             and public.kiroku_llego(yo, raiz.media_id, raiz.episodio))) then
+      raise exception 'kiroku_nota_falta: esa nota ya no está';
+    end if;
+    p_media := raiz.media_id; p_episodio := raiz.episodio;
+  elsif p_media is null or p_episodio is null or p_episodio < 1 or not public.kiroku_llego(yo, p_media, p_episodio) then
+    raise exception 'kiroku_nota_llega: solo en un episodio al que ya has llegado';
+  end if;
+  if (select count(*) from public.notas_ep where autor = yo) >= 2000 then raise exception 'kiroku_nota_tope: como mucho 2000 notas'; end if;
+  insert into public.notas_ep (autor, media_id, episodio, texto, responde_a) values (yo, p_media, p_episodio, t, p_responde)
+  returning * into fila;
+  return jsonb_build_object('id', fila.id, 'media_id', fila.media_id, 'episodio', fila.episodio, 'texto', fila.texto,
+    'responde_a', fila.responde_a, 'creado', fila.creado, 'mia', true);
+end $$;
+revoke all on function public.kiroku_nota_escribe(integer, integer, text, uuid) from public, anon;
+grant execute on function public.kiroku_nota_escribe(integer, integer, text, uuid) to authenticated;
+
+-- Las notas de `p_media` que puedes leer, con su autor y sus respuestas, y
+-- cuántas hay más adelante (de quien te deja leerle) por episodio, sin el texto.
+create or replace function public.kiroku_notas(p_media integer)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  with vis as (select public.kiroku_comentarios_visibles() as id),
+  raices as (
+    select n.*, public.kiroku_llego(auth.uid(), n.media_id, n.episodio) as llego
+      from public.notas_ep n
+     where n.media_id = p_media and n.responde_a is null
+       and (n.autor = auth.uid() or (n.autor in (select id from vis) and not public.kiroku_solo_yo(n.autor, n.media_id)))
+  ), abiertas as (
+    select * from raices where autor = auth.uid() or llego
+  ), todas as (
+    select a.id, a.autor, a.episodio, a.texto, a.responde_a, a.creado from abiertas a
+    union all
+    select r.id, r.autor, r.episodio, r.texto, r.responde_a, r.creado
+      from public.notas_ep r join abiertas a on r.responde_a = a.id
+     where r.autor = auth.uid() or (r.autor in (select id from vis) and not public.kiroku_solo_yo(r.autor, r.media_id))
+  )
+  select jsonb_build_object(
+    'notas', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'episodio', t.episodio, 'texto', t.texto, 'responde_a', t.responde_a,
+        'creado', t.creado, 'mia', t.autor = auth.uid(),
+        'autor', jsonb_build_object('id', p.id, 'alias', p.alias, 'nombre', p.nombre, 'avatar_url', p.avatar_url))
+        order by t.episodio, t.creado)
+      from todas t join public.perfiles p on p.id = t.autor), '[]'::jsonb),
+    'bloqueadas', coalesce((select jsonb_agg(jsonb_build_object('episodio', b.episodio, 'n', b.n) order by b.episodio)
+      from (select episodio, count(*) as n from raices where autor <> auth.uid() and not llego group by episodio) b), '[]'::jsonb))
+  where auth.uid() is not null;
+$$;
+revoke all on function public.kiroku_notas(integer) from public, anon;
+grant execute on function public.kiroku_notas(integer) to authenticated;
+
+-- Borrar una nota (y sus respuestas): la tuya, o cualquiera si eres admin
+create or replace function public.kiroku_nota_borra(p_id uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare yo uuid := auth.uid();
+begin
+  if yo is null then raise exception 'kiroku_nota_sesion: hace falta un perfil'; end if;
+  delete from public.notas_ep n where n.id = p_id
+     and (n.autor = yo or exists (select 1 from public.admins a where a.usuario = yo));
+  if not found then raise exception 'kiroku_nota_falta: esa nota ya no está'; end if;
+  return 'borrada';
+end $$;
+revoke all on function public.kiroku_nota_borra(uuid) from public, anon;
+grant execute on function public.kiroku_nota_borra(uuid) to authenticated;
+
+-- ── Reacciones y bloquear (2026-12-24-reacciones-bloqueos.sql) ──────────────
+-- La tabla de bloqueos y las reglas que la miran (kiroku_visibles,
+-- kiroku_puede_ver, kiroku_acepta_recos, kiroku_ve_fotos, kiroku_zona_lee,
+-- kiroku_pide_amistad y la de perfiles) están en su sitio, arriba.
+create table if not exists public.reacciones (
+  entrada  uuid not null references public.entradas (id) on delete cascade,
+  usuario  uuid not null references public.perfiles (id) on delete cascade,
+  dueno    uuid not null references public.perfiles (id) on delete cascade,
+  emoji    text not null check (emoji in ('fuego', 'llora', 'risa', 'susto', 'amor')),
+  creado   timestamptz not null default now(),
+  primary key (entrada, usuario),
+  check (usuario <> dueno)
+);
+create index if not exists reacciones_dueno_idx on public.reacciones (dueno, creado desc);
+create index if not exists reacciones_usuario_idx on public.reacciones (usuario);
+alter table public.reacciones enable row level security;
+revoke all on public.reacciones from anon, authenticated;
+
+-- Si deja de estar terminado (o el título cambia), sus reacciones se van
+create or replace function public.kiroku_reacciones_limpia()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if (old.estado in ('visto', 'revisto') and new.estado not in ('visto', 'revisto')) or new.media_id is distinct from old.media_id then
+    delete from public.reacciones where entrada = new.id;
+  end if;
+  return null;
+end $$;
+revoke all on function public.kiroku_reacciones_limpia() from public, anon, authenticated;
+drop trigger if exists entradas_reacciones on public.entradas;
+create trigger entradas_reacciones after update on public.entradas
+  for each row execute function public.kiroku_reacciones_limpia();
+
+-- Reaccionar (p_emoji null = quitar la tuya). Devuelve 'puesta' o 'quitada'.
+create or replace function public.kiroku_reacciona(p_entrada uuid, p_emoji text)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo uuid := auth.uid();
+  e  public.entradas;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_reac_sesion: hace falta un perfil'; end if;
+  if p_emoji is null then
+    delete from public.reacciones where entrada = p_entrada and usuario = yo;
+    return 'quitada';
+  end if;
+  if public.kiroku_baneado(yo) then raise exception 'kiroku_baneado: estás baneado'; end if;
+  if p_emoji not in ('fuego', 'llora', 'risa', 'susto', 'amor') then raise exception 'kiroku_reac_emoji: esa reacción no existe'; end if;
+  select * into e from public.entradas where id = p_entrada;
+  if not found or e.usuario = yo or e.estado not in ('visto', 'revisto') or e.solo_yo or e.usuario not in (select public.kiroku_visibles()) then
+    raise exception 'kiroku_reac_falta: eso ya no se puede ver';
+  end if;
+  insert into public.reacciones (entrada, usuario, dueno, emoji) values (e.id, yo, e.usuario, p_emoji)
+  on conflict (entrada, usuario) do update set emoji = excluded.emoji, creado = now();
+  return 'puesta';
+end $$;
+revoke all on function public.kiroku_reacciona(uuid, text) from public, anon;
+grant execute on function public.kiroku_reacciona(uuid, text) to authenticated;
+
+-- Las de unas entradas (como mucho 200) que puedes ver: cuántas de cada una y la
+-- tuya; en las tuyas, además, quién. Sin las de quien tiene un bloqueo contigo.
+create or replace function public.kiroku_reacciones(p_entradas uuid[])
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  with e as (
+    select x.id, x.usuario from public.entradas x
+     where x.id = any (p_entradas[1:200]) and x.usuario in (select public.kiroku_visibles())
+       and (not x.solo_yo or x.usuario = auth.uid())   -- 1.0 (D)
+  ), r as (
+    select r.*, e.usuario = auth.uid() as mia from public.reacciones r join e on e.id = r.entrada
+     where not public.kiroku_bloqueo(r.usuario, auth.uid())
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'entrada', e.id,
+    'cuenta', (select coalesce(jsonb_object_agg(c.emoji, c.n), '{}'::jsonb) from (select emoji, count(*) as n from r where r.entrada = e.id group by emoji) c),
+    'mia', (select r.emoji from r where r.entrada = e.id and r.usuario = auth.uid()),
+    'quien', case when e.usuario = auth.uid() then (select coalesce(jsonb_agg(jsonb_build_object('emoji', r.emoji, 'creado', r.creado,
+                  'autor', jsonb_build_object('id', p.id, 'alias', p.alias, 'nombre', p.nombre, 'avatar_url', p.avatar_url)) order by r.creado desc), '[]'::jsonb)
+                from r join public.perfiles p on p.id = r.usuario where r.entrada = e.id) end)), '[]'::jsonb)
+    from e where auth.uid() is not null and exists (select 1 from r where r.entrada = e.id);
+$$;
+revoke all on function public.kiroku_reacciones(uuid[]) from public, anon;
+grant execute on function public.kiroku_reacciones(uuid[]) to authenticated;
+
+-- Para el aviso: lo tuyo que ha recibido reacciones después de `p_desde`
+-- (como mucho 30 días atrás), con cuántas y de quién, lo más reciente primero
+create or replace function public.kiroku_reacciones_nuevas(p_desde timestamptz)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(jsonb_agg(t order by t->>'ultima' desc), '[]'::jsonb) from (
+    select jsonb_build_object('entrada', r.entrada, 'titulo', min(x.titulo), 'n', count(*), 'ultima', max(r.creado),
+             'emojis', jsonb_agg(distinct r.emoji),
+             'nombres', (array_agg(p.nombre order by r.creado desc))[1:3]) as t
+      from public.reacciones r
+      join public.entradas x on x.id = r.entrada
+      join public.perfiles p on p.id = r.usuario
+     where r.dueno = auth.uid() and r.creado > greatest(p_desde, now() - interval '30 days')
+       and not public.kiroku_bloqueo(r.usuario, auth.uid())
+     group by r.entrada) s;
+$$;
+revoke all on function public.kiroku_reacciones_nuevas(timestamptz) from public, anon;
+grant execute on function public.kiroku_reacciones_nuevas(timestamptz) to authenticated;
+
+-- ── Bloquear y desbloquear ─────────────────────────────────────────────────
+create or replace function public.kiroku_bloquea(p_usuario uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo uuid := auth.uid();
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_bloqueo_sesion: hace falta un perfil'; end if;
+  if p_usuario is null or p_usuario = yo or not exists (select 1 from public.perfiles where id = p_usuario) then
+    raise exception 'kiroku_bloqueo_quien: ese operador no existe';
+  end if;
+  if exists (select 1 from public.admins where usuario = p_usuario) then raise exception 'kiroku_bloqueo_admin: al admin no se le puede bloquear'; end if;
+  if exists (select 1 from public.bloqueos where quien = yo and a_quien = p_usuario) then return 'bloqueado'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_bloqueo:' || yo::text, 0));
+  if (select count(*) from public.bloqueos where quien = yo) >= 500 then raise exception 'kiroku_bloqueo_tope: como mucho 500'; end if;
+  insert into public.bloqueos (quien, a_quien) values (yo, p_usuario) on conflict do nothing;
+  -- Lo que había entre los dos
+  delete from public.amistades where (de = yo and para = p_usuario) or (de = p_usuario and para = yo);
+  delete from public.recomendaciones where (de = yo and para = p_usuario) or (de = p_usuario and para = yo);
+  delete from public.intercambios where hecho is null and ((de = yo and para = p_usuario) or (de = p_usuario and para = yo));
+  delete from public.permisos where (dueno = yo and invitado = p_usuario) or (dueno = p_usuario and invitado = yo);
+  delete from public.permisos_reco where (dueno = yo and autorizado = p_usuario) or (dueno = p_usuario and autorizado = yo);
+  delete from public.adulto_permisos where (dueno = yo and invitado = p_usuario) or (dueno = p_usuario and invitado = yo);
+  delete from public.megusta where (usuario = yo and dueno = p_usuario) or (usuario = p_usuario and dueno = yo);
+  delete from public.reacciones where (usuario = yo and dueno = p_usuario) or (usuario = p_usuario and dueno = yo);
+  delete from public.mensajes where (de = yo and para = p_usuario) or (de = p_usuario and para = yo);
+  return 'bloqueado';
+end $$;
+revoke all on function public.kiroku_bloquea(uuid) from public, anon;
+grant execute on function public.kiroku_bloquea(uuid) to authenticated;
+
+create or replace function public.kiroku_desbloquea(p_usuario uuid)
+returns text
+language sql security definer set search_path = public
+as $$
+  delete from public.bloqueos where quien = auth.uid() and a_quien = p_usuario;
+  select 'desbloqueado';
+$$;
+revoke all on function public.kiroku_desbloquea(uuid) from public, anon;
+grant execute on function public.kiroku_desbloquea(uuid) to authenticated;
+
+-- A quién has bloqueado tú (para deshacerlo en Privacidad). Quién te ha
+-- bloqueado a ti no se dice.
+create or replace function public.kiroku_bloqueados()
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'alias', p.alias, 'nombre', p.nombre, 'avatar_url', p.avatar_url, 'creado', b.creado)
+           order by b.creado desc), '[]'::jsonb)
+    from public.bloqueos b join public.perfiles p on p.id = b.a_quien
+   where b.quien = auth.uid();
+$$;
+revoke all on function public.kiroku_bloqueados() from public, anon;
+grant execute on function public.kiroku_bloqueados() to authenticated;
+
+
+-- ── Preferencias (1.0, H: géneros que no quiero ver) ─────────────────────────
+-- Una fila por cuenta con lo que solo afecta a cómo ves KIROKU tú, para que valga
+-- en todos tus dispositivos. Hoy: los géneros que no quieres ver en Explorar,
+-- «Esta temporada» y la mezcla (no en el Gacha, ni en tu archivo). Solo la lee y
+-- la escribe su dueño: nadie más sabe qué has escondido.
+create table if not exists public.preferencias (
+  usuario        uuid primary key default auth.uid() references public.perfiles (id) on delete cascade,
+  generos_fuera  text[] not null default '{}'
+                 check (cardinality(generos_fuera) <= 30 and char_length(array_to_string(generos_fuera, ',')) <= 600),
+  actualizado    timestamptz not null default now()
+);
+alter table public.preferencias enable row level security;
+revoke all on public.preferencias from anon, authenticated;
+grant select, insert, update on public.preferencias to authenticated;
+drop policy if exists "preferencias: las mías" on public.preferencias;
+create policy "preferencias: las mías" on public.preferencias for all to authenticated
+  using (usuario = (select auth.uid()))
+  with check (usuario = (select auth.uid()));
+
+-- ── Calendario en el móvil (1.0, E) ─────────────────────────────────────────
+-- Un enlace secreto (/api/cal/<token>.ics) para suscribirse desde Google Calendar
+-- o el iPhone: los próximos episodios de lo que tienes en Viendo. Se guarda solo la
+-- huella del token (como con Ko-fi): el enlace se enseña una vez, al crearlo.
+-- Cambiarlo invalida el de antes; quitarlo, también. Lo lee el Worker con la clave
+-- pública (kiroku_ics), que solo da id y título de lo que está en Viendo.
+create table if not exists public.calendarios (
+  usuario   uuid primary key references public.perfiles (id) on delete cascade,
+  token_sha text not null unique check (token_sha ~ '^[0-9a-f]{64}$'),
+  creado    timestamptz not null default now(),
+  usado     timestamptz
+);
+alter table public.calendarios enable row level security;
+revoke all on public.calendarios from public, anon, authenticated;
+
+-- Crear (o cambiar) tu enlace: devuelve el token, que no se guarda
+create or replace function public.kiroku_cal_crea()
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare t text := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+begin
+  if auth.uid() is null or not exists (select 1 from public.perfiles where id = auth.uid()) then
+    raise exception 'kiroku_cal: hace falta un perfil' using errcode = '42501';
+  end if;
+  insert into public.calendarios (usuario, token_sha) values (auth.uid(), encode(sha256(convert_to(t, 'UTF8')), 'hex'))
+  on conflict (usuario) do update set token_sha = excluded.token_sha, creado = now(), usado = null;
+  return t;
+end $$;
+revoke all on function public.kiroku_cal_crea() from public, anon;
+grant execute on function public.kiroku_cal_crea() to authenticated;
+
+create or replace function public.kiroku_cal_quita()
+returns void
+language sql security definer set search_path = public
+as $$ delete from public.calendarios where usuario = auth.uid() $$;
+revoke all on function public.kiroku_cal_quita() from public, anon;
+grant execute on function public.kiroku_cal_quita() to authenticated;
+
+-- Si tienes enlace: cuándo lo creaste y cuándo lo pidió tu calendario por última vez
+create or replace function public.kiroku_cal_estado()
+returns table (creado timestamptz, usado timestamptz)
+language sql stable security definer set search_path = public
+as $$ select c.creado, c.usado from public.calendarios c where c.usuario = auth.uid() $$;
+revoke all on function public.kiroku_cal_estado() from public, anon;
+grant execute on function public.kiroku_cal_estado() to authenticated;
+
+-- La del Worker: con el token, lo que tiene en Viendo (anime y pelis, con id de
+-- AniList; 100 como mucho). Token malo: error «kiroku_ics: token».
+create or replace function public.kiroku_ics(p_token text)
+returns table (media_id integer, titulo text)
+language plpgsql security definer set search_path = public
+as $$
+declare v uuid;
+begin
+  select c.usuario into v from public.calendarios c
+   where c.token_sha = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  if v is null then raise exception 'kiroku_ics: token'; end if;
+  -- (una escritura por hora como mucho)
+  update public.calendarios c set usado = now() where c.usuario = v and (c.usado is null or c.usado < now() - interval '1 hour');
+  return query
+    select e.media_id, e.titulo from public.entradas e
+     where e.usuario = v and e.estado = 'viendo' and e.media_id is not null and e.tipo <> 'manga'
+     order by e.editado desc nulls last limit 100;
+end $$;
+revoke all on function public.kiroku_ics(text) from public;
+grant execute on function public.kiroku_ics(text) to anon, authenticated;
+
+-- ── Anime de la temporada (1.0, AB) ─────────────────────────────────────────
+-- En las dos últimas semanas de cada temporada de AniList (invierno = enero a marzo,
+-- primavera = abril a junio, verano = julio a septiembre, otoño = octubre a
+-- diciembre; en hora de Madrid) cada uno vota UN título de esa temporada que tenga
+-- en Visto, Revisto o Viendo. Se puede cambiar mientras está abierta; el primer voto
+-- da un ticket. Al cerrarse, con 3 votos o más (Eric, 20-12), hay ganador y podio.
+-- Nadie ve quién votó qué: solo el recuento, y solo cuando ya ha cerrado. Votan las
+-- cuentas que ya existían al abrirse (para que no se creen cuentas para votar).
+create or replace function public.kiroku_temporada_de(d date)
+returns text
+language sql immutable
+as $$ select (array['WINTER', 'SPRING', 'SUMMER', 'FALL'])[(extract(month from d)::integer - 1) / 3 + 1] || '-' || extract(year from d)::integer $$;
+revoke all on function public.kiroku_temporada_de(date) from public, anon, authenticated;
+
+-- Último día de la temporada ('FALL-2026' → 2026-12-31); null si no es una temporada
+create or replace function public.kiroku_temporada_fin(t text)
+returns date
+language sql immutable
+as $$
+  select case when t ~ '^(WINTER|SPRING|SUMMER|FALL)-[0-9]{4}$' then
+    (make_date(split_part(t, '-', 2)::integer, array_position(array['WINTER', 'SPRING', 'SUMMER', 'FALL'], split_part(t, '-', 1)) * 3, 1)
+      + interval '1 month' - interval '1 day')::date end
+$$;
+revoke all on function public.kiroku_temporada_fin(text) from public, anon, authenticated;
+
+create table if not exists public.votos_temporada (
+  temporada text not null check (temporada ~ '^(WINTER|SPRING|SUMMER|FALL)-[0-9]{4}$'),
+  usuario   uuid not null references public.perfiles (id) on delete cascade,
+  media_id  integer not null check (media_id > 0),
+  -- Título y portada de AniList al votar (para enseñar el podio sin pedirlos)
+  ficha     jsonb not null default '{}' check (jsonb_typeof(ficha) = 'object' and pg_column_size(ficha) <= 2000),
+  creado    timestamptz not null default now(),
+  editado   timestamptz not null default now(),
+  primary key (temporada, usuario)
+);
+create index if not exists votos_temporada_media on public.votos_temporada (temporada, media_id);
+alter table public.votos_temporada enable row level security;
+revoke all on public.votos_temporada from public, anon, authenticated;
+
+-- Votar (o cambiar el voto). Devuelve { temporada, media_id, ticket }.
+create or replace function public.kiroku_vota(p_temporada text, p_media integer)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo    uuid := auth.uid();
+  hoy   date := public.kiroku_dia_madrid();
+  fin   date := public.kiroku_temporada_fin(p_temporada);
+  e     public.entradas;
+  nuevo boolean;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_vota: hace falta un perfil' using errcode = '42501'; end if;
+  if public.kiroku_baneado(yo) then raise exception 'kiroku_vota_baneado: estás baneado'; end if;
+  if fin is null or hoy < fin - 13 or hoy > fin then raise exception 'kiroku_vota_cerrada: esa votación no está abierta'; end if;
+  if (select (creado at time zone 'Europe/Madrid')::date from public.perfiles where id = yo) >= fin - 13 then
+    raise exception 'kiroku_vota_nueva: tu cuenta es de después de abrirse la votación';
+  end if;
+  select * into e from public.entradas
+   where usuario = yo and media_id = p_media and estado in ('visto', 'revisto', 'viendo') and tipo <> 'manga'
+     and media->>'season' = split_part(p_temporada, '-', 1) and media->>'seasonYear' = split_part(p_temporada, '-', 2)
+   limit 1;
+  if not found then raise exception 'kiroku_vota_titulo: ese título no es de esta temporada o no lo tienes en Visto o Viendo'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_gacha:' || yo::text, 0));
+  nuevo := not exists (select 1 from public.votos_temporada where temporada = p_temporada and usuario = yo);
+  insert into public.votos_temporada (temporada, usuario, media_id, ficha)
+  values (p_temporada, yo, p_media, jsonb_strip_nulls(jsonb_build_object('title', e.media->'title', 'coverImage', e.media->'coverImage', 'format', e.media->'format')))
+  on conflict (temporada, usuario) do update set media_id = excluded.media_id, ficha = excluded.ficha, editado = now();
+  if nuevo then
+    insert into public.gacha (usuario) values (yo) on conflict (usuario) do nothing;
+    update public.gacha set extra_tickets = extra_tickets + 1, editado = now() where usuario = yo;
+  end if;
+  return jsonb_build_object('temporada', p_temporada, 'media_id', p_media, 'ticket', nuevo);
+end;
+$$;
+revoke all on function public.kiroku_vota(text, integer) from public, anon;
+grant execute on function public.kiroku_vota(text, integer) to authenticated;
+
+-- Una votación: { temporada, abre, cierra, estado (proxima | abierta | cerrada),
+-- total, minimo, mio (tu voto), puedes (tu cuenta vota), podio }. El podio (los tres
+-- primeros, con empates) solo cuando ha cerrado y con `minimo` votos o más. Sin
+-- `p_temporada`, la de ahora.
+create or replace function public.kiroku_votacion(p_temporada text default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  yo    uuid := auth.uid();
+  hoy   date := public.kiroku_dia_madrid();
+  t     text := coalesce(p_temporada, public.kiroku_temporada_de(public.kiroku_dia_madrid()));
+  fin   date := public.kiroku_temporada_fin(t);
+  est   text;
+  n     integer;
+  minimo constant integer := 3;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_votacion: hace falta un perfil' using errcode = '42501'; end if;
+  if fin is null then raise exception 'kiroku_votacion: esa temporada no existe'; end if;
+  est := case when hoy > fin then 'cerrada' when hoy >= fin - 13 then 'abierta' else 'proxima' end;
+  select count(*) into n from public.votos_temporada where temporada = t;
+  return jsonb_build_object(
+    'temporada', t, 'abre', fin - 13, 'cierra', fin, 'estado', est, 'total', n, 'minimo', minimo,
+    'mio', (select media_id from public.votos_temporada where temporada = t and usuario = yo),
+    'puedes', not public.kiroku_baneado(yo) and (select (creado at time zone 'Europe/Madrid')::date from public.perfiles where id = yo) < fin - 13,
+    'podio', case when est = 'cerrada' and n >= minimo then coalesce((
+      select jsonb_agg(jsonb_build_object('media_id', media_id, 'votos', votos, 'puesto', puesto, 'ficha', ficha) order by puesto, media_id)
+        from (select media_id, count(*) as votos, rank() over (order by count(*) desc) as puesto,
+                     (array_agg(ficha order by editado desc))[1] as ficha
+                from public.votos_temporada where temporada = t group by media_id) x
+       where puesto <= 3), '[]'::jsonb) end);
+end;
+$$;
+revoke all on function public.kiroku_votacion(text) from public, anon;
+grant execute on function public.kiroku_votacion(text) to authenticated;
+
+-- Las ganadoras de antes (las cerradas con ganador), de la última hacia atrás: 12 como mucho
+create or replace function public.kiroku_votaciones()
+returns table (temporada text, total integer, media_id integer, votos integer, ficha jsonb)
+language sql stable security definer set search_path = public
+as $$
+  with t as (
+    select v.temporada, count(*)::integer as total from public.votos_temporada v
+     where public.kiroku_temporada_fin(v.temporada) < public.kiroku_dia_madrid()
+     group by v.temporada having count(*) >= 3
+  ), g as (
+    select v.temporada, v.media_id, count(*)::integer as votos, (array_agg(v.ficha order by v.editado desc))[1] as ficha,
+           rank() over (partition by v.temporada order by count(*) desc) as puesto
+      from public.votos_temporada v join t using (temporada) group by v.temporada, v.media_id
+  )
+  select g.temporada, t.total, g.media_id, g.votos, g.ficha from g join t using (temporada)
+   where auth.uid() is not null and g.puesto = 1
+   order by public.kiroku_temporada_fin(g.temporada) desc, g.media_id
+   limit 12;
+$$;
+revoke all on function public.kiroku_votaciones() from public, anon;
+grant execute on function public.kiroku_votaciones() to authenticated;
+
+-- ── Aniversario de la cuenta (1.0, AC) ──────────────────────────────────────
+-- El día que tu cuenta cumple 1, 2, 3… años (por perfiles.creado, en hora de
+-- Madrid), al entrar: 5 tickets, una vez por año, durante los 30 días siguientes.
+-- La insignia de los años la pinta la web con la fecha de alta.
+create table if not exists public.aniversarios (
+  usuario uuid not null references public.perfiles (id) on delete cascade,
+  anios   integer not null check (anios between 1 and 200),
+  cuando  timestamptz not null default now(),
+  primary key (usuario, anios)
+);
+alter table public.aniversarios enable row level security;
+revoke all on public.aniversarios from public, anon, authenticated;
+
+-- Devuelve { anios, nuevo, tickets }: `nuevo` si acaba de cobrar el de este año
+create or replace function public.kiroku_aniversario()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo    uuid := auth.uid();
+  hoy   date := public.kiroku_dia_madrid();
+  alta  date;
+  n     integer;
+  t     constant integer := 5;
+begin
+  select (creado at time zone 'Europe/Madrid')::date into alta from public.perfiles where id = yo;
+  if yo is null or alta is null then raise exception 'kiroku_aniversario: hace falta un perfil' using errcode = '42501'; end if;
+  n := extract(year from age(hoy, alta))::integer;
+  if n < 1 or hoy > (alta + make_interval(years => n))::date + 30 then
+    return jsonb_build_object('anios', greatest(n, 0), 'nuevo', false, 'tickets', 0);
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_gacha:' || yo::text, 0));
+  insert into public.aniversarios (usuario, anios) values (yo, n) on conflict do nothing;
+  if not found then return jsonb_build_object('anios', n, 'nuevo', false, 'tickets', 0); end if;
+  insert into public.gacha (usuario) values (yo) on conflict (usuario) do nothing;
+  update public.gacha set extra_tickets = extra_tickets + t, editado = now() where usuario = yo;
+  return jsonb_build_object('anios', n, 'nuevo', true, 'tickets', t);
+end;
+$$;
+revoke all on function public.kiroku_aniversario() from public, anon;
+grant execute on function public.kiroku_aniversario() to authenticated;
+
+-- ── Mensajes entre amigos (2026-12-30-mensajes.sql) ────────────────────────
+
+create table if not exists public.mensajes (
+  id      uuid primary key default gen_random_uuid(),
+  de      uuid not null references public.perfiles (id) on delete cascade,
+  para    uuid not null references public.perfiles (id) on delete cascade,
+  texto   text not null check (char_length(btrim(texto)) between 1 and 1000),
+  creado  timestamptz not null default now(),
+  leido   timestamptz,
+  check (de <> para)
+);
+create index if not exists mensajes_pareja_idx on public.mensajes (least(de, para), greatest(de, para), creado desc);
+create index if not exists mensajes_de_idx on public.mensajes (de, creado desc);
+create index if not exists mensajes_sin_leer_idx on public.mensajes (para) where leido is null;
+alter table public.mensajes enable row level security;
+revoke all on public.mensajes from anon, authenticated;
+
+-- Mensajes reportados (un reporte por persona y mensaje; la copia del texto se
+-- queda aunque se borre el mensaje)
+create table if not exists public.reportes_msj (
+  id       uuid primary key default gen_random_uuid(),
+  mensaje  uuid references public.mensajes (id) on delete set null,
+  autor    uuid not null references public.perfiles (id) on delete cascade,
+  reporta  uuid not null references public.perfiles (id) on delete cascade,
+  texto    text not null check (char_length(texto) <= 1000),
+  creado   timestamptz not null default now(),
+  unique (mensaje, reporta)
+);
+create index if not exists reportes_msj_reporta_idx on public.reportes_msj (reporta);
+alter table public.reportes_msj enable row level security;
+revoke all on public.reportes_msj from anon, authenticated;
+
+-- Lo justo de un perfil para pintarlo
+create or replace function public.kiroku_perfil_corto(p uuid)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select jsonb_build_object('id', x.id, 'alias', x.alias, 'nombre', x.nombre, 'avatar_url', x.avatar_url)
+    from public.perfiles x where x.id = p;
+$$;
+revoke all on function public.kiroku_perfil_corto(uuid) from public, anon, authenticated;
+
+-- ¿Puede `a` escribir a `b` ahora mismo? null si sí; si no, el motivo
+create or replace function public.kiroku_chat_motivo(a uuid, b uuid)
+returns text
+language sql stable security definer set search_path = public
+as $$
+  select case
+    when public.kiroku_bloqueo(a, b) then 'bloqueo'
+    when not public.kiroku_son_amigos(a, b) then 'amigos'
+    when public.kiroku_baneado(a) then 'baneado'
+    when public.kiroku_baneado(b) then 'otro_baneado'
+  end;
+$$;
+revoke all on function public.kiroku_chat_motivo(uuid, uuid) from public, anon, authenticated;
+
+-- Escribir a `p_para`
+create or replace function public.kiroku_escribe(p_para uuid, p_texto text)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo  uuid := auth.uid();
+  t   text := btrim(coalesce(p_texto, ''));
+  m   public.mensajes;
+  mot text;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_chat_sesion: hace falta un perfil'; end if;
+  if p_para is null or p_para = yo or not exists (select 1 from public.perfiles where id = p_para) then
+    raise exception 'kiroku_chat_quien: ese operador no existe';
+  end if;
+  mot := public.kiroku_chat_motivo(yo, p_para);
+  if mot = 'bloqueo' then raise exception 'kiroku_chat_quien: ese operador no existe'; end if;
+  if mot = 'amigos' then raise exception 'kiroku_chat_amigos: solo se escribe a los amigos'; end if;
+  if mot = 'baneado' then raise exception 'kiroku_baneado: estás baneado'; end if;
+  if mot = 'otro_baneado' then raise exception 'kiroku_chat_baneado: ahora no puede recibir mensajes'; end if;
+  if char_length(t) not between 1 and 1000 then raise exception 'kiroku_chat_texto: de 1 a 1000 caracteres'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_chat:' || yo::text, 0));
+  if (select count(*) from public.mensajes where de = yo and creado > now() - interval '1 minute') >= 20 then
+    raise exception 'kiroku_chat_prisa: espera un momento antes de seguir';
+  end if;
+  if (select count(*) from public.mensajes where de = yo and creado > now() - interval '1 day') >= 300 then
+    raise exception 'kiroku_chat_tope: 300 mensajes al día como mucho';
+  end if;
+  insert into public.mensajes (de, para, texto) values (yo, p_para, t) returning * into m;
+  return jsonb_build_object('id', m.id, 'de_mi', true, 'texto', m.texto, 'creado', m.creado, 'leido', m.leido);
+end $$;
+revoke all on function public.kiroku_escribe(uuid, text) from public, anon;
+grant execute on function public.kiroku_escribe(uuid, text) to authenticated;
+
+-- Tus conversaciones, la más reciente primero (100 como mucho)
+create or replace function public.kiroku_conversaciones()
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  with mias as (
+    select case when m.de = auth.uid() then m.para else m.de end as otro, m.*
+      from public.mensajes m
+     where m.de = auth.uid() or m.para = auth.uid()
+  ), por as (
+    select distinct on (otro) otro, texto, de = auth.uid() as de_mi, creado
+      from mias order by otro, creado desc
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'otro', public.kiroku_perfil_corto(p.otro),
+           'ultimo', jsonb_build_object('texto', left(p.texto, 140), 'de_mi', p.de_mi, 'creado', p.creado),
+           'sin_leer', (select count(*) from mias s where s.otro = p.otro and s.para = auth.uid() and s.leido is null),
+           'puedes', public.kiroku_chat_motivo(auth.uid(), p.otro) is null)
+         order by p.creado desc), '[]'::jsonb)
+    from (select * from por where not public.kiroku_bloqueo(auth.uid(), otro) order by creado desc limit 100) p;
+$$;
+revoke all on function public.kiroku_conversaciones() from public, anon;
+grant execute on function public.kiroku_conversaciones() to authenticated;
+
+-- Una conversación: los 50 mensajes anteriores a `p_antes` (o los últimos), del
+-- más viejo al más nuevo. Marca como leídos los que te ha mandado el otro.
+create or replace function public.kiroku_mensajes(p_con uuid, p_antes timestamptz default null)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo uuid := auth.uid();
+  l  jsonb;
+  n  integer;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_chat_sesion: hace falta un perfil'; end if;
+  if p_con is null or p_con = yo or not exists (select 1 from public.perfiles where id = p_con) or public.kiroku_bloqueo(yo, p_con) then
+    raise exception 'kiroku_chat_quien: ese operador no existe';
+  end if;
+  if p_antes is null then
+    update public.mensajes set leido = now() where de = p_con and para = yo and leido is null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'de_mi', x.de = yo, 'texto', x.texto, 'creado', x.creado, 'leido', x.leido) order by x.creado), '[]'::jsonb),
+         count(*)
+    into l, n
+    from (select * from public.mensajes m
+           where ((m.de = yo and m.para = p_con) or (m.de = p_con and m.para = yo))
+             and (p_antes is null or m.creado < p_antes)
+           order by m.creado desc limit 50) x;
+  return jsonb_build_object('otro', public.kiroku_perfil_corto(p_con),
+                            'puedes', public.kiroku_chat_motivo(yo, p_con) is null,
+                            'motivo', public.kiroku_chat_motivo(yo, p_con),
+                            'mensajes', l, 'mas', n = 50);
+end $$;
+revoke all on function public.kiroku_mensajes(uuid, timestamptz) from public, anon;
+grant execute on function public.kiroku_mensajes(uuid, timestamptz) to authenticated;
+
+-- Cuántos mensajes tienes sin leer (para el número del buzón)
+create or replace function public.kiroku_sin_leer()
+returns integer
+language sql stable security definer set search_path = public
+as $$
+  select count(*)::integer from public.mensajes m
+   where m.para = auth.uid() and m.leido is null and not public.kiroku_bloqueo(auth.uid(), m.de);
+$$;
+revoke all on function public.kiroku_sin_leer() from public, anon;
+grant execute on function public.kiroku_sin_leer() to authenticated;
+
+-- Borrar un mensaje tuyo (desaparece para los dos)
+create or replace function public.kiroku_mensaje_borra(p_id uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'kiroku_chat_sesion: hace falta un perfil'; end if;
+  delete from public.mensajes where id = p_id and de = auth.uid();
+  if not found then raise exception 'kiroku_chat_falta: ese mensaje ya no está'; end if;
+  return 'borrado';
+end $$;
+revoke all on function public.kiroku_mensaje_borra(uuid) from public, anon;
+grant execute on function public.kiroku_mensaje_borra(uuid) to authenticated;
+
+-- Reportar al admin un mensaje que te han mandado (30 sin resolver como mucho)
+create or replace function public.kiroku_reporta_mensaje(p_id uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  yo uuid := auth.uid();
+  m  public.mensajes;
+begin
+  if yo is null or not exists (select 1 from public.perfiles where id = yo) then raise exception 'kiroku_reporte_sesion: hace falta un perfil'; end if;
+  select * into m from public.mensajes where id = p_id and para = yo;
+  if not found then raise exception 'kiroku_chat_falta: ese mensaje ya no está'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiroku_reporte:' || yo::text, 0));
+  if exists (select 1 from public.reportes_msj where mensaje = p_id and reporta = yo) then return 'ya'; end if;
+  if (select count(*) from public.reportes_msj where reporta = yo) >= 30 then
+    raise exception 'kiroku_reporte_tope: 30 reportes sin resolver';
+  end if;
+  insert into public.reportes_msj (mensaje, autor, reporta, texto) values (p_id, m.de, yo, m.texto);
+  return 'hecho';
+end $$;
+revoke all on function public.kiroku_reporta_mensaje(uuid) from public, anon;
+grant execute on function public.kiroku_reporta_mensaje(uuid) to authenticated;
+
+-- Lo que ve el admin: los mensajes reportados (nada más del chat)
+create or replace function public.kiroku_reportes_mensajes()
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not public.kiroku_soy_admin() then raise exception 'kiroku_admin: solo el admin'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', r.id, 'texto', r.texto, 'existe', r.mensaje is not null, 'creado', r.creado,
+      'autor', public.kiroku_perfil_corto(r.autor) || jsonb_build_object('baneado_hasta', a.baneado_hasta),
+      'reporta', public.kiroku_perfil_corto(r.reporta)) order by r.creado)
+    from public.reportes_msj r join public.perfiles a on a.id = r.autor), '[]'::jsonb);
+end $$;
+revoke all on function public.kiroku_reportes_mensajes() from public, anon;
+grant execute on function public.kiroku_reportes_mensajes() to authenticated;
+
+-- Qué hace el admin con un mensaje reportado: 'descarta', 'borra' (lo borra sin
+-- avisar), 'avisa' (lo borra y avisa) o 'banea' (lo borra y banea p_dias días; 0
+-- o null = para siempre). Se cierran los reportes de ese mensaje.
+create or replace function public.kiroku_modera_mensaje(p_reporte uuid, p_accion text, p_texto text default null, p_dias integer default null)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  r     public.reportes_msj;
+  hasta timestamptz;
+begin
+  if not public.kiroku_soy_admin() then raise exception 'kiroku_admin: solo el admin'; end if;
+  if p_accion not in ('descarta', 'borra', 'avisa', 'banea') then raise exception 'kiroku_modera: acción desconocida'; end if;
+  select * into r from public.reportes_msj where id = p_reporte;
+  if not found then return 'hecho'; end if;
+  if p_accion = 'descarta' then
+    delete from public.reportes_msj where id = p_reporte or (r.mensaje is not null and mensaje = r.mensaje);
+    return 'hecho';
+  end if;
+  if r.autor = auth.uid() and p_accion = 'banea' then raise exception 'kiroku_modera: no te puedes banear'; end if;
+  if r.mensaje is not null then delete from public.mensajes where id = r.mensaje; end if;
+  if p_accion = 'banea' then
+    hasta := case when coalesce(p_dias, 0) <= 0 then 'infinity'::timestamptz else now() + make_interval(days => least(p_dias, 3650)) end;
+    update public.perfiles set baneado_hasta = hasta where id = r.autor;
+  end if;
+  if p_accion in ('avisa', 'banea') then
+    insert into public.avisos (para, tipo, texto, titulo, hasta)
+    values (r.autor, case p_accion when 'avisa' then 'mensaje' else 'mensaje_baneo' end, left(coalesce(p_texto, ''), 600), '', hasta);
+  end if;
+  -- El reporte y los demás de ese mensaje (ya borrado: mensaje es null)
+  delete from public.reportes_msj where id = p_reporte or (mensaje is null and autor = r.autor and texto = r.texto);
+  return 'hecho';
+end $$;
+revoke all on function public.kiroku_modera_mensaje(uuid, text, text, integer) from public, anon;
+grant execute on function public.kiroku_modera_mensaje(uuid, text, text, integer) to authenticated;
+
+-- El número de Reportes del admin cuenta también los mensajes (va aquí, después
+-- de la tabla: una función sql se comprueba al crearla)
+create or replace function public.kiroku_reportes_abiertos()
+returns integer
+language sql stable security definer set search_path = public
+as $$
+  select case when public.kiroku_soy_admin()
+    then (select count(distinct entrada)::integer from public.reportes) + (select count(*)::integer from public.reportes_msj)
+    else 0 end;
+$$;
+revoke all on function public.kiroku_reportes_abiertos() from public, anon;
+grant execute on function public.kiroku_reportes_abiertos() to authenticated;

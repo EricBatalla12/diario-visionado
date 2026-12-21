@@ -171,6 +171,12 @@ export async function borraPerfil(id) {
   const { error } = await sb.from("perfiles").delete().eq("id", id);
   if (error) throw traduce(error);
 }
+// 1.0 (P): «Borrar cuenta» borra también la cuenta de acceso (auth.users), y la
+// cascada, todo lo demás. Si la función no está (o falla), como antes: el perfil.
+export async function borraCuenta(id) {
+  const { error } = await sb.rpc("kiroku_borra_cuenta");
+  if (error) await borraPerfil(id);
+}
 
 // ── Lectura de entradas ──────────────────────────────────────────────────
 // PostgREST devuelve como mucho 1000 filas por petición: se pagina.
@@ -203,11 +209,27 @@ export const COLS_ENTRADA = "id, usuario, media_id, media, titulo, tipo, estado,
 // comentarios que no te dejan ver (y `oculto` en los tuyos), y se guardan con
 // kiroku_guarda (en almacen.js). Sin la migración, de la tabla, como antes.
 let conVista = true;
+// 1.0 (D): la columna «solo_yo» (2026-12-25-privacidad-titulo.sql). Sin ella, se lee sin
+let conSoloYo = true;
+export const haySoloYo = () => conVista && conSoloYo;
+// 1.0 (H): la nota por apartados (2026-12-27-apartados.sql). Sin ella, se lee sin
+let conApartados = true;
+export const hayApartados = () => conVista && conSoloYo && conApartados;
 const sinRelacion = (error) => ["PGRST205", "42P01", "PGRST202"].includes(error?.code) || /Could not find the (table|function)|does not exist/.test(error?.message || "");
 async function deEntradas(consulta) {
   if (conVista) {
-    try { return await consulta("entradas_ver", ", oculto"); }
-    catch (err) { if (!sinRelacion(err)) throw err; conVista = false; }
+    if (conSoloYo && conApartados) {
+      try { return await consulta("entradas_ver", ", oculto, solo_yo, apartados"); }
+      catch (err) { if (sinColumna(err)) conApartados = false; else if (sinRelacion(err)) conVista = false; else throw err; }
+    }
+    if (conVista && conSoloYo) {
+      try { return await consulta("entradas_ver", ", oculto, solo_yo"); }
+      catch (err) { if (sinColumna(err)) conSoloYo = false; else if (sinRelacion(err)) conVista = false; else throw err; }   // («does not exist» casa con las dos: primero la columna)
+    }
+    if (conVista) {
+      try { return await consulta("entradas_ver", ", oculto"); }
+      catch (err) { if (!sinRelacion(err)) throw err; conVista = false; }
+    }
   }
   return consulta("entradas", "");
 }
@@ -223,7 +245,8 @@ export async function guardaFilas(filas) {
     if (!r.error || !sinRelacion(r.error)) return r;
     conGuarda = false;
   }
-  return sb.from("entradas").upsert(filas, { onConflict: "id" }).select("id, editado");
+  // (la base de datos de antes de la 0.9.4 no tiene «solo_yo»)
+  return sb.from("entradas").upsert(filas.map(({ solo_yo, apartados, ...f }) => f), { onConflict: "id" }).select("id, editado");
 }
 
 // Para el directorio de operadores basta una versión ligera: sin la ficha
@@ -263,7 +286,25 @@ export async function aciertosDe(id) {
 }
 
 // Lo que otros operadores tienen registrado de un mismo título
+// 1.0 (AD, Eric 17-12: cambia su decisión del 29-11): también su comentario. Se lee
+// de la vista `entradas_ver`, que ya da vacío el que no te dejan ver (privacidad de
+// cada uno) y el ocultado por el admin: la privacidad la impone la base de datos.
+// Los perfiles, en una segunda consulta (sin fiarse de que la vista deje incrustarlos).
+// Sin la 0.9.4, como antes: sin comentarios.
 export async function otrosDe(mediaId, yo) {
+  if (conVista) {
+    const { data, error } = await sb.from("entradas_ver").select("id, usuario, estado, nota, progreso, editado, comentario, oculto")
+      .eq("media_id", mediaId).neq("usuario", yo).order("nota", { ascending: false, nullsFirst: false }).limit(50);
+    if (!error) {
+      const ids = [...new Set(data.map((f) => f.usuario))];
+      const pf = ids.length ? await sb.from("perfiles").select("id, alias, nombre, avatar_url").in("id", ids) : { data: [] };
+      if (pf.error) throw pf.error;
+      const de = new Map(pf.data.map((p) => [p.id, p]));
+      return data.filter((f) => de.has(f.usuario)).map((f) => ({ ...f, comentario: f.oculto ? "" : String(f.comentario || "").slice(0, 600), perfiles: de.get(f.usuario) }));
+    }
+    if (!sinRelacion(error)) throw error;
+    conVista = false;
+  }
   const { data, error } = await sb.from("entradas")
     .select("id, usuario, estado, nota, progreso, editado, perfiles!inner(alias, nombre, avatar_url)")
     .eq("media_id", mediaId).neq("usuario", yo).order("nota", { ascending: false, nullsFirst: false }).limit(50);
@@ -433,7 +474,7 @@ export function perfilCorto(id) {
 // todo de una vez. Se leen como el archivo.
 const COLS_CARTA = "media_id, pozo, rareza, media, numero, veces, brillante, creado";
 const COLS_GACHA = "gastados, fragmentos, canjeados, premios, piedad_anime, piedad_manga, diaria, racha";
-let conMisiones = true, conRegalos = true, con092 = true, conNavidad = true;   // lo que tiene la base de datos
+let conMisiones = true, conRegalos = true, con092 = true, conNavidad = true, conExtra = true;   // lo que tiene la base de datos
 // 0.9.10 (2026-12-19-navidad.sql): el adviento de Navidad
 export const hayNavidad = () => conNavidad;
 // 0.9.2 (2026-12-08-perfil-gacha.sql): Eclipse, calendario y brillante en el intercambio
@@ -452,6 +493,13 @@ export async function cartasDe(usuario) {
 
 export async function gachaDe(usuario) {
   const pide = (c) => sb.from("gacha").select(c).eq("usuario", usuario).maybeSingle();
+  // 1.0 (AB y AC): los tickets de votar y del aniversario
+  if (conExtra && conNavidad && con096 && conMisiones && conRegalos && con092) {
+    const r = await pide(COLS_GACHA + ", misiones, regalos, busca, calendario, cal_dia, cal_tickets, invitaciones, adviento, adviento_tickets, extra_tickets");
+    if (!r.error) return r.data;
+    if (!sinColumna(r.error)) throw r.error;
+    conExtra = false;
+  }
   // 0.9.10: el adviento de Navidad (sin la migración, sin él)
   if (conNavidad && con096 && conMisiones && conRegalos && con092) {
     const r = await pide(COLS_GACHA + ", misiones, regalos, busca, calendario, cal_dia, cal_tickets, invitaciones, adviento, adviento_tickets");
@@ -937,3 +985,141 @@ export async function opinionesRanking() {
   const m = new Map(ps.map((p) => [p.id, p]));
   return data.map((x) => ({ ...x, perfil: m.get(x.usuario) || null }));
 }
+
+// ── Diario con fechas (1.0, C; 2026-12-22-diario.sql) ─────────────────────
+// Qué día vio `usuario` cada episodio desde `desde` (AAAA-MM-DD). Filas
+// { dia, media_id, manga, desde, hasta, termina } y, en el tuyo, `cuando`.
+// Sin la migración, null (el Perfil no enseña el diario).
+let conDiario = true;
+export async function diario(usuario, desde) {
+  if (!conDiario) return null;
+  const { data, error } = await sb.rpc("kiroku_diario", { p_usuario: usuario, p_desde: desde });
+  if (error) { if (sinFuncion(error)) { conDiario = false; return null; } throw traduce(error); }
+  return Array.isArray(data) ? data : [];
+}
+
+// ── Notas por episodio (1.0, A; 2026-12-23-notas.sql) ─────────────────────
+// Las de un título que puedes leer: { notas: [...], bloqueadas: [{ episodio, n }] }.
+// Sin la migración, null (la ficha no enseña las notas).
+let conNotas = true;
+export const hayNotas = () => conNotas;
+const ERR_NOTA = { kiroku_nota_llega: "Solo puedes dejar notas en episodios a los que ya has llegado.", kiroku_nota_texto: "La nota va de 1 a 500 caracteres.",
+  kiroku_nota_tope: "Ya tienes 2000 notas: borra alguna para dejar más.", kiroku_nota_falta: "Esa nota ya no está.", kiroku_nota_sesion: "Hace falta una sesión." };
+const traduceNota = (error) => {
+  const m = (error?.message || String(error));
+  const k = Object.keys(ERR_NOTA).find((x) => m.includes(x));
+  return k ? new Error(ERR_NOTA[k]) : traduce(error);
+};
+export async function notas(media) {
+  if (!conNotas) return null;
+  const { data, error } = await sb.rpc("kiroku_notas", { p_media: media });
+  if (error) { if (sinFuncion(error)) { conNotas = false; return null; } throw traduceNota(error); }
+  return { notas: data?.notas || [], bloqueadas: data?.bloqueadas || [] };
+}
+export async function escribeNota(media, episodio, texto, responde = null) {
+  const { data, error } = await sb.rpc("kiroku_nota_escribe", { p_media: media, p_episodio: episodio, p_texto: texto, p_responde: responde });
+  if (error) throw traduceNota(error);
+  return data;
+}
+export async function borraNota(id) {
+  const { error } = await sb.rpc("kiroku_nota_borra", { p_id: id });
+  if (error) throw traduceNota(error);
+}
+
+// ── Reacciones y bloquear (1.0, F y H; 2026-12-24-reacciones-bloqueos.sql) ──
+// Sin la migración: hayBloqueos() da false y lo que lee devuelve null.
+let conBloqueos = true;
+export const hayBloqueos = () => conBloqueos;
+const ERR_BLOQ = { kiroku_bloqueo_admin: "Al admin no se le puede bloquear.", kiroku_bloqueo_tope: "Ya tienes 500 bloqueados.",
+  kiroku_bloqueo_quien: "Ese operador ya no está.", kiroku_reac_falta: "Eso ya no se puede ver.", kiroku_reac_emoji: "Esa reacción no existe.",
+  kiroku_baneado: "Estás baneado: mientras dure, no puedes reaccionar." };
+const traduceBloq = (error) => {
+  const m = error?.message || String(error), k = Object.keys(ERR_BLOQ).find((x) => m.includes(x));
+  return k ? new Error(ERR_BLOQ[k]) : traduce(error);
+};
+async function rpcBloq(nombre, args) {
+  if (!conBloqueos) return null;
+  const { data, error } = await sb.rpc(nombre, args);
+  if (error) { if (sinFuncion(error)) { conBloqueos = false; return null; } throw traduceBloq(error); }
+  return data;
+}
+// Cada fila: { entrada, cuenta: { fuego: 2, … }, mia, quien: [...] | null }
+export const reacciones = (ids) => ids.length ? rpcBloq("kiroku_reacciones", { p_entradas: ids }) : Promise.resolve([]);
+export const reacciona = (entrada, emoji) => rpcBloq("kiroku_reacciona", { p_entrada: entrada, p_emoji: emoji });
+export const reaccionesNuevas = (desde) => rpcBloq("kiroku_reacciones_nuevas", { p_desde: desde });
+export const bloquea = (id) => rpcBloq("kiroku_bloquea", { p_usuario: id });
+export const desbloquea = (id) => rpcBloq("kiroku_desbloquea", { p_usuario: id });
+export const bloqueados = () => rpcBloq("kiroku_bloqueados", {});
+
+// ── Calendario en el móvil (1.0, E; 2026-12-28-calendario.sql) ──────────────
+// null = sin la migración. El token solo llega al crearlo (se guarda su huella).
+export async function calendarioEstado() {
+  const { data, error } = await sb.rpc("kiroku_cal_estado");
+  if (error) { if (sinFuncion(error)) return null; throw traduce(error); }
+  const f = Array.isArray(data) ? data[0] : data;
+  return { tiene: Boolean(f?.creado), creado: f?.creado || null, usado: f?.usado || null };
+}
+export async function calendarioCrea() {
+  const { data, error } = await sb.rpc("kiroku_cal_crea");
+  if (error) throw traduce(error);
+  return String(data || "");
+}
+export async function calendarioQuita() {
+  const { error } = await sb.rpc("kiroku_cal_quita");
+  if (error) throw traduce(error);
+}
+
+// ── Anime de la temporada y aniversario (1.0, AB y AC; 2026-12-29-temporada-aniversario.sql) ─
+// null = sin la migración
+const ERR_VOTO = { kiroku_vota_cerrada: "La votación ya no está abierta.", kiroku_vota_nueva: "Tu cuenta es de después de abrirse esta votación: votarás en la siguiente.",
+  kiroku_vota_titulo: "Ese título no es de esta temporada o no lo tienes en Visto o Viendo.", kiroku_vota_baneado: "Estás baneado: no puedes votar." };
+export async function votacion(temporada = null) {
+  const { data, error } = await sb.rpc("kiroku_votacion", temporada ? { p_temporada: temporada } : {});
+  if (error) { if (sinFuncion(error)) return null; throw traduce(error); }
+  return data;
+}
+export async function vota(temporada, mediaId) {
+  const { data, error } = await sb.rpc("kiroku_vota", { p_temporada: temporada, p_media: mediaId });
+  if (error) { const k = Object.keys(ERR_VOTO).find((x) => String(error.message || "").includes(x)); throw k ? new Error(ERR_VOTO[k]) : traduce(error); }
+  return data;
+}
+export async function votaciones() {
+  const { data, error } = await sb.rpc("kiroku_votaciones");
+  if (error) { if (sinFuncion(error)) return []; throw traduce(error); }
+  return data || [];
+}
+export async function aniversario() {
+  const { data, error } = await sb.rpc("kiroku_aniversario");
+  if (error) { if (sinFuncion(error)) return null; throw traduce(error); }
+  return data;
+}
+
+// ── Mensajes entre amigos (1.0, O: 2026-12-30-mensajes.sql) ──────────────
+// Sin la migración, `hayMensajes()` pasa a false y la web no enseña el chat.
+let conMensajes = true;
+export const hayMensajes = () => conMensajes;
+const ERR_MSJ = {
+  kiroku_chat_amigos: "Solo puedes escribir a tus amigos.", kiroku_chat_baneado: "Ahora no puede recibir mensajes.",
+  kiroku_chat_texto: "El mensaje tiene que tener de 1 a 1000 caracteres.", kiroku_chat_prisa: "Vas muy rápido: espera un momento antes de seguir.",
+  kiroku_chat_tope: "Ya has mandado 300 mensajes hoy. Mañana más.", kiroku_chat_quien: "Esa conversación ya no está.",
+  kiroku_chat_falta: "Ese mensaje ya no está.", kiroku_baneado: "Estás baneado: no puedes escribir mensajes.",
+  kiroku_reporte_tope: "Tienes 30 reportes sin resolver: espera a que el admin los mire.",
+};
+async function rpcMsj(nombre, args = {}) {
+  if (!conMensajes) return null;
+  const { data, error } = await sb.rpc(nombre, args);
+  if (error) {
+    if (sinFuncion(error)) { conMensajes = false; return null; }
+    const k = Object.keys(ERR_MSJ).find((x) => String(error.message || "").includes(x));
+    throw k ? new Error(ERR_MSJ[k]) : traduce(error);
+  }
+  return data;
+}
+export const conversaciones = () => rpcMsj("kiroku_conversaciones");
+export const mensajes = (con, antes = null) => rpcMsj("kiroku_mensajes", { p_con: con, p_antes: antes });
+export const escribe = (para, texto) => rpcMsj("kiroku_escribe", { p_para: para, p_texto: texto });
+export const sinLeer = () => rpcMsj("kiroku_sin_leer");
+export const borraMensaje = (id) => rpcMsj("kiroku_mensaje_borra", { p_id: id });
+export const reportaMensaje = (id) => rpcMsj("kiroku_reporta_mensaje", { p_id: id });
+export const reportesMensajes = () => rpcMsj("kiroku_reportes_mensajes");
+export const moderaMensaje = (id, accion, texto = null, dias = null) => rpcMsj("kiroku_modera_mensaje", { p_reporte: id, p_accion: accion, p_texto: texto, p_dias: dias });

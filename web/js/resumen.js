@@ -104,6 +104,9 @@ function portada(x, im, color, px, py, pw, ph, bisel = 16) {
   x.restore();
 }
 
+// 1.0 (T): las piezas del dibujo, para la imagen de un título (compartir.js)
+export { F, C, COLOR_R, imagen, fuentes, cabe, lineas, portada };
+
 export async function dibuja(canvas, d, quien) {
   canvas.width = W; canvas.height = H;
   const x = canvas.getContext("2d");

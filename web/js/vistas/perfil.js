@@ -1,13 +1,15 @@
 // 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
-import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto } from "../almacen.js";
+import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto, yoMismo } from "../almacen.js";
 import { aviso, reducido, anioResumen } from "../ui.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
 import * as amigos from "../amigos.js";
-import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia, insigniaNavidad } from "../cosmeticos.js";
+import * as mensajes from "../mensajes.js";
+import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia, insigniaNavidad, insigniaAnios, aniosDe } from "../cosmeticos.js";
 import { insignia as deNavidad } from "../adviento.js";
+import * as diario from "../diario.js";
 
 const conEclipse = () => (esPropio() ? coleccionPropia() : coleccionSujeto()).cartas.some((c) => c.eclipse);
 const conNavidad = () => deNavidad((esPropio() ? coleccionPropia() : coleccionSujeto()).gacha);
@@ -39,7 +41,7 @@ function identidad(s, { previa = false } = {}) {
     <div class="id-datos">
       <div class="id-cab">
       <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
-      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}
+      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>
@@ -52,7 +54,7 @@ function identidad(s, { previa = false } = {}) {
         <div><dt>Nota media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div>
         <div><dt>Logros</dt><dd>${hechos}/${s.logros.length}</dd></div>
       </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
     </div>
   </section>`;
 }
@@ -90,6 +92,8 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
     </section>
   </div>
 
+  <section class="panel p-diario" data-diario hidden></section>
+
   <section class="panel p-logros">
     <h2 class="p-tit"><span>Logros</span><i>実績</i><small>${hechos} de ${s.logros.length}</small></h2>
     <div class="logros">${s.logros.map((l) => `
@@ -101,7 +105,10 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   </section>`;
 
   escaparate.conecta(raiz, abreFicha);
+  // 1.0 (C): el diario llega aparte (sin la migración, no sale)
+  diario.monta(raiz.querySelector("[data-diario]"), { usuario: sujetoActual()?.id, propio, abreFicha });
   amigos.conecta(raiz, () => { if (raiz.isConnected && raiz.dataset.vista === "perfil") pinta(raiz, { stats: s, abreFicha, param }); });
+  mensajes.conectaBoton(raiz);
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
   // El nombre ya no se cambia pulsándolo (0.9.9, Eric 12-12): se cambiaba sin
   // querer. Va en Editar perfil → Aspecto.

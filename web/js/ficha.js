@@ -3,10 +3,12 @@
 // sirve de vista previa para algo que aún no está en el archivo, y de ficha
 // en solo lectura cuando el registro es de otro operador.
 import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso, reducido,
-  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe } from "./ui.js";
-import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas } from "./almacen.js";
-import { detalle, sagas, refrescar, marcaSaga } from "./anilist.js";
-import { otrosDe, perfilCorto } from "./nube.js";
+  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, mediaApartados } from "./ui.js";
+import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube } from "./almacen.js";
+import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
+import { escondido } from "./preferencias.js";
+import * as traducir from "./traducir.js";
+import { otrosDe, perfilCorto, haySoloYo, hayApartados } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
 import * as social from "./social.js";
 import { cambiosProgreso, celebra, reglaEstado, emitidos, seEmite } from "./progreso.js";
@@ -17,7 +19,7 @@ let alAbrirPaleta = null;   // lo inyecta app.js para "vincular con AniList"
 
 export const conectaPaleta = (fn) => (alAbrirPaleta = fn);
 
-const ESTADO_AL = { visto: "Visto", viendo: "Viendo", pendiente: "Pendiente", revisto: "Revisto", abandonado: "Abandonado" };
+const ESTADO_AL = { visto: "Visto", viendo: "Viendo", pausa: "En pausa", pendiente: "Pendiente", revisto: "Revisto", abandonado: "Abandonado" };
 const STATUS = { FINISHED: "Finalizado", RELEASING: "En emisión", NOT_YET_RELEASED: "Próximamente", CANCELLED: "Cancelado", HIATUS: "En pausa" };
 const SEASON = { WINTER: "Invierno", SPRING: "Primavera", SUMMER: "Verano", FALL: "Otoño" };
 const RELACION = { SEQUEL: "Secuela", PREQUEL: "Precuela", SIDE_STORY: "Historia paralela", SPIN_OFF: "Spin-off",
@@ -122,6 +124,15 @@ function abreYa(uid, previa) {
   d.onpointerdown = (ev) => { fueraAlPulsar = ev.target === d && fuera(d, ev); };
   d.onclick = (ev) => { if (fueraAlPulsar && ev.target === d && fuera(d, ev)) cierraBonito(); };
   d.querySelector("[data-mio]")?.addEventListener("click", (ev) => abre(ev.currentTarget.dataset.mio));
+  conectaIr(d);
+  // 1.0 (F): reacciones. En lo tuyo terminado, quién; en lo de otro, la fila para reaccionar
+  if (e && d.querySelector("#fi-reac")) import("./reacciones.js").then((r) => {
+    const n = d.querySelector("#fi-reac");
+    if (esMia(e.uid)) { const centra = reacAlAbrir === e.uid; reacAlAbrir = null; r.enFichaPropia(n, e.uid, { centra }); }
+    else if (r.puede(e.estado)) { n.className = "fi-sec fi-reac-ajeno"; n.innerHTML = `<span class="rx-etq">¿Qué te parece que lo haya terminado?</span>${r.hueco(e.uid)}`; r.monta(n); }
+  }).catch(() => {});
+  // 1.0 (A): notas por episodio (si lo tienes en tu archivo)
+  if (m?.id) { const centra = notasAlAbrir === uid; notasAlAbrir = null; import("./notas.js").then((n) => n.enFicha(d.querySelector("#fi-notas"), m.id, { alCerrar: () => d.close(), centra })).catch(() => {}); }
   if (m?.id) { cargaSaga(d, m.id); cargaDetalle(d, m.id); cargaOtros(d, m.id, e); botonRecomendar(d.querySelector("#fi-recomienda"), m); enListas(d.querySelector("#fi-listas"), m, e); }
   if (e?.recomendadoPor) quienRecomendo(d, e.recomendadoPor);
   if (e) cargaSocial(d, e);
@@ -161,6 +172,29 @@ export function cierra() { if (dlg().open) dlg().close(); }
 // scroll. Antes se esperaba a la completa y, si AniList iba lento, parecía
 // que pulsar no hacía nada.
 const CAMPOS_CORTA = ["id", "type", "format", "status", "season", "seasonYear", "episodes", "chapters", "title", "coverImage", "nextAiringEpisode"];
+// 1.0 (AK-1): al apuntar algo como Visto desde el buscador, la ficha se abre
+// ya en la nota y la señala (en el test no se sabía dónde ponerla)
+export function abreEnNota(uid) {
+  abre(uid);
+  setTimeout(() => {
+    const d = dlg(), n = d.querySelector(".reg-dial");
+    if (!d.open || actual !== uid || !n) return;
+    n.scrollIntoView({ block: "center", behavior: reducido() ? "auto" : "smooth" });
+    n.classList.add("pide-nota");
+    aviso("¿Qué nota le pones? Arrastra la barra o escríbela (puedes dejarlo sin nota).");
+    const quita = () => n.classList.remove("pide-nota");
+    n.addEventListener("pointerdown", quita, { once: true });
+    n.addEventListener("keydown", quita, { once: true });
+  }, 350);
+}
+
+// 1.0 (A): desde el aviso de Hoy, la ficha abierta en las notas
+let notasAlAbrir = null;
+export function abreEnNotas(uid) { notasAlAbrir = uid; abre(uid); }
+// 1.0 (F): desde el aviso de reacciones, la ficha abierta en ellas
+let reacAlAbrir = null;
+export function abreEnReacciones(uid) { reacAlAbrir = uid; abre(uid); }
+
 export function abrePrevia(nodo) {
   const ya = porMedia(nodo.id);
   if (ya) return abre(ya.uid);
@@ -179,12 +213,20 @@ function plantilla(e, m) {
   const claveTipo = e ? e.tipo : tipoDe(m);
   const tipo = infoTipo(claveTipo);
   const falso = e || { titulo, media: m, tipo: "anime" };
+  // 1.0 (AG, Eric 17-12): formato, temporada, estudio y géneros llevan a Explorar
+  // con ese filtro. El estudio, cuando llega su id con el detalle (cargaDetalle).
+  const ir = (texto, destino) => destino ? `<button class="fi-ir" data-ir="${esc(JSON.stringify(destino))}" title="Ver más en Explorar">${esc(texto)}</button>` : esc(texto);
+  const tipoAl = m?.type === "MANGA" ? "MANGA" : "ANIME";
   const meta = m ? [
-    formato(m),
-    m.episodes ? `${m.episodes} ep${m.duration ? " × " + m.duration + " min" : ""}` : (m.chapters ? m.chapters + " capítulos" : null),
-    m.season ? `${SEASON[m.season]} ${m.seasonYear}` : m.seasonYear,
-    m.studio, STATUS[m.status],
-  ].filter(Boolean) : [tipo?.nombre, "Sin vincular a AniList"];
+    // Manhwa y manhua: el país (en Explorar, el formato es MANGA para los tres)
+    formato(m) && ir(formato(m), tipoAl === "MANGA" && ["KR", "CN", "TW"].includes(m.countryOfOrigin) ? { tipo: "MANGA", pais: m.countryOfOrigin }
+      : m.format && FORMATOS[m.format] ? { tipo: tipoAl, formato: m.format } : null),
+    m.episodes ? esc(`${m.episodes} ep${m.duration ? " × " + m.duration + " min" : ""}`) : (m.chapters ? esc(m.chapters + " capítulos") : null),
+    m.season ? ir(`${SEASON[m.season]} ${m.seasonYear}`, m.type === "ANIME" && m.seasonYear ? { temporada: { season: m.season, anio: m.seasonYear } } : null) : m.seasonYear ? esc(m.seasonYear) : null,
+    m.studio ? `<span data-estudio>${esc(m.studio)}</span>` : null, STATUS[m.status] ? esc(STATUS[m.status]) : null,
+  ].filter(Boolean) : [esc(tipo?.nombre || ""), "Sin vincular a AniList"];
+  // 1.0 (Eric, 20-12): qué es en su saga. Con lo guardado al momento; cargaSaga lo afina
+  if (m?.saga) meta.push(chipPapel(m.saga.p || (["OVA", "SPECIAL", "ONE_SHOT"].includes(m.format) ? "e" : "c")));
   const sig = m?.nextAiringEpisode;
   return `
   <div class="fi-banner" ${m?.bannerImage ? `style="background-image:url('${esc(m.bannerImage)}')"` : ""}></div>
@@ -195,18 +237,20 @@ function plantilla(e, m) {
       <span class="etq">${esc(tipo?.jp || "")} · ${esc(nombreTipo(claveTipo, m))}</span>
       <h2>${esc(titulo)}</h2>
       ${m ? `<p class="fi-alt">${esc([m.title.romaji !== titulo ? m.title.romaji : null, m.title.native].filter(Boolean).join(" · "))}</p>` : ""}
-      <ul class="fi-meta">${meta.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <ul class="fi-meta">${meta.map((x) => `<li>${x}</li>`).join("")}</ul>
       <div class="fi-cifras">
         ${m?.averageScore ? `<div><small>AniList</small><b>${(m.averageScore / 10).toFixed(1)}</b></div>` : ""}
         ${m?.popularity ? `<div><small>Popularidad</small><b>${m.popularity.toLocaleString("es-ES")}</b></div>` : ""}
         ${sig ? `<div class="fi-sig"><small>Ep ${sig.episode} en</small><b>${cuentaAtras(sig.airingAt - Date.now() / 1000)}</b></div>` : ""}
       </div>
-      ${m?.genres?.length ? `<div class="fi-gen">${m.genres.map((g) => `<span>${esc(genero(g))}</span>`).join("")}</div>` : ""}
+      ${m?.genres?.length ? `<div class="fi-gen">${m.genres.map((g) => `<button class="fi-ir" data-ir="${esc(JSON.stringify({ tipo: m.type === "MANGA" ? "MANGA" : "ANIME", genero: g }))}" title="Ver más en Explorar">${esc(genero(g))}</button>`).join("")}</div>` : ""}
     </div>
   </header>
   ${m?.id ? `<div id="fi-saga-aviso"></div>` : ""}
   ${e && esMia(e.uid) ? registro(e) : e ? ajeno(e) + alta(m, e) : alta(m)}
-  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
+  ${e && (e.estado === "visto" || e.estado === "revisto") ? `<div id="fi-reac"></div>` : ""}
+  ${m?.id ? `<div id="fi-notas"></div>` : ""}
+  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div><div id="fi-trailer"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
   <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
 }
 
@@ -225,7 +269,9 @@ function registro(e) {
   const hechos = e.progreso || 0;
   return `<section class="fi-reg reg" style="--ce:${es.color}" data-jp="${esc(es.jp)}">
     <h3 class="p-tit"><span>Tu registro</span><i>記録</i><small class="fi-guardado" aria-live="polite"></small>
+      ${haySoloYo() ? `<button class="fi-solo ${e.soloYo ? "on" : ""}" data-solo-yo aria-pressed="${Boolean(e.soloYo)}" title="Solo yo: nadie más lo ve (ni en Gente, ni en tu enlace público, ni en el ranking)">${e.soloYo ? "🔒 Solo yo" : "🔓 Visible"}</button>` : ""}
       <button class="fi-borra" data-borra title="Borrar del archivo" aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar</button></h3>
+    ${haySoloYo() ? `<p class="fi-solo-nota" ${e.soloYo ? "" : "hidden"}><b>🔒 Solo lo ves tú.</b> Nadie más lo ve: ni en Gente, ni en la actividad, ni en tu enlace público, ni en el ranking. Para ti cuenta igual.</p>` : ""}
     ${e.recomendadoPor ? `<p class="fi-recomendado" hidden></p>` : ""}
     <div class="reg-estados" role="radiogroup" aria-label="Estado" style="--i:${claves.indexOf(e.estado)};--c:${es.color}">
       <span class="reg-luz" aria-hidden="true"></span>
@@ -268,15 +314,49 @@ function registro(e) {
       <label class="campo reg-titulo"><span>Tu título</span><input id="fi-titulo" value="${esc(e.titulo)}" maxlength="120"></label>
       <div class="reg-cuando">${cuando(e)}</div>
     </div>
+    ${hayApartados() ? apartadosReg(e) : ""}
     <label class="reg-log"><span class="reg-etq">› Comentario<i>_</i><small class="reg-cuenta" id="fi-com-n">${(e.comentario || "").length}/600</small></span><textarea id="fi-com" rows="5" maxlength="600" placeholder="Lo que te pareció, sin spoilers." ${social.baneado() ? "readonly" : ""}>${esc(e.comentario || "")}</textarea></label>
+    <small class="fi-com-ok" id="fi-com-ok" aria-live="polite"></small>
     ${social.baneado() ? `<p class="fi-com-aviso">禁 Estás baneado ${esc(social.fechaBaneo(social.hastaBaneo()))}: no puedes escribir comentarios.</p>`
       : e.oculto ? `<p class="fi-com-aviso" id="fi-com-oculto">隠 Este comentario está <b>oculto por spoiler</b>: solo lo ves tú. Si lo reescribes sin destripar nada, vuelve a verse.</p>` : ""}
     <div class="fi-com-social" id="fi-com-social"></div>
     <div class="fi-acc">
       <button class="btn" data-vincula>${m ? `↺ <span class="largo">Cambiar vínculo de AniList</span><span class="corto">Vínculo</span>` : `⌁ <span class="largo">Vincular con AniList</span><span class="corto">Vincular</span>`}</button>
       ${m?.siteUrl ? `<a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener"><span class="largo">Abrir en AniList</span><span class="corto">AniList</span> ↗</a>` : ""}
+      <button class="btn" data-comparte-t title="Una imagen para historias con la portada y tu nota"><span class="largo">共有 Compartir como imagen</span><span class="corto">共有 Imagen</span></button>
     </div>
   </section>`;
+}
+
+// 1.0 (H): nota por apartados. Plegado para que la ficha no crezca; arriba, en
+// pequeño, lo que ya tiene. Cada apartado de 0 a 10 en medios puntos; la nota
+// sigue a la media mientras no la cambies a mano.
+const fmtAp = (n) => n == null ? "—" : String(n).replace(".", ",");
+function resumenAp(a) {
+  return a ? APARTADOS.filter(([k]) => a[k] != null).map(([k, n, jp]) => `<span title="${n}"><i>${jp}</i>${fmtAp(a[k])}</span>`).join("") : "";
+}
+function apartadosReg(e) {
+  const a = e.apartados || {};
+  const media = mediaApartados(e.apartados);
+  return `<details class="reg-apart" data-apart>
+    <summary><span class="reg-etq">› Por apartados</span><span class="ap-resumen" data-ap-resumen>${resumenAp(e.apartados) || "<em>Historia, animación, música…</em>"}</span></summary>
+    <div class="ap-filas">
+      ${APARTADOS.map(([k, n, jp]) => `<div class="ap-fila ${a[k] == null ? "vacia" : ""}" data-ap="${k}">
+        <i aria-hidden="true">${jp}</i><span>${n}</span>
+        <input type="range" min="0" max="10" step="0.5" value="${a[k] ?? 5}" aria-label="${n}, de 0 a 10" style="--v:${a[k] ?? 0}">
+        <b data-ap-val>${fmtAp(a[k])}</b>
+        <button class="ap-quita" data-ap-quita ${a[k] == null ? "hidden" : ""} aria-label="Quitar ${n}" title="Quitar">✕</button>
+      </div>`).join("")}
+    </div>
+    <p class="ap-pie"><span>Media <b data-ap-media>${fmtAp(media)}</b></span>
+      <button class="enlace" data-ap-nota ${media == null || media === e.nota ? "hidden" : ""}>Ponerla como nota</button>
+      <small>La nota sigue a la media mientras no la cambies a mano.</small></p>
+  </details>`;
+}
+function apartadosAjeno(a) {
+  if (!a) return "";
+  return `<div class="fa-apart" aria-label="Nota por apartados">${APARTADOS.filter(([k]) => a[k] != null).map(([k, n, jp]) =>
+    `<div class="fa-ap"><i aria-hidden="true">${jp}</i><span>${n}</span><span class="fa-ap-barra" style="--v:${a[k]}"></span><b>${fmtAp(a[k])}</b></div>`).join("")}</div>`;
 }
 
 // Cuándo lo viste: año con ◀ ▶ (o escrito), los doce meses a la vista y
@@ -314,6 +394,7 @@ function ajeno(e) {
         <small>${[total ? `${e.progreso || 0}/${total} ${unidad(e)}` : null, e.anio && e.mes ? MESES[e.mes - 1] : null, e.anio || "∞ Atemporal"].filter(Boolean).join(" · ")}</small>
       </div>
     </div>
+    ${hayApartados() ? apartadosAjeno(e.apartados) : ""}
     ${e.comentario ? `<blockquote class="fa-com">${esc(e.comentario)}</blockquote><div class="fa-social" id="fi-com-social"></div>` : ""}
   </section>`;
 }
@@ -422,10 +503,12 @@ function conectaRegistro(d, e0) {
     if (n != null) { rg.value = n; rg.removeAttribute("data-vacia"); } else rg.setAttribute("data-vacia", "1");
     d.querySelector("[data-sin-nota]").textContent = n == null ? "Sin nota" : "Quitar nota";
   };
+  let alNota = () => {};   // (los apartados: «Ponerla como nota» según la nota)
   const guardaNota = (n) => {
     const antes = e().nota;
     if (n === antes) return;
     pon({ nota: n });
+    alNota();
     if (n >= 10 && (antes == null || antes < 10)) tarjetaTitulo({ jp: "傑作", linea1: "OBRA MAESTRA", linea2: e().titulo, clase: "oro" });
   };
   rg.addEventListener("input", () => pintaNota(+rg.value));
@@ -444,7 +527,7 @@ function conectaRegistro(d, e0) {
     cancela: () => { arrastrando = false; pintaNota(e().nota); },
   });
   rg.addEventListener("change", () => guardaNota(redondea(+rg.value)));
-  d.querySelector("[data-sin-nota]").addEventListener("click", () => { if (e().nota != null) { pon({ nota: null }); pintaNota(null); } });
+  d.querySelector("[data-sin-nota]").addEventListener("click", () => { if (e().nota != null) { pon({ nota: null }); pintaNota(null); alNota(); } });
 
   // − / ＋
   let enCurso = null, repite = null;
@@ -488,6 +571,60 @@ function conectaRegistro(d, e0) {
     pintaNota(n);
     guardaNota(n);
   });
+
+  // 1.0 (T): compartir como imagen (el módulo, al pulsar)
+  d.querySelector("[data-comparte-t]")?.addEventListener("click", async () => {
+    try { (await import("./compartir.js")).abre(e()); } catch (err) { aviso("No se pudo abrir: " + err.message); }
+  });
+
+  // 1.0 (H): apartados. Mover la barra solo pinta; al soltar se guarda (con la
+  // nota, si iba con la media: así se deshace de una vez)
+  const ap = d.querySelector("[data-apart]");
+  if (ap) {
+    const pintaAp = () => {
+      const a = e().apartados || {}, media = mediaApartados(e().apartados);
+      ap.querySelectorAll("[data-ap]").forEach((f) => {
+        const v = a[f.dataset.ap], r = f.querySelector("input");
+        f.classList.toggle("vacia", v == null);
+        f.querySelector("[data-ap-val]").textContent = fmtAp(v);
+        f.querySelector("[data-ap-quita]").hidden = v == null;
+        if (v != null) r.value = v;
+        r.style.setProperty("--v", v ?? 0);
+      });
+      ap.querySelector("[data-ap-media]").textContent = fmtAp(media);
+      ap.querySelector("[data-ap-nota]").hidden = media == null || media === e().nota;
+      ap.querySelector("[data-ap-resumen]").innerHTML = resumenAp(e().apartados) || "<em>Historia, animación, música…</em>";
+    };
+    const guardaAp = (k, v) => {
+      const x = e(), antes = x.apartados || {};
+      if (antes[k] === v || (v == null && antes[k] == null)) return pintaAp();
+      const nuevos = { ...antes };
+      if (v == null) delete nuevos[k]; else nuevos[k] = v;
+      const apartados = Object.keys(nuevos).length ? nuevos : null;
+      const cambios = { apartados };
+      // La nota sigue a la media si no tenía o si era la media de antes
+      const mediaAntes = mediaApartados(x.apartados), media = mediaApartados(apartados);
+      if (media != null && (x.nota == null || x.nota === mediaAntes)) cambios.nota = media;
+      pon(cambios);
+      if (cambios.nota != null) {
+        pintaNota(cambios.nota);
+        if (cambios.nota >= 10 && (x.nota == null || x.nota < 10)) tarjetaTitulo({ jp: "傑作", linea1: "OBRA MAESTRA", linea2: x.titulo, clase: "oro" });
+      }
+      pintaAp();
+    };
+    ap.querySelectorAll("[data-ap]").forEach((f) => {
+      const k = f.dataset.ap, r = f.querySelector("input");
+      r.addEventListener("input", () => { f.classList.remove("vacia"); f.querySelector("[data-ap-val]").textContent = fmtAp(+r.value); r.style.setProperty("--v", +r.value); });
+      r.addEventListener("change", () => guardaAp(k, Math.round(+r.value * 2) / 2));
+      f.querySelector("[data-ap-quita]").addEventListener("click", () => guardaAp(k, null));
+    });
+    ap.querySelector("[data-ap-nota]").addEventListener("click", () => {
+      const m = mediaApartados(e().apartados);
+      if (m == null) return;
+      guardaNota(m); pintaNota(m); pintaAp();
+    });
+    alNota = pintaAp;
+  }
 
   // Progreso: los segmentos (o la barra continua) se encienden hasta el
   // episodio en el que vas; pulsar uno marca hasta ahí (pulsar el último
@@ -587,26 +724,43 @@ function conectaRegistro(d, e0) {
   com.addEventListener("input", ajustaCom);
   requestAnimationFrame(ajustaCom);
   // Reescribirlo quita el «oculto por spoiler» (lo hace también la base de datos)
-  alTeclear(com, 500, (v) => { pon({ comentario: v, ...(e().oculto ? { oculto: false } : {}) }, { agrupa: true }); d.querySelector("#fi-com-oculto")?.remove(); });
+  // 1.0 (AK-3): que se vea que el comentario se guarda solo, justo debajo
+  const comOk = d.querySelector("#fi-com-ok");
+  let tComOk = null, nCom = 0;
+  alTeclear(com, 500, async (v) => {
+    pon({ comentario: v, ...(e().oculto ? { oculto: false } : {}) }, { agrupa: true }); d.querySelector("#fi-com-oculto")?.remove();
+    if (!comOk) return;
+    const n = ++nCom; clearTimeout(tComOk); comOk.className = "fi-com-ok"; comOk.textContent = "Guardando…";
+    try { await guardadoNube(); } catch {}
+    if (n !== nCom || !comOk.isConnected) return;
+    comOk.className = "fi-com-ok si"; comOk.textContent = "✓ Guardado";
+    tComOk = setTimeout(() => { comOk.textContent = ""; comOk.className = "fi-com-ok"; }, 2500);
+  });
 
   d.querySelector("[data-vincula]").addEventListener("click", () => alAbrirPaleta?.({ revincula: uid, texto: e().media ? tituloApi(e().media) : e().titulo }));
   // Borrar está arriba, junto al título del registro (Eric, 3-12: abajo no se
-  // encontraba). El primer toque pide confirmación; luego, Deshacer en el aviso
-  const bb = d.querySelector("[data-borra]");
-  let tConfirma = null;
-  bb.addEventListener("click", () => {
-    if (!bb.classList.contains("confirma")) {
-      bb.classList.add("confirma"); bb.textContent = "¿Seguro? Borrar";
-      clearTimeout(tConfirma);
-      tConfirma = setTimeout(() => { bb.classList.remove("confirma"); bb.textContent = "✕ Borrar"; }, 3500);
-      return;
-    }
-    clearTimeout(tConfirma);
+  // encontraba). 1.0 (AK-6): borra al momento y deja 8 s para deshacerlo. Antes
+  // pedía confirmación durante 3,5 s y, si tardabas, parecía que no hacía nada.
+  // 1.0 (D): «Solo yo». Se repinta la ficha (la nota de arriba) y se avisa
+  d.querySelector("[data-solo-yo]")?.addEventListener("click", () => {
+    const si = !e().soloYo, t = e().titulo;
+    actualiza(uid, { soloYo: si });
+    const op = operacion();
+    pintaSolo(d, si);
+    aviso(si ? `«${t}»: solo lo ves tú.` : `«${t}» vuelve a estar a la vista de quien ve tu archivo.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) pintaSolo(d, Boolean(e()?.soloYo)); } });
+  });
+  d.querySelector("[data-borra]").addEventListener("click", () => {
     const t = e().titulo;
     borra(uid); d.close();
     const op = operacion();
-    aviso(`«${t}» borrado.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) aviso("Recuperado."); } });
+    aviso(`«${t}» borrado.`, { accion: "Deshacer", dura: 8000, alPulsar: () => { if (deshaz(op)) aviso("Recuperado."); } });
   });
+}
+
+function pintaSolo(d, si) {
+  const b = d.querySelector("[data-solo-yo]"), n = d.querySelector(".fi-solo-nota");
+  if (b) { b.classList.toggle("on", si); b.setAttribute("aria-pressed", si); b.textContent = si ? "🔒 Solo yo" : "🔓 Visible"; }
+  if (n) n.hidden = !si;
 }
 
 async function cargaDetalle(d, id) {
@@ -616,6 +770,10 @@ async function cargaDetalle(d, id) {
   catch (err) { donde?.remove(); if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(err.message)}).</p>`; return; }
   if (!caja.isConnected || !d.open) return;
   if (donde) pintaDonde(donde, x);
+  pintaTrailer(d.querySelector("#fi-trailer"), x?.trailer);
+  // El estudio, pulsable cuando se sabe su id (AG)
+  const est = x?.studios?.nodes?.[0], hueco = d.querySelector("[data-estudio]");
+  if (hueco && Number.isInteger(est?.id) && est.id > 0 && est.name) { hueco.outerHTML = `<button class="fi-ir" data-ir="${esc(JSON.stringify({ estudio: { id: est.id, nombre: String(est.name).slice(0, 80) } }))}" title="Ver más de ${esc(est.name)} en Explorar">${esc(hueco.textContent)}</button>`; conectaIr(d); }
   if (!x) { caja.innerHTML = `<p class="tenue fi-error">AniList ya no tiene este título.</p>`; return; }
   const tags = (x.tags || []).filter((t) => !t.isMediaSpoiler && t.rank >= 60).slice(0, 10);
   const ranks = (x.rankings || []).filter((r) => r.allTime || r.rank <= 50).slice(0, 3);
@@ -623,7 +781,7 @@ async function cargaDetalle(d, id) {
     .sort((a, b) => ordenRel(a) - ordenRel(b)).slice(0, 12);
   const pers = x.characters?.edges || [];
   caja.innerHTML = `
-    ${x.description ? `<section class="fi-sec"><h3 class="p-tit"><span>Sinopsis</span><i>あらすじ</i><small>en inglés, de AniList</small></h3>
+    ${x.description ? `<section class="fi-sec"><h3 class="p-tit"><span>Sinopsis</span><i>あらすじ</i><small>en inglés, de AniList</small>${traducir.boton(x.id, traducir.llano(x.description))}</h3>
       <div class="fi-sinopsis">${htmlSeguro(x.description)}</div></section>` : ""}
     ${ranks.length || tags.length ? `<section class="fi-sec"><div class="fi-ranks">${ranks.map((r) => `<span class="rk">#${r.rank}<small>${esc(r.context)}${r.year && !r.allTime ? " " + r.year : ""}</small></span>`).join("")}</div>
       <div class="fi-tags">${tags.map((t) => `<span>${esc(t.name)}<i>${t.rank}%</i></span>`).join("")}</div></section>` : ""}
@@ -634,12 +792,79 @@ async function cargaDetalle(d, id) {
         return `<button class="rel ${ya ? "ya" : ""}" data-rel="${n.id}"><div class="rel-img">${n.coverImage ? `<img src="${esc(n.coverImage.large)}" alt="" loading="lazy">` : ""}</div>
           <span class="rel-t"><small>${RELACION[r.relationType] || r.relationType} · ${esc(formato(n) || "")}${n.seasonYear ? " · " + n.seasonYear : ""}</small>${esc(tituloApi(n))}</span>
           <em>${ya ? "✓" : "＋"}</em></button>`; }).join("")}</div></section>` : ""}`;
+  // 1.0 (W): «Traducir» la sinopsis
+  if (x.description) traducir.conecta(caja, caja.querySelector(".fi-sinopsis"), x.id, traducir.llano(x.description));
   caja.querySelectorAll("[data-rel]").forEach((b) => b.addEventListener("click", () => {
     const n = x.relations.edges.find((r) => r.node.id === +b.dataset.rel).node;
     const ya = porMedia(n.id);
     const { studios, ...resto } = n;
     abre(ya ? ya.uid : null, ya ? null : { ...resto, studio: studios?.nodes?.[0]?.name || null });
   }));
+  // 1.0 (AI): «Si te gustó esto», al final
+  const gusto = document.createElement("div");
+  gusto.id = "fi-gusto";
+  caja.append(gusto);
+  pintaGusto(d, gusto, x);
+}
+
+// 1.0 (AI): «Si te gustó esto». Las recomendaciones de la gente de AniList
+// para este título (las mismas que usa «Haz una mezcla», 7 días en la caché):
+// 6, sin lo que ya tienes, ni lo de su misma saga, ni los géneros que no
+// quieres ver. Se piden al llegar a esa parte de la ficha, no al abrirla: así
+// abrir fichas no gasta cupo de AniList de más.
+const GUSTO = 6;
+// Las temporadas de una misma serie que AniList recomienda por separado
+// («K-ON!» y «K-ON!! Season 2»): sale solo la primera. Se mira el nombre sin
+// «Season 2», «2nd Season», «II» ni lo que va tras dos puntos. Si junta dos que
+// no eran lo mismo, solo se pierde una recomendación.
+export const claveSerie = (m) => String(m?.title?.romaji || m?.title?.english || "").toLowerCase()
+  .replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b|\bfinal season\b/g, "")
+  .replace(/^(.{4,}?):.*$/, "$1").trim().replace(/\s+(iii|ii|iv|\d)$/, "").replace(/[^a-z0-9]/g, "");
+function pintaGusto(d, caja, x) {
+  const ver = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    ver.disconnect();
+    carga();
+  }, { root: d, rootMargin: "0px 0px 400px 0px" });   // la ficha se desplaza por dentro: se vigila ella, no la ventana
+  caja.classList.add("gu-espera");
+  ver.observe(caja);
+  async function carga() {
+    let l;
+    try { l = (await recomendaciones([x.id])).get(x.id) || []; } catch { return; }
+    if (!caja.isConnected || !d.open) return;
+    caja.classList.remove("gu-espera");
+    const fuera = new Set([x.id, ...(x.relations?.edges || []).map((r) => r.node?.id)]);
+    const series = new Set([claveSerie(x)]);
+    const vale = l.map((r) => r.media).filter((m) => {
+      if (!m?.id || fuera.has(m.id) || porMedia(m.id) || escondido(m)) return false;
+      const k = claveSerie(m);
+      if (k && series.has(k)) return false;
+      if (k) series.add(k);
+      return true;
+    }).slice(0, GUSTO);
+    if (!vale.length) { caja.remove(); return; }
+    caja.innerHTML = `<section class="fi-sec"><h3 class="p-tit"><span>Si te gustó esto</span><i>おすすめ</i><small>de la gente de AniList</small></h3>
+      <div class="gu-fila">${vale.map((m) => `<div class="gu-c" data-gu="${m.id}">
+        <button type="button" class="gu-ver" data-gu-ver title="Ver la ficha de ${esc(tituloApi(m))}">
+          <span class="gu-img">${m.coverImage?.large ? `<img src="${esc(m.coverImage.large)}" alt="" loading="lazy">` : ""}</span>
+          <span class="gu-t">${esc(tituloApi(m))}</span><small>${esc(formato(m) || "")}${m.seasonYear ? " · " + m.seasonYear : ""}</small>
+        </button>
+        <button type="button" class="gu-anade" data-gu-anade>＋ Pendiente</button>
+      </div>`).join("")}</div></section>`;
+    caja.addEventListener("click", (ev) => {
+      const c = ev.target.closest("[data-gu]");
+      if (!c) return;
+      const m = vale.find((y) => y.id === +c.dataset.gu);
+      if (!m) return;
+      if (ev.target.closest("[data-gu-ver]")) { const ya = porMedia(m.id); abre(ya ? ya.uid : null, ya ? null : m); return; }
+      const b = ev.target.closest("[data-gu-anade]");
+      if (!b || b.disabled) return;
+      const e = porMedia(m.id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente", generos: m.genres || [] });
+      b.disabled = true; b.textContent = "✓ Pendiente";
+      const op = operacion();
+      aviso(`«${e.titulo}» → Pendiente.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) { aviso("Deshecho."); b.disabled = false; b.textContent = "＋ Pendiente"; } } });
+    });
+  }
 }
 
 // Dónde verlo. Los enlaces vienen en la misma petición que la sinopsis (no
@@ -688,9 +913,57 @@ function pintaDonde(caja, x) {
   });
 }
 
+// La ficha lleva a Explorar (1.0, AG): cierra la ficha y abre Explorar con ese filtro
+function conectaIr(d) {
+  d.querySelectorAll("[data-ir]:not([data-ir-listo])").forEach((b) => {
+    b.dataset.irListo = "1";
+    b.addEventListener("click", async () => {
+      let destino; try { destino = JSON.parse(b.dataset.ir); } catch { return; }
+      const ex = await import("./vistas/temporada.js");
+      ex.ir(destino);
+      cierra();
+      if (location.hash === "#/temporada") window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = "#/temporada";
+    });
+  });
+}
+
+// Tráiler (1.0, AF; Eric 17-12: «dentro de la ficha»). AniList lo da en la
+// misma petición que la sinopsis. El reproductor (youtube-nocookie, ya en la
+// CSP) se pone solo al pulsar: sin pulsar no se pide nada a YouTube ni deja
+// cookies. Dailymotion no está en la CSP: un enlace.
+export function trailerDe(tr) {
+  if (tr?.site === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(tr.id || "")) return { de: "yt", id: tr.id };
+  if (tr?.site === "dailymotion" && /^[A-Za-z0-9]{5,12}$/.test(tr.id || "")) return { de: "dm", id: tr.id };
+  return null;
+}
+function pintaTrailer(caja, tr) {
+  const v = trailerDe(tr);
+  if (!caja?.isConnected || !v) return;
+  if (v.de === "dm") { caja.innerHTML = `<a class="btn fi-tr" href="https://www.dailymotion.com/video/${v.id}" target="_blank" rel="noopener noreferrer">▶ Tráiler ↗</a>`; return; }
+  caja.innerHTML = `<button class="btn fi-tr" data-trailer aria-expanded="false">▶ Tráiler</button>`;
+  const b = caja.querySelector("[data-trailer]");
+  b.addEventListener("click", () => {
+    const fila = caja.closest(".fi-fila"), ya = fila.querySelector(".fi-tr-caja");
+    if (ya) { ya.remove(); b.textContent = "▶ Tráiler"; b.setAttribute("aria-expanded", "false"); return; }
+    fila.insertAdjacentHTML("beforeend", `<div class="fi-tr-caja"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0" title="Tráiler" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`);
+    b.textContent = "✕ Cerrar tráiler"; b.setAttribute("aria-expanded", "true");
+  });
+}
+
 // Temporadas: la saga entera en orden, con lo que tienes de cada una. Lo que
 // no tienes se abre como vista previa o se apunta como pendiente con ＋.
-const ESTADO_CORTO = { visto: "Vista", viendo: "Viendo", pendiente: "Pendiente", revisto: "Revista", abandonado: "Abandonada" };
+// 1.0 (Eric, 20-12): qué es cada una en su saga (la regla, en stats.js: papelDe)
+const PAPEL = {
+  c: { corto: "Canon", largo: "Canon: cuenta para la saga" },
+  e: { corto: "Especial", largo: "Especial (OVA o especial): sale en la saga, pero no cuenta para darla por vista" },
+  a: { corto: "Alternativa", largo: "Versión alternativa: cuenta como la misma que" },
+};
+function chipPapel(p, de = null, pos = null) {
+  const t = p === "c" ? (pos ? `Canon · temporada ${pos[0]} de ${pos[1]}` : "Canon")
+    : p === "e" ? "Especial · no cuenta para la saga" : `Versión alternativa${de ? ` de «${de}»` : ""}`;
+  return `<span class="fi-papel fi-papel-${p}" data-papel title="${esc(PAPEL[p].largo)}">${esc(t)}</span>`;
+}
+const ESTADO_CORTO = { visto: "Vista", viendo: "Viendo", pausa: "En pausa", pendiente: "Pendiente", revisto: "Revista", abandonado: "Abandonada" };
 async function cargaSaga(d, id) {
   const caja = d.querySelector("#fi-saga");
   let s;
@@ -701,20 +974,28 @@ async function cargaSaga(d, id) {
   if (!caja?.isConnected || !d.open) return;
   if (!s || s.cadena.length < 2) return quitaBuscando(d);
   const tiene = s.cadena.filter((n) => porMedia(n.id)).length;
+  // 1.0: qué es cada una (canon, especial, versión alternativa) y cuántas de las que cuentan tienes
+  const pp = papeles(s.cadena), canon = s.cadena.filter((n) => pp.get(n.id).p === "c");
+  const tieneC = canon.filter((n) => porMedia(n.id) || s.cadena.some((x) => pp.get(x.id).a === n.id && porMedia(x.id))).length;
+  const nEsp = s.cadena.filter((n) => pp.get(n.id).p === "e").length;
+  const titN = (n) => n.title.english || n.title.romaji || n.title.native || "";
+  { const yo = pp.get(id), c = d.querySelector("[data-papel]"), nuevo = chipPapel(yo?.p || "c", yo?.p === "a" ? titN(s.cadena.find((x) => x.id === yo.a)) : null, yo?.p === "c" ? [canon.findIndex((x) => x.id === id) + 1, canon.length] : null);
+    if (c) c.outerHTML = nuevo; else d.querySelector(".fi-meta")?.insertAdjacentHTML("beforeend", `<li>${nuevo}</li>`); }
   // El botón de la saga: para añadir lo que falta o, si ya está todo, para
   // poner una misma nota a lo que tienes visto
   const conTodo = tiene < s.cadena.length || s.cadena.some((n) => VISTAS.has(porMedia(n.id)?.estado));
   caja.innerHTML = `<section class="fi-sec fi-saga">
-    <h3 class="p-tit"><span>Temporadas</span><i>シリーズ</i><small>${tiene} de ${s.cadena.length} en tu archivo</small>
+    <h3 class="p-tit"><span>Temporadas</span><i>シリーズ</i><small>${tieneC} de ${canon.length} en tu archivo${nEsp ? ` · ${nEsp} especial${nEsp === 1 ? "" : "es"} aparte` : ""}</small>
       ${conTodo ? `<button class="btn sg-todo" data-sg-todo aria-expanded="false">${tiene < s.cadena.length ? "⧉ Añadir la saga" : "⧉ Nota a la saga"}</button>` : ""}</h3>
     <ol class="sg-lista">${s.cadena.map((n, i) => {
       const mia = porMedia(n.id), es = mia ? ESTADOS[mia.estado] : null, r = mia ? rango(mia.nota) : null;
       const t = n.title.english || n.title.romaji || n.title.native || "";
       const extra = n.format && !["TV", "TV_SHORT", "ONA", "MANGA"].includes(n.format) ? FORMATOS[n.format] || n.format : null;
-      return `<li class="sg-item ${n.id === id ? "actual" : ""} ${mia ? "mia" : ""}" style="--c:${es ? es.color : "var(--linea-2)"}">
+      const pa = pp.get(n.id);
+      return `<li class="sg-item ${n.id === id ? "actual" : ""} ${mia ? "mia" : ""} sg-p-${pa.p}" style="--c:${es ? es.color : "var(--linea-2)"}">
         <button class="sg-abre" data-sg="${n.id}" title="${esc(t)}" ${n.id === id ? 'aria-current="true"' : ""}>
           <span class="sg-img">${n.coverImage?.large ? `<img src="${esc(n.coverImage.large)}" alt="" loading="lazy">` : ""}<b>${i + 1}</b></span>
-          <span class="sg-t"><small>${esc([extra, n.seasonYear || (n.status === "NOT_YET_RELEASED" ? "Próx." : null)].filter(Boolean).join(" · "))}</small>
+          <span class="sg-t"><span class="sg-papel" title="${esc(PAPEL[pa.p].largo + (pa.p === "a" ? ` «${titN(s.cadena.find((x) => x.id === pa.a))}»` : ""))}">${PAPEL[pa.p].corto}</span><small>${esc([extra, n.seasonYear || (n.status === "NOT_YET_RELEASED" ? "Próx." : null)].filter(Boolean).join(" · "))}</small>
             <em>${mia ? `${ESTADO_CORTO[mia.estado]}${mia.nota != null ? ` · <i class="${r.clase}">${fmtNota(mia.nota)}</i>` : ""}` : "—"}</em></span>
         </button>
         ${mia ? "" : `<button class="sg-anade" data-sg-anade="${n.id}" title="Añadir a pendientes" aria-label="Añadir «${esc(t)}» a pendientes">＋</button>`}
@@ -728,7 +1009,7 @@ async function cargaSaga(d, id) {
     formSaga(d, id, s, f);
     f.hidden = false;
   });
-  avisoSaga(d, s, tiene, caja);
+  avisoSaga(d, s, tieneC, caja, canon.length);
   // La temporada abierta, a la vista dentro de la fila (sin mover la ficha)
   const lista = caja.querySelector(".sg-lista"), act = lista.querySelector(".actual");
   if (act) lista.scrollLeft = act.offsetLeft - lista.offsetLeft - (lista.clientWidth - act.offsetWidth) / 2;
@@ -765,10 +1046,10 @@ function avisoBuscando(d, n) {
 }
 const quitaBuscando = (d) => d.querySelector(".sg-buscando")?.remove();
 
-function avisoSaga(d, s, tiene, caja) {
+function avisoSaga(d, s, tiene, caja, n) {
   const sitio = d.querySelector("#fi-saga-aviso");
   if (!sitio) return;
-  const n = s.cadena.length;
+  // 1.0: solo si falta alguna de las que cuentan (los especiales, aparte)
   if (tiene >= n) { sitio.innerHTML = ""; return; }
   const portadas = s.cadena.filter((x) => x.coverImage?.large).slice(0, 4);
   sitio.innerHTML = `<button class="sg-aviso" data-sg-aviso>
@@ -802,7 +1083,9 @@ function formSaga(d, id, s, f) {
   // lleva su mini portada y su propia barra, y la que no tenga nota entra sin nota.
   const cada = new Map();   // id → { nota, com }
   let unaAUna = false;
-  const marcadas = new Set(faltan.filter((n) => n.status !== "NOT_YET_RELEASED").map((n) => n.id));
+  // 1.0: los especiales y las versiones alternativas, sin marcar de entrada (no cuentan para la saga)
+  const pp = papeles(s.cadena);
+  const marcadas = new Set(faltan.filter((n) => n.status !== "NOT_YET_RELEASED" && pp.get(n.id).p === "c").map((n) => n.id));
   // Cómo entra cada una según lo elegido
   const comoEntra = (n) => estado === "pendiente" || n.status === "NOT_YET_RELEASED" ? "pendiente" : n.status === "RELEASING" ? "viendo" : "visto";
 
@@ -815,7 +1098,7 @@ function formSaga(d, id, s, f) {
     <div class="sgf-fila">
       <span class="sgf-etq">Temporadas <small data-sgf-n></small></span>
       <div class="sgf-lista">${faltan.map((n) => `<button class="sgf-t" data-sgf-t="${n.id}" title="${esc(titulo(n))}">
-        <span class="sgf-caja"></span><b>${s.cadena.indexOf(n) + 1}</b><span class="sgf-nom">${esc(titulo(n))}</span><small data-sgf-como="${n.id}"></small></button>`).join("")}</div>
+        <span class="sgf-caja"></span><b>${s.cadena.indexOf(n) + 1}</b><span class="sgf-nom">${esc(titulo(n))}${pp.get(n.id).p !== "c" ? ` <em class="sgf-papel">${PAPEL[pp.get(n.id).p].corto}</em>` : ""}</span><small data-sgf-como="${n.id}"></small></button>`).join("")}</div>
     </div>` : ""}
     <div class="sgf-fila" data-sgf-solo-visto data-sgf-nota-saga>
       <span class="sgf-etq">Nota para toda la saga</span>
@@ -1033,11 +1316,37 @@ async function cargaOtros(d, mediaId, e) {
   if (!caja.isConnected || !filas.length) return;
   const conNota = filas.filter((f) => f.nota != null);
   const media = conNota.length ? conNota.reduce((a, f) => a + +f.nota, 0) / conNota.length : null;
+  // 1.0 (AD): sus comentarios, con me gusta y ⚑ Spoiler. Primero los que tienen
+  // más me gusta; luego el resto, por nota. Si tú no lo has terminado, tapados.
+  const conCom = filas.filter((f) => f.comentario?.trim());
+  const [mg, rep] = conCom.length ? await Promise.all([social.deEntradas(conCom.map((f) => f.id)), social.yaReportados()]) : [new Map(), new Set()];
+  if (!caja.isConnected) return;
+  const likes = (f) => (mg.get(f.id) || []).length;
+  filas = [...conCom.sort((a, b) => likes(b) - likes(a)), ...filas.filter((f) => !f.comentario?.trim())];
+  const mia = porMedia(mediaId), tapar = !(mia && (mia.estado === "visto" || mia.estado === "revisto"));
+  const social1 = (f) => `<span class="fo-social" data-fo-social="${esc(f.id)}" data-dueno="${esc(f.usuario)}">${social.botonMegusta(f.usuario, f.id, mg.get(f.id) || [])}${rep.has(f.id)
+    ? `<span class="fa-reportado" title="Ya lo reportaste">⚑ Reportado</span>` : `<button class="fa-reporta" data-reporta-otro="${esc(f.id)}" title="Reportar este comentario como spoiler">⚑ Spoiler</button>`}</span>`;
   caja.innerHTML = `<section class="fi-sec"><h3 class="p-tit"><span>Otros operadores</span><i>仲間</i>
-      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}</small></h3>
+      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}${conCom.length ? ` · ${conCom.length} ${conCom.length === 1 ? "comentario" : "comentarios"}` : ""}</small></h3>
     <ul class="fi-otros">${filas.map((f) => { const r = f.nota != null ? rango(+f.nota) : null; const es = ESTADOS[f.estado]; const p = f.perfiles;
-      return `<li><a href="#/@${esc(p.alias)}" class="fo-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(p.nombre[0] || "?")}</span>`}</a>
+      return `<li class="${f.comentario?.trim() ? "con-com" : ""}"><a href="#/@${esc(p.alias)}" class="fo-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(p.nombre[0] || "?")}</span>`}</a>
         <div class="fo-d"><b>${esc(p.nombre)}</b> <span style="color:${es.color}">${es.nombre.toLowerCase()}</span></div>
-        <span class="fo-nota ${r ? r.clase : ""}">${r ? `${fmtNota(+f.nota)}<i>${r.r}</i>` : "—"}</span></li>`; }).join("")}</ul></section>`;
+        <span class="fo-nota ${r ? r.clase : ""}">${r ? `${fmtNota(+f.nota)}<i>${r.r}</i>` : "—"}</span>
+        ${f.comentario?.trim() ? `<div class="fo-com">${tapar ? `<button class="fo-tapa" data-destapa aria-label="Leer el comentario (puede tener spoilers)">Aún no lo has terminado: <b>toca para leer</b></button>` : ""}
+          <p class="fo-texto" ${tapar ? "hidden" : ""}>${esc(f.comentario.trim())}</p>${social1(f)}</div>` : ""}</li>`; }).join("")}</ul></section>`;
   caja.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => d.close()));
+  caja.querySelectorAll("[data-destapa]").forEach((b) => b.addEventListener("click", () => { b.nextElementSibling.hidden = false; b.remove(); }));
+  const conecta1 = (h) => {
+    social.conectaMegusta(h, (b, ok, si) => {
+      if (!ok) return;
+      const id = h.dataset.foSocial, l = mg.get(id) || [], yo = yoMismo();
+      mg.set(id, si ? [{ usuario: yo.id }, ...l] : l.filter((x) => x.usuario !== yo.id));
+      h.outerHTML = social1(filas.find((x) => x.id === id));
+      conecta1(caja.querySelector(`[data-fo-social="${CSS.escape(id)}"]`));
+    });
+    h.querySelector("[data-reporta-otro]")?.addEventListener("click", async (ev) => {
+      if (await social.reportaSpoiler(ev.currentTarget.dataset.reportaOtro)) { rep.add(h.dataset.foSocial); h.outerHTML = social1(filas.find((x) => x.id === h.dataset.foSocial)); conecta1(caja.querySelector(`[data-fo-social="${CSS.escape(h.dataset.foSocial)}"]`)); }
+    });
+  };
+  caja.querySelectorAll("[data-fo-social]").forEach(conecta1);
 }

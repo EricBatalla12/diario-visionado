@@ -7,7 +7,7 @@
 //
 // No hay historial: resolver una recomendación la borra. Si la añades al
 // archivo, la entrada guarda quién te la recomendó (`recomendadoPor`).
-import { esc, aviso, fmtNota, tituloApi, rango, tipoDe } from "./ui.js";
+import { esc, aviso, fmtNota, tituloApi, rango, tipoDe, reducido } from "./ui.js";
 import { yoMismo, porMedia, anade, coleccionPropia, aplicaGacha, recarga } from "./almacen.js";
 import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe, recibeRegalo, hayRecuerdos } from "./nube.js";
 import { refrescar } from "./anilist.js";
@@ -137,7 +137,7 @@ export const cancela = async (r) => { await borraReco(r.id); if (r.regalo) recar
 // (públicos o privados que te dejan ver): de un privado sin permiso no se
 // pregunta nada, para no revelarlo. Si lo tiene en pendientes sí se puede:
 // es un empujón para que lo vea.
-const YA = { visto: "Ya lo ha visto", revisto: "Ya lo ha visto", viendo: "Lo está viendo", abandonado: "Lo abandonó" };
+const YA = { visto: "Ya lo ha visto", revisto: "Ya lo ha visto", viendo: "Lo está viendo", pausa: "Lo tiene en pausa", abandonado: "Lo abandonó" };
 function motivo(p, { meAceptan, enviadas }, mediaId, suyo) {
   const modo = p.recibe_recos || "todos";
   if (suyo && YA[suyo.estado]) return YA[suyo.estado] + (suyo.nota != null ? ` · ${fmtNota(suyo.nota)}` : "");
@@ -194,6 +194,9 @@ async function formulario(caja, m) {
     <div class="fi-acc"><button class="btn primario" data-manda disabled>Elige a quién</button><button class="btn" data-cancela>Cancelar</button></div>
   </section>`;
 
+  // 1.0 (AK-5): la ficha baja sola hasta el formulario (en el móvil quedaba fuera de la vista)
+  const panelReco = caja.querySelector(".fi-reco.abierta");
+  if (panelReco) panelReco.scrollIntoView({ block: "nearest", behavior: reducido() ? "auto" : "smooth" });
   const enviar = caja.querySelector("[data-manda]"), texto = caja.querySelector("textarea");
   const pintaBoton = () => {
     const regala = caja.querySelector(".rc-regalo input")?.checked, pasa = regala && elegidos.size > sobran;

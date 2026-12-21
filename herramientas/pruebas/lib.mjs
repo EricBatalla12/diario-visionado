@@ -12,6 +12,7 @@ const puppeteer = createRequire(join(npx, con, "node_modules/"))("puppeteer-core
 const CHROME = join(process.env.HOME, ".cache/hyperframes/chrome/chrome-headless-shell/linux-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell");
 const PARCHE = readFileSync("/home/eric/Proyectos/diario-visionado/web/js/parches.js", "utf8").match(/id: "([^"]+)"/)[1];   // el último, para que no salte el aviso
 export const WEB = "/home/eric/Proyectos/diario-visionado/web";
+export { puppeteer, CHROME };   // para las pruebas que no usan la página de pruebas (visita.mjs)
 export const ERIC = "11111111-1111-4111-8111-111111111111", KAI = "22222222-2222-4222-8222-222222222222", MIO = "33333333-3333-4333-8333-333333333333";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));

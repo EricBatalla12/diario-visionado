@@ -195,7 +195,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await ve(p, "#/admin/usuarios", "#adm .vacio, .adm-u", 900);
   ok(await p.evaluate(() => /2026-12-11-admin-y-cambios/.test(document.querySelector("#adm").textContent)), "sin 0.9.5: el admin dice qué migración falta");
   await ve(p, "#/admin", ".adm", 900);
-  ok(await p.evaluate(() => /No hay comentarios reportados|reporte/.test(document.querySelector("#adm").textContent)), "sin 0.9.5: los reportes siguen");
+  ok(await p.evaluate(() => /No hay comentarios (ni mensajes )?reportados|reporte/.test(document.querySelector("#adm").textContent)), "sin 0.9.5: los reportes siguen");
   await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 1200);
   ok(await p.evaluate(() => /Quién las tiene|nadie/i.test(document.querySelector("[data-tienen]")?.textContent || "")), "sin 0.9.5: «quién la tiene» va igual (no pide la migración)");
   ok(!t.errores.length, "sin 0.9.5: sin errores", t.errores.join(" | "));

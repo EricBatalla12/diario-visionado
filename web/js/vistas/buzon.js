@@ -7,6 +7,7 @@ import { carta as cartaGacha } from "./gacha.js";
 import * as R from "../recos.js";
 import * as C from "../cambios.js";
 import * as AM from "../amigos.js";
+import * as M from "../mensajes.js";
 import { hayRecuerdos, hay094, fechaLibre } from "../nube.js";
 import { RAREZA } from "../gacha.js";
 import { estilos } from "../estilos.js";
@@ -17,6 +18,7 @@ let pestana = "recibidas";
 let enviadas = null;        // se lee al abrir la pestaña
 let quitarOyente = null;
 let ultimoParam = null;
+let paraChat = () => {};    // para el sondeo de la conversación abierta
 
 const cuando = (iso) => {
   const d = (Date.now() - Date.parse(iso)) / 1000;
@@ -32,41 +34,65 @@ const avatar = (p) => p?.avatar_url
 export function pinta(raiz, { abreFicha, param }) {
   // #/buzon/amigos (desde el aviso de solicitud nueva o Privacidad)
   // (solo al llegar: los repintados de después no deben quitarte la pestaña que elijas)
-  if (param !== ultimoParam && ["recibidas", "enviadas", "cambios", "amigos"].includes(param)) pestana = param;
+  if (param !== ultimoParam && ["recibidas", "enviadas", "cambios", "amigos", "mensajes"].includes(param)) pestana = param;
+  // #/buzon/mensajes/<alias>: abrir esa conversación, venga de donde venga
+  if (param === "mensajes" && location.hash.split("/")[3]) pestana = "mensajes";
   ultimoParam = param;
   quitarOyente?.();
   // Si el sondeo trae algo mientras miras el buzón, se repinta solo
-  const otra = () => { if (raiz.isConnected && raiz.dataset.vista === "buzon") dibuja(raiz, abreFicha); };
-  const fuera = [R.escucha(otra), C.escucha(otra), AM.escucha(otra)];
+  // Con una conversación abierta no se repinta (se perdería lo escrito y volvería
+  // a leerla): solo los números de las pestañas
+  const otra = () => {
+    if (!raiz.isConnected || raiz.dataset.vista !== "buzon") return;
+    if (pestana === "mensajes" && M.abiertaCon()) numeros(raiz);
+    else dibuja(raiz, abreFicha);
+  };
+  const fuera = [R.escucha(otra), C.escucha(otra), AM.escucha(otra), M.escucha(otra)];
   quitarOyente = () => fuera.forEach((f) => f());
   dibuja(raiz, abreFicha);
   R.lee();
   C.lee();
   AM.lee();
+  M.lee();
+}
+
+function numeros(raiz) {
+  const pon = (k, n) => { const e = raiz.querySelector(`[data-pestana="${k}"] small`); if (e) e.textContent = n; };
+  pon("recibidas", R.cuenta());
+  if (hayRecuerdos()) pon("cambios", C.cuenta());
+  pon("mensajes", M.cuenta() || "");
 }
 
 function dibuja(raiz, abreFicha) {
+  paraChat(); paraChat = () => {};
+  // Los mensajes salen cuando se sabe que hay amigos (y la migración): mientras, esperando
+  const esperaChat = pestana === "mensajes" && !M.hay() && !AM.leido();
+  if (pestana === "mensajes" && !M.hay() && AM.leido()) pestana = "recibidas";
   const n = R.cuenta();
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Buzón</span><i>受信箱</i></h1>
-    <p class="vista-sub">${pestana === "amigos" ? "Tus amigos ven lo que solo enseñas a los amigos (lo eliges en Privacidad), y tú lo suyo. La lista solo la ves tú." : "Lo que te recomiendan otros operadores. Al resolver una recomendación desaparece; si la añades, tu registro recuerda quién te la pasó."}</p>
+    <p class="vista-sub">${pestana === "mensajes" ? "Conversaciones de dos en dos con tus amigos. No llegan al momento: se miran cada pocos segundos con la conversación abierta." : pestana === "amigos" ? "Tus amigos ven lo que solo enseñas a los amigos (lo eliges en Privacidad), y tú lo suyo. La lista solo la ves tú." : "Lo que te recomiendan otros operadores. Al resolver una recomendación desaparece; si la añades, tu registro recuerda quién te la pasó."}</p>
     <div class="chips" role="tablist">
       <button class="chip ${pestana === "recibidas" ? "on" : ""}" data-pestana="recibidas" role="tab" aria-selected="${pestana === "recibidas"}">Recibidas <small>${n}</small></button>
       <button class="chip ${pestana === "enviadas" ? "on" : ""}" data-pestana="enviadas" role="tab" aria-selected="${pestana === "enviadas"}">Enviadas${enviadas ? ` <small>${enviadas.length}</small>` : ""}</button>
       ${hayRecuerdos() ? `<button class="chip ${pestana === "cambios" ? "on" : ""}" data-pestana="cambios" role="tab" aria-selected="${pestana === "cambios"}">Intercambios <small>${C.cuenta()}</small></button>` : ""}
       ${AM.hayAmigos() ? `<button class="chip ${pestana === "amigos" ? "on" : ""}" data-pestana="amigos" role="tab" aria-selected="${pestana === "amigos"}">Amigos <small>${AM.cuenta() ? `${AM.cuenta()} nueva${AM.cuenta() === 1 ? "" : "s"}` : AM.amigos().length}</small></button>` : ""}
+      ${M.hay() ? `<button class="chip ${pestana === "mensajes" ? "on" : ""}" data-pestana="mensajes" role="tab" aria-selected="${pestana === "mensajes"}">Mensajes <small>${M.cuenta() || ""}</small></button>` : ""}
       <a class="chip" href="#/perfil/editar-${hay094() ? "privacidad" : "recos"}" data-ajustes>Ajustes</a>
     </div>
   </header>
-  <section class="buzon" id="buzon-lista">${pestana === "recibidas" ? recibidas() : pestana === "cambios" ? intercambios() : pestana === "amigos" ? listaAmigos() : `<div class="cargando"><span></span>Leyendo lo que has mandado…</div>`}</section>`;
+  <section class="buzon" id="buzon-lista">${esperaChat ? `<div class="cargando"><span></span>Leyendo tus mensajes…</div>` : pestana === "mensajes" ? "" : pestana === "recibidas" ? recibidas() : pestana === "cambios" ? intercambios() : pestana === "amigos" ? listaAmigos() : `<div class="cargando"><span></span>Leyendo lo que has mandado…</div>`}</section>`;
 
   raiz.querySelectorAll("[data-pestana]").forEach((b) => b.addEventListener("click", () => {
-    pestana = b.dataset.pestana; dibuja(raiz, abreFicha);
+    pestana = b.dataset.pestana;
+    if (pestana !== "mensajes" && location.hash.startsWith("#/buzon/mensajes")) history.replaceState(null, "", "#/buzon");
+    dibuja(raiz, abreFicha);
   }));
   if (pestana === "recibidas") conectaRecibidas(raiz, abreFicha);
   else if (pestana === "cambios") conectaCambios(raiz, abreFicha);
-  else if (pestana === "amigos") AM.conecta(raiz, () => dibuja(raiz, abreFicha));
+  else if (pestana === "amigos") { AM.conecta(raiz, () => dibuja(raiz, abreFicha)); M.conectaBoton(raiz); }
+  else if (pestana === "mensajes" && !esperaChat) paraChat = M.pinta(raiz.querySelector("#buzon-lista"), { volver: () => dibuja(raiz, abreFicha) });
   else cargaEnviadas(raiz, abreFicha);
 }
 
@@ -223,7 +249,7 @@ function listaAmigos() {
   const rec = AM.recibidas(), env = AM.enviadas(), am = AM.amigos();
   const bloque = (tit, jp, l, html) => l.length ? `<h2 class="p-tit"><span>${tit}</span><i>${jp}</i><small>${l.length}</small></h2><ul class="am-lista">${l.map(html).join("")}</ul>` : "";
   const todo = bloque("Te piden amistad", "申請", rec, (f) => fila(f, `<button class="btn primario" ${d(f)} data-que="acepta">Aceptar</button><button class="btn" ${d(f)} data-que="recibida">Rechazar</button>`, cuando(f.creado)))
-    + bloque("Amigos", "友達", am, (f) => fila(f, `<button class="btn" ${d(f)} data-que="amigos">Quitar</button>`, `desde ${new Date(f.aceptada).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}`))
+    + bloque("Amigos", "友達", am, (f) => fila(f, `${M.boton({ id: f.id, alias: f.otro.alias, nombre: f.otro.nombre })}<button class="btn" ${d(f)} data-que="amigos">Quitar</button>`, `desde ${new Date(f.aceptada).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}`))
     + bloque("Has pedido", "送信", env, (f) => fila(f, `<button class="btn" ${d(f)} data-que="enviada">Cancelar</button>`, `${cuando(f.creado)} · sin responder`));
   return todo || `<div class="vacio"><div class="vacio-jp">友</div><p>Aún no tienes amigos en KIROKU.</p>
     <p class="tenue">Entra en el perfil de alguien (desde Gente) y pulsa «Pedir amistad». Cuando la acepte, os veréis lo que solo enseñáis a los amigos.</p></div>`;

@@ -17,6 +17,7 @@ const ESTADO_PAL = {
   viendo: "viendo", watching: "viendo", leyendo: "viendo", reading: "viendo", siguiendo: "viendo",
   pendiente: "pendiente", "por ver": "pendiente", "por leer": "pendiente", "plan to watch": "pendiente", ptw: "pendiente", planeado: "pendiente",
   revisto: "revisto", "re-visto": "revisto", rewatch: "revisto", rewatched: "revisto", releido: "revisto",
+  pausa: "pausa", pausado: "pausa", pausada: "pausa", "en pausa": "pausa", paused: "pausa", "on hold": "pausa", "on-hold": "pausa", onhold: "pausa",
   abandonado: "abandonado", abandonada: "abandonado", dropped: "abandonado", drop: "abandonado", dropeado: "abandonado", droppeado: "abandonado",
 };
 const TIPO_PAL = { anime: "anime", manga: "manga", manhwa: "manga", manhua: "manga", webtoon: "manga", peli: "peli", pelicula: "peli", movie: "peli", film: "peli" };

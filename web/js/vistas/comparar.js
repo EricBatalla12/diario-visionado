@@ -1,7 +1,7 @@
 // COMPARAR — tu archivo frente al del operador que visitas: en qué coincidís,
 // dónde discrepáis y qué le gustó que tú aún no has visto. Todo sale de los
 // dos archivos que ya están en memoria: no se pide nada.
-import { esc, cartel, fmtNota, rango, genero, ESTADOS } from "../ui.js";
+import { esc, cartel, fmtNota, rango, genero, ESTADOS, APARTADOS } from "../ui.js";
 import { propias, entradas, sujetoActual, yoMismo } from "../almacen.js";
 import { afinidad } from "../afinidad.js";
 import { generosDe } from "../stats.js";
@@ -11,7 +11,7 @@ import { estilos } from "../estilos.js";
 
 await estilos();
 
-const HECHO = new Set(["visto", "revisto", "viendo", "abandonado"]);
+const HECHO = new Set(["visto", "revisto", "viendo", "pausa", "abandonado"]);
 const media = (l) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
 const n2 = (v) => v == null ? "—" : v.toFixed(2).replace(".", ",");
 const nota = (v) => { const r = rango(v); return `<b class="cp-nota ${r ? r.clase : ""}">${fmtNota(v)}</b>`; };
@@ -27,6 +27,22 @@ export function cruza(mias, suyas) {
   }
   const conNota = pares.filter((p) => p.m.nota != null && p.s.nota != null).map((p) => ({ ...p, d: p.m.nota - p.s.nota }));
   return { pares, conNota };
+}
+
+// 1.0 (H): lo que os encanta a los dos por apartados (8,5 o más de cada uno),
+// un título por fila con los apartados en que coincidís
+const FRASE = { historia: "la historia", animacion: "la animación", musica: "la música", personajes: "los personajes", disfrute: "disfrutarlo" };
+const juntos = (l) => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " y " + l.at(-1);
+export function porApartados(pares) {
+  return pares.map(({ m, s }) => {
+    const ks = APARTADOS.filter(([k]) => m.apartados?.[k] >= 8.5 && s.apartados?.[k] >= 8.5);
+    return { m, s, ks, suma: ks.reduce((t, [k]) => t + m.apartados[k] + s.apartados[k], 0) };
+  }).filter((x) => x.ks.length).sort((a, b) => b.ks.length - a.ks.length || b.suma - a.suma).slice(0, 8);
+}
+function aparDe({ m, ks }) {
+  const ama = ks.filter(([k]) => k !== "disfrute").map(([k]) => FRASE[k]);
+  const txt = ama.length ? `Os encantó ${juntos(ama)}${ks.some(([k]) => k === "disfrute") ? " (y disfrutarlo)" : ""}` : "Lo disfrutasteis los dos";
+  return `<button data-cp="m:${esc(m.uid)}">${cuerpo(m, txt)}<span class="cp-ap">${ks.map(([k, n, jp]) => `<i title="${n}">${jp}</i>`).join("")}</span></button>`;
 }
 
 // Tu nota media por género frente a la suya, en los géneros con 3 notas o más de cada uno
@@ -48,6 +64,7 @@ export function pinta(raiz, { abreFicha }) {
   const leFalta = mias.filter((e) => e.mediaId && !suyos.has(e.mediaId) && e.nota >= 8.5).sort((a, b) => b.nota - a.nota).slice(0, 8);
   const pend = pares.filter((p) => p.m.estado === "pendiente" && p.s.estado === "pendiente");
   const gs = porGenero(mias.filter((e) => HECHO.has(e.estado)), suyas.filter((e) => HECHO.has(e.estado)));
+  const aps = porApartados(pares);
   const mMia = media(conNota.map((p) => p.m.nota)), mSuya = media(conNota.map((p) => p.s.nota));
   const quien = (p) => `<span class="cp-av ${claseMarco(p)}">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((p.nombre[0] || "?").toUpperCase())}</span>`}</span><b>${esc(p.nombre)}</b>`;
 
@@ -75,6 +92,7 @@ export function pinta(raiz, { abreFicha }) {
       <ul class="cp-gen">${gs.map((x) => `<li><span>${esc(genero(x.g))}</span>
         <div><i class="tu" style="width:${x.yo * 10}%"></i><em>${n2(x.yo)}</em></div><div><i class="el" style="width:${x.el * 10}%"></i><em>${n2(x.el)}</em></div></li>`).join("")}</ul>
       <p class="cp-ley"><i class="tu"></i>Tú <i class="el"></i>${esc(el.nombre)}</p></section>` : ""}
+    ${aps.length ? panel("Os encanta a los dos", "絶賛", aps, aparDe, "") : ""}
     ${pend.length ? panel("Pendiente de los dos", "一緒", pend.slice(0, 8), (p) => suelto(p.m, "m", false), "") : ""}
   </div>`;
 

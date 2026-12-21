@@ -12,11 +12,11 @@ await estilos();
 
 const TOPE = 5000;          // registros por operador (esquema.sql)
 const FILAS = 60;           // filas que se enseñan de cada estado
-const ORDEN = ["viendo", "visto", "revisto", "pendiente", "abandonado"];
+const ORDEN = ["viendo", "pausa", "visto", "revisto", "pendiente", "abandonado"];
 
 // ── AniList ──────────────────────────────────────────────────────────────
 // En pausa no existe en KIROKU: va a Viendo (sigue a medias)
-const DE_ANILIST = { CURRENT: "viendo", PLANNING: "pendiente", COMPLETED: "visto", DROPPED: "abandonado", PAUSED: "viendo", REPEATING: "revisto" };
+const DE_ANILIST = { CURRENT: "viendo", PLANNING: "pendiente", COMPLETED: "visto", DROPPED: "abandonado", PAUSED: "pausa", REPEATING: "revisto" };
 
 const fecha = (d) => d?.year >= 1900 && d.year <= 2200 ? { anio: d.year, mes: d.month >= 1 && d.month <= 12 ? d.month : null } : { anio: null, mes: null };
 const cuando = (estado, ini, fin) => estado === "pendiente" ? { anio: null, mes: null } : estado === "visto" || estado === "revisto" || estado === "abandonado" ? fecha(fin) : fecha(ini);
@@ -53,9 +53,9 @@ export async function leeAnilist(usuario, { signal, alAvanzar } = {}) {
 }
 
 // ── MyAnimeList ──────────────────────────────────────────────────────────
-const DE_MAL = { watching: "viendo", reading: "viendo", completed: "visto", "on-hold": "viendo", dropped: "abandonado", "plan to watch": "pendiente", "plan to read": "pendiente",
+const DE_MAL = { watching: "viendo", reading: "viendo", completed: "visto", "on-hold": "pausa", dropped: "abandonado", "plan to watch": "pendiente", "plan to read": "pendiente",
   // También lo da en números
-  1: "viendo", 2: "visto", 3: "viendo", 4: "abandonado", 6: "pendiente" };
+  1: "viendo", 2: "visto", 3: "pausa", 4: "abandonado", 6: "pendiente" };
 const fechaMal = (t) => { const m = /^(\d{4})-(\d{2})/.exec(t || ""); return m ? { year: +m[1], month: +m[2] } : null; };
 
 export function leeXmlMal(texto) {

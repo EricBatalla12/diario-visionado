@@ -199,7 +199,7 @@ function anadeApi(m, estado) {
     progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0 });
   aviso(`«${e.titulo}» → ${ESTADOS[estado].nombre}.`);
   dlg().close();
-  ficha.abre(e.uid);
+  estado === "visto" ? ficha.abreEnNota(e.uid) : ficha.abre(e.uid);
 }
 
 function anadeManual(texto, tipoE) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Solo se ejecuta código de aquí, y solo se habla
        con Supabase y AniList. Si se añade otro servicio, hay que apuntarlo. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.discordapp.com https://*.googleusercontent.com https://ihxokfwwoxzrynhfoips.supabase.co; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; frame-src https://www.tiktok.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.myanimelist.net https://img.anmosugoi.com https://cdn.discordapp.com https://*.googleusercontent.com https://ihxokfwwoxzrynhfoips.supabase.co; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; frame-src https://www.tiktok.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>KIROKU 記録</title>
   <meta name="description" content="Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.">
   <meta name="theme-color" content="#060609">
@@ -55,6 +55,7 @@
   <link rel="modulepreload" href="js/paleta.js">
   <link rel="modulepreload" href="js/recos.js">
   <link rel="modulepreload" href="js/amigos.js">
+  <link rel="modulepreload" href="js/mensajes.js">
   <link rel="modulepreload" href="js/social.js">
   <link rel="modulepreload" href="js/invitar.js">
   <link rel="modulepreload" href="js/arrastre.js">
@@ -75,6 +76,9 @@
   <link rel="modulepreload" href="js/vistas/archivo.js">
   <link rel="modulepreload" href="js/version.js">
   <link rel="modulepreload" href="js/adviento.js">
+  <link rel="modulepreload" href="js/instalar.js">
+  <link rel="modulepreload" href="js/traducir.js">
+  <link rel="modulepreload" href="js/preferencias.js">
 </head>
 <body class="sin-sesion">
   <noscript><p style="padding:40px;color:#eeeae0;font-family:sans-serif">KIROKU necesita JavaScript para funcionar.</p></noscript>
@@ -105,14 +109,19 @@
             <button data-acc="editar"><i>✎</i>Editar perfil</button>
             <button data-acc="listas"><i>☰</i>Mis listas</button>
             <button data-acc="novedades"><i>✦</i>Novedades<b class="menu-nuevo" hidden>Nuevo</b></button>
+            <button data-acc="noticias"><i>報</i>Noticias de anime</button>
             <button data-acc="tutorial"><i>?</i>Tutorial</button>
           </div>
           <button data-acc="refresca"><i>↻</i>Actualizar fichas de AniList</button>
           <button data-acc="deshaz"><i>↶</i>Deshacer último cambio</button>
           <button data-acc="animaciones" title="Pulsa para cambiarlo"><i>◌</i>Animaciones<b class="menu-valor"></b></button>
           <button data-acc="rayas" title="Las líneas finas de fondo. Pulsa para cambiarlo"><i>≡</i>Rayitas de pantalla<b class="menu-valor"></b></button>
+          <button data-acc="idioma" title="El idioma de las sinopsis de AniList. Pulsa para cambiarlo"><i>文</i>Sinopsis<b class="menu-valor"></b></button>
           <button data-acc="ayuda"><i>？</i>Preguntas frecuentes</button>
+          <button data-acc="instalar" hidden><i>装</i>Instalar KIROKU</button>
+          <a href="#/privacidad" target="_blank" rel="noopener"><i>§</i>Privacidad y aviso legal</a>
           <button data-acc="zona" hidden><i>♥</i>Zona +18</button>
+          <button data-acc="bloquea" class="peligro-suave" hidden><i>禁</i>Bloquear a <b class="menu-quien"></b></button>
           <button data-acc="admin" hidden><i>管</i>Admin<b class="menu-nuevo menu-admin" hidden></b></button>
           <details class="menu-grupo">
             <summary><i>⇅</i>Importar y exportar</summary>
@@ -139,7 +148,7 @@
 
   <footer class="pie">
     <div class="teletipo" id="teletipo" aria-hidden="true"></div>
-    <div class="pie-der"><span id="estado-red" class="estado-red ok"></span><span id="estado-guardado" class="estado-guardado">Guardado</span><span class="pie-sep">·</span><span class="pie-version" id="pie-version"></span><span class="pie-sep">·</span><span>Datos de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></span><a class="pie-donar" data-donar href="#" target="_blank" rel="noopener" hidden>♥ Apoyar</a></div>
+    <div class="pie-der"><span id="estado-red" class="estado-red ok"></span><span id="estado-guardado" class="estado-guardado">Guardado</span><span class="pie-sep">·</span><span class="pie-version" id="pie-version"></span><span class="pie-sep">·</span><span>Datos de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></span><span class="pie-sep">·</span><a class="pie-legal" href="#/privacidad" target="_blank" rel="noopener">Privacidad</a><a class="pie-donar" data-donar href="#" target="_blank" rel="noopener" hidden>♥ Apoyar</a></div>
   </footer>
 
   <dialog id="ficha" class="ficha" aria-label="Ficha del título"></dialog>

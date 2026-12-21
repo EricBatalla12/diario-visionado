@@ -14,6 +14,7 @@ import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, prop
 import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
 import { detalle, refrescar } from "../anilist.js";
+import * as traducir from "../traducir.js";
 import { abrePrevia } from "../ficha.js";
 import * as G from "../gacha.js";
 import * as cambios from "../cambios.js";
@@ -145,6 +146,7 @@ function cuenta(t, est) {
           ${t.porNotas ? `<div><dt>1 por cada ${G.NOTAS_TICKET} notas</dt><dd>+${t.porNotas}</dd></div>` : ""}
           ${t.porCalendario ? `<div><dt>Calendario</dt><dd>+${t.porCalendario}</dd></div>` : ""}
           ${t.porAdviento ? `<div><dt>Adviento de Navidad</dt><dd>+${t.porAdviento}</dd></div>` : ""}
+          ${t.porExtra ? `<div><dt>Votaciones y aniversarios</dt><dd>+${t.porExtra}</dd></div>` : ""}
           ${t.porRegalos ? `<div><dt>Regalos que han terminado</dt><dd>+${t.porRegalos}</dd></div>` : ""}
           ${t.porInvitaciones ? `<div><dt>Invitaciones</dt><dd>+${t.porInvitaciones}</dd></div>` : ""}
           ${t.porCanjes ? `<div><dt>Canjeados con fragmentos</dt><dd>+${t.porCanjes}</dd></div>` : ""}
@@ -343,7 +345,7 @@ const mejorDe = (cartas) => [...cartas].sort((a, b) => ORDEN_R[a.rareza] - ORDEN
 // Una carta enfocada: grande, con lo que hace falta para decidir si verla
 function revela(c, rev) {
   const m = c.media, e = enArchivo(c.media_id);
-  const estado = e ? { visto: "Vista", revisto: "Revista", viendo: "Viéndola", pendiente: "En pendientes", abandonado: "Abandonada" }[e.estado] : null;
+  const estado = e ? { visto: "Vista", revisto: "Revista", viendo: "Viéndola", pausa: "En pausa", pendiente: "En pendientes", abandonado: "Abandonada" }[e.estado] : null;
   const etiquetas = [
     c.nueva ? `<span class="gc-etq nueva">NUEVA</span>` : `<span class="gc-etq repe">Repetida · +1 欠片</span>`,
     c.eclipse ? `<span class="gc-etq eclipse">蝕 Eclipse</span>` : "",
@@ -457,7 +459,10 @@ function rellenaSinopsis(raiz) {
     const tmp = document.createElement("div");
     tmp.innerHTML = (d?.description || "").replace(/<br\s*\/?>/gi, " ");
     const texto = tmp.textContent.replace(/\s+/g, " ").trim();
-    p.textContent = texto ? (texto.length > 320 ? texto.slice(0, 320).replace(/\s+\S*$/, "") + "…" : texto) : "Sin sinopsis en AniList.";
+    const corto = texto.length > 320 ? texto.slice(0, 320).replace(/\s+\S*$/, "") + "…" : texto;
+    p.textContent = texto ? corto : "Sin sinopsis en AniList.";
+    // 1.0 (W): «Traducir» (lo que se ve en la carta)
+    if (texto && !p.nextElementSibling?.matches(".tr-boton")) { p.insertAdjacentHTML("afterend", traducir.boton(id, corto)); traducir.conecta(p.parentNode, p, id, corto); }
   }).catch(() => { if (p.isConnected) p.textContent = "No se pudo leer la sinopsis."; });
 }
 

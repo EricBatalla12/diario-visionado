@@ -1,39 +1,215 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 13-12-2026: publicada la 0.9.9 «Retoques»**, y
-encima, el mismo día, la foto de perfil aparte, Apoyar automático, la recarga sola y el edit de la Eclipse (todo dentro
-de la nota de la 0.9.9). Último commit publicado: `f9ec081` (huellas `24601665a657bfa9`, 77 archivos).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 18-12-2026: publicada la 0.9.10 «Navidad en KIROKU»** (commit `3504b66`).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
 (`grep -n palabra docs/historia.md`). Aquí queda lo que sirve para trabajar: el estado, las reglas, las trampas, cómo
 se prueba y se publica, y la arquitectura.
 
-## Empezar aquí (18-12-2026 por la noche: Eric apaga el PC con el evento de Navidad hecho y sin publicar)
+## Empezar aquí (18-12-2026 por la tarde)
 
-- **Lo primero al volver**: preguntar a Eric si publica la 0.9.10 (le salió la pregunta y no contestó). Para
-  publicar: Eric ejecuta `2026-12-19-navidad.sql`, se comprueba desde fuera, `fuentes.py` (ya lanzado),
-  `version.py`, commit (lleva también el edit de la Eclipse solo para el admin) y push. Capturas en
-  `docs/ideas/capturas-0910/`.
+- **Publicada la 0.9.10 «Navidad en KIROKU»** el 18-12: commit `3504b66`, huellas `e05af00047087529`, 78 de 78
+  comprobadas. Migración `2026-12-19-navidad.sql` ejecutada por Eric y comprobada desde fuera (`kiroku_adviento`,
+  `gacha.adviento`, `adviento_tickets` → 42501). Lleva también el edit de la Eclipse solo para el admin y este
+  CLAUDE.md adelgazado. El evento empieza solo el 20-12.
+- **Ahora: la 1.0**, en `pruebas`, por el orden de `docs/ideas/plan-1.0.md` (Eric, 18-12: «sigue con el resto»).
+  - **Hecho el 18-12 en `pruebas` (sin commitear)**: AH (Explorar con «Ocultar lo que ya tengo» pide tandas hasta
+    tener 12, como mucho 6; `siguiente()` en `vistas/temporada.js`), AE (en «carta despertada», tocar fuera o Esc =
+    Siguiente; `despertar.js`), AF (tráiler: botón en la fila de la ficha y `youtube-nocookie` al pulsar; Dailymotion,
+    enlace; `pintaTrailer` en `ficha.js`) y AG (formato, temporada, estudio y géneros de la ficha llevan a Explorar:
+    `ir()` en `vistas/temporada.js`; estudio con `Studio(id){ media }` sin adultos ni música, `CAMPOS` pide ya el
+    `id` del estudio; franja «Estudio ✕»). Pruebas: `explorar.mjs` (AH), `recuerdos.mjs` (AE), `trailer.mjs` e `ir.mjs`
+    (nuevas, en `todo.sh`).
+  - **También el 18-12**: AD (comentarios de la gente en «Otros operadores» de la ficha: `otrosDe()` lee `entradas_ver`
+    y los perfiles aparte; me gusta y ⚑ Spoiler; tapados si no lo has terminado; prueba `comentarios.mjs`), AK
+    (los 6 retoques del test: Visto desde el buscador abre la ficha en la nota, `abreEnNota`; «Añadir la saga»
+    discreto; «✓ Guardado» bajo el comentario; franja «Estás viendo a… ✕», fija en el móvil; Recomendar baja al
+    formulario; Borrar al momento con Deshacer 8 s; prueba `ak.mjs`), L (⋮ fijo y centrado en el móvil, `anchura.mjs`
+    con letra grande), K (normas al apuntar el primer título y aviso del ranking al cumplir el mes:
+    `avisosEnSuMomento` en `app.js`; una cuenta nueva solo ve el tutorial; `v099.mjs` y `ak.mjs`) y S (`instalar.js`:
+    «Instalar KIROKU» en el ⋮ y una franja una vez en Hoy en el móvil; prueba `instalar.mjs`).
+  - **P (privacidad y aviso legal)**: `vistas/legal.js` en `#/privacidad`, se ve sin cuenta (`app.js` la abre antes de
+    mirar la sesión); enlaces (en otra pestaña) en el pie, el ⋮, la entrada y el registro. Sacado del código el 18-12:
+    si cambia qué se guarda, quién lo ve o con quién se habla, cambiar el texto. Contacto: Discord `ratixx_batalla`
+    (`CONTACTO` en los dos `config.js`; `legal.mjs` falla si se vacía). Que lo revise alguien que sepa.
+  - **Borrar cuenta borra también la de acceso** (Eric, 18-12: «haz lo que veas»): migración
+    `2026-12-20-borrar-cuenta.sql` (ejecutada el 20-12), `kiroku_borra_cuenta()` borra la fila de `auth.users` de quien
+    llama y la cascada el resto (antes se quedaban id de Discord, nombre, foto y correo). Sin la función, la web
+    borra el perfil como antes (`borraCuenta` en `nube.js`). Probado en Docker (`pg_borrar.sql`) y en la web
+    (`borrar.mjs`); **sin comprobar en el Supabase de verdad** que el dueño de la función pueda borrar en
+    `auth.users` (si no, la web cae a lo de antes sin romperse).
+  - **N, W, X y B (18-12, noche)**: N orden «Episodios» del Archivo (Eric: «que cuenten siempre todos los caps»: el
+    total del título, también en Viendo; sin total, lo que llevas; con Sagas, la suma; `comparador()` en
+    `vistas/archivo.js`; `orden.mjs`). W sinopsis **en español por defecto** (Eric) con «⋮ → Sinopsis: En español /
+    Original» (`kiroku:sinopsis`): con la API Translator del navegador ya descargada se traduce sola; si hay que
+    descargarla, con el botón «Traducir»; sin ella (móviles, Safari, Firefox), inglés y enlace a Google Translate;
+    caché 30 días (`traducir.js`; `traducir.mjs`). **Solo Chrome de ordenador la tiene**. Eric (18-12): **nada de
+    traducir en servidores** (ni Workers AI ni la API de Google): «si hay cupos por detrás prefiero no hacerlo». X: en Chrome Android la letra grande es zoom de página, así que `anchura.mjs`
+    pasa también 300 y 244 px (`ANCHOS`); por debajo de 340 px la barra de abajo va solo con kanji y el logo sin
+    texto, y se arreglaron Privacidad, buzón, Comparar, Gente, admin, Gacha, logros y zona. B «En pausa»
+    (`pausa`, 休止): migración `2026-12-21-pausa.sql` (ejecutada el 20-12; cambia `entradas_estado_check` y
+    `adulto_entradas_estado_check`, y el enlace público cuenta su progreso), `ESTADOS` en `ui.js`, raíl de 6,
+    arrastrar con 7 cajas, Hoy «En pausa (N)» plegado con «Retomar», importar (AniList PAUSED y MAL on-hold → pausa),
+    saga con una en pausa → pausa, sumar un episodio lo retoma; `pg_pausa.sql`, `pausa.mjs`. **Ojo**: una web
+    vieja abierta que lea una entrada en pausa no conoce el estado (la recarga sola de la 0.9.9 lo tapa).
+  - **C, diario con fechas (18-12, noche)**: tabla `visionados` que rellena la base de datos desde `kiroku_guarda`
+    (`kiroku_apunta_diario`: cada vez que sube el progreso y al terminar; Atemporal no, e importar tampoco; bajar el
+    progreso recorta lo de hoy) y `kiroku_diario(usuario, desde)` para leerlo (regla del archivo; **la hora solo en el
+    tuyo**). Migración `2026-12-22-diario.sql` (ejecutada el 20-12). En la web, `diario.js`: «Tu diario» en el Perfil
+    (mapa de 53 semanas, semanas seguidas, «tu hora», tocar un día). Pruebas `pg_diario.sql` y `diario.mjs`; modo demo
+    «La 1.0». Detalle y lo decidido por Claude, en el punto C de `plan-1.0.md`. **Al hacer D (privacidad por título),
+    taparlo también en `kiroku_diario`.**
+  - **A, notas por episodio (20-12)**: tabla `notas_ep` (sin lectura directa) y `kiroku_nota_escribe`,
+    `kiroku_notas(media)` y `kiroku_nota_borra`: solo se escribe y se lee en un episodio al que **tú** has llegado
+    (`kiroku_llego`, con tu archivo), de quien puede ver tus comentarios; con respuestas de un nivel. Migración
+    `2026-12-23-notas.sql` (ejecutada el 20-12). En la web, `notas.js`: sección en la ficha (`#fi-notas`), punto en la
+    fila de episodios, y aviso en Hoy al llegar (`alLlegar` desde `progreso.suma`; «Leer» → `abreEnNotas`). Pruebas
+    `pg_notas.sql` y `notas.mjs`; demo «Notas por episodio». Las dos preguntas del plan las decidió Claude (sí a
+    contestar; las lee quien ve tus comentarios): en el punto A de `plan-1.0.md`.
+  - **F y H-bloquear (20-12)**: migración `2026-12-24-reacciones-bloqueos.sql` (ejecutada el 20-12). Reacciones
+    (`reacciones.js`): 🔥 😭 😂 😱 ❤️ a lo que otro terminó, en la actividad de Gente y en su ficha; quién, en tu ficha;
+    aviso al entrar (no en el Buzón: decidido por Claude). Bloquear (`bloqueos.js`): ⋮ → «Bloquear a @alias» en su
+    perfil, se deshace en Privacidad; va **dentro de** `kiroku_visibles`, `kiroku_puede_ver`, `kiroku_acepta_recos`,
+    `kiroku_ve_fotos`, `kiroku_zona_lee`, `kiroku_pide_amistad` y la regla de `perfiles` (con `kiroku_con_bloqueo()`), así
+    que todo lo que ya las usaba queda tapado. Al admin no se le bloquea. **Al añadir algo social nuevo, que pase por
+    esas reglas.** Pruebas `pg_bloqueos.sql` y `reacciones.mjs`; demo «Reacciones». Detalle en F y H de `plan-1.0.md`.
+  - **D, privacidad por título (20-12)**: columna `entradas.solo_yo` («Solo yo»). Migración
+    `2026-12-25-privacidad-titulo.sql` (ejecutada). Tapado en: la regla de lectura de `entradas`, `entradas_ver`
+    (columna nueva al final), `kiroku_ve_comentario` (me gusta y reportar), `kiroku_publico` (cifras, favoritos,
+    géneros), `kiroku_cuenta_semana` (como Atemporal: no cuenta y quita lo de esta semana), `kiroku_diario`,
+    `kiroku_notas` (con `kiroku_solo_yo`, también las respuestas) y `kiroku_reacciona`/`kiroku_reacciones` (al
+    taparlo no se borran: al destaparlo vuelven). `kiroku_guarda`: sin la clave (web vieja) lo deja como estaba. Todo
+    lo de la web que lee a otros pasa por esas (Gente, actividad, Comparar, «quién lo ha visto», escaparate). Web:
+    botón «🔓 Visible / 🔒 Solo yo» en Tu registro (con nota y Deshacer), 🔒 en la carta y filtro «🔒 Solo yo» en tu
+    Archivo; sin la columna (`haySoloYo()` en `nube.js`, 42703) no sale. Pruebas `pg_privtitulo.sql` (repasa todas
+    las consultas) y `privtitulo.mjs`; `pg_094` borra la vista antes de reaplicar la migración vieja de amigos.
+    **Se escapa todavía**: la marca de carta despertada (la tabla `cartas` la lee quien ve tu archivo) y lo que
+    metas tú en una lista visible. **Al añadir algo que lea entradas de otro, que mire `solo_yo`.**
+  - **Migraciones de la 1.0, EJECUTADAS por Eric el 20-12** (las seis dieron `listo = true`, y comprobadas desde fuera
+    con `comprueba-migracion.sh`, más `kiroku_publico` y `entradas_ver.solo_yo` a mano): `2026-12-20-borrar-cuenta.sql`,
+    `2026-12-21-pausa.sql`, `2026-12-22-diario.sql`, `2026-12-23-notas.sql`, `2026-12-24-reacciones-bloqueos.sql` y
+    `2026-12-25-privacidad-titulo.sql`, y después `2026-12-26-preferencias.sql` y `2026-12-27-apartados.sql` (H), `2026-12-28-calendario.sql` (E) y
+    `2026-12-29-temporada-aniversario.sql` (AB y AC) y `2026-12-30-mensajes.sql` (O). La web publicada (0.9.10) va con ellas; al publicar, pasarlas igualmente con
+    `publica.sh --migracion …` (las vuelve a comprobar). Una migración nueva de la 1.0 ya va aparte.
+  - **G, «Haz una mezcla» (20-12, sin migración)**: en Explorar, botón «混 Haz una mezcla»: 2 o 3 de tu archivo y
+    junta las recomendaciones de AniList de cada uno (`recomendaciones()` en `anilist.js`, una consulta con alias, 7 días
+    en caché `rec:ID`); fuera lo tuyo, los +18 y las temporadas de la misma saga; arriba lo que sale en más de uno, cada
+    carta con «Por A y B» (`mezclar()` y `pintaMezcla` en `vistas/temporada.js`). Prueba `mezcla.mjs`. Detalle en G
+    de `plan-1.0.md`.
+  - **H, lo que quedaba (20-12)**: «Borrar cuenta» es ahora un diálogo con «⬇ Descargar mi archivo» (el JSON de
+    exportar) y el alias (`borraCuenta` en `app.js`; `borrar.mjs`). «Géneros que no quiero ver»: botón «🚫 Géneros
+    fuera» en Explorar; van en la consulta (`genre_not_in`, `gn` en `explorar()`) y se esconden en la web en «Esta
+    temporada», la mezcla y los de un estudio (`escondido()`); no en el Gacha ni en tu archivo. Se guardan en la tabla
+    privada `preferencias` (`preferencias.js`), migración `2026-12-26-preferencias.sql` (ejecutada por Eric el
+    20-12 y comprobada desde fuera: tabla y columna); sin ella, solo en ese navegador. Pruebas `pg_preferencias.sql` y `generos.mjs`.
+  - **H, nota por apartados (20-12)**: los cinco del plan (Eric: «Los cinco del plan»): Historia, Animación, Música,
+    Personajes y Disfrute, de 0 a 10 en medios puntos. Columna `entradas.apartados` (jsonb, con
+    `kiroku_apartados_validos` en un check), al final de `entradas_ver` y en `kiroku_guarda` (sin la clave, una web de
+    antes la deja como estaba; con null, se quitan). Migración `2026-12-27-apartados.sql` (ejecutada por Eric el 20-12 y comprobada desde fuera: columna, función y `entradas_ver.apartados`). Web:
+    `APARTADOS`, `apartadosDe` y `mediaApartados` en `ui.js`; «› Por apartados» plegado en Tu registro (`apartadosReg`
+    y su enganche en `conectaRegistro`): la nota sigue a la media mientras no la cambies a mano, «Ponerla como nota»;
+    en lo de otro, barras en solo lectura (`apartadosAjeno`); en Comparar, «Os encanta a los dos» (8,5 o más de cada
+    uno, `porApartados`). Sin la columna (`hayApartados()` en `nube.js`, 42703) no sale. Importar/exportar los lleva.
+    Pruebas `pg_apartados.sql` y `apartados.mjs`; demo «Nota por apartados». `pg.sh` admite `YA="…"` (las ya
+    ejecutadas, una sola vez): la de «Solo yo» no se puede volver a ejecutar encima de esta (la vista tiene una columna
+    más).
+  - **T, compartir un título como imagen (20-12, sin migración)**: «共有 Compartir como imagen» en Tu registro abre
+    `compartir.js` (se carga al pulsar): imagen de 1080 × 1920 con la portada, la nota y su rango, el estado, los
+    apartados y, si quieres («Con mi comentario»), el comentario; Guardar (PNG) y Compartir (`navigator.share`, solo si
+    `canShare` con archivos). Usa las piezas de dibujo de `resumen.js` (exportadas: `F`, `C`, `imagen` con `conCors`…).
+    Prueba `compartir.mjs` (con `IMG=1`, portadas de verdad; guarda los PNG en `$S`).
+  - **E, calendario en el móvil (20-12)**: Editar perfil → Cuenta → «Calendario en tu móvil»
+    (`vistas/panel-calendario.js`; `cuenta` en `editar.js` va ahora con `partes`): enlace secreto
+    `/api/cal/<64 hex>.ics`, se enseña **una sola vez** al crearlo, con Copiar, «Google Calendar» (`?cid=webcal…`) y
+    `webcal:`; «Cambiar el enlace» (el viejo da 404) y «Quitarlo». Base de datos: tabla `calendarios` (solo la huella
+    `sha256`) y `kiroku_cal_crea`/`_quita`/`_estado` y `kiroku_ics(p_token)` (esta también para anon: la llama el
+    Worker; lo de Viendo sin manga, 100 como mucho, apunta `usado` una vez por hora). Migración
+    `2026-12-28-calendario.sql` (ejecutada por Eric el 20-12 y comprobada desde fuera: tabla, funciones, y `kiroku_ics` con un token inventado da «kiroku_ics: token» → el Worker, 404); sin ella el panel no sale (`calendarioEstado()` → null). Worker:
+    `calendario()` e `ics()` en `worker/index.js` (AniList de 50 en 50, `private, max-age=3600`; 404/405/502/503).
+    Pruebas `pg_calendario.sql` y `calendario.mjs` (el Worker en Node y la web, de punta a punta). Probado contra AniList
+    de verdad (10 episodios de 3 títulos); **sin probar** en Google Calendar ni en un iPhone de verdad.
+  - **J, noticias (20-12, sin migración)**: `/api/noticias` en el Worker lee los RSS de Ramen Para Dos, AnmoSugoi,
+    MyAnimeList y Anime News Network (`FUENTES`, `leeRss`, `recogeNoticias`): titular, resumen de 240 letras, fecha,
+    foto (solo de `cdn.myanimelist.net` e `img.anmosugoi.com`, que van en la CSP) y enlace; nunca el artículo. Sin KV,
+    en la memoria del Worker 30 min; **con KV** (`env.NOTICIAS`, sin crear) y un Cron (`scheduled`, sin poner en
+    `wrangler.jsonc`), de ahí. Web: `noticias.js` (una petición, 10 min en `kiroku:noticias`; «De lo que sigues» por
+    título, `nombresDe`), panel «Noticias» en Hoy (5, solo si hay) y `#/noticias` (⋮ → Noticias de anime; «También en
+    inglés», `kiroku:noticias-idioma`). En local no hay Worker: el modo demo tiene «報 Noticias» con unas inventadas.
+    Prueba `noticias.mjs` (RSS inventados con la forma de los de verdad; `REAL=1` lee los de verdad: 65 en 1,7 s el
+    20-12). Eric (21-12): «publicarlas ya»; escribe a Ramen Para Dos y AnmoSugoi después. Ojo: la clase `.mini` ya existe
+    (las noticias usan `nw-mini`; `nt-` es de las notas).
+  - **AB, anime de la temporada, y AC, aniversario (20-12)**: migración `2026-12-29-temporada-aniversario.sql` (ejecutada por
+    Eric el 20-12 y comprobada desde fuera: las dos tablas, la columna y las tres funciones). Columna `gacha.extra_tickets` (en `kiroku_techo_tickets`, `G.tickets` → `porExtra` y el desglose del
+    Gacha «Votaciones y aniversarios»; `nube.gachaDe` la pide con `conExtra`). AB: tabla `votos_temporada` (sin lectura
+    directa; un voto por persona y temporada, con la ficha de AniList al votar), `kiroku_vota`, `kiroku_votacion(t)` y
+    `kiroku_votaciones()`; `kiroku_temporada_de`/`_fin` (internas). Abre las **dos últimas semanas** de cada temporada
+    (fin − 13 días hasta el fin, hora de Madrid), uno de lo tuyo de esa temporada en Visto/Revisto/Viendo (sin manga),
+    se cambia mientras está abierta, el primer voto da 1 ticket; podio solo al cerrar y con **3 votos o más** (Eric,
+    20-12: total de votos). Decidido por Claude: votan las cuentas creadas antes de abrirse (y no los baneados); el
+    recuento no se ve hasta cerrar; borrar una cuenta quita su voto también de las cerradas. Web: `votacion.js`, panel
+    en Gente (`.ops-voto`, chip «票 Temporada» en el índice del móvil), aviso al entrar una vez por temporada
+    (`avisosEnSuMomento`). AC: tabla `aniversarios` y `kiroku_aniversario()`: 5 tickets por año, el día o los 30
+    siguientes. Web: `aniversario.js` (aviso con títulos, terminados, horas y nota media de lo apuntado ese año) e
+    `insigniaAnios`/`aniosDe` en `cosmeticos.js` (cabecera, perfil y Gente; sale de `perfiles.creado`). Clases `vo-`
+    (`vt-` ya existe) y `aniv-`. Pruebas `pg_temporada.sql` y `votacion.mjs`; demo: «票 Anime de la temporada:
+    abierta / cerrada» y «記念 Aniversario».
+  - **O, mensajes entre amigos (20-12)**: migración `2026-12-30-mensajes.sql` (ejecutada por Eric el 20-12, `listo` true, y
+    comprobada desde fuera: las dos tablas y las nueve funciones). Solo entre amigos y de
+    dos en dos (Eric, 20-12). Tabla `mensajes` (sin lectura directa) y `kiroku_escribe` (amigos, sin bloqueo, sin
+    baneados en ningún lado; 1-1000 letras; 300 al día y 20 por minuto), `kiroku_conversaciones`, `kiroku_mensajes(con,
+    antes)` (50 en 50; marca leído lo del otro), `kiroku_sin_leer`, `kiroku_mensaje_borra` (lo tuyo, para los dos),
+    `kiroku_reporta_mensaje` → tabla `reportes_msj` (copia del texto) → admin: `kiroku_reportes_mensajes` y
+    `kiroku_modera_mensaje` (descarta/borra/avisa/banea; avisos `mensaje` y `mensaje_baneo`, nuevo check de `avisos`);
+    `kiroku_reportes_abiertos` los cuenta; `kiroku_bloquea` borra la conversación. Si dejáis de ser amigos, se lee y no
+    se escribe (`motivo`). Web: `mensajes.js` (estado con el sondeo del buzón, conversación abierta cada 6 s), pestaña
+    «Mensajes» del Buzón (`#/buzon/mensajes/<alias>`; con una conversación abierta el Buzón no se repinta, solo los
+    números: `numeros()` en `vistas/buzon.js`), «Escribir» en el perfil de un amigo y en Buzón → Amigos, el número del
+    icono del buzón, «X te ha escrito» con «Leer», mensajes reportados en el admin. Clases `msj-` (`ms-` ya existe). Sin la
+    migración, ni pestaña ni botón (`hayMensajes()`). Pruebas `pg_mensajes.sql` y `mensajes.mjs`; demo «便 Mensajes».
+    **Ojo al probar en el panel del navegador**: con la pestaña en segundo plano la transición de vista se queda a medias
+    (`vt-vista`) y no se repinta: probar en puppeteer.
+  - **AA, «Echar un vistazo sin cuenta» (20-12, sin migración)**: botón en la pantalla de entrada (`.ac-visita` en
+    `acceso.js`) → `/visita/#/hoy`. Es `web/visita/index.html`, **generado** por `herramientas/visita.py` desde
+    `web/index.html` (`publica.sh` lo rehace; `visita.py --mira` y `visita.mjs` fallan si está viejo): primero
+    `aislar.js` (no es módulo) cambia `localStorage` por `sessionStorage` y quita IndexedDB, así que la visita no toca tu
+    sesión ni tu copia y se borra al cerrar la pestaña; un mapa de importación cambia supabase-js por
+    `/visita/supabase.js` (siembra `datos.json` con las fechas movidas a hoy y da la imitación) y `config.js` por
+    `/visita/config.js`; la CSP no lleva Supabase. **La imitación (`fake-sb.js`) vive ahora en `web/visita/`**
+    (versionada y publicada); `_prueba/fake-sb.js` solo la reexporta. `datos.json` sale de `demo.json` con
+    `visita.py --datos`: sin los comentarios de Eric (lleva unos escritos para la visita), «Visitante» en vez de Eric,
+    solo lo que tiene ficha, amigos, mensajes, una recomendación, reacciones y diario. En la web, `visita.js`
+    (`enVisita()`, la franja `.vis-franja` con «Empezar de nuevo» y «Crear mi cuenta», ⋮ «Salir de la visita»); se
+    esconden instalar, invitar, enlace público, Cuenta (con un panel propio) y Borrar cuenta. Fuera de la copia sin
+    conexión (`version.py` y `sw.js` se saltan `/visita/`). Prueba `visita.mjs` (también mira que el localStorage, la
+    IndexedDB y el service worker de la web de verdad no se tocan y que no sale ni una petición a Supabase).
+    **Sin probar en Safari ni Firefox** (que dejen cambiar `localStorage`; si no, `aislar.js` manda a la entrada).
+  - **Q, arranque rápido (20-12, sin migración)**: `arranque-rapido.js`, «¿Qué has visto ya?» al crear la cuenta (en
+    `app.js`, antes del tutorial) y desde el archivo vacío (`data-arranque-rapido` en `vacio()` de `vistas/archivo.js`):
+    las dos primeras tandas de `explorar()` sin filtros (anime y manga, 48 cada uno, sin lo que ya tienes), tocar marca y
+    «Apuntar» hace un `anadeLote` con Visto, **sin año** (∞ Atemporal: fuera del ranking) y los episodios completos, con
+    Deshacer. Una vez por cuenta (`kiroku:arranque-rapido:<id>`). Clases `qa-`. Prueba `rapido.mjs`.
+  - **AI, «Si te gustó esto» (20-12, sin migración)**: al final de la ficha (`pintaGusto` en `ficha.js`, `#fi-gusto`), 6
+    recomendaciones de AniList (`recomendaciones()`, la de la mezcla), sin lo tuyo, sus relaciones, los géneros
+    escondidos ni otra temporada de una que ya sale (`claveSerie`). Se piden al llegar ahí: `IntersectionObserver` con
+    `root` la ficha (se desplaza por dentro; con la ventana no saltaba en el móvil). Clases `gu-`. Prueba `gusto.mjs`.
+  - **Y, reto del año (21-12, sin migración)**: `reto.js`. Panel en Hoy (`#hoy-reto`), widget «Reto del año» del escaparate
+    (de serie: `DE_SERIE` lo lleva; sin reto no sale) y logro `reto` «誓 Palabra cumplida» (65 logros; `calcula` recibe
+    `reto`). Se guarda en `perfiles.escaparate.rt` = `[[año, meta, "t"|"h"]]`, hasta dos (en diciembre, el siguiente).
+    Cuenta lo apuntado con ese año, como `datosDelAnio` del resumen. Clases `rt-`. Prueba `reto.mjs` (finge la fecha).
+  - **Nota de novedades de la 1.0 (21-12)**: primer parche de `parches.js`, `id: "1.0"` (único; no cambiarlo al publicar),
+    `fecha: "diciembre de 2026"` (Eric, 21-12: «que salga ya la 1.0»), «Antes de nada» con el aviso de que puede haber fallos (Discord) y siete apartados con todo lo de la 1.0 que se nota. `VERSION =
+    "1.0"` y `esBeta()`: la «β» del pie, el arranque y Novedades solo sale en las 0.x. Falta, si se hacen: M (regalo de la
+    beta) y Z («Fundador»). Si las noticias (J) no salen, quitar su línea.
 
-- **Publicado**: `f9ec081` (la 0.9.9 y todo lo del 13-12: foto aparte, Apoyar automático, recarga sola y edit de la
-  Eclipse). Huellas `24601665a657bfa9`.
-- **En `pruebas`, sin commitear y sin publicar, a propósito**:
-  - El edit de la Eclipse, solo para el admin: `conEdit()` en `vistas/escaparate.js`; la nota de la 0.9.9 y la ayuda,
-    sin el edit; `edit.mjs` 90 ✓. Eric dijo «no lo publiques» (14-12). Saldrá con lo siguiente que se publique.
-    Mientras, en producción la vitrina aparte la ve todo el que tiene Eclipse (sin edit, no hay botón).
-  - También `CLAUDE.md`, `docs/historia.md` (nuevo) y la línea de `.gitignore`.
+- Antes: `f9ec081` (la 0.9.9 y todo lo del 13-12), huellas `24601665a657bfa9`.
+- **Sin versionar, a propósito**: la línea de `.gitignore` de `video/.chrome-perfil/`.
 - **Local, sin versionar**: `docs/ideas/` (todos los planes) y, en `web/_prueba/demo.js`, el botón «✦ Cuenta nueva
   (sin datos)».
 - **Hecho el 17-12: adelgazar este CLAUDE.md** (AL de `plan-1.0.md`): de 113 KB a lo que hay; el historial, a
   `docs/historia.md`, movido tal cual.
-- **Evento de Navidad, 0.9.10: hecho el 18-12 en `pruebas`, sin commitear ni publicar.** Eric (18-12): «sacamos
+- **Evento de Navidad, 0.9.10 (publicado el 18-12).** Eric (18-12): «sacamos
   primero el evento», del **20-12 al 6-1**; la 1.0 después (entera no cabía en dos días).
-  - **Antes de publicar, Eric ejecuta `supabase/migraciones/2026-12-19-navidad.sql`** (tiene que dar `listo = true`)
-    y se comprueba desde fuera (`kiroku_adviento` y `gacha.adviento` → 42501). La web publicada antes de la
-    migración no enseña nada del evento (`hayNavidad()`); la migración antes que la web tampoco rompe nada.
-  - Si se publica el 21 o más tarde, la casilla del 20 (y las de los días sin publicar) salen como perdidas: decidir
-    con Eric si adelantar `INICIO` (en `adviento.js`, la migración y `fake-sb.js`) o dejarlo.
   - Lo hecho: adviento (`web/js/adviento.js`: fechas en hora de Madrid con el reloj corregido, tira en Hoy y en el
     Gacha, casilla normal = 2 tickets solo su día; el 25 y el 6 = carta brillante de una que no tengas brillante, se
     abren en el Gacha con la animación de la brillante y valen hasta el 6-1), `kiroku_adviento` + `kiroku_dia_madrid`
@@ -62,6 +238,21 @@ se prueba y se publica, y la arquitectura.
   - Decidido por Eric (17-12): AE pasa a la siguiente carta, AF tráiler dentro de la ficha, AG sí (estudio, temporada,
     géneros, formato) y AI «Si te gustó esto» sí. Eric dijo sí a AK (pulir lo del test). Sin decidir: AJ (tráiler en
     la carta del Gacha). Todas las propuestas, con su estado: `docs/ideas/propuestas.md`.
+- **Apuntado por Eric el 20-12, «luego vemos esto»** (sin mirar aún):
+  - ~~En el móvil, al cambiar de pestaña desaparece la barra de abajo~~ (arreglado el 20-12 en `pruebas`: la transición
+    entre vistas pintaba la vista por encima de la barra y la cabecera; ahora llevan su propia capa, `kiroku-nav` y
+    `kiroku-cab` en `kiroku.css`; prueba `barra.mjs`). Sin probar en un móvil de verdad.
+  - ~~Sagas: que los OVA y las pelis salgan pero no cuenten~~ (hecho el 20-12 en `pruebas`, sin migración). Eric
+    (20-12): las ONA cuentan, y las pelis canon también. Medido en AniList: las pelis canon van como PREQUEL/SEQUEL
+    (Mugen Ressha-hen, Kurenai Densetsu, JJK 0) y las de resumen o no canon, con otra relación (ni entran). Regla
+    (`papelDe`/`unidadesSaga`/`resumenSaga` en `stats.js`, `papeles()` en `anilist.js`): canon «c» = TV, TV_SHORT,
+    ONA, MOVIE, manga; especial «e» = OVA, SPECIAL, ONE_SHOT, salen pero no cuentan; alternativa «a» = la que es
+    ALTERNATIVE de otra canon de la saga, anterior en estreno (la peli y la serie de Mugen Ressha-hen): con ver una
+    basta. `media.saga` lleva ahora `p` y `a`, y `de` = las canon; lo guardado antes se recalcula solo al arrancar
+    (`sinSaga`). Caché de nodos en `kiroku:nodos-saga:v3` (guarda `alt`). Se ve en la ficha (etiqueta «Canon ·
+    temporada N de M», «Especial · no cuenta para la saga», «Versión alternativa de «X»») y en su lista de
+    Temporadas. Carta del Archivo: «N de M · K vistas · +E especiales». Prueba `canon.mjs`; pregunta en la ayuda.
+    Pega: se fía de cómo enlaza AniList.
 - **Pendiente de Eric**:
   - Hacer el test de usabilidad con su hermana (`docs/ideas/test-usabilidad.md`; modo demo → «✦ Cuenta nueva»).
   - Probar TikTok de verdad (el reproductor daba 429 por cupo diario de la IP de casa; ver «Edit de la Eclipse» en la
@@ -72,7 +263,7 @@ se prueba y se publica, y la arquitectura.
   - Pelis con fechas de España (lista del 13-12, punto 2): sin empezar; AniList solo da la de Japón; haría falta TMDB
     (clave de Eric). Esperando a que diga dónde lo vio y si quiere TMDB.
   - Confirmar `listo = true` de `2026-12-10-comentarios-cerrados.sql` y `2026-12-11-admin-y-cambios.sql`; desactivar
-    el proveedor **Email** en Supabase (Authentication → Providers); activar Google; rotar los secrets; borrar
+    el proveedor **Email** en Supabase (Authentication → Providers); rotar los secrets; borrar
     `supabase/migraciones/.~lock.2026-12-10-comentarios-cerrados.sql#` (lo dejó LibreOffice). Más en «Pendientes
     menores», abajo.
 - **Para pensar, sin hacer** (lista del 12-12, C): quitar los rankings («de momento nada, déjalo como idea»); CI con
@@ -90,17 +281,24 @@ historia (busca el nombre del archivo). Cómo se hace una nueva, en «Arquitectu
 
 ## Antes de publicar
 
-`python3 herramientas/fuentes.py`, `python3 herramientas/version.py` (siempre lo último: huellas para la copia sin
-conexión) y `bash herramientas/pruebas/todo.sh` (46 pruebas el 13-12; `arranque` y `medir` van aparte; la batería
+**Publicar = `bash herramientas/publica.sh -m "mensaje" [--migracion supabase/migraciones/X.sql] --coautor "…"`**
+(desde el 18-12; `--seco` para ver qué entraría sin hacer nada). Hace todo: comprueba la migración desde fuera,
+`fuentes.py`, `version.py`, elige qué entra (lo versionado salvo `.gitignore`, y lo nuevo de `web/`, `herramientas/`,
+`supabase/` y `worker/`), busca secretos, commit en la rama actual, push a `main` solo si es avance rápido, espera a
+Cloudflare y comprueba todas las huellas. Una migración sola: `bash herramientas/comprueba-migracion.sh archivo.sql`
+(lee del `.sql` lo que crea; las funciones, con los nombres de sus parámetros, porque sin ellos Supabase contesta
+PGRST202 exista o no). **Probado solo en seco el 18-12**: la primera publicación de verdad con él, mirar la salida.
+
+Antes, las pruebas: `bash herramientas/pruebas/todo.sh` (46 pruebas el 13-12; `arranque` y `medir` van aparte; la batería
 entera tarda más de los 10 minutos de una llamada: lanzarla por tandas, `todo.sh nombre…`, o de fondo). Si hay
 migración, también `pg.sh` (ver «Probar en local»).
 
 **Recordar en cada pieza**: módulo que haga falta al arrancar → `modulepreload` en `index.html`; HTML → copiarlo a
-`_prueba`; kanji nuevo → `fuentes.py`; servicio nuevo → CSP (los dos `index.html`); campo nuevo en `media` → `CAMPOS`
+`_prueba` (la visita sale sola: `visita.py`); kanji nuevo → `fuentes.py`; servicio nuevo → CSP (los dos `index.html`); campo nuevo en `media` → `CAMPOS`
 de `sanea.js`; datos de otro → limpiarlos; tabla o función nueva → su `grant`; columna nueva → que la web vaya con y sin
 ella (`COLS_PERFIL` en `nube.js`); `deshaz(op)`; clase CSS nueva → que no exista ya (chocaron `wg-logros`, `rz`,
 `.hoy`, `.vacio`, `.mas`, `.mini`); set nuevo en `SETS` → también en `kiroku_premio`; misión nueva → también en
-`kiroku_mision_cobra`; regla nueva de la base de datos → también en `fake-sb.js`; logro nuevo → que no choque con
+`kiroku_mision_cobra`; regla nueva de la base de datos → también en `fake-sb.js` (ahora en `web/visita/`); logro nuevo → que no choque con
 ninguno; paso nuevo del tutorial → cambiar la cuenta en `varios.mjs`; novedad que cueste provocar → su botón en el
 modo demo; algo que anime por JS → mirar `reducido()`; pregunta de la ayuda → repasar el texto si cambia la regla.
 
@@ -113,6 +311,8 @@ modo demo; algo que anime por JS → mirar `reducido()`; pregunta de la ayuda �
 - **Logros de títulos** (Coleccionista, Archivista, Alejandría) cuentan como el Archivo: saga = 1, pendientes incluidos
   (`s.titulos`, 13-12).
 - **Saga mixta → Pendiente**: Viendo solo si alguna temporada está en Viendo (`estadoSaga`, 9-12).
+- **Sagas, qué cuenta** (20-12): TV, ONA y pelis canon (las de la cadena precuela/secuela) sí; OVA y especiales salen
+  pero no cuentan; una versión alternativa vale por la suya. Solo especiales → el estado de ellos.
 - **AniList**: no mandar nunca un filtro a null (desde el 9-12 da 500/400 o lista vacía). Todo lo normal filtra
   `isAdult: false`; solo la zona +18 busca adultos (`buscarZona`, sin caché).
 - **Zona +18**: nunca sale en Gente, la actividad, el enlace público, las estadísticas normales ni el directorio; sin
@@ -178,7 +378,7 @@ Pruebas:
   Deploy command en Cloudflare: `npx wrangler deploy --assets=./web --name=kiroku --compatibility-date=2025-09-01`.
 - Supabase: `https://ihxokfwwoxzrynhfoips.supabase.co`. La clave *publishable* está en
   `web/js/config.js` (es pública). **Nunca** pedir ni guardar la secret/service_role.
-- Login: solo **Discord** activo. Google sin configurar: la pantalla de acceso solo
+- Login: **Discord y Google** (Google activado por Eric el 20-12, comprobado en `/auth/v1/settings`; sin confirmar «Allow manual linking»). El proveedor Email sigue activo (desactivarlo). Antes: la pantalla de acceso solo
   enseña los proveedores activos (consulta `/auth/v1/settings`).
 - URL Configuration de Supabase: Site URL = la de Cloudflare; Redirect URLs = esa
   `/**` y `http://localhost:8640/**`.
@@ -235,7 +435,7 @@ Pruebas:
   imitación, que cambia `/js/vendor/supabase.js` por `fake-sb.js`, y rutas absolutas `/css/…`, `/js/…`; **sin `<base>`**: con `<base href="/">` cada
   enlace `#/…` llevaba a `/#/…`, la web real, quitado el 28-11): lo que cambie en el HTML (menú ⋮, `#fichero`…) hay que copiarlo también ahí.
 - Cada recarga de pruebas gasta cupo de AniList, salvo lo que está en la caché de `cache.js`
-  (para forzar una petición, borrar las claves `kiroku:c:*` y `kiroku:nodos-saga:v2`). En la página de pruebas los filtros (p. ej. `agrupa`) se guardan en
+  (para forzar una petición, borrar las claves `kiroku:c:*` y `kiroku:nodos-saga:v3`). En la página de pruebas los filtros (p. ej. `agrupa`) se guardan en
   `localStorage` (`kiroku:filtros`) y pueden haberse quedado cambiados.
 - Validar una consulta de PostgREST sin sesión: `42501` = se ha entendido, `PGRST100` = sintaxis mal.
 - **Modo demo** (`web/_prueba/demo.js`, se carga antes que la web): botón verde DEMO abajo a la izquierda. «Cargar
@@ -272,7 +472,7 @@ Pruebas:
 - `cache.js` caché de AniList en `localStorage` con caducidad (publicada el 28-11): una clave
   por respuesta (`kiroku:c:det:ID`, `kiroku:c:tmp:FALL-2026:1`) y un índice con las fechas.
   `detalle()` 3 días (máx. 40), `temporada()` 7 días si ya pasó / 3 h si no (máx. 16 páginas),
-  nodos de saga en `kiroku:nodos-saga:v2` 3 días (12 h los que emiten). Todo deja de valer si ya
+  nodos de saga en `kiroku:nodos-saga:v3` 3 días (12 h los que emiten). Todo deja de valer si ya
   salió un episodio que anunciaba (`sinEmitidos`). `refrescar()` no se cachea; `buscar()` sí desde la 0.9.3 (`bus:`, 1 día).
 - `stats.js` estadísticas del archivo (`calcula`), experiencia, niveles (`RANGOS_OP`) y
   logros (`LOGROS`, cada uno con `mide(s) → [actual, objetivo]`). Se recalcula siempre desde
@@ -295,6 +495,11 @@ Pruebas:
 - `despertar.js` (ceremonia al terminar un título con carta) y `cambios.js` (intercambios y «La busco»): ver «Recuerdos» en `docs/historia.md`.
 - Lo del 29-11 (`progreso`, `deslizar`, `episodios`, `elegir`, `misiones`, `copia`, `cosmeticos`, `listas`,
   `resumen`, `importar-cuentas`, `estilos`, `afinidad`): ver «Publicado el 29-11» en `docs/historia.md`.
+- `diario.js` (1.0, C): el diario con fechas del Perfil; lee `nube.diario()` y se vuelve a leer al vaciarse la cola de
+  guardado («guardado» llega con `enVuelo` aún a true: no mirar `pendientes()` ahí).
+- `reacciones.js` y `bloqueos.js` (1.0, F y H): reacciones con emoji y bloquear; ver «Empezar aquí».
+- `notas.js` (1.0, A): notas por episodio en la ficha y el aviso de Hoy; la ficha la importa al abrirse (no al
+  arrancar).
 - `terminados.js` pendientes en emisión recién terminados; `tutorial.js` recorrido guiado;
   `parches.js` notas de cada parche (datos).
 - **De la 0.9.5-0.9.9**: `uso.js` (uso de AniList por persona), `invitar.js` (invitaciones), `zona.js`,
@@ -315,15 +520,13 @@ Pruebas:
 
 ## Forma de trabajar en este repo
 
-- Commits: rama temporal → `git merge --ff-only` a `main` → push → borrar rama.
-  Solo cuando Eric lo pida. Buscar secretos antes (`grep -rIl sb_secret`; en `vendor/supabase.js` sale porque la librería comprueba el prefijo).
-- Tras el push, esperar a que `version.json` publicado tenga el `id` nuevo (suele tardar ~50 s) y comprobar
-  las huellas de todos los archivos; justo al cambiar, alguno puede salir aún viejo: repetir a los 15 s. Ojo: en producción `/index.html` redirige (307) a `/`; para
-  comprobar el HTML, pedir `/` con `curl -sL`.
+- Commits y publicar: con `herramientas/publica.sh` (arriba), solo cuando Eric lo pida. Hace el commit en `pruebas`
+  y empuja ese commit a `main` (antes: rama temporal y `merge --ff-only`; el resultado es el mismo). Ojo: en
+  producción `/index.html` redirige (307) a `/`; para comprobar el HTML, pedir `/` con `curl -sL`.
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es `2026-12-15`, «Retoques», v0.9.9): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es el de la 1.0, `id: "1.0"`, sin publicar): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno
@@ -373,8 +576,8 @@ Pruebas:
 - Eric debería **rotar** la secret de Supabase y el secret de Discord (se pegaron en el chat).
 - Usuario «Estrella»: se iba a borrar por no tener datos, pero el 29-11 tenía sesión y registros en local.
   Preguntar a Eric antes de tocarlo.
-- Google: configurar cuando quiera (guía en `docs/puesta-en-marcha.md`, paso 3) + «Allow manual linking»; luego
-  cambiar el texto de `parches.js` (`2026-12-10`) y la pregunta «¿Puedo entrar con Discord y con Google?» de `ayuda.js`.
+- Google: **activado el 20-12** (textos de `parches.js` `2026-12-10` y de la ayuda ya cambiados en `pruebas`). Sin probar
+  entrar con Google ni enlazarlo con una cuenta de verdad.
 - La 0.9.4 sin probar con cuentas reales: amigos, me gusta, reportes y moderación solo en la página de pruebas y Docker.
 - **AniList con muchos usuarios (decidido el 2-12, sin hacer)**: hoy cada navegador llama a AniList desde su IP, y
   el límite (30/min cuando está degradado) es, hasta donde se sabe, **por IP** (la página de límites de AniList dio 403:

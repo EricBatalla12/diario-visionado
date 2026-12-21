@@ -27,7 +27,8 @@ for (const id of otras) { const d = await p.evaluate(async (id) => { const M = a
 // Logros permanentes
 await p.evaluate(() => { const d = window.__fakeDb(); }); 
 const q = await p.evaluate(async () => { const A = await import("/js/almacen.js"), St = await import("/js/stats.js"); const s = St.calcula(A.propias(), { logros: A.logrosPropios() }); return { guardados: [...(A.logrosPropios() || [])].length, ahora: s.logros.filter((l) => l.ahora).length }; }); console.log(JSON.stringify(q));
-await espera(27000);
+// 25 s después del último cambio; la racha del diario se mira a los 9 s de entrar (1.0, Z) y cuenta como uno
+await espera(31000);
 const db1 = await p.evaluate(() => window.__fakeDb().logros.map((l) => l.logro)); ok(db1.length > 10, "a los ~25 s se guardan los conseguidos", db1.length);
 const perdido = await p.evaluate(async () => { const A = await import("/js/almacen.js"), St = await import("/js/stats.js"); for (const e of A.propias().filter((x) => x.nota >= 10)) A.actualiza(e.uid, { nota: 9 }); const s = St.calcula(A.propias(), { logros: A.logrosPropios() }), l = s.logros.find((x) => x.id === "diez"); return [l.hecho, l.ahora, St.calcula(A.propias()).logros.find((x) => x.id === "diez").hecho]; });
 ok(perdido[0] && !perdido[1] && !perdido[2], "quitar el 10 ya no pierde «Obra maestra»", perdido.join());

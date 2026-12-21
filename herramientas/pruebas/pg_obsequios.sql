@@ -41,8 +41,9 @@ select t_ok('otro regalo después: solo ese', :'v_ok' = 't' and (select extra_ti
 select t_ok('sin sesión: 42501', t_ob(null, 'select kiroku_obsequios()::text') like 'ERROR 42501%');
 select t_ok('nadie lee la tabla', t_ob(:V, 'select count(*)::text from obsequios') like 'ERROR 42501%');
 select t_ok('ni la escribe', t_ob(:V, format('insert into obsequios (usuario, motivo, tickets) values (%L, %L, 100)', :V, 'trampa')) like 'ERROR 42501%');
-select t_ok('el techo cuenta 65 logros', position('+ 65 +' in pg_get_functiondef('public.kiroku_techo_tickets(uuid)'::regprocedure)) > 0);
+select t_ok('el techo cuenta 65 logros (68 desde 2027-01-02-logros-nuevos)', position('+ 65 +' in pg_get_functiondef('public.kiroku_techo_tickets(uuid)'::regprocedure)) > 0 or position('+ 68 +' in pg_get_functiondef('public.kiroku_techo_tickets(uuid)'::regprocedure)) > 0);
 select t_ok('y los tickets del regalo', kiroku_techo_tickets(:V) >= 13 + 65);
+select t_ok('con la migración de los logros nuevos, 68', not exists (select 1 from pg_proc where proname = 'kiroku_techo_tickets' and prosrc like '%+ 68 +%') or kiroku_techo_tickets(:V) >= 13 + 68);
 -- Borrar la cuenta se lleva sus regalos
 delete from auth.users where id = :U; delete from perfiles where id = :U;
 select t_ok('borrar la cuenta borra sus regalos', not exists (select 1 from obsequios where usuario = :U));

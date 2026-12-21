@@ -148,7 +148,7 @@ export function nivelDe(xp) {
 // puntuó con 9 o más (sale de otros archivos, así que se pasa desde fuera).
 // `coleccion`: sus cartas del Gacha (ids de AniList) y los sets premiados.
 // `logros`: los que ya consiguió (Set de ids): esos no se pierden.
-export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, reto = null } = {}) {
+export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, reto = null, hitos = {} } = {}) {
   const s = {
     aciertos,
     total: lista.length, porEstado: {}, porTipo: {}, eps: 0, caps: 0, minutos: 0, notas: [], largos: 0,
@@ -237,6 +237,8 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, 
 
   // 1.0 (Y): el reto del año en curso ({ anio, meta, tipo, hecho } de reto.js)
   s.reto = reto;
+  // 1.0 (Z): lo de fuera del archivo (hitos.js)
+  s.hitos = hitos || {};
   s.xp = Math.round(s.eps * 10 + s.terminados * 40 + s.notas.length * 5 + s.comentarios * 5);
   s.logros = LOGROS.map((l) => {
     const [a, b] = l.mide(s);
@@ -323,6 +325,10 @@ export const LOGROS = [
   { id: "monte",   jp: "山", nombre: "Montaña de pendientes",desc: "20 pendientes a la vez",              mide: (s) => [s.porEstado.pendiente || 0, 20] },
   // 1.0 (Y): el reto del año (12 títulos o 50 horas como poco; sin reto, 0 de 1)
   { id: "reto",    jp: "誓", nombre: "Palabra cumplida",     desc: "Cumple tu reto del año",              mide: (s) => s.reto ? [s.reto.hecho, s.reto.meta] : [0, 1] },
+  // 1.0 (Z): lo nuevo de la 1.0 (hitos.js)
+  { id: "notaep",  jp: "話", nombre: "Diario de a bordo",    desc: "Deja una nota en un episodio",        mide: (s) => [s.hitos.notas || 0, 1] },
+  { id: "reacc",   jp: "響", nombre: "Eco",                  desc: "Reacciona a lo que ha terminado otro", mide: (s) => [s.hitos.reacciones || 0, 1] },
+  { id: "constan", jp: "続", nombre: "Constancia",           desc: "4 semanas seguidas en tu diario",     mide: (s) => [s.hitos.racha || 0, 4] },
   // Gacha de cartas
   { id: "mazo",    jp: "札", nombre: "Mazo",                 desc: "100 cartas en el álbum del Gacha",    mide: (s) => [s.cartas, 100] },
   { id: "set",     jp: "揃", nombre: "Set completo",         desc: "Completa un set del Gacha",           mide: (s) => [s.setsCompletos, 1] },

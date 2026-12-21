@@ -3,6 +3,7 @@
 // la web. Aquí, el mapa de calor del último año (un cuadrado por día), las
 // rachas por semanas y, en el tuyo, «tu hora». La hora solo llega en el tuyo:
 // de los demás, la base de datos manda el día y nada más.
+import * as Hitos from "./hitos.js";
 import { esc, MESES } from "./ui.js";
 import { entradas, pendientes, escuchaCola } from "./almacen.js";
 import * as nube from "./nube.js";
@@ -146,6 +147,7 @@ export async function monta(nodo, { usuario, propio, abreFicha, hoy = new Date()
   }
   if (!filas || !nodo.isConnected) return;
   const c = calcula(filas, hoy);
+  if (propio) Hitos.marca("racha", Math.max(c.racha, c.mejor), usuario);
   nodo.innerHTML = html(c, { propio, hoy });
   nodo.hidden = false;
   // Lo más reciente, a la vista (en el móvil el mapa se desplaza de lado)
@@ -179,4 +181,20 @@ function oye() {
     const nodo = document.querySelector("[data-diario]");
     if (e && nodo?.dataset.de === e.usuario) monta(nodo, { ...e, propio: true });
   });
+}
+
+// Para el logro «Constancia» (1.0, Z): al entrar, una vez al día, mira tu mejor
+// racha aunque no abras el Perfil
+export async function revisaRacha(usuario, hoy = new Date()) {
+  const k = `kiroku:hitos-diario:${usuario}`, dia = iso(hoy);
+  try { if (localStorage.getItem(k) === dia) return; } catch {}
+  const desde = iso(mas(lunesDe(hoy), -7 * (SEMANAS - 1)));
+  let filas;
+  try { filas = await nube.diario(usuario, desde); } catch { return; }
+  if (!filas) return;
+  filas = filas.filter((f) => f.dia >= desde);
+  cache.set(usuario, { t: Date.now(), filas });
+  const c = calcula(filas, hoy);
+  Hitos.marca("racha", Math.max(c.racha, c.mejor), usuario);
+  try { localStorage.setItem(k, dia); } catch {}
 }

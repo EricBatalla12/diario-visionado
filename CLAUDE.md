@@ -30,7 +30,8 @@ se prueba y se publica, y la arquitectura.
     (guarda antes la cola) y «Luego» (hasta la siguiente versión); se mira cada 10 min (`version.js`; `version.mjs`).
   - **Botón 便 Mensajes en la cabecera** (`#btn-msj`, a `#/buzon/mensajes`, con su número; el del buzón ya no los
     cuenta; sale si `mensajes.hay()`). El Buzón avisa con `kiroku:cabecera` al cambiar de pestaña (`mensajes.mjs`).
-- **21-12 (madrugada), en `pruebas`, sin publicar**:
+- **Publicado el 21-12 (madrugada)**: commit `3939af8`, huellas `315b1bdaa9ea1576`, 97 de 97; batería 78 de 79 + `mezcla`
+  (fallaba a veces por `p.click` sobre un nodo repintado: ahora pulsa con `evaluate`). Lleva:
   - **Cambiar de pestaña en el móvil** (Eric: «lo he notado un poco lento»): medido con CPU ×4 y 500 títulos, ~500 ms
     con la View Transition (y sin responder a los toques mientras dura) frente a 35-120 ms sin ella; `calcula` son 4 ms.
     Ahora, con `pointer: coarse`, sin View Transition: la vista entra con un fundido CSS de 160 ms (`.vista.entra`), y
@@ -44,8 +45,17 @@ se prueba y se publica, y la arquitectura.
     algo tuyo llevan su portada («◆ Lo tienes», abre tu ficha: `conectaTuyo`) y borde naranja (`.nw-sigo`); el filtro se
     llama «De lo que tienes» (sin el rombo doble); chips «Sigues» por web (`kiroku:noticias-fuentes`, en ese navegador;
     sin elegir, las de español o lo de «También en inglés» de antes). `nombresDe` da entradas, no títulos.
-- **Quedan del plan**: los logros de lo nuevo de Z (primera nota por episodio, primera reacción, racha de 4 semanas),
-  I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
+- **21-12, en `pruebas`, sin publicar (después de `3939af8`)**:
+  - **Logros de lo nuevo (Z)**: «話 Diario de a bordo» (`notaep`, primera nota por episodio), «響 Eco» (`reacc`,
+    primera reacción) y «続 Constancia» (`constan`, 4 semanas seguidas en el diario): 68 logros. Los apunta `hitos.js`
+    (`kiroku:hitos:<id>`, en ese navegador; `marca()` lanza `kiroku:hitos` y `app.js` recalcula sin repintar):
+    `notas.js` al escribir, `reacciones.js` al reaccionar, `diario.js` al leer tu diario y `revisaRacha` al entrar
+    (una vez al día). Migración `2027-01-02-logros-nuevos.sql` (ejecutada por Eric el 21-12, `listo` true): el techo de tickets, de 65 a 68.
+    Prueba `hitos.mjs`; `pg_obsequios` acepta 65 o 68.
+  - **Filtro «蝕 Eclipse» en el álbum** (Eric), con cuántas hay (`album.mjs`).
+  - **Nota 1.0.1** (Eric: «con los fixes y pequeños añadidos»): `id: "1.0.1"`, `VERSION = "1.0.1"`; lo de después de
+    publicar la 1.0 sale de la nota de la 1.0 y va aquí (apartados propios, Mensajes arriba, versión nueva, noticias…).
+- **Quedan del plan**: I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
 - **Publicado el 21-12 (noche)**: commit `648e501`, huellas `02469efc50bb5ed3`, 97 de 97; batería entera 78 de 78; con
   `--migracion 2026-12-31-obsequios.sql`. Lleva todo lo de abajo (M, Z-Fundador, V y los arreglos del 21-12).
 - **M, Z-Fundador y V (21-12)**: migración `2026-12-31-obsequios.sql` (ejecutada por Eric el 21-12, `listo` true, y comprobada desde fuera):

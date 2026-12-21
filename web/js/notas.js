@@ -3,6 +3,7 @@
 // propio progreso (kiroku_notas), no la web: aquí solo se pinta lo que llega.
 // En la ficha, la sección «Notas por episodio» (escribir, leer, contestar,
 // borrar); en Hoy, al sumar un episodio que tiene notas de otros, un aviso.
+import * as Hitos from "./hitos.js";
 import { esc, aviso, seLee, totalDe, reducido } from "./ui.js";
 import { porMedia, pendientes, escuchaCola } from "./almacen.js";
 import * as nube from "./nube.js";
@@ -107,7 +108,7 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
       if (!t.value.trim()) return;
       if (!(ep >= 1) || ep > +f.ep.max) { aviso(`Solo en un ${larga(e)} al que ya has llegado (hasta el ${llegado(e)}).`); return; }
       b.disabled = true;
-      try { await nube.escribeNota(mediaId, ep, t.value); await recarga(`Nota guardada en el ${larga(e)} ${ep}.`); }
+      try { await nube.escribeNota(mediaId, ep, t.value); Hitos.marca("notas"); await recarga(`Nota guardada en el ${larga(e)} ${ep}.`); }
       catch (err) { aviso(err.message); b.disabled = false; }
     });
   }

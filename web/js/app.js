@@ -2,6 +2,7 @@
 // por pestañas (#/archivo, #/perfil… y #/@alias para visitar a otro operador),
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
+import * as Hitos from "./hitos.js";
 import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
@@ -233,7 +234,8 @@ function pinta(anima = false) {
   document.documentElement.toggleAttribute("data-zona", vista === "zona");
   if (vista === "zona") document.title = "KIROKU 記録";
   const foco = anima ? null : guardaFoco();
-  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), reto: Reto.paraStats(A.yoMismo(), A.propias()) });
+  Hitos.empieza(A.yoMismo().id);
+  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), reto: Reto.paraStats(A.yoMismo(), A.propias()), hitos: Hitos.de() });
   stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()), logros: A.logrosSujeto(), reto: Reto.paraStats(A.sujetoActual(), A.entradas()) });
   pintaNav();
   pintaCabecera();
@@ -833,6 +835,14 @@ async function inicio() {
   // 1.0 (O): mensajes entre amigos (después de amigos: sin amigos leídos, no hay chat)
   mensajes.escucha(() => { if (mias) pintaBuzon(); });
   addEventListener("kiroku:cabecera", () => { if (mias) pintaBuzon(); });
+  // Un hito nuevo (primera nota por episodio, primera reacción, racha del diario): a
+  // recalcular los logros sin repintar la vista (puedes estar escribiendo)
+  addEventListener("kiroku:hitos", () => {
+    if (!mias) return;
+    mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), reto: Reto.paraStats(A.yoMismo(), A.propias()), hitos: Hitos.de() });
+    if (A.esPropio()) stats = mias;
+    vigila();
+  });
   recos.alLeer(() => amigos.lee().then(() => mensajes.lee()).catch(() => {}));
   recos.alLeer(() => social.leeAdmin().catch(() => {}));
   recos.alLeer(() => social.avisosDelAdmin());
@@ -855,6 +865,8 @@ async function inicio() {
   await desdeHash();
   nivelPrevio = mias.op.nivel;
   vigila();
+  // 1.0 (Z): la racha del diario para «Constancia», sin prisa
+  setTimeout(() => { if (!A.sinRed()) import("./diario.js").then((d) => d.revisaRacha(A.yoMismo().id)).catch(() => {}); }, 9000);
   if (nuevo) {
     tarjetaTitulo({ jp: "登録", linea1: "EXPEDIENTE CREADO", linea2: `@${yo.alias} · acceso concedido` });
     try { sessionStorage.setItem("kiroku:arrancado", "1"); } catch {}

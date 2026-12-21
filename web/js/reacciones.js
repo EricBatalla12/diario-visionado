@@ -3,6 +3,7 @@
 // terminado otro, la fila de emojis (con su número; tocar uno pone el tuyo,
 // tocarlo otra vez lo quita); en la ficha de lo tuyo, quién ha reaccionado; al
 // entrar, un aviso con lo nuevo. Las reglas las pone la base de datos.
+import * as Hitos from "./hitos.js";
 import { esc, aviso, reducido } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import * as nube from "./nube.js";
@@ -48,7 +49,7 @@ function conecta(h, r, abierta = false) {
     r = { ...r, cuenta: c, mia: nuevo };
     conecta(h, r);
     h.dataset.ocupado = "1";
-    try { await nube.reacciona(r.entrada, nuevo); }
+    try { await nube.reacciona(r.entrada, nuevo); if (nuevo) Hitos.marca("reacciones"); }
     catch (err) { r = antes; conecta(h, r); aviso(err.message); }
     delete h.dataset.ocupado;
   };

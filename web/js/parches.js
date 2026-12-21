@@ -7,10 +7,38 @@
 
 // Versión de KIROKU: la beta fue la 0.9.x; desde la 1.0 ya no lleva «β».
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "1.0";
+export const VERSION = "1.0.1";
 export const esBeta = (v = VERSION) => /^0\./.test(String(v));
 
 export const PARCHES = [
+  {
+    id: "1.0.1",
+    version: "1.0.1",
+    fecha: "diciembre de 2026",
+    titulo: "Arreglos y pequeños añadidos",
+    jp: "直",
+    secciones: [
+      { titulo: "Nuevo", ico: "新", items: [
+        "**Apartados a tu gusto** en la nota por apartados: con **＋ Añadir** pones los tuyos (Construcción de mundo, Relaciones, Opening…), hasta 10 por título. **Disfrute** ya no sale de serie; lo que ya habías puntuado se queda.",
+        "**便 Mensajes** tiene su propio botón arriba, junto al buzón, con los que no has leído.",
+        "**Noticias**: eliges qué webs **sigues**, y las que hablan de algo de tu archivo llevan su **portada** («◆ Lo tienes»), que abre tu ficha.",
+        "Filtro **蝕 Eclipse** en el álbum del Gacha.",
+        "Tres **logros** nuevos: **話 Diario de a bordo** (tu primera nota en un episodio), **響 Eco** (tu primera reacción) y **続 Constancia** (4 semanas seguidas en tu diario).",
+        "**Ya terminados**, en Explorar: quita los que no te interesan con **✕**, o todos con **Quitar todos** (siguen en Pendiente).",
+        "Si hay una **versión nueva** y tienes KIROKU abierto, sale un aviso con **↻ Recargar**.",
+      ] },
+      { titulo: "Cambios", ico: "調", items: [
+        "**Otros operadores**, en la ficha, va plegado, con pestañas **Amigos** y **Todos**, y ya plegado enseña a alguien que lo ha comentado.",
+        "**Anime de la temporada**: la votación sale una vez al día al entrar mientras no hayas votado, y el panel de Gente es más compacto.",
+        "El **reto del año** ya no lleva barra: solo la meta, y al empezar el año siguiente te dice si lo cumpliste.",
+      ] },
+      { titulo: "Arreglos", ico: "修", items: [
+        "En el móvil, **cambiar de pestaña es mucho más rápido** (antes tardaba casi medio segundo y no respondía mientras tanto).",
+        "En el ordenador, la barra de pestañas y el pie ya no tapan el menú **⋮**.",
+        "En el móvil, la cabecera del **Archivo** es más compacta, y en **Cuenta** un correo largo ya no saca los botones de la pantalla.",
+      ] },
+    ],
+  },
   {
     id: "1.0",
     version: "1.0",
@@ -26,7 +54,7 @@ export const PARCHES = [
         "Estado nuevo, **En pausa** 休止: para lo que dejas a medias con idea de volver. En Hoy sale plegado con «Retomar», y sumar un episodio lo retoma solo. Al importar de AniList o MyAnimeList, lo que tenías en pausa llega en pausa.",
         "**Tu diario**, en el Perfil: un mapa del año con los días que viste algo, tus semanas seguidas y a qué hora sueles ver. Toca un día para ver qué viste. Empieza a contar desde ahora.",
         "**Reto del año**, en Hoy: eliges cuántos títulos terminar (o cuántas horas ver) en el año, y al empezar el siguiente KIROKU te dice si lo cumpliste. Cuenta también lo que ya llevas. Cumplirlo da el logro nuevo **誓 Palabra cumplida**.",
-        "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música y Personajes, y **los que tú quieras** («＋ Añadir»: Construcción de mundo, Relaciones…). La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
+        "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música y Personajes, de 0 a 10. La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
         "**🔒 Solo yo**: un título puede quedar solo para ti, sin que salga en tu perfil, en Gente, en Comparar ni en el ranking.",
         "Ordenar el Archivo por **Episodios** cuenta todos los del título (con sagas, la suma).",
         "Las **sagas** distinguen lo que es canon: las OVA y los especiales salen pero no cuentan para terminarla, y una peli que cuenta lo mismo que una serie vale por ella. Cada ficha dice qué es («Canon · temporada 2 de 4», «Especial»…).",
@@ -52,7 +80,7 @@ export const PARCHES = [
         "**記念 Aniversario**: el día que tu cuenta cumple un año, un resumen de ese año, 5 tickets y una insignia con los años junto a tu nombre.",
       ] },
       { titulo: "Hoy y el móvil", ico: "今", items: [
-        "**Noticias** de anime en Hoy y en ⋮ → Noticias de anime, de las webs que elijas seguir (en español y en inglés); las que hablan de algo tuyo llevan su portada. Solo el titular y un enlace a la web que la publicó.",
+        "**Noticias** de anime en Hoy y en ⋮ → Noticias de anime, de webs en español (y en inglés si quieres). Solo el titular y un enlace a la web que la publicó.",
         "**Calendario en tu móvil** (Editar perfil → Cuenta): un enlace para Google Calendar o el calendario del iPhone con los episodios de lo que estás viendo.",
         "**Instalar KIROKU** en el ⋮, para tenerlo como una app.",
         "En el móvil, la barra de abajo ya no desaparece al cambiar de pestaña, el ⋮ queda fijo y todo cabe también en pantallas estrechas o con la letra grande.",
@@ -64,8 +92,6 @@ export const PARCHES = [
         "Las cuentas nuevas empiezan con **«¿Qué has visto ya?»**: tocas lo que ya viste de lo más popular y entra en tu archivo de golpe. Y quien aún no tiene cuenta puede **echar un vistazo** con un archivo de ejemplo.",
       ] },
       { titulo: "Retoques", ico: "調", items: [
-        "**Mensajes** con su propio botón arriba (便), junto al buzón, con los que no has leído.",
-        "Si hay una **versión nueva** de KIROKU y tienes la página abierta, sale un aviso con **↻ Recargar**.",
         "Apuntar algo como **Visto** desde el buscador abre su ficha en la nota, para puntuarlo al momento.",
         "**Borrar** un título es al momento, con Deshacer durante 8 segundos.",
         "Al ver el archivo de otro, una franja dice **«Estás viendo a…»**, con ✕ para volver al tuyo.",

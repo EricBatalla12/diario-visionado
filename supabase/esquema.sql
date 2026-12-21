@@ -707,8 +707,8 @@ as $$
       from e
   )
   -- 0.9.2: 2 por terminado, 3 por saga completa (como mucho una por cada dos
-  -- terminados), 1 por logro (65 como mucho; 1.0: «Palabra cumplida»), 1 por cada 10 notas y el calendario
-  select least(1000000, 2 * floor(sqrt(s.xp / 25)) + 2 * s.terminados + ceil(1.5 * s.terminados) + 65 + floor(s.notas / 10) + 10
+  -- terminados), 1 por logro (68 como mucho; 1.0: «Palabra cumplida», y «Diario de a bordo», «Eco» y «Constancia»), 1 por cada 10 notas y el calendario
+  select least(1000000, 2 * floor(sqrt(s.xp / 25)) + 2 * s.terminados + ceil(1.5 * s.terminados) + 68 + floor(s.notas / 10) + 10
          + coalesce((select canjeados + 3 * cardinality(premios) + misiones + regalos + cal_tickets + invitaciones + adviento_tickets + extra_tickets
                        from public.gacha where usuario = quien), 0))::integer
     from s;

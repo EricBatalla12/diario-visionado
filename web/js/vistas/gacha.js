@@ -567,6 +567,7 @@ function album(pozo, dePozo, col, propio) {
     && (filtro.ver !== "desp" || terminado(enArchivo(c.mediaId)))
     && (filtro.ver !== "nuevo" || !enArchivo(c.mediaId))
     && (filtro.ver !== "brilla" || c.brillante)
+    && (filtro.ver !== "eclipse" || c.eclipse)
     && (filtro.ver !== "repe" || c.veces > 1)
     && (filtro.ver !== "faltan" || !mias.has(c.mediaId))
     && coincide(c, filtro.q));
@@ -606,7 +607,7 @@ function album(pozo, dePozo, col, propio) {
 
     <div class="album-filtros">
       <div class="chips">${chip("rar", "", "Todas")}${G.RAREZAS.map((r) => chip("rar", r.id, r.nombre)).join("")}</div>
-      <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}${propio || !cambios.busco().length ? "" : chip("ver", "buscas", `★ Lo buscas <small>${nBuscas}</small>`)}</div>
+      <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "eclipse", `蝕 Eclipse${dePozo.some((c) => c.eclipse) ? ` <small>${dePozo.filter((c) => c.eclipse).length}</small>` : ""}`)}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}${propio || !cambios.busco().length ? "" : chip("ver", "buscas", `★ Lo buscas <small>${nBuscas}</small>`)}</div>
       <div class="album-herr"><label class="album-busca"><span class="solo-lector">Buscar carta por nombre</span><input type="search" data-filtra-carta value="${esc(filtro.q)}" placeholder="Buscar carta…" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
       <label class="album-orden">Orden <select data-orden>
         ${[["numero", "Número"], ["nombre", "Nombre"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
@@ -614,7 +615,7 @@ function album(pozo, dePozo, col, propio) {
     </div>
     ${lista.length ? `<div class="album-rejilla">${lista.slice(0, visibles).map((c) => celda(c, propio, mias)).join("")}</div>
       ${lista.length > visibles ? `<div class="cargar-mas"><button class="btn" data-mas-cartas>Cargar más <small>(${lista.length - visibles})</small></button></div>` : ""}`
-      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length && filtro.q.trim() ? `Ninguna carta coincide con «${esc(filtro.q.trim())}».` : dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
+      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length && filtro.q.trim() ? `Ninguna carta coincide con «${esc(filtro.q.trim())}».` : dePozo.length && filtro.ver === "eclipse" ? `${propio ? "Aún no tienes" : "No tiene"} ninguna carta Eclipse de ${G.POZOS[pozo].nombre.toLowerCase()}: sale 1 de cada 1000.` : dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
         ${propio && !dePozo.length ? `<button class="btn primario" data-modo="invocar">Ir a invocar</button>` : ""}</div>`}
   </div>`;
 }

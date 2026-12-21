@@ -50,6 +50,13 @@ for (const [w, movil] of [[1400, false], [390, true]]) {
   await p.evaluate(() => { const i = document.createElement("input"); i.id = "inp-prueba"; document.body.append(i); i.focus(); });
   await vuelve(p); await espera(2500);
   ok(await sigue(p), "escribiendo en un campo: no recarga");
+  // 5 (21-12). …pero sale la franja con «↻ Recargar», y al pulsarla recarga
+  let fr = await p.evaluate(() => { const f = document.querySelector(".vn-franja"); if (!f) return null; const r = f.getBoundingClientRect();
+    return { txt: f.textContent, dentro: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, tapa: !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".vn-franja") }; });
+  ok(fr && /versión nueva/.test(fr.txt) && /Recargar/.test(fr.txt) && fr.dentro && fr.tapa, "sale la franja «Hay una versión nueva» con «↻ Recargar», a la vista", JSON.stringify(fr));
+  await p.screenshot({ path: `${process.env.S || "/tmp"}/version-franja-${w}.png` });
+  await p.evaluate(() => { document.querySelector("#inp-prueba").blur(); document.querySelector("[data-vn-recarga]").click(); }); await espera(2500);
+  ok(!(await sigue(p)), "«↻ Recargar» recarga");
   ok(!t.errores.length, "sin errores", t.errores.join(" | "));
   await t.cierra();
 }

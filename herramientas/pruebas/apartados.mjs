@@ -36,9 +36,9 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const ini = await p.evaluate(() => ({ hay: Boolean(document.querySelector("dialog[open] [data-apart]")), abierto: document.querySelector("dialog[open] [data-apart]")?.open,
     filas: [...document.querySelectorAll("dialog[open] [data-ap]")].map((f) => f.querySelector("span").textContent) }));
   ok(ini.hay && ini.abierto === false, `${w}: en Tu registro, «Por apartados» plegado`, JSON.stringify(ini));
-  ok(ini.filas.join() === "Historia,Animación,Música,Personajes,Disfrute", `${w}: los cinco apartados`, ini.filas.join());
+  ok(ini.filas.join() === "Historia,Animación,Música,Personajes", `${w}: los cuatro de serie (sin Disfrute)`, ini.filas.join());
   await p.evaluate(() => document.querySelector("dialog[open] [data-apart] > summary").click()); await espera(200);
-  ok((await fila(p)).vacias.length === 5, `${w}: al abrirlo, los cinco vacíos`);
+  ok((await fila(p)).vacias.length === 4, `${w}: al abrirlo, los cuatro vacíos`);
 
   // La nota sigue a la media
   await mueve(p, "historia", 9); await espera(150);
@@ -70,6 +70,40 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.waitForFunction((id) => { const a = window.__fakeDb().entradas.find((x) => x.id === id)?.apartados; return a && !("animacion" in a); }, { timeout: 8000 }, e.id).catch(() => {});
   b = await enBase(p, e.id);
   ok(JSON.stringify(b.apartados) === '{"historia":9,"musica":10}', `${w}: y se guarda sin él`, JSON.stringify(b));
+
+  // Uno propio (21-12): «＋ Añadir», con su nombre
+  const anade = (n) => p.evaluate((n) => { const f = document.querySelector("dialog[open] [data-ap-nuevo]"); f.querySelector("input").value = n; f.requestSubmit(); }, n);
+  await anade("  construcción   de mundo "); await espera(150);
+  const K = "x:Construcción de mundo";
+  let pr = await p.evaluate((K) => ({ fila: !!document.querySelector(`dialog[open] [data-ap="${K}"]`), nombre: document.querySelector(`dialog[open] [data-ap="${K}"] span`)?.textContent,
+    vacia: document.querySelector(`dialog[open] [data-ap="${K}"]`)?.classList.contains("vacia"), ideas: [...document.querySelectorAll("dialog[open] #ap-ideas option")].map((o) => o.value) }), K);
+  ok(pr.fila && pr.nombre === "Construcción de mundo" && pr.vacia, `${w}: «＋ Añadir» saca la fila con el nombre arreglado, aún sin nota`, JSON.stringify(pr));
+  ok(pr.ideas.includes("Relaciones"), `${w}: con ideas para añadir`, pr.ideas.join());
+  await anade("Construcción de mundo"); await espera(150);
+  ok(await p.evaluate((K) => document.querySelectorAll(`dialog[open] [data-ap="${K}"]`).length === 1, K), `${w}: añadirlo otra vez no lo repite`);
+  await anade("música"); await espera(150);
+  ok(await p.evaluate(() => document.querySelectorAll('dialog[open] [data-ap="musica"]').length === 1 && !document.querySelector('dialog[open] [data-ap="x:Música"]')), `${w}: «música» es el de serie, no uno nuevo`);
+  await mueve(p, K, 8); await espera(150);
+  f = await fila(p);
+  ok(/◇8/.test(f.resumen) && f.media === "9", `${w}: puntuado, cuenta en la media (9, 10 y 8 → 9)`, JSON.stringify(f));
+  await p.waitForFunction((id, K) => window.__fakeDb().entradas.find((x) => x.id === id)?.apartados?.[K] === 8, { timeout: 8000 }, e.id, K).catch(() => {});
+  b = await enBase(p, e.id);
+  ok(b.apartados?.[K] === 8, `${w}: se guarda con su nombre`, JSON.stringify(b));
+  // Uno añadido y sin tocar se va al repintar
+  await anade("Relaciones"); await espera(150);
+  await mueve(p, "historia", 9.5); await espera(150);
+  ok(await p.evaluate(() => !!document.querySelector('dialog[open] [data-ap="x:Relaciones"].vacia')), `${w}: uno añadido sin nota sigue ahí mientras la ficha está abierta`);
+  ok(!("x:Relaciones" in ((await enBase(p, e.id)).apartados || {})), `${w}: …pero sin nota no se guarda`);
+  await p.evaluate(() => document.querySelector('dialog[open] [data-ap="x:Relaciones"] [data-ap-quita]').click()); await espera(150);
+  ok(await p.evaluate(() => !document.querySelector('dialog[open] [data-ap="x:Relaciones"]')), `${w}: ✕ quita uno añadido sin nota`);
+  await p.evaluate(() => { document.querySelector("dialog[open] [data-apart]").scrollIntoView({ block: "center" }); }); await espera(200);
+  await p.screenshot({ path: `${S}/apartados-propio-${w}.png` });
+  await p.evaluate((K) => document.querySelector(`dialog[open] [data-ap="${K}"] [data-ap-quita]`).click(), K); await espera(150);
+  ok(await p.evaluate((K) => !document.querySelector(`dialog[open] [data-ap="${K}"]`), K), `${w}: ✕ lo quita`);
+  await mueve(p, "historia", 9); await espera(150);
+  await p.waitForFunction((id) => { const a = window.__fakeDb().entradas.find((x) => x.id === id)?.apartados; return a && Object.keys(a).length === 2 && a.historia === 9; }, { timeout: 8000 }, e.id).catch(() => {});
+  b = await enBase(p, e.id);
+  ok(JSON.stringify(b.apartados) === '{"historia":9,"musica":10}', `${w}: y vuelve a como estaba`, JSON.stringify(b));
   await cierraFicha(p); await espera(300);
 
   // Al recargar, siguen

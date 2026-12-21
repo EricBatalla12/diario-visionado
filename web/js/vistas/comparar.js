@@ -1,7 +1,7 @@
 // COMPARAR — tu archivo frente al del operador que visitas: en qué coincidís,
 // dónde discrepáis y qué le gustó que tú aún no has visto. Todo sale de los
 // dos archivos que ya están en memoria: no se pide nada.
-import { esc, cartel, fmtNota, rango, genero, ESTADOS, APARTADOS } from "../ui.js";
+import { esc, cartel, fmtNota, rango, genero, ESTADOS, listaApartados } from "../ui.js";
 import { propias, entradas, sujetoActual, yoMismo } from "../almacen.js";
 import { afinidad } from "../afinidad.js";
 import { generosDe } from "../stats.js";
@@ -35,14 +35,14 @@ const FRASE = { historia: "la historia", animacion: "la animación", musica: "la
 const juntos = (l) => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " y " + l.at(-1);
 export function porApartados(pares) {
   return pares.map(({ m, s }) => {
-    const ks = APARTADOS.filter(([k]) => m.apartados?.[k] >= 8.5 && s.apartados?.[k] >= 8.5);
+    const ks = listaApartados(m.apartados).filter(([k]) => m.apartados[k] >= 8.5 && s.apartados?.[k] >= 8.5);
     return { m, s, ks, suma: ks.reduce((t, [k]) => t + m.apartados[k] + s.apartados[k], 0) };
   }).filter((x) => x.ks.length).sort((a, b) => b.ks.length - a.ks.length || b.suma - a.suma).slice(0, 8);
 }
 function aparDe({ m, ks }) {
-  const ama = ks.filter(([k]) => k !== "disfrute").map(([k]) => FRASE[k]);
+  const ama = ks.filter(([k]) => k !== "disfrute").map(([k, n]) => FRASE[k] || `«${n}»`);
   const txt = ama.length ? `Os encantó ${juntos(ama)}${ks.some(([k]) => k === "disfrute") ? " (y disfrutarlo)" : ""}` : "Lo disfrutasteis los dos";
-  return `<button data-cp="m:${esc(m.uid)}">${cuerpo(m, txt)}<span class="cp-ap">${ks.map(([k, n, jp]) => `<i title="${n}">${jp}</i>`).join("")}</span></button>`;
+  return `<button data-cp="m:${esc(m.uid)}">${cuerpo(m, txt)}<span class="cp-ap">${ks.map(([k, n, jp]) => `<i title="${esc(n)}">${jp}</i>`).join("")}</span></button>`;
 }
 
 // Tu nota media por género frente a la suya, en los géneros con 3 notas o más de cada uno

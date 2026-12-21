@@ -16,9 +16,24 @@ se prueba y se publica, y la arquitectura.
   funciona), `/api/noticias` (65 de las 4 fuentes) y `/api/cal/…` (404 con uno inventado). La nota de novedades lleva
   «Antes de nada»: puede haber fallos, contarlos por Discord. Noticias publicadas con las cuatro fuentes (Eric: «Publicarlas
   ya»).
+- **21-12, en `pruebas`, sin publicar** (después de `648e501`):
+  - **Apartados propios** (Eric: «quita el de disfrute y pon que se puedan poner más»): de serie, Historia, Animación,
+    Música y Personajes; los tuyos con «＋ Añadir» (`x:Nombre`, 1-30 letras, hasta 10 por título; sugiere los que ya
+    usas y unos de ejemplo). «disfrute» se sigue leyendo (lo puntuado antes, como uno propio). `APARTADOS`,
+    `listaApartados`, `claveApartado`, `nombreApartado`, `MAX_APARTADOS` en `ui.js`; `filasAp`/`ideasAp` en `ficha.js`.
+    Migración **`2027-01-01-apartados-propios.sql` (SIN EJECUTAR)**: solo cambia `kiroku_apartados_validos`, así que
+    `comprueba-migracion.sh` da OK aunque no esté: **publicar solo con su `listo` true de Eric** (si no, guardar uno
+    propio da 23514 y la cola reintenta). Pruebas `pg_apartados.sql` y `apartados.mjs`. **Ojo**: una web vieja
+    abierta que guarde los apartados de un título borra los propios de ese título (los filtra); lo tapa la recarga.
+  - **Aviso de versión nueva** (Eric: «que le salga que tiene que recargar»): franja `.vn-franja` con «↻ Recargar»
+    (guarda antes la cola) y «Luego» (hasta la siguiente versión); se mira cada 10 min (`version.js`; `version.mjs`).
+  - **Botón 便 Mensajes en la cabecera** (`#btn-msj`, a `#/buzon/mensajes`, con su número; el del buzón ya no los
+    cuenta; sale si `mensajes.hay()`). El Buzón avisa con `kiroku:cabecera` al cambiar de pestaña (`mensajes.mjs`).
 - **Quedan del plan**: los logros de lo nuevo de Z (primera nota por episodio, primera reacción, racha de 4 semanas),
   I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
-- **M, Z-Fundador y V (21-12, en `pruebas`, sin publicar)**: migración `2026-12-31-obsequios.sql` (ejecutada por Eric el 21-12, `listo` true, y comprobada desde fuera):
+- **Publicado el 21-12 (noche)**: commit `648e501`, huellas `02469efc50bb5ed3`, 97 de 97; batería entera 78 de 78; con
+  `--migracion 2026-12-31-obsequios.sql`. Lleva todo lo de abajo (M, Z-Fundador, V y los arreglos del 21-12).
+- **M, Z-Fundador y V (21-12)**: migración `2026-12-31-obsequios.sql` (ejecutada por Eric el 21-12, `listo` true, y comprobada desde fuera):
   tabla `obsequios (usuario, motivo, tickets, creado, cobrado)` sin lectura directa y `kiroku_obsequios()`, que apunta
   el regalo «beta» (10 tickets) a las cuentas creadas antes del 22-12-2026 00:00 de Madrid y cobra **todo** lo pendiente
   a `gacha.extra_tickets` (los regalos futuros, una fila a mano desde el SQL Editor). Sube también el techo de tickets
@@ -29,7 +44,7 @@ se prueba y se publica, y la arquitectura.
   de novedades (`presentacion()` en `app.js`, nunca en la visita ni en una cuenta nueva). Otros regalos: un aviso
   corto. **`lib.mjs` pone `fake-sinobsequios=1`** (si no, cada prueba cobraría 10 tickets y saldría la presentación);
   `presentacion.mjs` lo quita. Pruebas `pg_obsequios.sql` y `presentacion.mjs`; demo «壱 Presentación de la 1.0».
-- **Arreglos del 21-12 (en `pruebas`)**: el menú ⋮ en el ordenador lo tapaban la barra de pestañas y el pie desde la
+- **Arreglos del 21-12**: el menú ⋮ en el ordenador lo tapaban la barra de pestañas y el pie desde la
   nieve de la 0.9.10 (`.cab > :not(.nieve) { z-index: 1 }` encerraba el menú): con el menú abierto, `.cab-der` sube a
   60; y con la ventana baja se desliza (prueba `menu.mjs`). La votación de la temporada (Eric: «que salga más tiempo, o
   que tengas que entrar sí o sí»): ventana en el centro al entrar, con «Votar ahora» (a Gente, en la votación) y «Hoy

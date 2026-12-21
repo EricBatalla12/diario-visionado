@@ -87,6 +87,8 @@ function dibuja(raiz, abreFicha) {
   raiz.querySelectorAll("[data-pestana]").forEach((b) => b.addEventListener("click", () => {
     pestana = b.dataset.pestana;
     if (pestana !== "mensajes" && location.hash.startsWith("#/buzon/mensajes")) history.replaceState(null, "", "#/buzon");
+    if (pestana === "mensajes" && !location.hash.startsWith("#/buzon/mensajes")) history.replaceState(null, "", "#/buzon/mensajes");
+    dispatchEvent(new Event("kiroku:cabecera"));   // el botón encendido de arriba: Buzón o Mensajes
     dibuja(raiz, abreFicha);
   }));
   if (pestana === "recibidas") conectaRecibidas(raiz, abreFicha);

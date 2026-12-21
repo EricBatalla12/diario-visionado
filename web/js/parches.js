@@ -26,7 +26,7 @@ export const PARCHES = [
         "Estado nuevo, **En pausa** 休止: para lo que dejas a medias con idea de volver. En Hoy sale plegado con «Retomar», y sumar un episodio lo retoma solo. Al importar de AniList o MyAnimeList, lo que tenías en pausa llega en pausa.",
         "**Tu diario**, en el Perfil: un mapa del año con los días que viste algo, tus semanas seguidas y a qué hora sueles ver. Toca un día para ver qué viste. Empieza a contar desde ahora.",
         "**Reto del año**, en Hoy: eliges cuántos títulos terminar (o cuántas horas ver) en el año, y al empezar el siguiente KIROKU te dice si lo cumpliste. Cuenta también lo que ya llevas. Cumplirlo da el logro nuevo **誓 Palabra cumplida**.",
-        "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música, Personajes y Disfrute. La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
+        "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música y Personajes, y **los que tú quieras** («＋ Añadir»: Construcción de mundo, Relaciones…). La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
         "**🔒 Solo yo**: un título puede quedar solo para ti, sin que salga en tu perfil, en Gente, en Comparar ni en el ranking.",
         "Ordenar el Archivo por **Episodios** cuenta todos los del título (con sagas, la suma).",
         "Las **sagas** distinguen lo que es canon: las OVA y los especiales salen pero no cuentan para terminarla, y una peli que cuenta lo mismo que una serie vale por ella. Cada ficha dice qué es («Canon · temporada 2 de 4», «Especial»…).",
@@ -64,6 +64,8 @@ export const PARCHES = [
         "Las cuentas nuevas empiezan con **«¿Qué has visto ya?»**: tocas lo que ya viste de lo más popular y entra en tu archivo de golpe. Y quien aún no tiene cuenta puede **echar un vistazo** con un archivo de ejemplo.",
       ] },
       { titulo: "Retoques", ico: "調", items: [
+        "**Mensajes** con su propio botón arriba (便), junto al buzón, con los que no has leído.",
+        "Si hay una **versión nueva** de KIROKU y tienes la página abierta, sale un aviso con **↻ Recargar**.",
         "Apuntar algo como **Visto** desde el buscador abre su ficha en la nota, para puntuarlo al momento.",
         "**Borrar** un título es al momento, con Deshacer durante 8 segundos.",
         "Al ver el archivo de otro, una franja dice **«Estás viendo a…»**, con ✕ para volver al tuyo.",

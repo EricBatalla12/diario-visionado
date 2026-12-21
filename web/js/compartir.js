@@ -3,7 +3,7 @@
 // quieres, tu comentario. Se dibuja en este navegador con las piezas del resumen
 // del año (resumen.js): no se sube nada a ningún sitio. En el móvil, la hoja de
 // compartir del sistema; en el PC, la descarga.
-import { esc, aviso, rango, fmtNota, ESTADOS, APARTADOS, formato, nombreTipo, totalDe, unidad, tipoDe, MESES } from "./ui.js";
+import { esc, aviso, rango, fmtNota, ESTADOS, listaApartados, formato, nombreTipo, totalDe, unidad, tipoDe, MESES } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import { F, C, COLOR_R, imagen, fuentes, cabe, lineas, portada } from "./resumen.js";
 
@@ -29,7 +29,7 @@ export async function dibuja(canvas, e, quien, { comentario = true } = {}) {
   const titulo = e.titulo || "Sin título";
   const com = comentario && !e.oculto ? String(e.comentario || "").trim() : "";
   const r = rango(e.nota), colN = r ? COLOR_R[r.r] : C.tenue;
-  const ap = e.apartados ? APARTADOS.filter(([k]) => e.apartados[k] != null) : [];
+  const ap = listaApartados(e.apartados).slice(0, 6);
   const [im] = await Promise.all([imagen(m.coverImage?.extraLarge || m.coverImage?.large),
     fuentes([titulo, quien.nombre, quien.alias, com, lineaEstado(e), "0123456789,ÁÉÍÓÚáéíóúñ«»", ...ap.map(([, n, jp]) => n + jp)])]);
   const txt = (t, px, py, f, col, al = "left", base = "alphabetic") => { x.font = f; x.fillStyle = col; x.textAlign = al; x.textBaseline = base; x.fillText(t, px, py); };
@@ -85,7 +85,7 @@ export async function dibuja(canvas, e, quien, { comentario = true } = {}) {
     y += 14;
     ap.forEach(([k, n, jp], i) => {
       const col = i % 2, fila = Math.floor(i / 2), ax = 64 + col * 486, ay = y + fila * 58, aw = 440;
-      txt(jp, ax, ay + 22, "30px " + F.jp, C.naranja); esp("2px"); txt(n.toUpperCase(), ax + 46, ay + 22, "700 21px " + F.hud, C.gris); esp("0px");
+      txt(jp, ax, ay + 22, "30px " + F.jp, C.naranja); esp("2px"); txt([...n].length > 20 ? [...n].slice(0, 19).join("") + "…" : n.toUpperCase(), ax + 46, ay + 22, "700 21px " + F.hud, C.gris); esp("0px");
       txt(fmt(e.apartados[k]), ax + aw, ay + 22, "800 28px " + F.mono, C.texto, "right");
       x.fillStyle = C.linea; x.fillRect(ax, ay + 36, aw, 6); x.fillStyle = C.naranja; x.fillRect(ax, ay + 36, aw * e.apartados[k] / 10, 6);
     });

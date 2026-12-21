@@ -163,11 +163,20 @@ function pintaCabecera() {
 
 // Icono del buzón con el número de recomendaciones sin resolver
 function pintaBuzon() {
-  const n = recos.cuenta() + cambios.cuenta() + amigos.cuenta() + mensajes.cuenta(), b = $("#btn-buzon");
+  // Los mensajes, con su propio botón (Eric, 21-12: «no quiero que haya que entrar en el buzón»)
+  const conMsj = mensajes.hay(), enMsj = vista === "buzon" && location.hash.startsWith("#/buzon/mensajes");
+  const n = recos.cuenta() + cambios.cuenta() + amigos.cuenta() + (conMsj ? 0 : mensajes.cuenta()), b = $("#btn-buzon");
   b.querySelector(".buzon-n").textContent = n > 99 ? "99+" : String(n);
   b.classList.toggle("con", n > 0);
-  b.classList.toggle("on", vista === "buzon");
+  b.classList.toggle("on", vista === "buzon" && !(conMsj && enMsj));
   b.setAttribute("aria-label", n ? `Buzón: ${n} por contestar` : "Buzón");
+  const m = $("#btn-msj"), nm = mensajes.cuenta();
+  if (!m) return;
+  m.hidden = !conMsj;
+  m.querySelector(".buzon-n").textContent = nm > 99 ? "99+" : String(nm);
+  m.classList.toggle("con", nm > 0);
+  m.classList.toggle("on", enMsj);
+  m.setAttribute("aria-label", nm ? `Mensajes: ${nm} sin leer` : "Mensajes");
 }
 
 // Marca de parche sin ver en el botón ⋮ y en "Novedades" del menú. Se pinta
@@ -812,6 +821,7 @@ async function inicio() {
   recos.alLeer(amigos.lee);
   // 1.0 (O): mensajes entre amigos (después de amigos: sin amigos leídos, no hay chat)
   mensajes.escucha(() => { if (mias) pintaBuzon(); });
+  addEventListener("kiroku:cabecera", () => { if (mias) pintaBuzon(); });
   recos.alLeer(() => amigos.lee().then(() => mensajes.lee()).catch(() => {}));
   recos.alLeer(() => social.leeAdmin().catch(() => {}));
   recos.alLeer(() => social.avisosDelAdmin());

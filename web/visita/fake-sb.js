@@ -186,7 +186,8 @@ const sinPreferencias = () => localStorage.getItem("fake-sinpreferencias") === "
 const sinApartados = () => localStorage.getItem("fake-sinapartados") === "1";
 // Como kiroku_apartados_validos
 const APART_K = ["historia", "animacion", "musica", "personajes", "disfrute"];
-const apartadosValidos = (a) => a == null || (typeof a === "object" && !Array.isArray(a) && Object.entries(a).every(([k, v]) => APART_K.includes(k) && typeof v === "number" && v >= 0 && v <= 10 && Math.round(v * 10) === v * 10));
+const apartadoK = (k) => APART_K.includes(k) || (k.startsWith("x:") && [...k].length >= 3 && [...k].length <= 32 && !/\p{Cc}/u.test(k) && k.slice(2).trim() === k.slice(2));   // 21-12: los propios
+const apartadosValidos = (a) => a == null || (typeof a === "object" && !Array.isArray(a) && Object.keys(a).length <= 10 && Object.entries(a).every(([k, v]) => apartadoK(k) && typeof v === "number" && v >= 0 && v <= 10 && Math.round(v * 10) === v * 10));
 const soloYoF = (e, uid) => !sinSoloYo() && Boolean(e?.solo_yo) && e.usuario !== uid;
 const soloYoDe = (quien, media) => !sinSoloYo() && db.entradas.some((e) => e.usuario === quien && e.media_id === media && e.solo_yo);
 const veComentarioF = (entrada, uid) => { const e = db.entradas.find((x) => x.id === entrada); return Boolean(e) && !soloYoF(e, "") && String(e.comentario || "").trim() !== "" && !e.oculto && e.usuario !== uid && comentariosF(e.usuario, uid); };

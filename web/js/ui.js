@@ -81,12 +81,39 @@ export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Ju
 export const FORMATOS = { TV: "TV", TV_SHORT: "TV corto", MOVIE: "Película", SPECIAL: "Especial",
   OVA: "OVA", ONA: "ONA", MUSIC: "Musical", MANGA: "Manga", NOVEL: "Novela", ONE_SHOT: "One-shot" };
 // 1.0 (H): la nota por apartados (entradas.apartados), de 0 a 10 en pasos de 0,5
-export const APARTADOS = [["historia", "Historia", "話"], ["animacion", "Animación", "画"], ["musica", "Música", "音"], ["personajes", "Personajes", "人"], ["disfrute", "Disfrute", "楽"]];
-// Lo que llega (de la base de datos o de otro) queda limpio: solo los cinco, números de 0 a 10; vacío = null
+// Los de serie (Eric, 21-12: fuera «Disfrute») y los propios, con «x:» delante del
+// nombre («x:Construcción de mundo», 1-30 letras). «disfrute» se sigue leyendo (lo
+// puntuado antes) como uno propio más. Como mucho 10 por título (la base de datos lo
+// impone: kiroku_apartados_validos).
+export const APARTADOS = [["historia", "Historia", "話"], ["animacion", "Animación", "画"], ["musica", "Música", "音"], ["personajes", "Personajes", "人"]];
+export const MAX_APARTADOS = 10;
+const AP_SERIE = new Map(APARTADOS.map((x) => [x[0], x]));
+const AP_VIEJOS = { disfrute: "Disfrute" };
+const sinTildes = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const esApartado = (k) => AP_SERIE.has(k) || k in AP_VIEJOS || (typeof k === "string" && /^x:\S(.{0,28}\S)?$/u.test(k) && !/[\p{Cc}]/u.test(k));
+export const nombreApartado = (k) => AP_SERIE.get(k)?.[1] || AP_VIEJOS[k] || String(k).slice(2);
+// De lo que escribe alguien a la clave: espacios juntados, sin caracteres de control,
+// 30 letras; si es uno de serie (sin mirar tildes ni mayúsculas), su clave
+export function claveApartado(nombre) {
+  const n = [...String(nombre || "").replace(/[\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, 30).join("").trim();
+  if (!n) return null;
+  const s = APARTADOS.find(([, nom]) => sinTildes(nom) === sinTildes(n));
+  if (s) return s[0];
+  const v = Object.entries(AP_VIEJOS).find(([, nom]) => sinTildes(nom) === sinTildes(n));
+  return v ? v[0] : `x:${n[0].toLocaleUpperCase("es")}${n.slice(1)}`;
+}
+// [clave, nombre, kanji] de lo que tiene puntuado: los de serie en su orden, luego los suyos
+export const listaApartados = (a) => !a ? [] : [...APARTADOS.filter(([k]) => a[k] != null),
+  ...Object.keys(a).filter((k) => !AP_SERIE.has(k) && a[k] != null).map((k) => [k, nombreApartado(k), "◇"])];
+// Lo que llega (de la base de datos o de otro) queda limpio: claves válidas, números de 0 a 10, 10 como mucho; vacío = null
 export function apartadosDe(x) {
   if (!x || typeof x !== "object" || Array.isArray(x)) return null;
   const o = {};
-  for (const [k] of APARTADOS) { const v = Number(x[k]); if (x[k] != null && Number.isFinite(v) && v >= 0 && v <= 10) o[k] = Math.round(v * 2) / 2; }
+  for (const [k, raw] of Object.entries(x)) {
+    if (Object.keys(o).length >= MAX_APARTADOS) break;
+    const v = Number(raw);
+    if (raw != null && esApartado(k) && Number.isFinite(v) && v >= 0 && v <= 10) o[k] = Math.round(v * 2) / 2;
+  }
   return Object.keys(o).length ? o : null;
 }
 export const mediaApartados = (a) => { const l = Object.values(a || {}); return l.length ? Math.round(l.reduce((x, y) => x + y, 0) / l.length * 10) / 10 : null; };

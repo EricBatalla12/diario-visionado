@@ -24,9 +24,16 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const tt = await abre({ db: base(), w, h, movil }), { p } = tt;
   p.on("dialog", (d) => d.accept());
   await p.waitForSelector(".hoy");
-  await p.waitForFunction(() => +document.querySelector("#btn-buzon .buzon-n")?.textContent >= 2, { timeout: 8000 }).catch(() => {});
-  ok(+(await texto(p, "#btn-buzon .buzon-n")) >= 2, `${w}: el número del buzón cuenta los 2 sin leer`, await texto(p, "#btn-buzon .buzon-n"));
-  await p.evaluate(() => { location.hash = "#/buzon/mensajes"; });
+  await p.waitForFunction(() => +document.querySelector("#btn-msj .buzon-n")?.textContent >= 2, { timeout: 8000 }).catch(() => {});
+  // 21-12: los mensajes tienen su botón en la cabecera, con su número; el del buzón ya no los cuenta
+  const cab = await p.evaluate(() => ({ msj: !document.querySelector("#btn-msj").hidden && getComputedStyle(document.querySelector("#btn-msj")).display !== "none",
+    n: document.querySelector("#btn-msj .buzon-n").textContent, buzon: document.querySelector("#btn-buzon .buzon-n").textContent, ancho: document.documentElement.scrollWidth }));
+  ok(cab.msj && +cab.n >= 2 && cab.ancho <= w, `${w}: el botón 便 Mensajes de arriba cuenta los 2 sin leer`, JSON.stringify(cab));
+  ok(+cab.buzon < 2, `${w}: y el del buzón no los vuelve a contar`, JSON.stringify(cab));
+  await p.screenshot({ path: `${S}/mensajes-cabecera-${w}.png`, clip: { x: 0, y: 0, width: w, height: 80 } });
+  await p.evaluate(() => document.querySelector("#btn-msj").click());
+  await p.waitForFunction(() => location.hash.startsWith("#/buzon/mensajes") && document.querySelector("#btn-msj.on") && !document.querySelector("#btn-buzon.on"), { timeout: 8000 }).catch(() => {});
+  ok(await p.evaluate(() => location.hash.startsWith("#/buzon/mensajes") && !!document.querySelector("#btn-msj.on") && !document.querySelector("#btn-buzon.on")), `${w}: tocarlo abre los mensajes, encendido él y no el buzón`);
   await p.waitForSelector(".msj-conv", { timeout: 8000 });
   let v = await p.evaluate(() => ({ chip: document.querySelector('[data-pestana="mensajes"]')?.textContent, fila: document.querySelector(".msj-conv")?.textContent.replace(/\s+/g, " "),
     nuevo: document.querySelector(".msj-conv")?.classList.contains("nuevo"), aviso: document.querySelector(".msj-aviso")?.textContent, ancho: document.documentElement.scrollWidth }));

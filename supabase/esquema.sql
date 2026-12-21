@@ -400,15 +400,20 @@ alter table public.entradas add column if not exists oculto boolean not null def
 -- actividad, ni el enlace público, ni el ranking, ni «quién lo ha visto», ni
 -- Comparar, ni el diario, ni las notas, ni las reacciones. Para ti cuenta igual.
 alter table public.entradas add column if not exists solo_yo boolean not null default false;
--- 1.0 (H, nota por apartados): Historia, Animación, Música, Personajes y Disfrute,
--- de 0 a 10. Null = sin apartados. Lo leen los mismos que la nota.
+-- 1.0 (H, nota por apartados): Historia, Animación, Música y Personajes, y los
+-- propios («x:Nombre», 1-30 letras; 21-12), de 0 a 10, como mucho 10; «disfrute» sigue
+-- valiendo (lo de antes). Null = sin apartados. Lo leen los mismos que la nota.
 create or replace function public.kiroku_apartados_validos(a jsonb)
 returns boolean
 language sql immutable set search_path = public
 as $$
-  select a is null or (jsonb_typeof(a) = 'object' and not exists (
+  select a is null or (jsonb_typeof(a) = 'object'
+    and (select count(*) from jsonb_object_keys(a)) <= 10
+    and not exists (
     select 1 from jsonb_each(a) x
-     where x.key not in ('historia', 'animacion', 'musica', 'personajes', 'disfrute')
+     where not (x.key in ('historia', 'animacion', 'musica', 'personajes', 'disfrute')
+                or (x.key like 'x:%' and char_length(x.key) between 3 and 32
+                    and x.key !~ '[[:cntrl:]]' and btrim(substr(x.key, 3)) = substr(x.key, 3)))
         or jsonb_typeof(x.value) <> 'number'
         or (x.value)::text::numeric not between 0 and 10
         or (x.value)::text::numeric * 10 <> round((x.value)::text::numeric * 10)))

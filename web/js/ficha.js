@@ -3,8 +3,8 @@
 // sirve de vista previa para algo que aún no está en el archivo, y de ficha
 // en solo lectura cuando el registro es de otro operador.
 import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso, reducido,
-  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, mediaApartados } from "./ui.js";
-import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube } from "./almacen.js";
+  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, MAX_APARTADOS, listaApartados, claveApartado, nombreApartado, mediaApartados } from "./ui.js";
+import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube, propias } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
 import * as traducir from "./traducir.js";
@@ -334,30 +334,48 @@ function registro(e) {
 // sigue a la media mientras no la cambies a mano.
 const fmtAp = (n) => n == null ? "—" : String(n).replace(".", ",");
 function resumenAp(a) {
-  return a ? APARTADOS.filter(([k]) => a[k] != null).map(([k, n, jp]) => `<span title="${n}"><i>${jp}</i>${fmtAp(a[k])}</span>`).join("") : "";
+  return listaApartados(a).map(([k, n, jp]) => `<span title="${esc(n)}"><i>${jp}</i>${fmtAp(a[k])}</span>`).join("");
+}
+// Las filas: los cuatro de serie siempre; los demás, los que tiene puntuados y los
+// recién añadidos (aún sin nota: siguen mientras la ficha está abierta; no se guardan)
+function filasAp(a, nuevos = []) {
+  a = a || {};
+  const filas = [...APARTADOS, ...listaApartados(a).filter(([k]) => !APARTADOS.some(([s]) => s === k)),
+    ...nuevos.filter((k) => a[k] == null).map((k) => [k, nombreApartado(k), "◇"])];
+  return filas.map(([k, n, jp]) => `<div class="ap-fila ${a[k] == null ? "vacia" : ""} ${k.startsWith("x:") || k === "disfrute" ? "propio" : ""}" data-ap="${esc(k)}">
+        <i aria-hidden="true">${jp}</i><span title="${esc(n)}">${esc(n)}</span>
+        <input type="range" min="0" max="10" step="0.5" value="${a[k] ?? 5}" aria-label="${esc(n)}, de 0 a 10" style="--v:${a[k] ?? 0}">
+        <b data-ap-val>${fmtAp(a[k])}</b>
+        <button class="ap-quita" data-ap-quita ${a[k] == null && !k.startsWith("x:") && k !== "disfrute" ? "hidden" : ""} aria-label="Quitar ${esc(n)}" title="Quitar">✕</button>
+      </div>`).join("");
+}
+// Sugerencias para «Añadir»: los que ya usas en otros títulos y unos cuantos de ejemplo
+const AP_IDEAS = ["Construcción de mundo", "Relaciones", "Opening", "Final", "Doblaje", "Disfrute", "Ritmo", "Romance"];
+function ideasAp(a) {
+  const vistos = new Map();
+  for (const x of propias()) for (const k of Object.keys(x.apartados || {})) if (!APARTADOS.some(([s]) => s === k)) vistos.set(k, (vistos.get(k) || 0) + 1);
+  const mios = [...vistos].sort((p, q) => q[1] - p[1]).map(([k]) => nombreApartado(k));
+  return [...new Set([...mios, ...AP_IDEAS])].filter((n) => (a || {})[claveApartado(n)] == null).slice(0, 12);
 }
 function apartadosReg(e) {
-  const a = e.apartados || {};
   const media = mediaApartados(e.apartados);
   return `<details class="reg-apart" data-apart>
     <summary><span class="reg-etq">› Por apartados</span><span class="ap-resumen" data-ap-resumen>${resumenAp(e.apartados) || "<em>Historia, animación, música…</em>"}</span></summary>
-    <div class="ap-filas">
-      ${APARTADOS.map(([k, n, jp]) => `<div class="ap-fila ${a[k] == null ? "vacia" : ""}" data-ap="${k}">
-        <i aria-hidden="true">${jp}</i><span>${n}</span>
-        <input type="range" min="0" max="10" step="0.5" value="${a[k] ?? 5}" aria-label="${n}, de 0 a 10" style="--v:${a[k] ?? 0}">
-        <b data-ap-val>${fmtAp(a[k])}</b>
-        <button class="ap-quita" data-ap-quita ${a[k] == null ? "hidden" : ""} aria-label="Quitar ${n}" title="Quitar">✕</button>
-      </div>`).join("")}
-    </div>
+    <div class="ap-filas" data-ap-filas>${filasAp(e.apartados)}</div>
+    <form class="ap-nuevo" data-ap-nuevo>
+      <input type="text" maxlength="30" list="ap-ideas" placeholder="Otro apartado: Construcción de mundo…" aria-label="Nombre de un apartado tuyo" autocomplete="off">
+      <datalist id="ap-ideas">${ideasAp(e.apartados).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+      <button class="btn" type="submit">＋ Añadir</button>
+    </form>
     <p class="ap-pie"><span>Media <b data-ap-media>${fmtAp(media)}</b></span>
       <button class="enlace" data-ap-nota ${media == null || media === e.nota ? "hidden" : ""}>Ponerla como nota</button>
-      <small>La nota sigue a la media mientras no la cambies a mano.</small></p>
+      <small>La nota sigue a la media mientras no la cambies a mano. Puedes añadir los tuyos (hasta ${MAX_APARTADOS}).</small></p>
   </details>`;
 }
 function apartadosAjeno(a) {
   if (!a) return "";
-  return `<div class="fa-apart" aria-label="Nota por apartados">${APARTADOS.filter(([k]) => a[k] != null).map(([k, n, jp]) =>
-    `<div class="fa-ap"><i aria-hidden="true">${jp}</i><span>${n}</span><span class="fa-ap-barra" style="--v:${a[k]}"></span><b>${fmtAp(a[k])}</b></div>`).join("")}</div>`;
+  return `<div class="fa-apart" aria-label="Nota por apartados">${listaApartados(a).map(([k, n, jp]) =>
+    `<div class="fa-ap"><i aria-hidden="true">${jp}</i><span>${esc(n)}</span><span class="fa-ap-barra" style="--v:${a[k]}"></span><b>${fmtAp(a[k])}</b></div>`).join("")}</div>`;
 }
 
 // Cuándo lo viste: año con ◀ ▶ (o escrito), los doce meses a la vista y
@@ -582,26 +600,24 @@ function conectaRegistro(d, e0) {
   // nota, si iba con la media: así se deshace de una vez)
   const ap = d.querySelector("[data-apart]");
   if (ap) {
+    let nuevos = [];   // añadidos en esta ficha y aún sin nota
+    const caja = ap.querySelector("[data-ap-filas]");
     const pintaAp = () => {
       const a = e().apartados || {}, media = mediaApartados(e().apartados);
-      ap.querySelectorAll("[data-ap]").forEach((f) => {
-        const v = a[f.dataset.ap], r = f.querySelector("input");
-        f.classList.toggle("vacia", v == null);
-        f.querySelector("[data-ap-val]").textContent = fmtAp(v);
-        f.querySelector("[data-ap-quita]").hidden = v == null;
-        if (v != null) r.value = v;
-        r.style.setProperty("--v", v ?? 0);
-      });
+      nuevos = nuevos.filter((k) => a[k] == null);
+      caja.innerHTML = filasAp(a, nuevos);
       ap.querySelector("[data-ap-media]").textContent = fmtAp(media);
       ap.querySelector("[data-ap-nota]").hidden = media == null || media === e().nota;
       ap.querySelector("[data-ap-resumen]").innerHTML = resumenAp(e().apartados) || "<em>Historia, animación, música…</em>";
+      ap.querySelector("#ap-ideas").innerHTML = ideasAp(a).map((n) => `<option value="${esc(n)}">`).join("");
     };
     const guardaAp = (k, v) => {
       const x = e(), antes = x.apartados || {};
+      if (v == null) nuevos = nuevos.filter((n) => n !== k);
       if (antes[k] === v || (v == null && antes[k] == null)) return pintaAp();
-      const nuevos = { ...antes };
-      if (v == null) delete nuevos[k]; else nuevos[k] = v;
-      const apartados = Object.keys(nuevos).length ? nuevos : null;
+      const nuevosAp = { ...antes };
+      if (v == null) delete nuevosAp[k]; else nuevosAp[k] = v;
+      const apartados = Object.keys(nuevosAp).length ? nuevosAp : null;
       const cambios = { apartados };
       // La nota sigue a la media si no tenía o si era la media de antes
       const mediaAntes = mediaApartados(x.apartados), media = mediaApartados(apartados);
@@ -613,11 +629,33 @@ function conectaRegistro(d, e0) {
       }
       pintaAp();
     };
-    ap.querySelectorAll("[data-ap]").forEach((f) => {
-      const k = f.dataset.ap, r = f.querySelector("input");
-      r.addEventListener("input", () => { f.classList.remove("vacia"); f.querySelector("[data-ap-val]").textContent = fmtAp(+r.value); r.style.setProperty("--v", +r.value); });
-      r.addEventListener("change", () => guardaAp(k, Math.round(+r.value * 2) / 2));
-      f.querySelector("[data-ap-quita]").addEventListener("click", () => guardaAp(k, null));
+    // Las filas se repintan: los eventos, en la caja
+    caja.addEventListener("input", (ev) => {
+      const r = ev.target.closest("input[type=range]"); if (!r) return;
+      const f = r.closest("[data-ap]");
+      f.classList.remove("vacia"); f.querySelector("[data-ap-val]").textContent = fmtAp(+r.value); r.style.setProperty("--v", +r.value);
+    });
+    caja.addEventListener("change", (ev) => {
+      const r = ev.target.closest("input[type=range]"); if (r) guardaAp(r.closest("[data-ap]").dataset.ap, Math.round(+r.value * 2) / 2);
+    });
+    caja.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-ap-quita]"); if (b) guardaAp(b.closest("[data-ap]").dataset.ap, null);
+    });
+    ap.querySelector("[data-ap-nuevo]").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const campo = ev.currentTarget.querySelector("input"), k = claveApartado(campo.value);
+      if (!k) return campo.focus();
+      const a = e().apartados || {};
+      const ya = caja.querySelector(`[data-ap="${CSS.escape(k)}"]`);
+      if (!ya) {
+        const n = Object.keys(a).length + nuevos.filter((x) => a[x] == null).length;
+        if (n >= MAX_APARTADOS) return aviso(`Como mucho ${MAX_APARTADOS} apartados por título.`);
+        nuevos.push(k); pintaAp();
+      }
+      campo.value = "";
+      const fila = caja.querySelector(`[data-ap="${CSS.escape(k)}"]`);
+      fila?.querySelector("input[type=range]")?.focus();
+      fila?.classList.add("recien"); setTimeout(() => fila?.classList.remove("recien"), 1200);
     });
     ap.querySelector("[data-ap-nota]").addEventListener("click", () => {
       const m = mediaApartados(e().apartados);

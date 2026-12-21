@@ -13,11 +13,15 @@
 // Con la pestaña a la vista y quieta no se recarga nunca: sería quitarte la
 // página mientras la usas. Una sola vez por versión y sesión, por si
 // Cloudflare tarda en tener todo nuevo y la versión «vieja» vuelve a salir.
+// Eric (21-12): «que le salga que tiene que recargar»: en cuanto se sabe que hay
+// una nueva y no se recarga sola, una franja con «↻ Recargar» (y «Luego», que la
+// esconde hasta la siguiente versión). Se mira cada 10 min: version.json es un
+// archivo estático, gratis.
 import * as A from "./almacen.js";
 import { aviso } from "./ui.js";
 
-const CADA = 30 * 60 * 1000, ESPERA = 2 * 60 * 1000;
-const K_HECHA = "kiroku:version-recargada", K_AVISO = "kiroku:version-aviso";
+const CADA = 10 * 60 * 1000, ESPERA = 2 * 60 * 1000;
+const K_HECHA = "kiroku:version-recargada", K_AVISO = "kiroku:version-aviso", K_LUEGO = "kiroku:version-luego";
 // En la página de pruebas, solo si la prueba lo pide (si no, recargaría en
 // mitad de las demás pruebas)
 const apagado = () => location.pathname.startsWith("/_prueba/") && localStorage.getItem("kiroku:prueba-version") !== "1";
@@ -47,7 +51,26 @@ async function recarga() {
 async function mira() {
   if (apagado() || !mia || navigator.onLine === false || Date.now() - mirada < ESPERA) return;
   mirada = Date.now();
-  try { const id = await idPublicado(); if (id && id !== mia) nueva = id; } catch { /* sin red: otra vez será */ }
+  try { const id = await idPublicado(); if (id && id !== mia) { nueva = id; franja(); } } catch { /* sin red: otra vez será */ }
+}
+
+// La franja «Hay una versión nueva · ↻ Recargar». Recargar a mano guarda antes lo
+// que esté en la cola (si no da tiempo, avisa en vez de perderlo)
+function franja() {
+  if (!nueva || document.querySelector(".vn-franja") || sessionStorage.getItem(K_LUEGO) === nueva || sessionStorage.getItem(K_HECHA) === nueva) return;
+  const f = document.createElement("div");
+  f.className = "vn-franja"; f.setAttribute("role", "status");
+  f.innerHTML = `<span><b>Hay una versión nueva de KIROKU.</b> Recarga para tenerla.</span>
+    <button type="button" class="btn primario" data-vn-recarga>↻ Recargar</button><button type="button" class="enlace" data-vn-luego>Luego</button>`;
+  f.querySelector("[data-vn-recarga]").addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true; ev.currentTarget.textContent = "Guardando…";
+    await A.guardado(6000);
+    if (A.pendientes()) { ev.currentTarget.disabled = false; ev.currentTarget.textContent = "↻ Recargar"; return aviso("Aún hay cambios sin guardar. Espera a tener conexión y vuelve a probar."); }
+    sessionStorage.setItem(K_HECHA, nueva); sessionStorage.setItem(K_AVISO, "1");
+    location.reload();
+  });
+  f.querySelector("[data-vn-luego]").addEventListener("click", () => { sessionStorage.setItem(K_LUEGO, nueva); f.remove(); });
+  document.body.append(f);
 }
 
 export function arranca() {

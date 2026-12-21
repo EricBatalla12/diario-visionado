@@ -38,6 +38,19 @@ select t_ok('texto en vez de número, no', t_guarda(:A, '{"id": "00000000-0000-4
 select t_ok('dos decimales, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"musica": 8.25}}') like 'ERROR 23514%');
 select t_ok('una lista, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": [9]}') like 'ERROR 23514%');
 select t_ok('…y siguen como estaban', (select apartados::text from entradas where id = :E) = '{"animacion": 7}');
+\echo -- Apartados propios (21-12)
+select t_ok('uno propio vale', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"historia": 8, "x:Construcción de mundo": 9.5}}') = '1');
+select t_ok('…guardado con su nombre', (select apartados->>'x:Construcción de mundo' from entradas where id = :E) = '9.5');
+select t_ok('«disfrute» (lo de antes) sigue valiendo', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"disfrute": 7}}') = '1');
+select t_ok('sin nombre, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:": 7}}') like 'ERROR 23514%');
+select t_ok('con espacios a los lados, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x: Relaciones": 7}}') like 'ERROR 23514%');
+select t_ok('de más de 30 letras, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": 7}}') like 'ERROR 23514%');
+select t_ok('de 30 letras, sí', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": 7}}') = '1');
+select t_ok('con un salto de línea, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:A\nB": 7}}') like 'ERROR 23514%');
+select t_ok('once apartados, no', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:a0": 5, "x:a1": 5, "x:a2": 5, "x:a3": 5, "x:a4": 5, "x:a5": 5, "x:a6": 5, "x:a7": 5, "x:a8": 5, "x:a9": 5, "x:a10": 5}}') like 'ERROR 23514%');
+select t_ok('diez, sí', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"x:a0": 5, "x:a1": 5, "x:a2": 5, "x:a3": 5, "x:a4": 5, "x:a5": 5, "x:a6": 5, "x:a7": 5, "x:a8": 5, "x:a9": 5}}') = '1');
+select t_ok('sin «x:», un nombre suelto sigue sin valer', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"Relaciones": 7}}') like 'ERROR 23514%');
+select t_ok('vuelta a como estaba', t_guarda(:A, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"animacion": 7}}') = '1');
 select t_ok('B no puede cambiar los de A', t_guarda(:B, '{"id": "00000000-0000-4000-8000-0000000ab0e1", "titulo": "T", "apartados": {"musica": 1}}') = '0');
 select t_ok('…siguen como estaban', (select apartados::text from entradas where id = :E) = '{"animacion": 7}');
 

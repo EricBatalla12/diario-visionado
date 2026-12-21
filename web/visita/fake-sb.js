@@ -5,7 +5,7 @@
 
 const CLAVE_DB = "fake-sb-db", CLAVE_SES = "fake-sb-sesion";
 const lee = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
-const VACIA = () => ({ perfiles: [], entradas: [], permisos: [], permisos_reco: [], recomendaciones: [], cartas: [], gacha: [], logros: [], misiones: [], listas: [], intercambios: [], fotos: [], amistades: [], megusta: [], reportes: [], avisos: [], admins: [], avisos_cambio: [], uso: [], invitaciones: [], semana: [], semana_marcas: [], funciones: [], adulto_entradas: [], adulto_permisos: [], adulto_ajustes: [], ranking_aviso: [], apoyo: [], edits: [], visionados: [], notas_ep: [], bloqueos: [], reacciones: [], preferencias: [], calendarios: [], votos_temporada: [], aniversarios: [], mensajes: [], reportes_msj: [] });
+const VACIA = () => ({ perfiles: [], entradas: [], permisos: [], permisos_reco: [], recomendaciones: [], cartas: [], gacha: [], logros: [], misiones: [], listas: [], intercambios: [], fotos: [], amistades: [], megusta: [], reportes: [], avisos: [], admins: [], avisos_cambio: [], uso: [], invitaciones: [], semana: [], semana_marcas: [], funciones: [], adulto_entradas: [], adulto_permisos: [], adulto_ajustes: [], ranking_aviso: [], apoyo: [], edits: [], visionados: [], notas_ep: [], bloqueos: [], reacciones: [], preferencias: [], calendarios: [], votos_temporada: [], aniversarios: [], mensajes: [], reportes_msj: [], obsequios: [] });
 // window.__sinFase2 imita una base de datos sin la migración 2026-11-30
 const sinFase2 = () => localStorage.getItem("fake-sinfase2") === "1";
 // "fake-sinrecuerdos" imita una sin la migración 2026-12-04
@@ -492,7 +492,7 @@ class Consulta {
         db.avisos_cambio = db.avisos_cambio.filter((x) => !fuera.has(x.para)).map((x) => fuera.has(x.otro) ? { ...x, otro: null } : x);
         db.uso = db.uso.filter((x) => !fuera.has(x.usuario));
         db.admins = db.admins.filter((x) => !fuera.has(x.usuario));
-        for (const k of ["funciones", "adulto_entradas", "adulto_ajustes", "ranking_aviso", "edits", "visionados", "preferencias", "calendarios", "votos_temporada", "aniversarios"]) db[k] = (db[k] || []).filter((x) => !fuera.has(x.usuario));
+        for (const k of ["funciones", "adulto_entradas", "adulto_ajustes", "ranking_aviso", "edits", "visionados", "preferencias", "calendarios", "votos_temporada", "aniversarios", "obsequios"]) db[k] = (db[k] || []).filter((x) => !fuera.has(x.usuario));
         { const ids = new Set((db.notas_ep || []).filter((n) => fuera.has(n.autor)).map((n) => n.id)); db.notas_ep = (db.notas_ep || []).filter((n) => !ids.has(n.id) && !ids.has(n.responde_a)); }
         db.adulto_permisos = db.adulto_permisos.filter((x) => !fuera.has(x.dueno) && !fuera.has(x.invitado));
         db.entradas = db.entradas.filter((e) => !borrar.some((p) => p.id === e.usuario));
@@ -1176,6 +1176,27 @@ Object.assign(RPC, {
     db.aniversarios.push({ usuario: uid, anios: n, cuando: new Date().toISOString() });
     const g = miGacha(uid); g.extra_tickets = (g.extra_tickets || 0) + 5; guarda();
     return { anios: n, nuevo: true, tickets: 5 };
+  },
+});
+
+// Lo de 2026-12-31-obsequios.sql: el regalo de la beta (10 tickets a las cuentas
+// creadas hasta el 21-12-2026, hora de Madrid) y la marca de «Fundador».
+// "fake-sinobsequios" imita la base sin la migración.
+const CORTE_BETA = Date.parse("2026-12-22T00:00:00+01:00");
+Object.assign(RPC, {
+  kiroku_obsequios(uid) {
+    if (localStorage.getItem("fake-sinobsequios") === "1") noTemp("kiroku_obsequios");
+    const p = perfilDe(uid);
+    if (!p) throw { code: "42501", message: "kiroku_obsequios: hace falta un perfil" };
+    db.obsequios ||= [];
+    const fundador = (Date.parse(p.creado || 0) || 0) < CORTE_BETA;
+    if (fundador && !db.obsequios.some((o) => o.usuario === uid && o.motivo === "beta")) db.obsequios.push({ usuario: uid, motivo: "beta", tickets: 10, creado: new Date().toISOString(), cobrado: null });
+    const nuevos = db.obsequios.filter((o) => o.usuario === uid && !o.cobrado).sort((a, b) => a.motivo.localeCompare(b.motivo));
+    const total = nuevos.reduce((t, o) => t + o.tickets, 0);
+    for (const o of nuevos) o.cobrado = new Date().toISOString();
+    if (total) { const g = miGacha(uid); g.extra_tickets = Math.min(100000, (g.extra_tickets || 0) + total); }
+    guarda();
+    return { nuevos: nuevos.map((o) => ({ motivo: o.motivo, tickets: o.tickets })), tickets: total, fundador };
   },
 });
 

@@ -8,6 +8,7 @@ import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacio
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
 import * as traducir from "./traducir.js";
+import * as AM from "./amigos.js";
 import { otrosDe, perfilCorto, haySoloYo, hayApartados } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
 import * as social from "./social.js";
@@ -1326,17 +1327,43 @@ async function cargaOtros(d, mediaId, e) {
   const mia = porMedia(mediaId), tapar = !(mia && (mia.estado === "visto" || mia.estado === "revisto"));
   const social1 = (f) => `<span class="fo-social" data-fo-social="${esc(f.id)}" data-dueno="${esc(f.usuario)}">${social.botonMegusta(f.usuario, f.id, mg.get(f.id) || [])}${rep.has(f.id)
     ? `<span class="fa-reportado" title="Ya lo reportaste">⚑ Reportado</span>` : `<button class="fa-reporta" data-reporta-otro="${esc(f.id)}" title="Reportar este comentario como spoiler">⚑ Spoiler</button>`}</span>`;
-  caja.innerHTML = `<section class="fi-sec"><h3 class="p-tit"><span>Otros operadores</span><i>仲間</i>
-      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}${conCom.length ? ` · ${conCom.length} ${conCom.length === 1 ? "comentario" : "comentarios"}` : ""}</small></h3>
-    <ul class="fi-otros">${filas.map((f) => { const r = f.nota != null ? rango(+f.nota) : null; const es = ESTADOS[f.estado]; const p = f.perfiles;
+  // 21-12 (Eric): plegado de entrada, y dentro dos pestañas, «Amigos» (la de
+  // entrada si alguno lo tiene) y «Todos», en rejilla y no en una sola columna
+  if (!AM.leido()) await AM.lee().catch(() => {});
+  if (!caja.isConnected) return;
+  const amigos = filas.filter((f) => AM.esAmigo(f.usuario));
+  let pest = amigos.length ? "amigos" : "todos";
+  const fila = (f) => { const r = f.nota != null ? rango(+f.nota) : null; const es = ESTADOS[f.estado]; const p = f.perfiles;
       return `<li class="${f.comentario?.trim() ? "con-com" : ""}"><a href="#/@${esc(p.alias)}" class="fo-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(p.nombre[0] || "?")}</span>`}</a>
         <div class="fo-d"><b>${esc(p.nombre)}</b> <span style="color:${es.color}">${es.nombre.toLowerCase()}</span></div>
         <span class="fo-nota ${r ? r.clase : ""}">${r ? `${fmtNota(+f.nota)}<i>${r.r}</i>` : "—"}</span>
         ${f.comentario?.trim() ? `<div class="fo-com">${tapar ? `<button class="fo-tapa" data-destapa aria-label="Leer el comentario (puede tener spoilers)">Aún no lo has terminado: <b>toca para leer</b></button>` : ""}
-          <p class="fo-texto" ${tapar ? "hidden" : ""}>${esc(f.comentario.trim())}</p>${social1(f)}</div>` : ""}</li>`; }).join("")}</ul></section>`;
-  caja.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => d.close()));
-  caja.querySelectorAll("[data-destapa]").forEach((b) => b.addEventListener("click", () => { b.nextElementSibling.hidden = false; b.remove(); }));
-  const conecta1 = (h) => {
+          <p class="fo-texto" ${tapar ? "hidden" : ""}>${esc(f.comentario.trim())}</p>${social1(f)}</div>` : ""}</li>`; };
+  const lista = () => {
+    const l = pest === "amigos" ? amigos : filas;
+    return l.length ? `<ul class="fi-otros">${l.map(fila).join("")}</ul>` : `<p class="tenue fo-vacio">Ninguno de tus amigos lo tiene todavía.</p>`;
+  };
+  caja.innerHTML = `<details class="fi-sec fo-plegable"><summary><h3 class="p-tit"><span>Otros operadores</span><i>仲間</i>
+      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}${conCom.length ? ` · ${conCom.length} ${conCom.length === 1 ? "comentario" : "comentarios"}` : ""}</small></h3></summary>
+    <div class="chips fo-pest" role="tablist" aria-label="De quién">
+      <button type="button" class="chip ${pest === "amigos" ? "on" : ""}" role="tab" aria-selected="${pest === "amigos"}" data-fo-pest="amigos">Amigos <small>${amigos.length}</small></button>
+      <button type="button" class="chip ${pest === "todos" ? "on" : ""}" role="tab" aria-selected="${pest === "todos"}" data-fo-pest="todos">Todos <small>${filas.length}</small></button>
+    </div>
+    <div class="fo-lista" role="tabpanel">${lista()}</div></details>`;
+  const engancha = () => {
+    caja.querySelectorAll(".fo-lista a").forEach((a) => a.addEventListener("click", () => d.close()));
+    caja.querySelectorAll(".fo-lista [data-destapa]").forEach((b) => b.addEventListener("click", () => { b.nextElementSibling.hidden = false; b.remove(); }));
+    caja.querySelectorAll(".fo-lista [data-fo-social]").forEach(conecta1);
+  };
+  caja.querySelector(".fo-pest").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-fo-pest]");
+    if (!b || b.dataset.foPest === pest) return;
+    pest = b.dataset.foPest;
+    caja.querySelectorAll("[data-fo-pest]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+    caja.querySelector(".fo-lista").innerHTML = lista();
+    engancha();
+  });
+  function conecta1(h) {
     social.conectaMegusta(h, (b, ok, si) => {
       if (!ok) return;
       const id = h.dataset.foSocial, l = mg.get(id) || [], yo = yoMismo();
@@ -1347,6 +1374,6 @@ async function cargaOtros(d, mediaId, e) {
     h.querySelector("[data-reporta-otro]")?.addEventListener("click", async (ev) => {
       if (await social.reportaSpoiler(ev.currentTarget.dataset.reportaOtro)) { rep.add(h.dataset.foSocial); h.outerHTML = social1(filas.find((x) => x.id === h.dataset.foSocial)); conecta1(caja.querySelector(`[data-fo-social="${CSS.escape(h.dataset.foSocial)}"]`)); }
     });
-  };
-  caja.querySelectorAll("[data-fo-social]").forEach(conecta1);
+  }
+  engancha();
 }

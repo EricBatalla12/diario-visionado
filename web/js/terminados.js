@@ -24,6 +24,16 @@ export function esReciente(e, ahora = Date.now()) {
 
 export const recientes = (lista) => lista.filter((e) => esReciente(e)).sort((a, b) => finDe(b.media) - finDe(a.media));
 
+// Los que quitaste de «Ya terminados» (Eric, 21-12), en este navegador: por
+// usuario y título. Caducan solos con los 30 días del aviso.
+const CLAVE_FUERA = (u) => `kiroku:terminados-fuera:${u}`;
+export function quitados(usuario) { try { return new Set(JSON.parse(localStorage.getItem(CLAVE_FUERA(usuario)) || "[]")); } catch { return new Set(); } }
+export function quita(usuario, ids, fuera = true) {
+  const s = quitados(usuario);
+  for (const id of ids) fuera ? s.add(id) : s.delete(id);
+  try { localStorage.setItem(CLAVE_FUERA(usuario), JSON.stringify([...s].slice(-300))); } catch {}
+}
+
 export function haceDias(e) {
   const d = Math.floor((Date.now() - finDe(e.media)) / DIA_MS);
   return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`;

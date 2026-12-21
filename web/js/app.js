@@ -18,7 +18,7 @@ import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import * as despertar from "./despertar.js";
 import * as cambios from "./cambios.js";
-import { claseMarco, insignia, insigniaNavidad, insigniaAnios, aniosDe } from "./cosmeticos.js";
+import { claseMarco, insignia, insigniaNavidad, insigniaAnios, aniosDe, insigniaFundador, esFundador } from "./cosmeticos.js";
 import { recuerdoPendiente } from "./gacha.js";
 import * as adviento from "./adviento.js";
 import * as instalar from "./instalar.js";
@@ -111,16 +111,24 @@ const exclamaciones = () => exclama() + "|" + exclamaHoy();
 // en él. Una vez por cuenta, como antes. Las cuentas que ya los tenían
 // pendientes los ven al entrar, si ya les toca.
 let tAvisos = null, avisando = false;
+// 1.0 (V): true si ha salido la presentación de la 1.0 (entonces sobra el aviso de
+// novedades). Una vez por carga; nunca en la visita ni con una cuenta recién creada.
+let cuentaNueva = false;
+const presentacion = () => enVisita() || cuentaNueva ? Promise.resolve(false)
+  : import("./presentacion.js").then((m) => m.siToca()).catch(() => false);
 async function avisosEnSuMomento() {
   if (avisando || !A.esPropio() || document.querySelector(".tuto")) return;
   avisando = true;
   try {
+    // 1.0 (V y M): la presentación de la 1.0 con el regalo de la beta, antes que nada
+    if (await presentacion()) pintaNovedades();
     if (A.propias().length && !social.normasVistas()) await social.normas();
     if (social.normasVistas() && Date.now() >= social.entraRanking().getTime()) await social.avisoRanking();
     // 1.0 (AC y AB): el aniversario de la cuenta y la votación del anime de la temporada
     if (social.normasVistas()) {
       await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => {});
-      import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
+      await import("./reto.js").then((m) => m.revelaSiToca(A.propias())).catch(() => {});   // 1.0 (Y): cómo quedó el reto del año pasado
+      if (!enVisita()) import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
     }
   } finally { avisando = false; }
 }
@@ -148,7 +156,7 @@ function pintaCabecera() {
   $("#op").innerHTML = `
     <a class="op-enlace" href="#/perfil" title="Tu perfil">
     <div class="op-nv ${claseMarco(yo)}">${yo.avatar_url ? `<img src="${esc(yo.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>NV</small><b>${op.nivel}</b></div>
-    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}${insignia(A.coleccionPropia().cartas.some((c) => c.eclipse))}${insigniaNavidad(adviento.insignia(A.coleccionPropia().gacha))}${insigniaAnios(aniosDe(yo.creado))}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
+    <div class="op-d"><span class="op-nombre">${esc(yo.nombre)}${insignia(A.coleccionPropia().cartas.some((c) => c.eclipse))}${insigniaNavidad(adviento.insignia(A.coleccionPropia().gacha))}${insigniaFundador(esFundador(yo.creado))}${insigniaAnios(aniosDe(yo.creado))}</span><span class="op-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></span>
       <div class="op-xp" title="${op.xp.toLocaleString("es-ES")} / ${op.hasta.toLocaleString("es-ES")} XP">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(op.k * 20) ? "on" : ""}"></i>`).join("")}</div></div>
     <span class="op-pct" aria-hidden="true">${Math.floor(op.k * 100)}<small>%</small></span></a>`;
 }
@@ -745,7 +753,7 @@ async function inicio() {
     yo = A.yoMismo();
   }
   if (!yo) {
-    yo = await pantallaRegistro(s.user); nuevo = true;
+    yo = await pantallaRegistro(s.user); nuevo = true; cuentaNueva = true;
     try { await A.carga(yo); } catch (err) { return pantallaError(err.message); }
   }
   quitaCapa();
@@ -862,7 +870,10 @@ async function inicio() {
   // cuenta recién creada no le hace falta: todo es nuevo para ella.
   if (nuevo) { parches.marcaVisto(); pintaNovedades(); }
   else if (parches.hayNuevo() && vista !== "novedades") {
-    setTimeout(() => aviso(`KIROKU se ha actualizado: ${parches.ultimo().titulo}.`, { accion: "Ver novedades", alPulsar: () => { location.hash = "#/novedades"; } }), 1800);
+    setTimeout(async () => {
+      if (await presentacion()) { pintaNovedades(); return; }
+      if (parches.hayNuevo()) aviso(`KIROKU se ha actualizado: ${parches.ultimo().titulo}.`, { accion: "Ver novedades", alPulsar: () => { location.hash = "#/novedades"; } });
+    }, 1800);
   }
   // Recarga sola con una versión nueva al volver a la pestaña (13-12)
   else if (recargada) setTimeout(version.avisaRecargada, 1500);

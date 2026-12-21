@@ -1094,6 +1094,15 @@ export async function aniversario() {
   return data;
 }
 
+// 1.0 (M): regalos por cobrar (el de la beta y los que vengan). Cobra todos los
+// pendientes de una vez: { nuevos: [{motivo, tickets}], tickets, fundador }.
+// Sin 2026-12-31-obsequios.sql, null.
+export async function obsequios() {
+  const { data, error } = await sb.rpc("kiroku_obsequios");
+  if (error) { if (sinFuncion(error)) return null; throw traduce(error); }
+  return data;
+}
+
 // ── Mensajes entre amigos (1.0, O: 2026-12-30-mensajes.sql) ──────────────
 // Sin la migración, `hayMensajes()` pasa a false y la web no enseña el chat.
 let conMensajes = true;

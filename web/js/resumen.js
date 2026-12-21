@@ -354,28 +354,71 @@ let dlg = null, limpia = null;
 export function abre(anioPedido) {
   const lista = propias(), anios = aniosCon(lista);
   if (!anios.length) return aviso("Aún no tienes nada registrado con año.");
+  const anio = [anioPedido, anioResumen(), new Date().getFullYear()].find((a) => a && anios.includes(a)) || anios[0];
+  const d = datosDelAnio(anio, lista, coleccionPropia().cartas), quien = yoMismo(), P = pantallas(d, quien, anios);
+  // La imagen se dibuja desde el principio, mientras se pasan las pantallas
+  const tmp = document.createElement("canvas");
+  const lista_ = dibuja(tmp, d, quien).then(() => true, (err) => { aviso("No se pudo dibujar la imagen: " + err.message); return false; });
+
+  const final = async (escena) => {
+    const canvas = escena.querySelector("canvas"), caja = escena.querySelector(".wr-lienzo");
+    const bien = await lista_;
+    if (!canvas.isConnected) return;
+    if (!bien) { caja.querySelector(".cargando").lastChild.textContent = "No se pudo dibujar"; return; }
+    canvas.getContext("2d").drawImage(tmp, 0, 0);
+    caja.classList.remove("dibujando");
+    const baja = escena.querySelector("[data-baja]"), comp = escena.querySelector("[data-comparte]");
+    baja.disabled = comp.disabled = false;
+    const blob = () => new Promise((ok, ko) => canvas.toBlob((b) => b ? ok(b) : ko(new Error("el navegador no ha dado la imagen")), "image/png"));
+    const nombre = `kiroku-${quien.alias}-${anio}.png`;
+    baja.onclick = async () => {
+      try {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(await blob());
+        a.download = nombre;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } catch (err) { aviso("No se pudo guardar: " + err.message); }
+    };
+    // En el móvil, la hoja de compartir del sistema
+    comp.hidden = !(() => { try { return navigator.canShare?.({ files: [new File([""], "x.png", { type: "image/png" })] }); } catch { return false; } })();
+    comp.onclick = async () => {
+      try { await navigator.share({ files: [new File([await blob()], nombre, { type: "image/png" })], title: `Mi ${anio} en KIROKU` }); }
+      catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + err.message); }
+    };
+  };
+  historias(P, {
+    etiqueta: "Resumen del año", logo: `KIROKU · ${anio}`,
+    alPantalla: (p, escena) => { if (p.id === "final") final(escena); },
+    alClic: (ev, ve) => {
+      const a = ev.target.closest("[data-anio]");
+      if (a && +a.dataset.anio !== anio) return abre(+a.dataset.anio);
+      if (ev.target.closest("[data-otra]")) ve(0);
+    },
+  });
+}
+
+// El visor de historias (pantallas que pasan solas, con barras arriba, dedo,
+// ratón y teclado). Lo usan el resumen del año y la presentación de la 1.0.
+// `P`: [{ id, dura (ms, o null para la última), color, html }]. Devuelve una
+// promesa que se cumple al cerrarlo.
+export function historias(P, { etiqueta = "", logo = "KIROKU", alPantalla = null, alClic = null } = {}) {
   limpia?.();
   if (!dlg) {
     dlg = document.createElement("dialog");
     dlg.className = "wrapped";
-    dlg.setAttribute("aria-label", "Resumen del año");
     document.body.append(dlg);
   }
-  const anio = [anioPedido, anioResumen(), new Date().getFullYear()].find((a) => a && anios.includes(a)) || anios[0];
-  const d = datosDelAnio(anio, lista, coleccionPropia().cartas), quien = yoMismo(), P = pantallas(d, quien, anios);
+  dlg.setAttribute("aria-label", etiqueta);
   dlg.innerHTML = `<button class="wr-lado" data-ant aria-label="Anterior">‹</button>
     <div class="wr-marco">
       <div class="wr-barras" aria-hidden="true">${P.map(() => "<i><b></b></i>").join("")}</div>
-      <div class="wr-cab"><span class="wr-logo"><i>記録</i>KIROKU · ${anio}</span><button class="wr-btn" data-pausa aria-label="Pausar">❚❚</button><button class="wr-btn" data-cierra aria-label="Cerrar">✕</button></div>
+      <div class="wr-cab"><span class="wr-logo"><i>記録</i>${esc(logo)}</span><button class="wr-btn" data-pausa aria-label="Pausar">❚❚</button><button class="wr-btn" data-cierra aria-label="Cerrar">✕</button></div>
       <div class="wr-escena"></div>
     </div>
     <button class="wr-lado" data-sig aria-label="Siguiente">›</button>`;
   if (!dlg.open) dlg.showModal();
   const $ = (s) => dlg.querySelector(s), escena = $(".wr-escena"), marco = $(".wr-marco"), barras = [...dlg.querySelectorAll(".wr-barras b")];
-
-  // La imagen se dibuja desde el principio, mientras se pasan las pantallas
-  const tmp = document.createElement("canvas");
-  const lista_ = dibuja(tmp, d, quien).then(() => true, (err) => { aviso("No se pudo dibujar la imagen: " + err.message); return false; });
 
   let i = -1, inicio = 0, gastado = 0, pausa = false, raf = 0, toque = null;
   const motivos = new Set();   // "boton", "dedo", "oculta": pausado si hay alguno
@@ -407,36 +450,8 @@ export function abre(anioPedido) {
     $("[data-ant]").disabled = i === 0;
     $("[data-sig]").disabled = i === P.length - 1;
     cuentas(escena);
-    if (p.id === "final") final();
+    alPantalla?.(p, escena);
     if (!raf && p.dura) raf = requestAnimationFrame(bucle);
-  };
-
-  const final = async () => {
-    const canvas = escena.querySelector("canvas"), caja = escena.querySelector(".wr-lienzo");
-    const bien = await lista_;
-    if (!canvas.isConnected) return;
-    if (!bien) { caja.querySelector(".cargando").lastChild.textContent = "No se pudo dibujar"; return; }
-    canvas.getContext("2d").drawImage(tmp, 0, 0);
-    caja.classList.remove("dibujando");
-    const baja = escena.querySelector("[data-baja]"), comp = escena.querySelector("[data-comparte]");
-    baja.disabled = comp.disabled = false;
-    const blob = () => new Promise((ok, ko) => canvas.toBlob((b) => b ? ok(b) : ko(new Error("el navegador no ha dado la imagen")), "image/png"));
-    const nombre = `kiroku-${quien.alias}-${anio}.png`;
-    baja.onclick = async () => {
-      try {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(await blob());
-        a.download = nombre;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      } catch (err) { aviso("No se pudo guardar: " + err.message); }
-    };
-    // En el móvil, la hoja de compartir del sistema
-    comp.hidden = !(() => { try { return navigator.canShare?.({ files: [new File([""], "x.png", { type: "image/png" })] }); } catch { return false; } })();
-    comp.onclick = async () => {
-      try { await navigator.share({ files: [new File([await blob()], nombre, { type: "image/png" })], title: `Mi ${anio} en KIROKU` }); }
-      catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + err.message); }
-    };
   };
 
   // Dedo y ratón
@@ -460,11 +475,7 @@ export function abre(anioPedido) {
   marco.addEventListener("pointerup", suelta);
   marco.addEventListener("pointercancel", suelta);
   marco.addEventListener("contextmenu", (ev) => { if (!ev.target.closest("canvas")) ev.preventDefault(); });
-  escena.addEventListener("click", (ev) => {
-    const a = ev.target.closest("[data-anio]");
-    if (a && +a.dataset.anio !== anio) return abre(+a.dataset.anio);
-    if (ev.target.closest("[data-otra]")) ve(0);
-  });
+  if (alClic) escena.addEventListener("click", (ev) => alClic(ev, ve, () => dlg.close()));
   $("[data-ant]").onclick = () => ve(i - 1);
   $("[data-sig]").onclick = () => ve(i + 1);
   $("[data-cierra]").onclick = () => dlg.close();
@@ -480,7 +491,10 @@ export function abre(anioPedido) {
   const vis = () => { document.hidden ? motivos.add("oculta") : motivos.delete("oculta"); actualiza(); };
   document.addEventListener("visibilitychange", vis);
   document.addEventListener("keydown", teclas);
-  limpia = () => { cancelAnimationFrame(raf); raf = 0; i = P.length; document.removeEventListener("visibilitychange", vis); document.removeEventListener("keydown", teclas); limpia = null; };
+  let alCerrar;
+  const cerrado = new Promise((ok) => { alCerrar = ok; });
+  limpia = () => { cancelAnimationFrame(raf); raf = 0; i = P.length; document.removeEventListener("visibilitychange", vis); document.removeEventListener("keydown", teclas); limpia = null; alCerrar(); };
   dlg.onclose = () => { limpia?.(); escena.innerHTML = ""; };
   ve(0);
+  return cerrado;
 }

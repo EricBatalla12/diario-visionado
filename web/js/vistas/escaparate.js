@@ -42,7 +42,7 @@ export const WIDGETS = {
   lista:     { nombre: "Una lista", jp: "名簿", desc: "Una de tus listas", elige: "lista" },
   fotos:     { nombre: "Fotos", jp: "写真", desc: "Hasta 3 fotos de eventos, con su pie", elige: "fotos" },
   personajes: { nombre: "Personajes", jp: "推し", desc: "Tus personajes favoritos: ficha, carrusel, galería o medallas", elige: "personajes" },
-  reto:      { nombre: "Reto del año", jp: "目標", desc: "Tu reto del año y cómo vas", elige: "reto" },
+  reto:      { nombre: "Reto del año", jp: "目標", desc: "Tu reto del año (y, en enero, si lo cumpliste)", elige: "reto" },
 };
 // Personajes (0.9.2, B3): en `escaparate.pj` va [archivo, nombre] de cada uno
 // (cabe en los 1000 bytes); la imagen se rehace con la dirección de AniList.

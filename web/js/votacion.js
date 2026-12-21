@@ -79,11 +79,37 @@ export async function panel(caja, { alCambiar } = {}) {
 }
 
 // Al entrar, una vez por temporada, si está abierta y no has votado
+// Al entrar, mientras está abierta y no has votado: una ventana en el centro (no un
+// aviso que se va solo; Eric, 21-12: «que salga más tiempo, o que tengas que entrar
+// sí o sí»). Con «Hoy no», vuelve al día siguiente, hasta que votes o cierre.
+const hoyMadrid = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
 export async function avisaSiToca() {
   let v;
   try { v = await nube.votacion(); } catch { return; }
-  if (!v || v.estado !== "abierta" || v.mio || !v.puedes || !candidatos(v.temporada).length) return;
-  const k = "kiroku:voto-aviso:" + v.temporada;
+  const cands = v && v.estado === "abierta" && !v.mio && v.puedes ? candidatos(v.temporada) : [];
+  if (!cands.length || document.querySelector("dialog[open]")) return;
+  const k = `kiroku:voto-aviso:${v.temporada}:${hoyMadrid()}`;
   try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch {}
-  aviso(`Ya se vota el anime del ${nombreDe(v.temporada)}: hasta el ${fecha(v.cierra)}.`, { accion: "Votar", alPulsar: () => { location.hash = "#/operadores"; } });
+  await new Promise((fin) => {
+    const d = document.createElement("dialog");
+    d.className = "aviso-modal vo-dlg";
+    d.setAttribute("aria-label", `Anime del ${nombreDe(v.temporada)}`);
+    d.innerHTML = `<div class="am-cab"><i aria-hidden="true">票</i><h2>¿El anime del ${esc(nombreDe(v.temporada))}?</h2></div>
+      <p class="vo-dlg-sub">Ya se vota, <b>hasta el ${esc(fecha(v.cierra))}</b>. Elige el mejor de lo que has visto esta temporada; el ganador sale en Gente al cerrar.</p>
+      <div class="vo-dlg-cartas" aria-hidden="true">${cands.slice(0, 4).map((e) => cartel(e)).join("")}</div>
+      <p class="vo-dlg-nota">${cands.length === 1 ? "Puedes votar 1 de lo tuyo" : `Puedes votar entre ${cands.length} de lo tuyo`}. Votar da <b>1 ticket</b> para el Gacha.</p>
+      <div class="fi-acc"><button class="btn primario" data-vo-ya>票 Votar ahora</button><button class="btn" data-vo-luego>Hoy no</button></div>`;
+    document.body.append(d);
+    const cierra = () => { d.close(); d.remove(); fin(); };
+    d.addEventListener("cancel", (ev) => { ev.preventDefault(); cierra(); });
+    d.querySelector("[data-vo-luego]").addEventListener("click", cierra);
+    d.querySelector("[data-vo-ya]").addEventListener("click", () => {
+      cierra();
+      location.hash = "#/operadores";
+      // Cuando se pinte, baja hasta la votación
+      const t0 = Date.now(), baja = () => { const c = document.querySelector(".ops-voto:not([hidden])"); if (c) c.scrollIntoView({ block: "start" }); else if (Date.now() - t0 < 8000) setTimeout(baja, 200); };
+      setTimeout(baja, 200);
+    });
+    d.showModal();
+  });
 }

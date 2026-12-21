@@ -1,13 +1,51 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 18-12-2026: publicada la 0.9.10 «Navidad en KIROKU»** (commit `3504b66`).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 21-12-2026: publicada la 1.0** (commit `879152a`, huellas `1756278db0381b22`, 96 de 96 comprobadas).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
 (`grep -n palabra docs/historia.md`). Aquí queda lo que sirve para trabajar: el estado, las reglas, las trampas, cómo
 se prueba y se publica, y la arquitectura.
 
-## Empezar aquí (18-12-2026 por la tarde)
+## Empezar aquí (21-12-2026)
+
+- **Publicada la 1.0** el 21-12 (Eric: «prefiero que salga ya la 1.0, y así la gente va probando, pon un disclaimer de
+  que pueden haber bugs»): commit `879152a`, huellas `1756278db0381b22`, 96 de 96. Batería entera antes: 72 de 72 (dos
+  pruebas puestas al día: `offline`, por la imitación en `/visita/`, y `v095`, por el texto del admin). Las once
+  migraciones de la 1.0 pasadas con `--migracion` (todas enteras). Comprobado desde fuera: `/`, `/visita/` (se abre y
+  funciona), `/api/noticias` (65 de las 4 fuentes) y `/api/cal/…` (404 con uno inventado). La nota de novedades lleva
+  «Antes de nada»: puede haber fallos, contarlos por Discord. Noticias publicadas con las cuatro fuentes (Eric: «Publicarlas
+  ya»).
+- **Quedan del plan**: los logros de lo nuevo de Z (primera nota por episodio, primera reacción, racha de 4 semanas),
+  I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
+- **M, Z-Fundador y V (21-12, en `pruebas`, sin publicar)**: migración `2026-12-31-obsequios.sql` (ejecutada por Eric el 21-12, `listo` true, y comprobada desde fuera):
+  tabla `obsequios (usuario, motivo, tickets, creado, cobrado)` sin lectura directa y `kiroku_obsequios()`, que apunta
+  el regalo «beta» (10 tickets) a las cuentas creadas antes del 22-12-2026 00:00 de Madrid y cobra **todo** lo pendiente
+  a `gacha.extra_tickets` (los regalos futuros, una fila a mano desde el SQL Editor). Sube también el techo de tickets
+  de 64 a 65 logros (faltaba «Palabra cumplida»). Insignia **創 Fundador** (`esFundador`/`insigniaFundador` en
+  `cosmeticos.js`, de `perfiles.creado`; cabecera, perfil y Gente; clase `insignia-fu`). Presentación (`presentacion.js`):
+  sale cuando se cobra el «beta» por primera vez (una vez por cuenta, en cualquier navegador), seis pantallas con el
+  visor `historias()` de `resumen.js` (sacado del resumen del año, que lo usa igual) y el regalo al final; tapa el aviso
+  de novedades (`presentacion()` en `app.js`, nunca en la visita ni en una cuenta nueva). Otros regalos: un aviso
+  corto. **`lib.mjs` pone `fake-sinobsequios=1`** (si no, cada prueba cobraría 10 tickets y saldría la presentación);
+  `presentacion.mjs` lo quita. Pruebas `pg_obsequios.sql` y `presentacion.mjs`; demo «壱 Presentación de la 1.0».
+- **Arreglos del 21-12 (en `pruebas`)**: el menú ⋮ en el ordenador lo tapaban la barra de pestañas y el pie desde la
+  nieve de la 0.9.10 (`.cab > :not(.nieve) { z-index: 1 }` encerraba el menú): con el menú abierto, `.cab-der` sube a
+  60; y con la ventana baja se desliza (prueba `menu.mjs`). La votación de la temporada (Eric: «que salga más tiempo, o
+  que tengas que entrar sí o sí»): ventana en el centro al entrar, con «Votar ahora» (a Gente, en la votación) y «Hoy
+  no», **una vez al día** mientras esté abierta y no hayas votado (`kiroku:voto-aviso:<temporada>:<día>`). En la visita no sale; **`lib.mjs` la da por vista hoy** (`votoAviso: true` en
+  `abre()` para que salga: `votacion.mjs`). El reto del año, **sin barra ni cuentas** (Eric, 21-12: «simplemente a final
+  de año te dice si lo has completado»): mientras dura, solo la meta; al entrar el año siguiente, una ventana con el
+  resultado (`revelaSiToca`, una vez por reto y navegador); en enero, el resultado en Hoy y en el escaparate; el logro
+  «Palabra cumplida» también espera al final del año (`paraStats` solo da años terminados); `guarda` deja el del año
+  pasado. «Otros operadores» de la ficha (Eric, 21-12): **plegado** de entrada, con pestañas **Amigos** (la de entrada si
+  alguno lo tiene) y **Todos**, en rejilla (`fo-plegable`, `fo-pest`; prueba `otros.mjs`). «Ya terminados» de Explorar: «✕» y
+  «Quitar todos», con Deshacer, siguen en Pendiente (`kiroku:terminados-fuera:<id>`, en ese navegador; `terminados.mjs`).
+  Móvil (`estrecho.mjs`): cabecera del Archivo compacta (estados en una fila que se desliza, herramientas en otra, ⧉ y 🔒
+  solo con icono, la vista en un botón) y en Cuenta el correo largo se parte (el botón bajaba fuera de la pantalla). **Sin probar con gente de verdad**: casi todo lo de la
+  1.0 (solo en la página de pruebas y en Docker); estar atentos a lo que cuenten.
+
+## Antes (18-12-2026 por la tarde)
 
 - **Publicada la 0.9.10 «Navidad en KIROKU»** el 18-12: commit `3504b66`, huellas `e05af00047087529`, 78 de 78
   comprobadas. Migración `2026-12-19-navidad.sql` ejecutada por Eric y comprobada desde fuera (`kiroku_adviento`,

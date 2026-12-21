@@ -21,10 +21,31 @@ const avisos = (p) => p.evaluate(() => [...document.querySelectorAll(".aviso")].
 
 // ── Votación abierta (20-12-2026: la del otoño, del 18 al 31) ──
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
-  const tt = await abre({ db: base(), w, h, movil, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
+  const tt = await abre({ votoAviso: true, db: base(), w, h, movil, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector(".hoy");
-  await p.waitForFunction(() => /Ya se vota el anime del otoño 2026/.test([...document.querySelectorAll(".aviso")].map((a) => a.textContent).join()), { timeout: 8000 }).catch(() => {});
-  ok(/Ya se vota el anime del otoño 2026: hasta el 31 de diciembre/.test(await avisos(p)), `${w}: al entrar, el aviso de que ya se vota`, await avisos(p));
+  await p.waitForSelector("dialog.vo-dlg[open]", { timeout: 8000 }).catch(() => {});
+  let dv = await p.evaluate(() => { const d = document.querySelector("dialog.vo-dlg[open]"); if (!d) return null; const r = d.getBoundingClientRect();
+    return { t: d.textContent.replace(/\s+/g, " "), cartas: d.querySelectorAll(".vo-dlg-cartas > *").length, dentro: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
+  ok(dv && /¿El anime del otoño 2026\?/.test(dv.t) && /hasta el 31 de diciembre/.test(dv.t) && /entre 2 de lo tuyo/.test(dv.t) && /1 ticket/.test(dv.t) && dv.cartas === 2 && dv.dentro, `${w}: al entrar, la ventana de que ya se vota (con lo tuyo, y cabe)`, JSON.stringify(dv));
+  await p.screenshot({ path: `${S}/votacion-ventana-${w}.png` });
+  await new Promise((r) => setTimeout(r, 4000));
+  ok(!!(await p.$("dialog.vo-dlg[open]")), `${w}: no se va sola`);
+  if (w === 390) {   // «Hoy no» la cierra; «Votar ahora» se mira en la de 1300
+    await p.evaluate(() => document.querySelector("[data-vo-luego]").click()); await espera(300);
+    ok(!(await p.$("dialog.vo-dlg[open]")) && await p.evaluate(() => location.hash) !== "#/operadores", `${w}: «Hoy no» la cierra y te deja donde estabas`);
+    await p.reload(); await p.waitForSelector(".hoy"); await espera(4500);
+    ok(!(await p.$("dialog.vo-dlg[open]")), `${w}: el mismo día no vuelve`);
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("kiroku:voto-aviso:FALL-2026:")) localStorage.setItem(k.replace(/\d{4}-\d\d-\d\d$/, "2026-12-19"), "1"), localStorage.removeItem(k); });
+    await p.reload(); await p.waitForSelector(".hoy");
+    ok(await p.waitForSelector("dialog.vo-dlg[open]", { timeout: 8000 }).then(() => true, () => false), `${w}: otro día (sin votar), vuelve`);
+    await p.evaluate(() => document.querySelector("[data-vo-luego]").click()); await espera(300);
+  } else {
+    await p.evaluate(() => document.querySelector("[data-vo-ya]").click());
+    await p.waitForFunction(() => location.hash === "#/operadores" && document.querySelector(".ops-voto:not([hidden])"), { timeout: 8000 }).catch(() => {});
+    await espera(800);
+    dv = await p.evaluate(() => { const c = document.querySelector(".ops-voto"); return { h: location.hash, top: c && Math.round(c.getBoundingClientRect().top), dlg: !!document.querySelector("dialog.vo-dlg[open]") }; });
+    ok(dv.h === "#/operadores" && !dv.dlg && dv.top != null && dv.top < 400, `${w}: «Votar ahora» lleva a Gente, a la votación`, JSON.stringify(dv));
+  }
   await p.evaluate(() => { location.hash = "#/operadores"; });
   await p.waitForSelector(".ops-voto:not([hidden]) .vo-cand", { timeout: 10000 });
   let v = await p.evaluate(() => ({ cands: [...document.querySelectorAll(".vo-cand")].map((b) => b.textContent.trim()), tit: document.querySelector(".ops-voto h2").textContent,
@@ -52,7 +73,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => { location.hash = "#/hoy"; }); await espera(300);
   await p.evaluate(async () => (await import("/js/almacen.js")).guardado(8000));   // (con algo en la cola, recargar pregunta «¿salir?»)
   await p.reload(); await p.waitForSelector(".hoy"); await espera(3500);
-  ok(!/Ya se vota/.test(await avisos(p)), `${w}: el aviso no se repite`);
+  ok(!(await p.$("dialog.vo-dlg[open]")), `${w}: ya votado, la ventana no vuelve`);
   ok(!tt.errores.length, `${w}: sin errores`, tt.errores.join("|"));
   await tt.cierra();
 }
@@ -60,13 +81,13 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 // Sin nada de la temporada, y una cuenta de después de abrirse
 {
   const db = base(); db.entradas.filter((x) => x.usuario === ERIC).forEach((e) => { if (e.media?.season) e.media.season = "SUMMER"; });
-  let tt = await abre({ db, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
+  let tt = await abre({ votoAviso: true, db, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector(".hoy"); await espera(2500);
-  ok(!/Ya se vota/.test(await avisos(p)), "sin nada del otoño, no avisa");
+  ok(!(await p.$("dialog.vo-dlg[open]")), "sin nada del otoño, no avisa");
   await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-voto:not([hidden]) .vo-aviso", { timeout: 10000 });
   ok(/No tienes nada del otoño 2026 en Visto o Viendo/.test(await p.evaluate(() => document.querySelector(".vo-aviso").textContent)), "y en Gente lo explica");
   await tt.cierra();
-  tt = await abre({ db: base({ creado: "2026-12-19T10:00:00Z" }), ls, fecha: "2026-12-20T12:00:00+01:00" }); ({ p } = tt);
+  tt = await abre({ votoAviso: true, db: base({ creado: "2026-12-19T10:00:00Z" }), ls, fecha: "2026-12-20T12:00:00+01:00" }); ({ p } = tt);
   await p.waitForSelector(".hoy");
   await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-voto:not([hidden]) .vo-aviso", { timeout: 10000 });
   ok(/después de abrirse/.test(await p.evaluate(() => document.querySelector(".vo-aviso").textContent)) && !(await p.evaluate(() => document.querySelector(".vo-cand"))), "una cuenta nueva no vota (lo dice)");
@@ -81,7 +102,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     .map(([usuario, media_id]) => ({ temporada: "FALL-2026", usuario, media_id, ficha: ficha(media_id === 9001 ? "Otoño Uno" : "Otoño Dos", media_id), creado: "2026-12-20T10:00:00Z", editado: "2026-12-20T10:00:00Z" }));
   db.votos_temporada.push(...[ERIC, KAI, "33333333-3333-4333-8333-333333333333"].map((usuario) => ({ temporada: "SUMMER-2026", usuario, media_id: 777, ficha: ficha("El del verano", 777), creado: "2026-09-20T10:00:00Z", editado: "2026-09-20T10:00:00Z" })));
   for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
-    const tt = await abre({ db, w, h, movil, ls, fecha: "2027-01-02T12:00:00+01:00" }), { p } = tt;
+    const tt = await abre({ votoAviso: true, db, w, h, movil, ls, fecha: "2027-01-02T12:00:00+01:00" }), { p } = tt;
     await p.waitForSelector(".hoy");
     await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-voto:not([hidden]) .vo-podio", { timeout: 10000 });
     const v = await p.evaluate(() => ({ nota: document.querySelector(".vo-nota").textContent, podio: [...document.querySelectorAll(".vo-podio li")].map((l) => l.textContent.replace(/\s+/g, " ").trim()),
@@ -96,7 +117,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   }
   // Con 2 votos: sin ganador
   db.votos_temporada = db.votos_temporada.filter((x) => x.temporada === "FALL-2026").slice(0, 2);
-  const tt = await abre({ db, ls, fecha: "2027-01-02T12:00:00+01:00" }), { p } = tt;
+  const tt = await abre({ votoAviso: true, db, ls, fecha: "2027-01-02T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector(".hoy");
   await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-voto:not([hidden]) .vo-nota", { timeout: 10000 });
   ok(/no hubo ganador: 2 votos \(hacen falta 3\)/.test(await p.evaluate(() => document.querySelector(".vo-nota").textContent)) && !(await p.evaluate(() => document.querySelector(".vo-podio"))), "con 2 votos, sin ganador (hacen falta 3)");
@@ -108,7 +129,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const db = base({ creado: "2025-12-20T10:00:00Z" });
   db.entradas.filter((x) => x.usuario === ERIC).forEach((e, i) => { e.creado = i < 5 ? "2025-06-01T10:00:00Z" : "2026-03-01T10:00:00Z"; });
   const delAnio = db.entradas.filter((x) => x.usuario === ERIC && x.creado.startsWith("2026")).length;
-  const tt = await abre({ db, w, h, movil, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
+  const tt = await abre({ votoAviso: true, db, w, h, movil, ls, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector(".hoy");
   await p.waitForSelector("dialog.aniv-dlg[open]", { timeout: 10000 });
   const d = await p.evaluate(() => ({ t: document.querySelector(".aniv-dlg h2").textContent, cifras: [...document.querySelectorAll(".aniv-cifras div")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
@@ -132,11 +153,11 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 // Otro dispositivo (ya cobrado allí): sale el aviso, sin tickets; a los 31 días, nada
 {
   const db = base({ creado: "2025-12-20T10:00:00Z" }); db.aniversarios = [{ usuario: ERIC, anios: 1, cuando: "2026-12-20T09:00:00Z" }];
-  let tt = await abre({ db, ls, fecha: "2026-12-22T12:00:00+01:00" }), { p } = tt;
+  let tt = await abre({ votoAviso: true, db, ls, fecha: "2026-12-22T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector("dialog.aniv-dlg[open]", { timeout: 10000 });
   ok(!(await p.evaluate(() => document.querySelector(".aniv-regalo"))), "en otro dispositivo: el aviso, sin volver a dar tickets");
   await tt.cierra();
-  tt = await abre({ db: base({ creado: "2025-11-19T10:00:00Z" }), ls, fecha: "2026-12-20T12:00:00+01:00" }); ({ p } = tt);
+  tt = await abre({ votoAviso: true, db: base({ creado: "2025-11-19T10:00:00Z" }), ls, fecha: "2026-12-20T12:00:00+01:00" }); ({ p } = tt);
   await p.waitForSelector(".hoy"); await espera(4000);
   ok(!(await p.evaluate(() => document.querySelector("dialog.aniv-dlg"))), "a los 31 días ya no sale");
   ok(await p.evaluate(() => /1年/.test(document.querySelector(".op-nombre")?.textContent || "")), "…pero la insignia sí");
@@ -144,9 +165,9 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 }
 // Sin la migración: nada, sin errores
 {
-  const tt = await abre({ db: base({ creado: "2025-12-20T10:00:00Z" }), ls: { ...ls, "fake-sintemporada": "1" }, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
+  const tt = await abre({ votoAviso: true, db: base({ creado: "2025-12-20T10:00:00Z" }), ls: { ...ls, "fake-sintemporada": "1" }, fecha: "2026-12-20T12:00:00+01:00" }), { p } = tt;
   await p.waitForSelector(".hoy"); await espera(3500);
-  ok(!(await p.evaluate(() => document.querySelector("dialog.aniv-dlg"))) && !/Ya se vota/.test(await avisos(p)), "sin la migración: ni aviso ni votación al entrar");
+  ok(!(await p.evaluate(() => document.querySelector("dialog.aniv-dlg"))) && !(await p.$("dialog.vo-dlg[open]")), "sin la migración: ni aviso ni votación al entrar");
   await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-lista", { timeout: 10000 }); await espera(800);
   ok(await p.evaluate(() => document.querySelector(".ops-voto").hidden), "…ni panel en Gente");
   await p.evaluate(() => { location.hash = "#/gacha"; }); await espera(1500);

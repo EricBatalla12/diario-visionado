@@ -20,11 +20,12 @@ export const PARCHES = [
     secciones: [
       { titulo: "Antes de nada", ico: "⚠", items: [
         "La 1.0 trae **muchas cosas nuevas a la vez**, y aunque está probada, **puede haber fallos**. Si ves algo raro (algo que no se guarda, una pantalla que no carga, un botón que no hace nada), cuéntalo por Discord a **ratixx_batalla**, con qué hacías y en qué móvil o navegador. Se irá arreglando sobre la marcha.",
+        "**Gracias por estar en la beta**: si tenías cuenta antes de la 1.0, al entrar te esperan **10 tickets** para el Gacha y, para siempre, la insignia **創 Fundador** junto a tu nombre.",
       ] },
       { titulo: "Tu archivo", ico: "蔵", items: [
         "Estado nuevo, **En pausa** 休止: para lo que dejas a medias con idea de volver. En Hoy sale plegado con «Retomar», y sumar un episodio lo retoma solo. Al importar de AniList o MyAnimeList, lo que tenías en pausa llega en pausa.",
         "**Tu diario**, en el Perfil: un mapa del año con los días que viste algo, tus semanas seguidas y a qué hora sueles ver. Toca un día para ver qué viste. Empieza a contar desde ahora.",
-        "**Reto del año**, en Hoy: eliges cuántos títulos terminar (o cuántas horas ver) en el año y una barra te dice si vas al día. Cuenta también lo que ya llevas. Cumplirlo da el logro nuevo **誓 Palabra cumplida**.",
+        "**Reto del año**, en Hoy: eliges cuántos títulos terminar (o cuántas horas ver) en el año, y al empezar el siguiente KIROKU te dice si lo cumpliste. Cuenta también lo que ya llevas. Cumplirlo da el logro nuevo **誓 Palabra cumplida**.",
         "**Nota por apartados** (en Tu registro, «› Por apartados»): Historia, Animación, Música, Personajes y Disfrute. La nota sigue a la media mientras no la cambies a mano. En Comparar sale «Os encanta a los dos».",
         "**🔒 Solo yo**: un título puede quedar solo para ti, sin que salga en tu perfil, en Gente, en Comparar ni en el ranking.",
         "Ordenar el Archivo por **Episodios** cuenta todos los del título (con sagas, la suma).",

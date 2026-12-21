@@ -295,6 +295,8 @@ kbd {
 /* Menú compacto (Eric, 3-12): lo de cada día en cuatro botones arriba, lo de
    importar plegado y la cuenta en una línea abajo */
 .menu { width: 300px; padding: 6px; }
+/* (21-12) Con la ventana baja se salía por abajo sin poder bajar */
+@media (min-width: 721px) { .menu { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; } }
 .menu button, .menu a, .menu summary { padding: 8px 10px; font-size: 13px; }
 .menu-rapido { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--linea); }
 .menu .menu-rapido button { flex-direction: column; align-items: center; gap: 3px; padding: 9px 4px; text-align: center; font: 600 11.5px var(--f-hud); letter-spacing: .04em; background: var(--panel); border: 1px solid var(--linea); }
@@ -1034,6 +1036,12 @@ kbd {
 .tm-item .em-t small:first-of-type { color: var(--verde); }
 .tm-empieza { color: var(--verde); border-color: rgba(54, 240, 160, .5); }
 .tm-empieza:hover { background: rgba(54, 240, 160, .12); }
+/* Quitar de «Ya terminados» (21-12) */
+.cn-item.tm-item { grid-template-columns: 1fr auto auto; }
+.tm-item .tm-empieza { margin-right: 0; }
+.tm-quita { display: grid; place-items: center; width: 36px; height: 36px; margin-right: 4px; font: 700 13px/1 var(--f-mono); color: var(--texto-3); background: transparent; border: 0; cursor: pointer; }
+.tm-quita:hover, .tm-quita:focus-visible { color: var(--texto); background: var(--panel-3); }
+.tm-quita-todos { margin-left: auto; font-size: 12px; }
 .carta-emision.completo { color: var(--verde); border-color: rgba(54, 240, 160, .5); text-transform: uppercase; }
 .em-img { position: relative; width: 44px; height: 60px; overflow: hidden; }
 .em-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -3052,13 +3060,22 @@ dialog.aviso-modal[open] { animation: abreFicha .25s cubic-bezier(.2, .9, .2, 1)
   .pv-niveles button { flex: 1; justify-content: center; }
 }
 .cu-lista { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
-.cu-prov { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--negro); border: 1px solid var(--linea); }
+.cu-prov { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--negro); border: 1px solid var(--linea); }
 .cu-prov.on { border-color: rgba(55, 242, 154, .35); }
 .cu-ic { width: 40px; height: 40px; display: grid; place-items: center; font: 800 18px var(--f-hud); color: var(--negro); background: var(--texto-3); }
 .cu-discord .cu-ic { background: #5865f2; color: #fff; }
 .cu-google .cu-ic { background: #fff; color: #4285f4; }
 .cu-d b { display: block; font: 700 14px var(--f-hud); }
 .cu-d small { font: 11.5px var(--f-mono); color: var(--texto-3); }
+/* Un correo largo (con la letra grande del móvil) estiraba la fila y sacaba
+   «Desenlazar» por la derecha (Eric, 21-12): se parte, y en el móvil el botón
+   baja debajo del texto */
+.cu-d { min-width: 0; }
+.cu-d small { display: block; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .cu-prov { grid-template-columns: 40px minmax(0, 1fr); }
+  .cu-prov > .btn, .cu-prov > .cu-unica { grid-column: 2; justify-self: start; }
+}
 .cu-prov.on .cu-d small { color: var(--verde); }
 .cu-unica { font: 600 11px var(--f-mono); color: var(--texto-3); }
 
@@ -3190,6 +3207,9 @@ html[data-rayas="no"] .reg-log textarea { background: rgba(3, 3, 6, .85); }
 /* Insignia «Navidad 2026» (10 casillas): junto a la de la Eclipse */
 .insignia-nav { display: inline-grid; place-items: center; margin-left: .35em; padding: .12em .32em; vertical-align: .15em; font: 400 .55em/1 var(--f-jp); color: #dff3ff; background: #0a1420; border: 1px solid #7cc8ff; box-shadow: 0 0 12px -3px #7cc8ff; }
 .op-nombre .insignia-nav { font-size: 10px; vertical-align: 1px; }
+/* 1.0 (Z): «Fundador», quien tenía cuenta en la beta */
+.insignia-fu { display: inline-grid; place-items: center; margin-left: .35em; padding: .12em .32em; vertical-align: .15em; font: 400 .55em/1 var(--f-jp); color: #ffe3b0; background: #1a1006; border: 1px solid #e8b04a; box-shadow: 0 0 12px -3px #e8b04a; }
+.op-nombre .insignia-fu { font-size: 10px; vertical-align: 1px; }
 /* 1.0 (AC): años en KIROKU */
 .insignia-an { display: inline-flex; align-items: baseline; gap: .1em; margin-left: .35em; padding: .12em .34em; vertical-align: .15em; font: 700 .55em/1 var(--f-mono); color: #1a1206; background: linear-gradient(135deg, #ffd27a, #ff9a3d); box-shadow: 0 0 12px -3px #ffb347; }
 .insignia-an i { font: 400 .8em/1 var(--f-jp); font-style: normal; }
@@ -3217,6 +3237,10 @@ html[data-rayas="no"] .reg-log textarea { background: rgba(3, 3, 6, .85); }
 .nieve::after { animation-name: nieveCae2; }
 @keyframes nieveCae2 { from { transform: translate(40px, 0); } to { transform: translate(10px, 50%); } }
 html[data-navidad] .cab > :not(.nieve) { position: relative; z-index: 1; }
+/* (21-12) Esa capa encerraba el menú ⋮ (dentro de .cab-der) por debajo de la barra de
+   pestañas (z 40) y del pie (z 30): con el menú abierto, la cabecera sube por encima. Solo
+   entonces: si no, al bajar la página se pintaría sobre la barra fija. */
+html[data-navidad] .cab > .cab-der:has(.menu:not([hidden])) { z-index: 60; }
 html[data-anima="nunca"] .nieve::before, html[data-anima="nunca"] .nieve::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-anima="siempre"]) .nieve::before, :root:not([data-anima="siempre"]) .nieve::after { animation: none; } }
 /* Con «Rayitas: no», tampoco nieve (es más ruido de pantalla) */
@@ -3649,3 +3673,28 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 .fuera-chips { flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .fuera-chips .chip { --c: var(--rojo); }
 .fuera-chips .chip.on { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+/* ── Archivo en el móvil, más compacto (Eric, 21-12) ─────────────────────
+   Con los siete estados y la letra grande, los chips iban en dos filas
+   apretadas («En pausa» partido) y las herramientas en dos (la lupa cuadrada,
+   ⚙ sola abajo). Ahora: los estados en una fila que se desliza; las
+   herramientas en otra, con ⧉ y 🔒 solo con su icono y la vista en un botón
+   (el que se ve es la otra vista, la que pondrías). */
+@media (max-width: 720px) {
+  .hud-cifras { gap: 5px; margin: 8px 0 8px; }
+  .cifra { padding: 6px 7px 6px; }
+  .cifra b { margin-top: 2px; font-size: 17px; }
+  .filtros { padding: 6px; gap: 6px; margin-bottom: 8px; }
+  .filtros > .chips { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; margin: 0 -6px; padding: 0 6px; }
+  .filtros > .chips::-webkit-scrollbar { display: none; }
+  .filtros > .chips .chip { flex: none; white-space: nowrap; padding: 5px 9px; font-size: 10.5px; }
+  .filtros-fila { flex-wrap: nowrap; gap: 5px; align-items: center; }
+  .filtros.abiertos .filtros-fila { flex-wrap: wrap; }
+  .filtros-fila .campo-busca { flex: 1 1 0; min-width: 72px; height: 36px; padding: 0 8px; gap: 5px; }
+  .filtros-fila .conmuta { height: 36px; }
+  .filtros-fila .conmuta button { width: 36px; }
+  .filtros-fila .conmuta button.on { display: none; }
+  .filtros-fila .btn-sagas { flex: none; padding: 0 8px; gap: 3px; }
+  .filtros-fila .btn-sagas .bs-t { display: none; }
+  .filtros-fila .btn-sagas small { margin-left: 2px; }
+}

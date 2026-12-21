@@ -45,6 +45,13 @@ export function aniosDe(creado, hoy = new Date()) {
 }
 export const insigniaAnios = (n) => n >= 1 ? `<span class="insignia-an" title="${n} ${n === 1 ? "año" : "años"} en KIROKU" aria-label="${n} ${n === 1 ? "año" : "años"} en KIROKU">${n}<i>年</i></span>` : "";
 
+// 1.0 (Z): «Fundador», para quien tenía cuenta en la beta (creada hasta el día que
+// salió la 1.0, el 21-12-2026, hora de Madrid). Sale de perfiles.creado, que nadie
+// puede cambiar: no hace falta guardarla aparte.
+export const CORTE_BETA = Date.parse("2026-12-22T00:00:00+01:00");
+export const esFundador = (creado) => { const t = Date.parse(creado || ""); return Number.isFinite(t) && t < CORTE_BETA; };
+export const insigniaFundador = (si) => si ? `<span class="insignia-fu" title="Fundador: tenía cuenta en la beta de KIROKU" aria-label="Fundador">創</span>` : "";
+
 export const insigniaNavidad = (si) => si ? `<span class="insignia-nav" title="Navidad 2026: abrió 10 casillas del adviento" aria-label="Navidad 2026">冬</span>` : "";
 export const emblemaFiable = (u) => typeof u === "string" && u.length <= 200 && PERSONAJE.test(u) ? u : null;
 export const emblema = (p) => emblemaFiable(p?.emblema) && (p?.avatar_url ?? p?.avatar) !== p?.emblema ? `<img class="emblema" src="${emblemaFiable(p.emblema)}" alt="" loading="lazy" decoding="async">` : "";

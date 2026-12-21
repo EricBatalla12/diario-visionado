@@ -7,7 +7,7 @@ import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
 import * as amigos from "../amigos.js";
 import * as mensajes from "../mensajes.js";
-import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia, insigniaNavidad, insigniaAnios, aniosDe } from "../cosmeticos.js";
+import { claseMarco, emblema, claseFondo, estiloFondo, tituloPropio, insignia, insigniaNavidad, insigniaAnios, aniosDe, insigniaFundador, esFundador } from "../cosmeticos.js";
 import { insignia as deNavidad } from "../adviento.js";
 import * as diario from "../diario.js";
 
@@ -41,7 +41,7 @@ function identidad(s, { previa = false } = {}) {
     <div class="id-datos">
       <div class="id-cab">
       <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
-      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
+      <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaFundador(esFundador((esPropio() ? yoMismo() : sujetoActual())?.creado))}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>

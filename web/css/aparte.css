@@ -1469,15 +1469,6 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 }
 
 /* ── Reto del año (1.0, Y): Hoy y el escaparate ──────────────────────── */
-.rt-barra { display: grid; gap: 8px; }
-.rt-cifra { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.rt-cifra b { font: 700 clamp(30px, 6vw, 40px)/1 var(--f-display); color: var(--naranja); }
-.rt-cifra small { font: 13px var(--f-mono); color: var(--texto-2); }
-.rt-cifra em { margin-left: auto; font: 700 13px var(--f-mono); font-style: normal; color: var(--texto-2); }
-.rt-pista { position: relative; height: 10px; background: var(--panel-3); border: 1px solid var(--linea); }
-.rt-lleno { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--naranja-2), var(--naranja)); transition: width .6s ease; }
-.rt-barra.cumplido .rt-lleno { background: var(--verde); }
-.rt-toca { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--texto); opacity: .7; transform: translateX(-1px); }
 .rt-como { margin: 0; font: 13px var(--f-hud); color: var(--texto-2); }
 .rt-ok { color: var(--verde); }
 .rt-tarde { color: var(--naranja-2); }
@@ -1490,3 +1481,50 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .wg-rt .rt-anio { margin: 0 0 6px; font: 700 11px var(--f-mono); letter-spacing: .1em; color: var(--texto-2); }
 @media (prefers-reduced-motion: reduce) { .rt-lleno { transition: none; } }
 @media (max-width: 720px) { .rt-acc .btn { min-height: 44px; } .rt-acc .enlace { min-height: 40px; } }
+
+/* ── Presentación de la 1.0 (V) con el regalo de la beta (M) ─────────── */
+.p10-uno { font-size: 30cqw; }
+.p10-ojo { font-size: 3.8cqw; color: var(--texto-3); }
+.p10-lista { display: grid; gap: 3.2cqw; margin: 2cqw 0 0; padding: 0; list-style: none; }
+.p10-lista li { display: grid; grid-template-columns: 9cqw minmax(0, 1fr); align-items: center; gap: 3cqw; }
+.p10-lista i { display: grid; place-items: center; width: 9cqw; height: 9cqw; border: 1px solid color-mix(in srgb, var(--wc) 55%, transparent); background: rgba(6, 6, 9, .55); font: 400 4.6cqw/1 var(--f-jp); font-style: normal; color: var(--wc); }
+.p10-lista b { display: block; font: 800 5.6cqw/1.1 var(--f-display); color: var(--texto); }
+.p10-lista small { display: block; margin-top: .6cqw; font: 400 3.6cqw/1.35 var(--f-texto); color: var(--texto-2); }
+.p10-tickets { display: grid; justify-items: start; gap: 1cqw; }
+.p10-tickets > span:last-child { font: 600 4.4cqw var(--f-hud); letter-spacing: .12em; text-transform: uppercase; color: var(--wc); }
+.p10-regalo .wr-cifra { color: #ffe3b0; }
+.p10-regalo .insignia-fu { font-size: 5cqw; vertical-align: .1em; }
+.p10-acc { display: flex; flex-wrap: wrap; gap: 2cqw; margin-top: 4cqw; }
+.p10-acc .btn { min-height: 44px; }
+
+/* ── La votación al entrar (21-12): ventana en vez de aviso ──────────── */
+.vo-dlg .vo-dlg-sub { margin: 0 0 12px; }
+.vo-dlg .vo-dlg-sub b, .vo-dlg .vo-dlg-nota b { color: var(--naranja); }
+.vo-dlg-cartas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.vo-dlg-cartas > * { min-width: 0; }
+.vo-dlg .vo-dlg-nota { margin: 0 0 14px; font-size: 13px; color: var(--texto-2); }
+.vo-dlg-cartas > img, .vo-dlg-cartas > .cartel-gen { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: var(--panel-2); border: 1px solid var(--linea); }
+
+/* Reto sin barra (21-12): solo la meta mientras dura; el resultado, al acabar el año */
+.rt-meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rt-meta b { font: 700 clamp(28px, 6vw, 38px)/1 var(--f-display); color: var(--naranja); }
+.rt-meta small { font: 13px var(--f-mono); color: var(--texto-2); }
+.rt-res { display: grid; gap: 6px; }
+.rt-veredicto { margin: 0; font: 700 14px var(--f-hud); letter-spacing: .04em; }
+.rt-res.cumplido .rt-meta b { color: var(--verde); }
+.rt-pasado + .rt-sig, .rt-pasado { margin-bottom: 10px; }
+.rt-dlg .rt-dlg-sub { margin: 0 0 12px; }
+.rt-dlg .rt-res { margin: 0 0 12px; }
+.rt-dlg .rt-dlg-nota { margin: 0 0 14px; font-size: 13px; color: var(--texto-2); }
+
+/* ── Otros operadores (21-12): plegado, con pestañas y en rejilla ────── */
+.fo-plegable > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.fo-plegable > summary::-webkit-details-marker { display: none; }
+.fo-plegable > summary::after { content: "▸"; margin-left: auto; font: 700 14px var(--f-mono); color: var(--naranja); transition: transform .15s; }
+.fo-plegable[open] > summary::after { transform: rotate(90deg); }
+.fo-plegable > summary .p-tit { margin: 0; flex: 1; min-width: 0; }
+.fo-plegable:not([open]) { padding-bottom: 0; }
+.fo-pest { margin: 12px 0 10px; }
+.fo-pest .chip small { margin-left: 4px; opacity: .7; }
+.fo-lista .fi-otros { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.fo-vacio { margin: 4px 0 8px; }

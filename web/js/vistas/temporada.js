@@ -2,8 +2,8 @@
 // episodio, y el catálogo de la temporada de AniList para apuntarte cosas.
 // Desde la 0.9.3 (B14), la pestaña «Explorar»: todo AniList con filtros.
 import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES } from "../ui.js";
-import { entradas, porMedia, anade, actualiza } from "../almacen.js";
-import { recientes, haceDias } from "../terminados.js";
+import { entradas, porMedia, anade, actualiza, yoMismo } from "../almacen.js";
+import { recientes, haceDias, quitados, quita } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
 import { generosFuera, escondido, ponGenerosFuera, alCambiar as alCambiarPrefs, hayPreferencias } from "../preferencias.js";
 import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar, explorar, ORDENES, papeles, recomendaciones } from "../anilist.js";
@@ -22,7 +22,8 @@ try { localStorage.removeItem("kiroku:temporada-modo"); filtros = JSON.parse(loc
 export function pinta(raiz, { abreFicha }) {
   raizVista = raiz; opcionesVista = { abreFicha };
   // «En emisión en tu archivo» se quitó (auditoría R4, 3-12): lo tuyo que se emite está en Hoy
-  const acabados = recientes(entradas());
+  const yoId = yoMismo()?.id, fuera = quitados(yoId);
+  const acabados = recientes(entradas()).filter((e) => !fuera.has(e.mediaId));
   const t = TEMPORADAS[sel.i], hoy = temporadaActual(), esHoy = sel.i === hoy.i && sel.anio === hoy.anio;
 
   raiz.innerHTML = `
@@ -31,7 +32,7 @@ export function pinta(raiz, { abreFicha }) {
   </header>
 
   ${acabados.length ? `<section class="panel emision terminados">
-    <h2 class="p-tit"><span>Ya terminados</span><i>完結</i><small>${acabados.length}</small></h2>
+    <h2 class="p-tit"><span>Ya terminados</span><i>完結</i><small>${acabados.length}</small>${acabados.length > 1 ? `<button type="button" class="enlace tm-quita-todos" data-tm-quita-todos>Quitar todos</button>` : ""}</h2>
     <p class="tm-nota">Pendientes que esperaban a que acabase la emisión. Ya puedes verlos de tirón.</p>
     <div class="emision-lista">${acabados.map((e) => `
       <div class="em-item cn-item tm-item" style="--tinte:${esc(e.media.coverImage?.color || "var(--verde)")}">
@@ -40,6 +41,7 @@ export function pinta(raiz, { abreFicha }) {
           <div class="em-t"><b>${esc(e.titulo)}</b><small>Terminó ${haceDias(e)}${e.media.episodes ? ` · ${e.media.episodes} ep` : ""}</small></div>
         </button>
         <button class="cn-anade tm-empieza" data-empieza="${esc(e.uid)}">▶ Empezar</button>
+        <button type="button" class="tm-quita" data-tm-quita="${+e.mediaId}" aria-label="Quitar «${esc(e.titulo)}» de aquí" title="Quitar de aquí (sigue en Pendiente)">✕</button>
       </div>`).join("")}</div>
   </section>` : ""}
 
@@ -81,6 +83,13 @@ export function pinta(raiz, { abreFicha }) {
     sel = { i, anio }; pinta(raiz, { abreFicha });
   }));
   raiz.querySelectorAll(".tm-item [data-uid]").forEach((b) => b.addEventListener("click", () => abreFicha(b.dataset.uid)));
+  // Quitar de «Ya terminados» (sigue en Pendiente), con Deshacer
+  const quitaYAvisa = (ids, texto) => {
+    quita(yoId, ids); pinta(raiz, { abreFicha });
+    aviso(texto, { accion: "Deshacer", alPulsar: () => { quita(yoId, ids, false); if (raiz.dataset.vista === "temporada") pinta(raiz, { abreFicha }); } });
+  };
+  raiz.querySelectorAll("[data-tm-quita]").forEach((b) => b.addEventListener("click", () => quitaYAvisa([+b.dataset.tmQuita], "Quitado de «Ya terminados». Sigue en Pendiente.")));
+  raiz.querySelector("[data-tm-quita-todos]")?.addEventListener("click", () => quitaYAvisa(acabados.map((e) => +e.mediaId), `${acabados.length} quitados de «Ya terminados». Siguen en Pendiente.`));
   raiz.querySelectorAll("[data-empieza]").forEach((b) => b.addEventListener("click", () => {
     const h = new Date();
     const e = actualiza(b.dataset.empieza, { estado: "viendo", mes: h.getMonth() + 1, anio: h.getFullYear() });

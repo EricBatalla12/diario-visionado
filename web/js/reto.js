@@ -1,6 +1,10 @@
 // Reto del año (1.0, Y): eliges cuántos títulos terminar (o cuántas horas
 // ver) en un año, y KIROKU lleva la cuenta con lo que apuntas con ese año
 // (el mismo que usa el resumen del año: lo de «∞ Atemporal» no cuenta).
+// Sin barra ni cuentas mientras dura (Eric, 21-12: «simplemente a final de año
+// te dice si lo has completado»): al entrar por primera vez el año siguiente,
+// una ventana con el resultado; todo enero, también en Hoy y en el escaparate.
+// El logro espera igual al final del año.
 //
 // Se guarda en el escaparate del perfil (`escaparate.rt`, unos 20 bytes de
 // los 1000), así que no hace falta migración y quien puede ver tu perfil ve el
@@ -35,37 +39,24 @@ export function hecho(lista, r) {
   return Math.floor(l.filter((e) => !contemplativo(e)).reduce((a, e) => a + minutos(e), 0) / 60);
 }
 
-// Lo que tocaría llevar hoy para ir al día
-export function ritmo(r, hoy = fecha()) {
-  if (hoy.a < r.anio) return 0;
-  if (hoy.a > r.anio) return r.meta;
-  const dia = (Date.UTC(hoy.a, hoy.m - 1, hoy.d) - Date.UTC(hoy.a, 0, 1)) / 864e5 + 1;
-  const dias = (Date.UTC(hoy.a + 1, 0, 1) - Date.UTC(hoy.a, 0, 1)) / 864e5;
-  return Math.floor(r.meta * dia / dias);
-}
-
 const pl = (n, t) => `${n.toLocaleString("es-ES")} ${n === 1 ? TIPOS[t].uno : TIPOS[t].varios}`;
 
-// Para stats.js (el logro): el del año en curso, con lo que llevas
+// Para stats.js (el logro): el último reto de un año ya terminado, con lo que
+// hiciste. Mientras dura el año, nada: el logro no chiva cómo vas.
 export function paraStats(perfil, lista, hoy = fecha()) {
-  const r = retoDel(perfil, hoy.a);
+  const r = retosDe(perfil).filter((x) => x.anio < hoy.a).sort((a, b) => b.anio - a.anio)[0];
   return r ? { ...r, hecho: hecho(lista, r) } : null;
 }
 
-// La barra (Hoy y el escaparate)
-export function barra(r, n, { hoy = fecha(), mio = true } = {}) {
-  const pc = Math.min(100, Math.round(n / r.meta * 100)), toca = ritmo(r, hoy), dif = n - toca;
-  const cumplido = n >= r.meta;
-  const como = cumplido ? `<b class="rt-ok">✓ Cumplido</b>${n > r.meta ? ` · ${pl(n - r.meta, r.tipo)} de más` : ""}`
-    : hoy.a < r.anio ? `Empieza el 1 de enero`
-    : hoy.a > r.anio ? `Se quedó en ${pc} %`
-    : dif === 0 ? "Vas al día"
-    : dif > 0 ? `Vas <b class="rt-ok">${pl(dif, r.tipo)} por delante</b>`
-    : `${mio ? "Vas" : "Va"} <b class="rt-tarde">${pl(-dif, r.tipo)} por detrás</b>`;
-  return `<div class="rt-barra ${cumplido ? "cumplido" : ""}" role="img" aria-label="${esc(`${n} de ${pl(r.meta, r.tipo)}`)}">
-      <div class="rt-cifra"><b>${n.toLocaleString("es-ES")}</b><small>/ ${pl(r.meta, r.tipo)}</small><em>${pc} %</em></div>
-      <div class="rt-pista"><span class="rt-lleno" style="width:${pc}%"></span>${hoy.a === r.anio && !cumplido ? `<i class="rt-toca" style="left:${Math.min(100, toca / r.meta * 100)}%" title="Lo que tocaría llevar hoy"></i>` : ""}</div>
-      <p class="rt-como">${como}</p>
+// El reto mientras dura: solo qué te pusiste
+const lineaReto = (r, hoy, mio) => `<div class="rt-meta"><b>${pl(r.meta, r.tipo)}</b> <small>${r.tipo === "t" ? "terminados" : "vistas"} en ${r.anio}</small></div>
+    <p class="rt-como">${hoy.a < r.anio ? "Empieza el 1 de enero. " : ""}${mio ? `El 1 de enero de ${r.anio + 1} te diremos si lo has cumplido.` : `El 1 de enero de ${r.anio + 1} se sabrá si lo ha cumplido.`}</p>`;
+// El resultado, ya terminado el año
+export function resultado(r, n, { mio = true } = {}) {
+  const ok = n >= r.meta;
+  return `<div class="rt-res ${ok ? "cumplido" : ""}">
+      <p class="rt-veredicto">${ok ? `<b class="rt-ok">✓ ${mio ? "Lo cumpliste" : "Lo cumplió"}</b>` : `<b class="rt-tarde">${mio ? "Te quedaste cerca" : "Se quedó cerca"}</b>`}</p>
+      <div class="rt-meta"><b>${n.toLocaleString("es-ES")}</b> <small>de ${pl(r.meta, r.tipo)} en ${r.anio}${ok && n > r.meta ? ` · ${pl(n - r.meta, r.tipo)} de más` : ok ? "" : ` · ${Math.round(n / r.meta * 100)} %`}</small></div>
     </div>`;
 }
 
@@ -83,15 +74,19 @@ export function aOfrecer(perfil, hoy = fecha()) {
 
 export function panel(lista, perfil = yoMismo(), hoy = fecha()) {
   const r = retoDel(perfil, hoy.a), sig = hoy.m === 12 ? retoDel(perfil, hoy.a + 1) : null, ofrece = aOfrecer(perfil, hoy);
-  if (!r && !sig && !ofrece.length) return "";
+  const ant = hoy.m === 1 ? retoDel(perfil, hoy.a - 1) : null;   // en enero, cómo quedó el del año pasado
+  if (!r && !sig && !ant && !ofrece.length) return "";
   const cab = (a) => `<h2 class="p-tit"><span>Reto ${a}</span><i>目標</i></h2>`;
-  const uno = (x) => `<div class="rt-uno" data-rt-anio="${x.anio}">${barra(x, hecho(lista, x), { hoy })}
+  const uno = (x) => `<div class="rt-uno" data-rt-anio="${x.anio}">${lineaReto(x, hoy, true)}
       <div class="rt-acc"><button type="button" class="enlace" data-rt-cambia="${x.anio}">Cambiar</button><button type="button" class="enlace" data-rt-quita="${x.anio}">Quitar</button></div></div>`;
+  const pasado = ant ? `<div class="rt-uno rt-pasado"><h3 class="rt-sig">Tu reto ${ant.anio}</h3>${resultado(ant, hecho(lista, ant))}</div>` : "";
+  if (!r && !sig && !ofrece.length) return `${cab(ant.anio)}${pasado.replace(`<h3 class="rt-sig">Tu reto ${ant.anio}</h3>`, "")}`;
   const oferta = (a) => `<div class="rt-oferta" data-rt-anio="${a}">
       <p>${a > hoy.a ? `Empieza el año con un reto: ` : ""}¿cuánto quieres ver en <b>${a}</b>? Cuenta lo que apuntes con ese año${a === hoy.a && hoy.m > 1 ? ", también lo que ya llevas" : ""}.</p>
       <div class="rt-acc"><button type="button" class="btn primario" data-rt-cambia="${a}">目標 Ponerme un reto</button><button type="button" class="enlace" data-rt-no="${a}">Ahora no</button></div></div>`;
   return `${cab(r ? hoy.a : sig ? hoy.a + 1 : ofrece[0])}
-    ${r ? uno(r) : ""}
+    ${pasado}
+    ${r ? `${ant ? `<h3 class="rt-sig">Y para ${hoy.a}</h3>` : ""}${uno(r)}` : ""}
     ${sig ? `${r ? `<h3 class="rt-sig">Y para ${hoy.a + 1}</h3>` : ""}${uno(sig)}` : ""}
     ${ofrece.filter((a) => a !== hoy.a || !r).map((a) => `${r || sig ? `<h3 class="rt-sig">Y para ${a}</h3>` : ""}${oferta(a)}`).join("")}`;
 }
@@ -133,7 +128,8 @@ function formulario(caja, anio, alCambiar) {
 
 // Lo guarda en el escaparate: solo el del año en curso y los que vienen
 async function guarda(anio, nuevo) {
-  const yo = yoMismo(), e = yo?.escaparate || {}, desde = fecha().a;
+  // (el del año pasado se queda hasta que se cuente: el resultado sale en enero)
+  const yo = yoMismo(), e = yo?.escaparate || {}, desde = fecha().a - 1;
   const rt = retosDe(yo).filter((r) => r.anio !== anio && r.anio >= desde).map((r) => [r.anio, r.meta, r.tipo]);
   if (nuevo) rt.push(nuevo);
   rt.sort((a, b) => a[0] - b[0]);
@@ -167,7 +163,34 @@ export function vuelveAOfrecer() { const h = fecha(); for (const a of [h.a, h.a 
 
 // ── Escaparate ─────────────────────────────────────────────────────────────
 export function widget(perfil, lista, { mio = false, hoy = fecha() } = {}) {
+  const ant = hoy.m === 1 ? retoDel(perfil, hoy.a - 1) : null;
+  if (ant) return `<div class="wg-rt"><p class="rt-anio">${ant.anio}</p>${resultado(ant, hecho(lista, ant), { mio })}</div>`;
   const r = retoDel(perfil, hoy.a) || (hoy.m === 12 ? retoDel(perfil, hoy.a + 1) : null);
   if (!r) return "";
-  return `<div class="wg-rt"><p class="rt-anio">${r.anio}</p>${barra(r, hecho(lista, r), { hoy, mio })}</div>`;
+  return `<div class="wg-rt"><p class="rt-anio">${r.anio}</p>${lineaReto(r, hoy, mio)}</div>`;
+}
+
+// ── Al entrar el año siguiente: el resultado ──────────────────────────────
+// Una vez por reto y navegador; solo el del año que acaba de terminar.
+export async function revelaSiToca(lista, perfil = yoMismo(), hoy = fecha()) {
+  const r = retoDel(perfil, hoy.a - 1);
+  if (!r || document.querySelector("dialog[open]")) return;
+  const k = `kiroku:reto-visto:${perfil.id}:${r.anio}`;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch {}
+  const n = hecho(lista, r), ok = n >= r.meta;
+  await new Promise((fin) => {
+    const d = document.createElement("dialog");
+    d.className = "aviso-modal rt-dlg";
+    d.setAttribute("aria-label", `Tu reto ${r.anio}`);
+    d.innerHTML = `<div class="am-cab"><i aria-hidden="true">${ok ? "誓" : "目標"}</i><h2>Tu reto ${r.anio}</h2></div>
+      <p class="rt-dlg-sub">Te pusiste ${pl(r.meta, r.tipo)} ${r.tipo === "t" ? "terminados" : "vistas"}. Esto es lo que hiciste:</p>
+      ${resultado(r, n)}
+      <p class="rt-dlg-nota">${ok ? "Palabra cumplida: tienes el logro <b>誓 Palabra cumplida</b>." : "No pasa nada: el año que viene, otra."} ${hoy.m === 1 && !retoDel(perfil, hoy.a) ? `¿Te pones el de ${hoy.a}? Está en Hoy.` : ""}</p>
+      <div class="fi-acc"><button class="btn primario" data-ok>${ok ? "¡Bien!" : "Vale"}</button></div>`;
+    document.body.append(d);
+    const cierra = () => { d.close(); d.remove(); fin(); };
+    d.addEventListener("cancel", (ev) => { ev.preventDefault(); cierra(); });
+    d.querySelector("[data-ok]").addEventListener("click", cierra);
+    d.showModal();
+  });
 }

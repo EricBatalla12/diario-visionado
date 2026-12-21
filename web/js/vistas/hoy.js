@@ -282,10 +282,11 @@ async function pintaNoticias() {
   const l = noticias.lista(d);
   caja.hidden = !l.length;
   if (!l.length) return;
-  const { tarjeta } = await import("./noticias.js");
+  const { tarjeta, conectaTuyo } = await import("./noticias.js");
   if (!caja.isConnected) return;
   const sigo = l.filter((n) => n.sigues.length).length;
-  caja.innerHTML = `<h2 class="p-tit"><span>Noticias</span><i>報道</i>${sigo ? `<small class="nw-sigues">◆ ${sigo} de lo que sigues</small>` : ""}</h2>
+  if (!caja.dataset.nwConectada) { caja.dataset.nwConectada = "1"; conectaTuyo(caja); }
+  caja.innerHTML = `<h2 class="p-tit"><span>Noticias</span><i>報道</i>${sigo ? `<small class="nw-sigues">◆ ${sigo} de lo que tienes</small>` : ""}</h2>
     <div class="nw-lista nw-mini">${l.slice(0, 5).map((n) => tarjeta(n, { mini: true })).join("")}</div>
     <a class="enlace nw-todas" href="#/noticias">Ver todas →</a>`;
 }

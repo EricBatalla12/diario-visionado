@@ -5,11 +5,19 @@
 // de inglés, si las pides.
 import { propias } from "./almacen.js";
 
-const CLAVE = "kiroku:noticias", CLAVE_IDIOMA = "kiroku:noticias-idioma", DURA = 10 * 60000;
+const CLAVE = "kiroku:noticias", CLAVE_IDIOMA = "kiroku:noticias-idioma", CLAVE_FUENTES = "kiroku:noticias-fuentes", DURA = 10 * 60000;
 let memoria = null, enCamino = null;
 
 export const conIngles = () => localStorage.getItem(CLAVE_IDIOMA) === "todas";
 export const ponIngles = (si) => { try { localStorage.setItem(CLAVE_IDIOMA, si ? "todas" : "es"); } catch {} };
+// 21-12 (Eric: «que puedas seguir a ciertos periódicos»): qué fuentes sigues, en
+// este navegador. Sin elegir, las de español (y las de inglés si antes marcaste
+// «También en inglés»).
+export function fuentesElegidas(d) {
+  try { const l = JSON.parse(localStorage.getItem(CLAVE_FUENTES) || "null"); if (Array.isArray(l)) return new Set(l); } catch {}
+  return new Set((d?.fuentes || []).filter((f) => f.idioma === "es" || conIngles()).map((f) => f.id));
+}
+export const ponFuentes = (ids) => { try { localStorage.setItem(CLAVE_FUENTES, JSON.stringify([...ids])); } catch {} };
 
 // null = no hay noticias (sin el Worker, en local, o si fallan todas las fuentes)
 export async function carga({ fuerza = false } = {}) {
@@ -38,31 +46,31 @@ export async function carga({ fuerza = false } = {}) {
 const norm = (t) => ` ${String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9぀-ヿ一-鿿]+/g, " ").trim()} `;
 const sinTemporada = (t) => t.replace(/\b(season|temporada|part|parte|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b|\bs\d+\b|\b(final season|the final season)\b/g, " ").replace(/\s+/g, " ");
 export function nombresDe(lista = propias()) {
-  const m = new Map();   // nombre normalizado → título que enseñar
+  const m = new Map();   // nombre normalizado → tu entrada (título y portada)
   for (const e of lista) {
     const t = e.media?.title || {};
     for (const n of [e.titulo, t.romaji, t.english, t.native]) {
       if (!n) continue;
       for (const v of [n, n.split(/[:：]/)[0]]) {
         const k = norm(sinTemporada(norm(v)));
-        if (k.trim().length >= 5 && !m.has(k)) m.set(k, e.titulo);
+        if (k.trim().length >= 5 && !m.has(k)) m.set(k, e);
       }
     }
   }
   return m;
 }
-// De qué títulos tuyos habla (como mucho 2)
+// De qué títulos tuyos habla (como mucho 2): tus entradas
 export function deLoQueSigues(n, nombres) {
   const texto = norm(n.titulo + " " + n.resumen), out = [];
-  for (const [k, titulo] of nombres) if (texto.includes(k) && !out.includes(titulo)) { out.push(titulo); if (out.length === 2) break; }
+  for (const [k, e] of nombres) if (texto.includes(k) && !out.includes(e)) { out.push(e); if (out.length === 2) break; }
   return out;
 }
 
 // Para pintar: las del idioma que toca, con lo que sigues marcado
-export function lista(d, { ingles = conIngles(), nombres = nombresDe() } = {}) {
+export function lista(d, { fuentes = fuentesElegidas(d), nombres = nombresDe() } = {}) {
   if (!d) return [];
   const de = Object.fromEntries((d.fuentes || []).map((f) => [f.id, f.nombre]));
-  return d.noticias.filter((n) => ingles || n.idioma === "es").map((n) => ({ ...n, nombreFuente: de[n.fuente] || n.fuente, sigues: deLoQueSigues(n, nombres) }));
+  return d.noticias.filter((n) => fuentes.has(n.fuente)).map((n) => ({ ...n, nombreFuente: de[n.fuente] || n.fuente, sigues: deLoQueSigues(n, nombres) }));
 }
 export function hace(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;

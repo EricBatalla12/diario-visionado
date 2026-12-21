@@ -474,6 +474,8 @@ kbd {
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 18px 14px; }
 .carta { --tinte: var(--naranja); --rc: var(--linea-2); perspective: 900px; cursor: pointer; outline: none; transition: filter .25s; }
 .vista.anima .carta { animation: entra .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i, 0), 28) * 22ms); }
+/* En el móvil, más corta (21-12): la última de la pantalla entraba pasado un segundo */
+@media (pointer: coarse) { .vista.anima .carta { animation-duration: .28s; animation-delay: calc(min(var(--i, 0), 12) * 14ms); } }
 @keyframes entra { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 .carta-marco {
   position: relative; aspect-ratio: 2 / 3; overflow: hidden;
@@ -3579,13 +3581,14 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 .ops-voto .p-tit .vo-abierta { color: #39d888; }
 .vo-nota { margin: 0 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--texto-2); }
 .vo-aviso { margin: 0 0 12px; padding: 10px 12px; font-size: 13px; color: var(--texto-2); border: 1px dashed var(--linea-2); }
-.vo-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 0 0 12px; }
-.vo-cand { position: relative; display: grid; gap: 6px; padding: 6px; text-align: left; color: var(--texto); background: rgba(255, 255, 255, .02); border: 1px solid var(--linea); cursor: pointer; }
+.vo-lista { display: flex; gap: 8px; margin: 0 0 10px; padding-bottom: 6px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.vo-cand { position: relative; flex: 0 0 76px; display: grid; align-content: start; gap: 4px; padding: 4px; text-align: left; color: var(--texto); background: rgba(255, 255, 255, .02); border: 1px solid var(--linea); cursor: pointer; scroll-snap-align: start; }
 .vo-cand img, .vo-cand > div { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
-.vo-cand span { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.vo-cand span { font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ops-voto .vo-nota { margin: 0 0 10px; font-size: 13px; line-height: 1.45; }
 .vo-cand:hover, .vo-cand:focus-visible { border-color: var(--naranja-2); }
 .vo-cand.on { border-color: var(--naranja); box-shadow: 0 0 0 1px var(--naranja), 0 0 18px -6px var(--naranja); }
-.vo-cand em { position: absolute; top: 10px; left: 10px; padding: 2px 6px; font: 700 10px var(--f-mono); font-style: normal; color: #1a0a00; background: var(--naranja); }
+.vo-cand em { position: absolute; top: 6px; left: 6px; padding: 1px 4px; font: 700 9px var(--f-mono); font-style: normal; color: #1a0a00; background: var(--naranja); }
 .vo-cuenta { margin: 0; font: 11.5px var(--f-mono); color: var(--texto-3); }
 .vo-podio { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .vo-podio li { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--linea); }
@@ -3627,6 +3630,19 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 .nw-t small b { color: var(--texto-2); font-weight: 600; }
 .nw-en { padding: 0 4px; border: 1px solid var(--linea-2); font-size: 10px; }
 .nw-sigues { color: var(--naranja-2); }
+/* Lo tuyo de lo que habla una noticia (21-12) */
+.nw-item.nw-sigo { border-left: 2px solid var(--naranja); }
+.nw-item.nw-mini.nw-sigo { padding-left: 10px; }
+.nw-tuyo { display: flex; flex-wrap: wrap; gap: 6px; }
+.nw-tuyo-b { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 10px 3px 3px; color: var(--texto); background: rgba(255, 107, 26, .08); border: 1px solid rgba(255, 107, 26, .35); cursor: pointer; text-align: left; }
+.nw-tuyo-b:hover, .nw-tuyo-b:focus-visible { border-color: var(--naranja); }
+.nw-tuyo-b > img, .nw-tuyo-b > div { flex: none; width: 26px; height: 38px; object-fit: cover; }
+.nw-tuyo-b > span { display: grid; min-width: 0; font: 600 12px/1.25 var(--f-texto); overflow-wrap: anywhere; }
+.nw-tuyo-b small { font: 700 9px var(--f-mono); letter-spacing: .08em; color: var(--naranja); text-transform: uppercase; }
+.nw-fuentes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nw-fuentes > span { font: 600 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); margin-right: 2px; }
+.nw-fuente { min-height: 32px; padding: 4px 10px; font: 12px var(--f-mono); color: var(--texto-2); background: none; border: 1px dashed var(--linea-2); cursor: pointer; }
+.nw-fuente.on { color: var(--texto); border-style: solid; border-color: var(--naranja-2); background: rgba(255, 107, 26, .08); }
 .nw-lista.nw-mini { gap: 0; }
 .nw-item.nw-mini { padding: 10px 0; border: 0; border-bottom: 1px solid var(--linea); background: none; }
 .nw-item.nw-mini h3 { font-size: 14.5px; }
@@ -3721,3 +3737,7 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 
 /* Mensajes con su botón en la cabecera (21-12); `hidden` gana al display de .btn-icono */
 .btn-msj[hidden] { display: none !important; }
+
+/* Cambio de pestaña en el móvil (app.js, 21-12): un fundido corto, sin bloquear toques */
+.vista.entra { animation: vistaEntra .16s ease-out; }
+@keyframes vistaEntra { from { opacity: .35; } }

@@ -16,12 +16,13 @@ se prueba y se publica, y la arquitectura.
   funciona), `/api/noticias` (65 de las 4 fuentes) y `/api/cal/…` (404 con uno inventado). La nota de novedades lleva
   «Antes de nada»: puede haber fallos, contarlos por Discord. Noticias publicadas con las cuatro fuentes (Eric: «Publicarlas
   ya»).
-- **21-12, en `pruebas`, sin publicar** (después de `648e501`):
+- **Publicado el 21-12 (noche, 2.ª)**: commit `d6ea3f6`, huellas `6a27589469486d3f`, 97 de 97; batería 78 de 78 (`cambios.mjs`
+  leía el primer `.buzon-n`: ahora `#btn-buzon .buzon-n`). Lleva esto:
   - **Apartados propios** (Eric: «quita el de disfrute y pon que se puedan poner más»): de serie, Historia, Animación,
     Música y Personajes; los tuyos con «＋ Añadir» (`x:Nombre`, 1-30 letras, hasta 10 por título; sugiere los que ya
     usas y unos de ejemplo). «disfrute» se sigue leyendo (lo puntuado antes, como uno propio). `APARTADOS`,
     `listaApartados`, `claveApartado`, `nombreApartado`, `MAX_APARTADOS` en `ui.js`; `filasAp`/`ideasAp` en `ficha.js`.
-    Migración **`2027-01-01-apartados-propios.sql` (SIN EJECUTAR)**: solo cambia `kiroku_apartados_validos`, así que
+    Migración `2027-01-01-apartados-propios.sql` (ejecutada por Eric el 21-12, `listo` true): solo cambia `kiroku_apartados_validos`, así que
     `comprueba-migracion.sh` da OK aunque no esté: **publicar solo con su `listo` true de Eric** (si no, guardar uno
     propio da 23514 y la cola reintenta). Pruebas `pg_apartados.sql` y `apartados.mjs`. **Ojo**: una web vieja
     abierta que guarde los apartados de un título borra los propios de ese título (los filtra); lo tapa la recarga.
@@ -29,6 +30,20 @@ se prueba y se publica, y la arquitectura.
     (guarda antes la cola) y «Luego» (hasta la siguiente versión); se mira cada 10 min (`version.js`; `version.mjs`).
   - **Botón 便 Mensajes en la cabecera** (`#btn-msj`, a `#/buzon/mensajes`, con su número; el del buzón ya no los
     cuenta; sale si `mensajes.hay()`). El Buzón avisa con `kiroku:cabecera` al cambiar de pestaña (`mensajes.mjs`).
+- **21-12 (madrugada), en `pruebas`, sin publicar**:
+  - **Cambiar de pestaña en el móvil** (Eric: «lo he notado un poco lento»): medido con CPU ×4 y 500 títulos, ~500 ms
+    con la View Transition (y sin responder a los toques mientras dura) frente a 35-120 ms sin ella; `calcula` son 4 ms.
+    Ahora, con `pointer: coarse`, sin View Transition: la vista entra con un fundido CSS de 160 ms (`.vista.entra`), y
+    la cascada de cartas del Archivo es más corta (.28 s, 14 ms, máx. 12). En el ordenador, igual que antes. `barra.mjs`.
+  - **«Otros operadores» plegado con uno de verdad a la vista** (Eric: «que se vea bien que es la zona de
+    comentarios»): un amigo que haya comentado, si no el comentario con más me gusta, si no alguien con nota (y «Aún
+    nadie lo ha comentado»); tapado si no lo has terminado. Nadie más lo tiene: lo dice (`.fo-nadie`). Clases `fo-asom*`.
+  - **Anime de la temporada más compacto** (Eric): texto en dos líneas y candidatos en una fila que se desliza
+    (`.vo-lista` flex, 76 px), con tu voto el primero (`votacion.mjs` lo mira). `vuelo.mjs` ya espera el fundido en el móvil.
+  - **Noticias más visuales** (Eric: «que puedas seguir a ciertos periódicos, que sea más visual»): las que hablan de
+    algo tuyo llevan su portada («◆ Lo tienes», abre tu ficha: `conectaTuyo`) y borde naranja (`.nw-sigo`); el filtro se
+    llama «De lo que tienes» (sin el rombo doble); chips «Sigues» por web (`kiroku:noticias-fuentes`, en ese navegador;
+    sin elegir, las de español o lo de «También en inglés» de antes). `nombresDe` da entradas, no títulos.
 - **Quedan del plan**: los logros de lo nuevo de Z (primera nota por episodio, primera reacción, racha de 4 semanas),
   I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
 - **Publicado el 21-12 (noche)**: commit `648e501`, huellas `02469efc50bb5ed3`, 97 de 97; batería entera 78 de 78; con

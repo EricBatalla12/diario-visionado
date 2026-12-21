@@ -1524,6 +1524,18 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .fo-plegable[open] > summary::after { transform: rotate(90deg); }
 .fo-plegable > summary .p-tit { margin: 0; flex: 1; min-width: 0; }
 .fo-plegable:not([open]) { padding-bottom: 0; }
+/* Uno de verdad a la vista con la sección plegada (21-12) */
+.fo-plegable > summary { flex-wrap: wrap; }
+.fo-asoma { flex-basis: 100%; order: 3; }
+.fo-plegable[open] .fo-asoma { display: none; }
+.fo-asomo { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--negro); border: 1px solid var(--linea); border-left: 2px solid var(--naranja); }
+.fo-asomo .fo-av { width: 36px; height: 36px; }
+.fo-asomo-d { min-width: 0; font: 13px var(--f-texto); }
+.fo-asomo-d small { font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--verde); }
+.fo-asomo-t { margin: 3px 0 0; font: 13.5px/1.45 var(--f-texto); color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fo-asomo-mas { display: inline-block; margin-top: 8px; font: 600 12px var(--f-mono); color: var(--naranja); }
+.fo-asomo-sin { margin: 8px 0 0; font: 13px var(--f-texto); color: var(--texto-3); }
+.fo-nadie p { margin: 6px 0 0; font-size: 13px; }
 .fo-pest { margin: 12px 0 10px; }
 .fo-pest .chip small { margin-left: 4px; opacity: .7; }
 .fo-lista .fi-otros { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }

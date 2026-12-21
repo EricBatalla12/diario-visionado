@@ -52,7 +52,7 @@ export const PARCHES = [
         "**記念 Aniversario**: el día que tu cuenta cumple un año, un resumen de ese año, 5 tickets y una insignia con los años junto a tu nombre.",
       ] },
       { titulo: "Hoy y el móvil", ico: "今", items: [
-        "**Noticias** de anime en Hoy y en ⋮ → Noticias de anime, de webs en español (y en inglés si quieres), con «De lo que sigues». Solo el titular y un enlace a la web que la publicó.",
+        "**Noticias** de anime en Hoy y en ⋮ → Noticias de anime, de las webs que elijas seguir (en español y en inglés); las que hablan de algo tuyo llevan su portada. Solo el titular y un enlace a la web que la publicó.",
         "**Calendario en tu móvil** (Editar perfil → Cuenta): un enlace para Google Calendar o el calendario del iPhone con los episodios de lo que estás viendo.",
         "**Instalar KIROKU** en el ⋮, para tenerlo como una app.",
         "En el móvil, la barra de abajo ya no desaparece al cambiar de pestaña, el ⋮ queda fijo y todo cabe también en pantallas estrechas o con la letra grande.",

@@ -16,8 +16,16 @@ for (const [w, h, movil] of [[390, 844, true], [1300, 900, false]]) {
     nav: getComputedStyle(document.querySelector("#nav")).viewTransitionName, cab: getComputedStyle(document.querySelector(".cab")).viewTransitionName,
     vista: getComputedStyle(document.querySelector("#vista")).viewTransitionName,
     on: document.querySelector("#nav .pestana.on")?.getAttribute("href") }));
-  ok(r.vt, `${w}: a mitad del cambio de pestaña`, JSON.stringify(r));
-  ok(r.nav === "kiroku-nav" && r.cab === "kiroku-cab" && r.vista === "vista", `${w}: la barra y la cabecera van en su propia capa (encima de la vista)`);
+  if (movil) {
+    // 21-12: en el móvil ya no hay View Transition (era lo lento); un fundido en CSS que no tapa nada
+    const m = await p.evaluate(() => { const n = document.querySelector("#nav").getBoundingClientRect(); const el = document.elementFromPoint(n.left + n.width / 2, n.top + n.height / 2);
+      return { entra: document.querySelector("#vista").classList.contains("entra"), barra: !!el?.closest("#nav"), carta: !!document.querySelector("#coleccion .carta, #coleccion [data-uid]") }; });
+    ok(!r.vt && m.entra && m.carta, `${w}: en el móvil, sin transición pesada: la vista nueva ya está, con un fundido corto`, JSON.stringify({ ...r, ...m }));
+    ok(m.barra, `${w}: la barra de abajo se ve y se puede tocar durante el cambio`, JSON.stringify(m));
+  } else {
+    ok(r.vt, `${w}: a mitad del cambio de pestaña`, JSON.stringify(r));
+    ok(r.nav === "kiroku-nav" && r.cab === "kiroku-cab" && r.vista === "vista", `${w}: la barra y la cabecera van en su propia capa (encima de la vista)`);
+  }
   ok(r.on === "#/archivo", `${w}: y la barra ya marca la pestaña nueva`, r.on);
   await p.screenshot({ path: `${S}/barra-${w}.png` });
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 }); await espera(800);

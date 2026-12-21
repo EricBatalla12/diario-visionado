@@ -37,7 +37,9 @@ for (const [n, w, h, movil] of [["pc", 1400, 1000, false], ["movil", 390, 844, t
   // Entre pestañas: transición solo de la vista
   await espera(1500);
   await p.evaluate(() => { location.hash = "#/archivo"; }); await espera(60);
-  ok(await p.evaluate(() => document.getAnimations().some((a) => a.effect?.pseudoElement === "::view-transition-new(vista)")), n + ": al cambiar de pestaña, la vista entra con transición");
+  // En el móvil (21-12), un fundido CSS en vez de View Transition, que era lo lento
+  ok(await p.evaluate((m) => m ? document.querySelector("#vista").classList.contains("entra") && !document.documentElement.classList.contains("vt-vista")
+    : document.getAnimations().some((a) => a.effect?.pseudoElement === "::view-transition-new(vista)"), n === "movil"), n + (n === "movil" ? ": al cambiar de pestaña, la vista entra con un fundido corto" : ": al cambiar de pestaña, la vista entra con transición"));
   await p.waitForSelector("#coleccion .carta"); await espera(900);
   ok(await p.evaluate(() => !document.documentElement.classList.contains("vt-vista")), n + ": y la clase se quita al acabar");
   // Desde una carta del Archivo

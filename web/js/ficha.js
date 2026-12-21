@@ -1352,7 +1352,9 @@ async function cargaOtros(d, mediaId, e) {
   if (!caja) return;
   let filas;
   try { filas = await otrosDe(mediaId, yoMismo().id); } catch { return; }
-  if (!caja.isConnected || !filas.length) return;
+  if (!caja.isConnected) return;
+  // Nadie más lo tiene: que se vea igual que ahí van los comentarios (Eric, 21-12)
+  if (!filas.length) { caja.innerHTML = `<div class="fi-sec fo-plegable fo-nadie"><h3 class="p-tit"><span>Otros operadores</span><i>仲間</i></h3><p class="tenue">Aún nadie más lo tiene ni lo ha comentado.</p></div>`; return; }
   const conNota = filas.filter((f) => f.nota != null);
   const media = conNota.length ? conNota.reduce((a, f) => a + +f.nota, 0) / conNota.length : null;
   // 1.0 (AD): sus comentarios, con me gusta y ⚑ Spoiler. Primero los que tienen
@@ -1381,8 +1383,23 @@ async function cargaOtros(d, mediaId, e) {
     const l = pest === "amigos" ? amigos : filas;
     return l.length ? `<ul class="fi-otros">${l.map(fila).join("")}</ul>` : `<p class="tenue fo-vacio">Ninguno de tus amigos lo tiene todavía.</p>`;
   };
+  // Plegado, pero con uno de verdad a la vista (Eric, 21-12: «que se vea bien que
+  // es la zona de comentarios»): un amigo que haya comentado; si no, el comentario
+  // con más me gusta; si nadie ha comentado, alguien con nota (un amigo antes)
+  const asoma = conCom.find((f) => AM.esAmigo(f.usuario)) || conCom[0] || filas.find((f) => f.nota != null && AM.esAmigo(f.usuario)) || filas.find((f) => f.nota != null);
+  const asomo = () => {
+    if (!asoma) return `<p class="fo-asomo-sin">Aún nadie lo ha comentado.</p>`;
+    const f = asoma, p = f.perfiles, r = f.nota != null ? rango(+f.nota) : null, com = f.comentario?.trim();
+    return `<div class="fo-asomo">
+      <span class="fo-av">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(p.nombre[0] || "?")}</span>`}</span>
+      <div class="fo-asomo-d"><b>${esc(p.nombre)}</b>${AM.esAmigo(f.usuario) ? ` <small>amigo</small>` : ""}
+        ${com ? (tapar ? `<p class="fo-asomo-t tenue">Tiene un comentario (puede tener spoilers: aún no lo has terminado).</p>` : `<p class="fo-asomo-t">«${esc(com)}»</p>`) : `<p class="fo-asomo-t tenue">Aún nadie lo ha comentado.</p>`}</div>
+      <span class="fo-nota ${r ? r.clase : ""}">${r ? `${fmtNota(+f.nota)}<i>${r.r}</i>` : "—"}</span>
+    </div>${conCom.length > 1 || filas.length > 1 ? `<span class="fo-asomo-mas">Ver ${conCom.length > 1 ? `los ${conCom.length} comentarios` : `a los ${filas.length}`} ▸</span>` : ""}`;
+  };
   caja.innerHTML = `<details class="fi-sec fo-plegable"><summary><h3 class="p-tit"><span>Otros operadores</span><i>仲間</i>
-      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}${conCom.length ? ` · ${conCom.length} ${conCom.length === 1 ? "comentario" : "comentarios"}` : ""}</small></h3></summary>
+      <small>${filas.length} lo tienen${media != null ? ` · media ${fmtNota(+media.toFixed(1))}` : ""}${conCom.length ? ` · ${conCom.length} ${conCom.length === 1 ? "comentario" : "comentarios"}` : ""}</small></h3>
+      <div class="fo-asoma">${asomo()}</div></summary>
     <div class="chips fo-pest" role="tablist" aria-label="De quién">
       <button type="button" class="chip ${pest === "amigos" ? "on" : ""}" role="tab" aria-selected="${pest === "amigos"}" data-fo-pest="amigos">Amigos <small>${amigos.length}</small></button>
       <button type="button" class="chip ${pest === "todos" ? "on" : ""}" role="tab" aria-selected="${pest === "todos"}" data-fo-pest="todos">Todos <small>${filas.length}</small></button>

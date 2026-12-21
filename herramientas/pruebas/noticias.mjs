@@ -102,7 +102,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.reload(); await p.waitForSelector(".hoy");
   await p.waitForSelector("#hoy-noticias:not([hidden]) .nw-item", { timeout: 8000 });
   const hoy = await p.evaluate(() => { const c = document.querySelector("#hoy-noticias"); return { n: c.querySelectorAll(".nw-item").length, tit: c.querySelector("h2").textContent, en: c.querySelectorAll(".nw-en").length,
-    sigue: [...c.querySelectorAll(".nw-sigues")].map((x) => x.textContent), blank: [...c.querySelectorAll(".nw-t a")].every((a) => a.target === "_blank" && /noopener/.test(a.rel)), ancho: document.documentElement.scrollWidth }; });
+    sigue: [...c.querySelectorAll(".nw-tuyo")].map((x) => x.textContent), blank: [...c.querySelectorAll(".nw-t a")].every((a) => a.target === "_blank" && /noopener/.test(a.rel)), ancho: document.documentElement.scrollWidth }; });
   ok(hoy.n === 3 && hoy.en === 0 && !hoy.sigue.length, `${w}: en Hoy, las de español (3), ninguna de lo tuyo`, JSON.stringify(hoy));
   ok(hoy.blank, `${w}: cada una se abre en su web, en otra pestaña`);
   ok(hoy.ancho <= w, `${w}: no desborda`, hoy.ancho);
@@ -111,18 +111,30 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => { location.hash = "#/noticias"; }); await p.waitForSelector("[data-nw-lista] .nw-item", { timeout: 8000 });
   let v = await p.evaluate(() => ({ n: document.querySelectorAll("[data-nw-lista] .nw-item").length, fotos: document.querySelectorAll("[data-nw-lista] .nw-foto").length, sigo: document.querySelector("[data-nw-f=sigues]").disabled }));
   ok(v.n === 3 && v.fotos === 1 && v.sigo, `${w}: #/noticias, 3 en español (una con foto); «De lo que sigues» apagado (nada tuyo en español)`, JSON.stringify(v));
-  await p.evaluate(() => document.querySelector("[data-nw-en]").click()); await espera(150);
-  v = await p.evaluate(() => ({ n: document.querySelectorAll("[data-nw-lista] .nw-item").length, sigues: [...document.querySelectorAll("[data-nw-lista] .nw-sigues")].map((x) => x.textContent), sub: document.querySelector(".vista-sub").textContent }));
-  ok(v.n === 5 && /MyAnimeList/.test(v.sub), `${w}: «También en inglés»: las 5`, JSON.stringify(v));
-  ok(v.sigues.length === 1 && /Mi Frieren/.test(v.sigues[0]), `${w}: la de Frieren lleva «◆ Mi Frieren» (por el título de AniList, sin «Season 2»)`, JSON.stringify(v.sigues));
+  // 21-12: se eligen las webs que sigues (de entrada, las de español)
+  const fu = await p.evaluate(() => [...document.querySelectorAll("[data-nw-fuente]")].map((b) => b.dataset.nwFuente + (b.classList.contains("on") ? "+" : "-")).join());
+  ok(fu === "ramen+,sugoi+,mal-,ann-", `${w}: de entrada sigues las de español`, fu);
+  await p.evaluate(() => document.querySelector('[data-nw-fuente="mal"]').click()); await espera(150);
+  await p.evaluate(() => document.querySelector('[data-nw-fuente="ann"]').click()); await espera(150);
+  v = await p.evaluate(() => ({ n: document.querySelectorAll("[data-nw-lista] .nw-item").length, sigues: [...document.querySelectorAll("[data-nw-lista] .nw-tuyo")].map((x) => x.textContent.replace(/\s+/g, " ")), dobles: [...document.querySelectorAll(".nw-filtros .chip")].some((b) => /◆/.test(b.textContent)) }));
+  ok(v.n === 5, `${w}: siguiendo también MyAnimeList y ANN: las 5`, JSON.stringify(v));
+  ok(v.sigues.length === 1 && /Lo tienes/.test(v.sigues[0]) && /Mi Frieren/.test(v.sigues[0]), `${w}: la de Frieren lleva tu portada, «◆ Lo tienes · Mi Frieren» (por el título de AniList, sin «Season 2»)`, JSON.stringify(v.sigues));
+  ok(!v.dobles, `${w}: el filtro ya no lleva un rombo doble`);
+  await p.evaluate(() => document.querySelector('[data-nw-fuente="ramen"]').click()); await espera(150);
+  ok(await p.evaluate(() => document.querySelectorAll("[data-nw-lista] .nw-item").length) === 4 && await p.evaluate(() => JSON.parse(localStorage.getItem("kiroku:noticias-fuentes")).join()) === "sugoi,mal,ann", `${w}: dejar de seguir Ramen Para Dos quita las suyas, y se guarda`);
+  await p.evaluate(() => document.querySelector('[data-nw-fuente="ramen"]').click()); await espera(150);
   await p.evaluate(() => document.querySelector("[data-nw-f=sigues]").click()); await espera(150);
   v = await p.evaluate(() => document.querySelectorAll("[data-nw-lista] .nw-item").length);
   ok(v === 1, `${w}: «De lo que sigues»: solo esa`, v);
   await p.evaluate(() => document.querySelector("[data-nw-f=todas]").click()); await espera(150);
   await p.screenshot({ path: `${S}/noticias-${w}.png` });
+  // Tocar la portada de lo tuyo abre tu ficha
+  await p.evaluate(() => document.querySelector("[data-nw-ficha]").click()); await espera(700);
+  ok(await p.evaluate(() => document.querySelector("#ficha")?.open && /Frieren/.test(document.querySelector("#ficha").textContent)), `${w}: tocar la portada abre tu ficha`);
+  await p.evaluate(() => document.querySelector("#ficha").close()); await espera(300);
   const pedidas = await p.evaluate(() => window.__pidenNoticias);
   ok(pedidas === 1, `${w}: una sola petición (Hoy y la vista comparten)`, pedidas);
-  await p.evaluate(() => document.querySelector("[data-nw-en]").click());   // deja el idioma como estaba
+  await p.evaluate(() => localStorage.removeItem("kiroku:noticias-fuentes"));
   ok(!tt.errores.length, `${w}: sin errores`, tt.errores.join("|"));
   await tt.cierra();
 }

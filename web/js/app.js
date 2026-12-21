@@ -369,11 +369,22 @@ async function desdeHash() {
 // Entre pestañas (0.9.7): con View Transitions, la vista de antes se funde y la
 // nueva entra con una subida corta. Sin soporte, con las animaciones quitadas o
 // con la pestaña oculta, como antes. La primera pintada no lleva transición.
+// En el móvil (Eric, 21-12: «lo he notado un poco lento al cambiar de pestaña»;
+// medido con CPU ×4: ~500 ms con la transición, 40-145 sin ella, y mientras dura
+// no responde a los toques): sin View Transitions; la vista entra con un fundido
+// corto en CSS (.vista.entra), que no bloquea nada.
 let pintadaYa = false;
+const tactil = matchMedia("(pointer: coarse)");
 function cambiaVista() {
-  const conVT = pintadaYa && document.startViewTransition && !reducido() && document.visibilityState === "visible";
+  const conVT = pintadaYa && document.startViewTransition && !reducido() && !tactil.matches && document.visibilityState === "visible";
+  const fundido = pintadaYa && !conVT && !reducido();
   pintadaYa = true;
-  if (!conVT) { pinta(true); scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" }); return; }
+  if (!conVT) {
+    pinta(true);
+    scrollTo({ top: 0, behavior: "auto" });
+    if (fundido) { const v = $("#vista"); v.classList.remove("entra"); void v.offsetWidth; v.classList.add("entra"); }
+    return;
+  }
   const raiz = document.documentElement;
   raiz.classList.add("vt-vista");
   const vt = document.startViewTransition(() => { pinta(true); scrollTo(0, 0); });

@@ -30,8 +30,14 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(v.hay && v.abierto === false, `${w}: «Otros operadores» sale plegado`, JSON.stringify(v));
   ok(/Otros operadores/.test(v.resumen) && /2 lo tienen · media 7/.test(v.resumen), `${w}: plegado, se ve cuántos y la media`, v.resumen);
   ok(v.pest === "amigos" && v.nombres.join() === "Kai" && v.chips.join("|") === "Amigos 1|Todos 2", `${w}: de entrada, la pestaña Amigos (solo Kai)`, JSON.stringify(v));
+  // Plegado, uno de verdad a la vista: el amigo que ha comentado
+  const as = await p.evaluate(() => { const x = document.querySelector("#fi-otros .fo-asomo"); return x && { txt: x.textContent.replace(/\s+/g, " "), ve: x.getBoundingClientRect().height > 30 }; });
+  ok(as?.ve && /Kai/.test(as.txt) && /me encantó/.test(as.txt) && /amigo/.test(as.txt), `${w}: plegado, se ve el comentario de Kai (amigo)`, JSON.stringify(as));
+  await p.evaluate(() => document.querySelector("#fi-otros").scrollIntoView({ block: "center" })); await espera(300);
+  await p.screenshot({ path: `${S}/otros-plegado-${w}.png` });
   await p.evaluate(() => document.querySelector("#fi-otros summary").click()); await espera(300);
   ok((await estado(p)).abierto === true, `${w}: al tocarlo se despliega`);
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector("#fi-otros .fo-asoma")).display === "none"), `${w}: desplegado, el adelanto se esconde`);
   await p.evaluate(() => document.querySelector('[data-fo-pest="todos"]').click()); await espera(300);
   v = await estado(p);
   ok(v.pest === "todos" && v.nombres.length === 2 && v.nombres[0] === "Kai", `${w}: «Todos»: los dos (con comentario, primero)`, JSON.stringify(v));
@@ -57,6 +63,28 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => document.querySelector('[data-fo-pest="amigos"]').click()); await espera(300);
   v = await estado(p);
   ok(/Ninguno de tus amigos lo tiene/.test(v.vacio || ""), "y «Amigos» dice que ninguno lo tiene", v.vacio);
+  await t.cierra();
+}
+// Nadie ha comentado: sale alguien con nota y «Aún nadie lo ha comentado»; nadie más lo tiene: lo dice
+{
+  const { db, a } = base();
+  db.entradas.forEach((e) => { e.comentario = ""; });
+  const t = await abre({ db }), { p } = t;
+  await p.waitForSelector(".hoy");
+  await p.evaluate(async (u) => { const f = await import("/js/ficha.js"); f.abre(u); }, a.id);
+  await p.waitForSelector("#fi-otros details", { timeout: 9000 }).catch(() => {}); await espera(400);
+  const txt = await p.evaluate(() => document.querySelector("#fi-otros .fo-asoma")?.textContent.replace(/\s+/g, " "));
+  ok(/Kai/.test(txt || "") && /Aún nadie lo ha comentado/.test(txt || ""), "sin comentarios: uno con nota y «Aún nadie lo ha comentado»", txt);
+  await t.cierra();
+}
+{
+  const { db, a } = base();
+  db.entradas = db.entradas.filter((e) => e.usuario === ERIC);
+  const t = await abre({ db }), { p } = t;
+  await p.waitForSelector(".hoy");
+  await p.evaluate(async (u) => { const f = await import("/js/ficha.js"); f.abre(u); }, a.id);
+  await p.waitForSelector("#fi-otros .fo-nadie", { timeout: 9000 }).catch(() => {});
+  ok(/Aún nadie más lo tiene/.test(await p.evaluate(() => document.querySelector("#fi-otros")?.textContent || "")), "nadie más lo tiene: lo dice");
   await t.cierra();
 }
 fin();

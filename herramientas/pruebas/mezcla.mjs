@@ -30,7 +30,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   };
   const t = await abre({ db, w, h, movil, anilist }), { p } = t;
   await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/temporada"; }); await p.waitForSelector("[data-mezcla]"); await espera(400);
-  await p.click("[data-mezcla]"); await p.waitForSelector(".mz"); await espera(200);
+  await p.evaluate((s) => document.querySelector(s).click(), "[data-mezcla]"); await p.waitForSelector(".mz"); await espera(200);
   const ini = await p.evaluate(() => ({ sug: [...document.querySelectorAll("[data-mz-pon]")].map((b) => +b.dataset.mzPon), nada: document.querySelector(".mz-res .ex-nada")?.textContent || "" }));
   ok(ini.sug[0] === A.media_id && ini.sug[1] === B.media_id, `${w}: sugiere lo que mejor has puntuado`, ini.sug.join());
   ok(/Elige dos o tres/.test(ini.nada) && consultas === 0, `${w}: sin elegir, no pide nada`, ini.nada);
@@ -50,7 +50,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(/1.*sale en más de uno.*4 en total/.test(r.cuenta || ""), `${w}: «1 sale en más de uno · 4 en total»`, r.cuenta);
   await p.screenshot({ path: `${S}/mezcla-${w}.png` });
   // Añadir una a pendientes
-  await p.click(".mz-res .t-carta [data-anade]"); await espera(600);
+  await p.evaluate((s) => document.querySelector(s).click(), ".mz-res .t-carta [data-anade]"); await espera(600);
   ok(await p.evaluate(() => document.querySelector(".mz-res .t-carta .t-ya")?.textContent) === "✓ En el archivo", `${w}: ＋ Pendiente la apunta y se queda a la vista`);
   ok(await p.evaluate(() => window.__fakeDb().entradas.some((e) => e.media_id === 9002 && e.estado === "pendiente")), `${w}: …en pendientes`);
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|"));
@@ -61,7 +61,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const vuelta = await p.evaluate(() => ({ el: document.querySelectorAll(".mz-el").length, n: document.querySelectorAll(".mz-res .t-carta").length }));
   ok(vuelta.el === 2 && vuelta.n === 4 && consultas === 1, `${w}: al volver, la misma mezcla y sin consultar otra vez`, JSON.stringify(vuelta) + " " + consultas);
   // Quitar una
-  await p.click(`[data-mz-quita="${B.media_id}"]`); await espera(200);
+  await p.evaluate((s) => document.querySelector(s).click(), `[data-mz-quita="${B.media_id}"]`); await espera(200);
   ok(await p.evaluate(() => document.querySelectorAll(".mz-el").length === 1 && !document.querySelector(".mz-res .t-carta")), `${w}: quitar una vuelve a pedir otra`);
   ok(!t.errores.length, `${w}: sin errores al final`, t.errores.join("|"));
   await t.cierra();

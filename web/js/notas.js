@@ -4,7 +4,7 @@
 // En la ficha, la sección «Notas por episodio» (escribir, leer, contestar,
 // borrar); en Hoy, al sumar un episodio que tiene notas de otros, un aviso.
 import * as Hitos from "./hitos.js";
-import { esc, aviso, seLee, totalDe, reducido } from "./ui.js";
+import { esc, aviso, seLee, totalDe, reducido, queFallo } from "./ui.js";
 import { porMedia, pendientes, escuchaCola } from "./almacen.js";
 import * as nube from "./nube.js";
 import * as social from "./social.js";
@@ -109,7 +109,7 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
       if (!(ep >= 1) || ep > +f.ep.max) { aviso(`Solo en un ${larga(e)} al que ya has llegado (hasta el ${llegado(e)}).`); return; }
       b.disabled = true;
       try { await nube.escribeNota(mediaId, ep, t.value); Hitos.marca("notas"); await recarga(`Nota guardada en el ${larga(e)} ${ep}.`); }
-      catch (err) { aviso(err.message); b.disabled = false; }
+      catch (err) { aviso(queFallo(err)); b.disabled = false; }
     });
   }
   // Uno solo para la caja (se repinta dentro): onclick, no addEventListener
@@ -129,7 +129,7 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
         if (!tx.trim()) return;
         b.disabled = true;
         try { await nube.escribeNota(null, null, tx, c.dataset.contesta); await recarga("Respuesta guardada."); }
-        catch (err) { aviso(err.message); b.disabled = false; }
+        catch (err) { aviso(queFallo(err)); b.disabled = false; }
       });
       return;
     }
@@ -140,7 +140,7 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
         setTimeout(() => { if (bo.isConnected) { bo.classList.remove("confirma"); bo.textContent = antes; } }, 3000);
         return;
       }
-      try { await nube.borraNota(bo.dataset.borraNota); await recarga("Nota borrada."); } catch (err) { aviso(err.message); }
+      try { await nube.borraNota(bo.dataset.borraNota); await recarga("Nota borrada."); } catch (err) { aviso(queFallo(err)); }
     }
   };
 }

@@ -3,12 +3,14 @@
 // con un `id` nuevo (la fecha): a quien ya había entrado le sale el aviso de
 // "Novedades" una vez y la marca de NUEVO en el menú hasta que lo abre.
 //
+// Si un parche es largo, `resumen` (unas diez frases) es lo que se ve, y las
+// secciones enteras quedan en «Ver todo».
+//
 // En los textos, **así** va en negrita; el resto se escapa al pintar.
 
-// Versión de KIROKU: la beta fue la 0.9.x; desde la 1.0 ya no lleva «β».
-// Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "1.0.2";
-export const esBeta = (v = VERSION) => /^0\./.test(String(v));
+// La versión de KIROKU sale de aquí (`version` del primero). El arranque no carga
+// este archivo: usa novedad.js, que version.py pone al día.
+export { VERSION, esBeta, visto, marcaVisto, hayNuevo } from "./novedad.js";
 
 export const PARCHES = [
   {
@@ -17,11 +19,40 @@ export const PARCHES = [
     fecha: "diciembre de 2026",
     titulo: "Más limpio",
     jp: "整",
+    // Lo principal: es lo que se ve; las secciones enteras, en «Ver todo»
+    resumen: [
+      "KIROKU **abre más deprisa** y gasta **menos batería**.",
+      "**Seis pestañas** abajo, con dibujo: **Tier** se llama ahora **Ranking** y va dentro del **Archivo** (▦ ☰ 格).",
+      "Tu **Perfil**, en tres pestañas: **Escaparate**, **Estadísticas** y **Logros**.",
+      "**Gente** en el móvil también va por pestañas: Gente, Actividad, Semana y Temporada.",
+      "**Mensajes y Buzón, en un solo botón** arriba.",
+      "**¿La siguiente?** Al terminar algo con continuación, te la ofrece con **＋ Pendiente**.",
+      "En **Hoy**, un solo **+1** por título: **mantenlo pulsado** para ponerte al día.",
+      "**La ficha**, más corta y del color de la portada; en el móvil, deslízala hacia abajo para cerrarla.",
+      "**El buscador** recuerda lo último que abriste, y con **@alias** te lleva a su perfil.",
+      "**Letra más grande** en el móvil, y aún más en **⋮ → Ajustes → Texto más grande**.",
+    ],
     secciones: [
+      { titulo: "Más cómodo y más rápido", ico: "快", items: [
+        "En el móvil, **letra más grande** donde se quedaba pequeña: las cartas del Archivo, las cifras del Perfil, el Gacha y las pestañas.",
+        "**Gente** en el móvil va por pestañas: **Gente**, **Actividad**, **Semana** y **Temporada** (cuando hay votación). Ya no hay que bajar seis pantallas.",
+        "**Explorar** recuerda por dónde ibas si cambias de pestaña y vuelves.",
+        "En **Hoy**, al tocar algo de **Viendo** la ficha se abre en los episodios. Y si esta semana no sale nada tuyo, ocupa una sola línea.",
+        "En la ficha, **Borrar** pasa a **Más opciones**, y el contador de episodios va en el centro.",
+        "KIROKU **abre más deprisa**: si no ha salido una versión nueva, usa la copia que ya tienes guardada en vez de volver a preguntar por cada archivo.",
+        "Gasta **menos batería**: el brillo de las cartas EX da una vuelta cada pocos segundos en vez de sin parar, y la barra de experiencia se mueve sin repintarse.",
+        "En **Gacha**, en el móvil, los sets van en una fila que se desliza y los botones de invocar se ven sin bajar.",
+        "En la **Actividad**, el me gusta, las reacciones y la fecha van en una sola línea.",
+        "Menos repetido: con un estado elegido en el **Archivo**, las cartas no lo vuelven a decir; y la barra de experiencia del **Perfil**, sin frase debajo.",
+        "En **Logros**, los seis que tienes más cerca; el resto, en **Ver los demás**.",
+        "Si algo falla, te lo dice con palabras normales, y las **Noticias** llevan un botón de **Reintentar**.",
+        "El **Buzón** lleva sus pestañas en una sola fila, y los filtros ya no llevan un rombo de adorno.",
+        "Los logros que casi tienes (más del 80 %) se ven en naranja. Y el **Tutorial** está ahora en **⋮ → Ayuda**.",
+        "En el **Perfil**, en el móvil, la cabecera se queda en una línea en **Estadísticas** y **Logros**. Y el **Archivo** solo cuenta los registros cuando filtras.",
+      ] },
       { titulo: "Cambios", ico: "調", items: [
         "Tu **Perfil** va en tres pestañas: **Escaparate**, **Estadísticas** (con tu diario) y **Logros**. En el móvil ya no hay que bajar tanto.",
         "**Editar perfil**: en el **Escaparate** ves arriba cómo queda, y cada recuadro lleva un **✎** para cambiarlo (también en tu perfil). **Privacidad** y **Cuenta** son ahora una sola pestaña, con un índice arriba.",
-        "Arriba, **Mensajes** y **Buzón** llevan un icono (y su nombre en pantallas anchas) en vez de 便 y 受.",
         "Menos texto: las pistas de cómo se usa algo salen los primeros días y luego se van, y las explicaciones largas van plegadas («¿Qué enseña?», «¿Qué cuenta?»).",
         "Menos kanji repetidos: fuera de las cajas del escaparate, de los botones de Privacidad y de las pestañas de Editar perfil.",
         "En **Gente**, el enlace para invitar va plegado mientras no tengas a nadie a medias.",
@@ -49,6 +80,12 @@ export const PARCHES = [
         "Todavía menos letreros: en la ficha (sin «Episodios» ni «Cuándo» encima de lo que ya se entiende), en el Gacha, las Noticias, el Buzón, los Mensajes, Aspecto (la explicación, plegada) y el buscador (Anime / Manga, sin kanji).",
       ] },
       { titulo: "Arreglos", ico: "修", items: [
+        "En el móvil, los datos de la ficha (formato, episodios, temporada…) salían con huecos y puntos sueltos.",
+        "En **Gente**, «Afinidad» salía sola cuando no hay nada que comparar.",
+        "Los filtros del **Ranking** y los de **Explorar** no quedaban alineados con lo demás.",
+        "Las notas van siempre con **coma**, y tu **nota media** es la misma en el Archivo, el Perfil y Gente.",
+        "El número de los filtros («Amigos 7») quedaba más alto que la palabra.",
+        "En el **Ranking**, en lo que no tiene portada, la nota tapaba el nombre.",
         "En Editar perfil, los botones de la lista del escaparate van alineados.",
         "«En pausa» de Hoy salía desordenado: ahora va por lo último que tocaste.",
         "En el móvil, la fila «Cuándo» de la ficha ya no se sale de la pantalla, y los estados (Visto, Viendo…) van en dos filas de tres para que no se corten.",
@@ -697,9 +734,4 @@ export const PARCHES = [
   },
 ];
 
-const CLAVE = "kiroku:parche-visto";
 export const ultimo = () => PARCHES[0];
-export function visto() { try { return localStorage.getItem(CLAVE); } catch { return PARCHES[0].id; } }
-export function marcaVisto() { try { localStorage.setItem(CLAVE, PARCHES[0].id); } catch {} }
-// Hay novedades si nunca se abrió este apartado o el último parche es posterior
-export const hayNuevo = () => visto() !== PARCHES[0].id;

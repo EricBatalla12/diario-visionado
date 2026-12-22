@@ -3,7 +3,7 @@
 // una cifra por pantalla, y al final la imagen para compartir (1080 × 1920,
 // el tamaño de una historia). Todo se hace en este navegador: no se sube nada
 // a ningún sitio.
-import { aviso, MESES, genero, rango, fmtNota, tituloApi, esc, reducido, anioResumen } from "./ui.js";
+import { aviso, MESES, genero, rango, fmtNota, tituloApi, esc, reducido, anioResumen, legible } from "./ui.js";
 import { propias, coleccionPropia, yoMismo } from "./almacen.js";
 import { episodios, capitulos, minutos, generosDe, contemplativo } from "./stats.js";
 import { RAREZA } from "./gacha.js";
@@ -358,7 +358,7 @@ export function abre(anioPedido) {
   const d = datosDelAnio(anio, lista, coleccionPropia().cartas), quien = yoMismo(), P = pantallas(d, quien, anios);
   // La imagen se dibuja desde el principio, mientras se pasan las pantallas
   const tmp = document.createElement("canvas");
-  const lista_ = dibuja(tmp, d, quien).then(() => true, (err) => { aviso("No se pudo dibujar la imagen: " + err.message); return false; });
+  const lista_ = dibuja(tmp, d, quien).then(() => true, (err) => { aviso("No se pudo dibujar la imagen: " + legible(err)); return false; });
 
   const final = async (escena) => {
     const canvas = escena.querySelector("canvas"), caja = escena.querySelector(".wr-lienzo");
@@ -378,13 +378,13 @@ export function abre(anioPedido) {
         a.download = nombre;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      } catch (err) { aviso("No se pudo guardar: " + err.message); }
+      } catch (err) { aviso("No se pudo guardar: " + legible(err)); }
     };
     // En el móvil, la hoja de compartir del sistema
     comp.hidden = !(() => { try { return navigator.canShare?.({ files: [new File([""], "x.png", { type: "image/png" })] }); } catch { return false; } })();
     comp.onclick = async () => {
       try { await navigator.share({ files: [new File([await blob()], nombre, { type: "image/png" })], title: `Mi ${anio} en KIROKU` }); }
-      catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + err.message); }
+      catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + legible(err)); }
     };
   };
   historias(P, {

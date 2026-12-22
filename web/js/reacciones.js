@@ -4,7 +4,7 @@
 // tocarlo otra vez lo quita); en la ficha de lo tuyo, quién ha reaccionado; al
 // entrar, un aviso con lo nuevo. Las reglas las pone la base de datos.
 import * as Hitos from "./hitos.js";
-import { esc, aviso, reducido } from "./ui.js";
+import { esc, aviso, reducido, queFallo } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import * as nube from "./nube.js";
 
@@ -50,7 +50,7 @@ function conecta(h, r, abierta = false) {
     conecta(h, r);
     h.dataset.ocupado = "1";
     try { await nube.reacciona(r.entrada, nuevo); if (nuevo) Hitos.marca("reacciones"); }
-    catch (err) { r = antes; conecta(h, r); aviso(err.message); }
+    catch (err) { r = antes; conecta(h, r); aviso(queFallo(err)); }
     delete h.dataset.ocupado;
   };
 }

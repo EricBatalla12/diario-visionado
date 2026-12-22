@@ -13,7 +13,7 @@
 //
 // Aquí, las fechas, la tira de casillas y abrir las normales. La del 25 y la
 // del 6 se abren en el Gacha (vistas/gacha.js), con la animación de la brillante.
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, queFallo } from "./ui.js";
 import { coleccionPropia, aplicaGacha, guardado } from "./almacen.js";
 import { adviento as abreNube, hayNavidad, desfaseReloj } from "./nube.js";
 
@@ -91,7 +91,7 @@ export async function abre(dia, boton) {
     aplicaGacha({ gacha: r.gacha });
     const n = r.gacha?.adviento?.length || 0;
     aviso(`冬 Adviento: +${r.tickets} tickets.${n === INSIGNIA ? " ¡Insignia «Navidad 2026» conseguida!" : ""}`, { tipo: "logro" });
-  } catch (err) { aviso(err.message); if (boton) boton.disabled = false; }
+  } catch (err) { aviso(queFallo(err)); if (boton) boton.disabled = false; }
 }
 
 // La del 25 o la del 6 pedida desde Hoy: la abre el Gacha al pintarse

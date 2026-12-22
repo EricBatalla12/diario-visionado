@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 21-12-2026: publicada la 1.0** (commit `879152a`, huellas `1756278db0381b22`, 96 de 96 comprobadas).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 22-12-2026: publicada la 1.0.2, segunda tanda** (huellas `eed1e8b9ccef013b`, 100 archivos; batería de 84).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -143,6 +143,67 @@ se prueba y se publica, y la arquitectura.
     - `anchura.mjs` (que quita la red de `.vista`): el brillo del favorito salía un 10 % por los lados (ahora `inset` 0
       en horizontal) y con ⊞ la fila de herramientas del Archivo no cabía: por debajo de 360 px el buscador va en su
       fila, y por debajo de 300 «Filtros» solo con ⚙.
+- **Después de la 1.0.2 (22-12, publicado el 22-12; Eric: «añádelas todas»)**: la ficha sin el kanji de cada
+  título de sección (`.ficha .p-tit > i`); barra de XP del perfil sin «faltan… para el NV» (va en el `title`); Archivo
+  con un estado elegido sin la etiqueta en cada carta (`#coleccion.un-estado`); «Viendo» de Hoy abre la ficha en los
+  episodios (`abreEnEpisodios` de `ficha.js`); Explorar recuerda dónde estabas al volver de otra pestaña
+  (`RECUERDA`/`posiciones`/`vuelveA` en `app.js`; `cambiaVista(y)`, también con View Transition). Ya estaban y no se
+  tocaron: avisos encima de la barra del móvil, portadas con `decoding="async"`, zona/admin/resumen cargados al usarlos.
+  Prueba: `fresco.mjs`.
+- **Quinta tanda (22-12, publicado el 22-12; Eric: «haz todo lo que has dicho»)**, en la nota de la
+  **1.0.2** (Eric, 22-12: «todo esto se añadirá al parche de la 1.0.2»; mismo `id`, así que no saca el aviso de
+  novedades a quien ya la vio; sección «Más cómodo y más rápido»). Mirado con capturas a 390, 300 y 1400 px:
+  - Ficha: `.fi-meta` en el móvil con el punto **delante** (`li::before`, recortado al empezar línea) y sin duración
+    (`.fi-dura`); contador de episodios centrado; **Borrar en «Más opciones»** (el 9-12 Eric lo quiso rojo y arriba
+    porque se perdía; sigue rojo).
+  - Gente ≤ 1320 px: `.ops-indice` son pestañas (`zona`, `data-zona` en `.ops` y `.ops-filtros`; Invitar va con la
+    gente); «Votar ahora» pulsa la suya. Sin nada en común, no sale «Afinidad»; con pocas notas, solo en ancho.
+  - Hoy: sin episodios, una línea (`.cal-nada-l`; ya no hay `.cal-vacia`).
+  - Móvil: **nada de texto por debajo de 10 px** (bloque al final de `aparte.css`; lo mira `fresco.mjs`). En las cartas
+    pequeñas del Archivo no va el año de estreno (`.cp-anio`).
+  - Medido (CPU ×4, 500 títulos, en local): en reposo, Archivo 6-7 % (el brillo `foil` de las EX; sin él, 2 %) y Perfil
+    4 % (`rayas`, la barra de XP, que anima `background-position`; sin ella, 0,2 %). Arreglado en la sexta.
+- **Sexta tanda (22-12, publicado el 22-12; Eric: «Todas y dame mas ideas»)**, en la misma nota:
+  - Reposo (misma medida): Perfil 0,1 % (`rayas` va en un `::before` con `transform`) y Archivo 2-3 % (el `foil` de las
+    EX solo existe con `#vista.brilla-ex`, que `app.js` pone 4 s de cada 16; un descanso dentro de los `@keyframes`
+    gasta lo mismo que sin parar). Las brillantes (`foil 6s` y `7s`) siguen sin parar.
+  - **Abrir desde la copia** (`sw.js`): al navegar pregunta solo `version.json` (3 s como mucho); si es la versión de la
+    copia, todo sale de ella (`deCopia`: pestaña → caché); si no, o si no contesta, la red como antes. **En
+    localhost no se usa** (`LOCAL`): saldría lo viejo al editar. Pasan siempre a la red `no-store`, `reload` y `/api/`.
+    Prueba `copia.mjs` (copia la web y finge que no es local). **Sin probar en producción ni en un iPhone.**
+  - **`novedad.js`** (nuevo): lo mínimo de las novedades para arrancar (`ULTIMO`, `VERSION`, `esBeta`, `hayNuevo`,
+    `marcaVisto`). La línea de `ULTIMO` la escribe `version.py` con el primer parche de `parches.js`, que ya solo se carga
+    en `#/novedades`: **tras tocar el primer parche, pasar `version.py`** (`--mira` y `parche.mjs` fallan si está viejo).
+  - `cargaAparte` ya no adelanta admin, zona, novedades, ayuda, apoyar, listas ni noticias (178 KB con `parches.js`).
+  - Actividad: `.feed-pie` (me gusta, reacciones y fecha en una línea). Gacha en el móvil: altar según el alto (`--alto`),
+    sets en una fila que se desliza y, por debajo de 740 px de alto, Invocar delante de los sets. Buscador de Gente a lo
+    ancho y «La que viene» a la derecha.
+- **Séptima tanda (22-12, publicado el 22-12; Eric: «todas»)**, también en la nota de la 1.0.2:
+  - **Errores**: `legible(err)` (tras «No se pudo…: ») y `queFallo(err)` (frase sola) en `ui.js`; **no enseñar
+    `err.message`**. Lo que escribe la web, en español, sale tal cual (lo reconoce `NUESTRO`, por palabras: un error nuevo
+    nuestro sin ninguna de ellas saldría como «prueba otra vez»); lo técnico va a la consola.
+  - Logros que faltan, por cercanía: seis y «Ver los demás» (`todosLogros`). Buzón: `.bz-pest`, una fila en el móvil, sin
+    la frase de cada pestaña. Rombo de `.chip` solo en `.filtros > .chips` (los estados del Archivo). Noticias con
+    «Reintentar». Ranking, Explorar y «Banner del perfil», alineados. Todo en `fresco.mjs`.
+- **Octava tanda (22-12, publicado el 22-12; Eric: «hazlas todas»)**, también en la nota de la 1.0.2:
+  - Novedades: un parche largo lleva `resumen` (unas diez frases, lo que se ve) y las secciones enteras en «Ver todo (N)»
+    (`details.pc-todo`). La 1.0.2 lo usa: **lo nuevo va en `secciones`, y en `resumen` solo lo que de verdad se note**.
+  - Ranking sin portada: `.tier-c span` pisaba también los `span` del cartel (el título salía bajo la nota): ahora
+    `.tier-c > span`. Logros con el 80 % o más: clase `casi` (naranja). Tutorial, en ⋮ → Ayuda (arriba, cuatro
+    botones). Listas vacías, un solo botón (`.vista-accion[hidden]`). Botones del perfil sin kanji (`.id-acc .btn i`).
+    Todo en `fresco.mjs`.
+  - Después (Eric: «haz la 4 y la 5»): `.resultado-cuenta` solo al filtrar («12 de 121»); cabecera del perfil en una
+    línea en el móvil fuera del Escaparate (`.id-op.corta`; sin escaparate no se encoge). Notas siempre con coma
+    (`fmtNota`) y la media con dos decimales (`fmtMedia` de `ui.js`): **las casillas de nota tienen que entender la coma**.
+    Logros, solo el recuento de la pestaña. Propuestas sin aprobar: vincular
+    de golpe lo que no tiene portada, cartas sin portada con el título una vez, y estados sin kanji en el ordenador.
+- **Siguiente, aprobado por Eric (22-12: «primero publicamos»), sin empezar**: (1) visitando a otro en el móvil, la pestaña
+  elegida sale naranja sobre cian y no se lee (`body.visitando .pestana.on`), y «Comparar» no tiene dibujo en `ICONOS`;
+  (2) Comparar en el móvil: «121 registros» se parte (`.cp-op small`); (3) Gacha: recoger los tickets del día arriba
+  mientras haya algo; (4) notas por episodio: quitar la frase de abajo y el «0/500» hasta cerca del límite; (5) actividad:
+  «＋ Reaccionar» solo con una carita; (6) Gacha: nombres de los sets cortados («Todo» y dos líneas).
+- **La batería, sobre una copia** (`cp` de `web herramientas worker supabase datos wrangler.jsonc` y `sed` de la ruta): así se
+  puede seguir editando mientras corre. Tarda algo más de una hora.
 - **Quedan del plan**: I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
 - **Publicado el 21-12 (noche)**: commit `648e501`, huellas `02469efc50bb5ed3`, 97 de 97; batería entera 78 de 78; con
   `--migracion 2026-12-31-obsequios.sql`. Lleva todo lo de abajo (M, Z-Fundador, V y los arreglos del 21-12).
@@ -667,7 +728,7 @@ Pruebas:
 - `notas.js` (1.0, A): notas por episodio en la ficha y el aviso de Hoy; la ficha la importa al abrirse (no al
   arrancar).
 - `terminados.js` pendientes en emisión recién terminados; `tutorial.js` recorrido guiado;
-  `parches.js` notas de cada parche (datos).
+  `parches.js` notas de cada parche (datos); `novedad.js`, lo mínimo para arrancar (lo rehace `version.py`).
 - **De la 0.9.5-0.9.9**: `uso.js` (uso de AniList por persona), `invitar.js` (invitaciones), `zona.js`,
   `vistas/zona.js` y `css/zona.css` (zona +18, todo `zn-`), `edit.js` (edit de la Eclipse), `version.js` (recarga sola
   con versión nueva), `vistas/apoyar.js` (Apoyar; lee `kiroku_apoyo()`). **Worker**: `worker/index.js` con

@@ -4,7 +4,7 @@
 #     bash herramientas/pruebas/todo.sh [nombre…]
 cd "$(dirname "$0")"
 export S="${S:-$(mktemp -d)}"
-for f in ${@:-hoy cuentas gacha092 episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha recuerdos cambios ajustes tutorial parche perfil escaparate demo buscador explorar ayuda fotos amigos v095 v096 album vuelo invitar zona anchura v099 foto kofi version edit navidad trailer ir comentarios ak instalar legal borrar orden traducir pausa diario notas reacciones barra canon privtitulo mezcla gusto reto presentacion generos apartados compartir calendario noticias votacion mensajes visita rapido menu otros terminados estrecho hitos editar limpia pulido fresco misiones offline varios}; do
+for f in ${@:-hoy cuentas gacha092 episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha recuerdos cambios ajustes tutorial parche perfil escaparate demo buscador explorar ayuda fotos amigos v095 v096 album vuelo invitar zona anchura v099 foto kofi version edit navidad trailer ir comentarios ak instalar legal borrar orden traducir pausa diario notas reacciones barra canon privtitulo mezcla gusto reto presentacion generos apartados compartir calendario noticias votacion mensajes visita rapido menu otros terminados estrecho hitos editar limpia pulido fresco misiones offline copia varios}; do
   printf '%-10s ' "$f"
   timeout 300 node "$f.mjs" > "$S/$f.log" 2>&1
   grep -E 'FALLA|FALLOS|Todo bien|Error:' "$S/$f.log" | tr '\n' ' ' || true; echo

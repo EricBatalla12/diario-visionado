@@ -142,7 +142,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const una = await p.evaluate(() => [document.querySelector("[data-sgf-nota-saga]").hidden, document.querySelectorAll(".sgf-c .sgf-c-img").length, document.querySelectorAll('.sgf-c input[type=range]').length]);
   ok(una[0] && una[1] === 3 && una[2] === 3, `${n} B6: al abrirla, fuera la barra de la saga y cada temporada con su portada y su barra`, JSON.stringify(una));
   await p.evaluate(() => { const r = document.querySelector('[data-sgf-cr="500"]'); r.value = "9.2"; r.dispatchEvent(new Event("input", { bubbles: true })); const r2 = document.querySelector('[data-sgf-cr="502"]'); r2.value = "6"; r2.dispatchEvent(new Event("input", { bubbles: true })); });
-  ok(await p.evaluate(() => document.querySelector('[data-sgf-cn="500"]').value === "9.2"), `${n} B6: la barra y la cifra van a la par`);
+  ok(await p.evaluate(() => document.querySelector('[data-sgf-cn="500"]').value === "9,2"), `${n} B6: la barra y la cifra van a la par`);
   if (movil) await p.screenshot({ path: `${S}/v099-saga-${w}.png` });
   await pulsa(p, "[data-sgf-ok]", 2500);
   db = await D(p);

@@ -10,7 +10,7 @@
 // los 1000), así que no hace falta migración y quien puede ver tu perfil ve el
 // widget. Caben dos a la vez: el del año y, en diciembre, el del siguiente.
 // Cumplirlo da el logro «Palabra cumplida» (`reto` en stats.js).
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, legible } from "./ui.js";
 import { yoMismo, ponPerfil } from "./almacen.js";
 import { minutos, contemplativo } from "./stats.js";
 
@@ -120,7 +120,7 @@ function formulario(caja, anio, alCambiar) {
     if (!(n >= TIPOS[t].min && n <= TIPOS[t].max)) { aviso(`Pon entre ${TIPOS[t].min} y ${TIPOS[t].max.toLocaleString("es-ES")} ${TIPOS[t].varios}.`); input.focus(); return; }
     f.querySelector("[type=submit]").disabled = true;
     try { await guarda(anio, [anio, n, t]); aviso(`Reto ${anio}: ${pl(n, t)}. ¡A por ello!`); }
-    catch (err) { aviso("No se pudo guardar el reto: " + err.message); }
+    catch (err) { aviso("No se pudo guardar el reto: " + legible(err)); }
     alCambiar();
   });
   input.focus(); input.select();
@@ -152,7 +152,7 @@ export function conecta(caja, alCambiar) {
         await guarda(anio, null);
         try { localStorage.setItem(CLAVE_NO(anio), "1"); } catch {}
         aviso(`Reto ${anio} quitado.`, { accion: "Deshacer", alPulsar: async () => { try { localStorage.removeItem(CLAVE_NO(anio)); await guarda(anio, [anio, ya.meta, ya.tipo]); alCambiar(); } catch {} } });
-      } catch (err) { aviso("No se pudo quitar: " + err.message); }
+      } catch (err) { aviso("No se pudo quitar: " + legible(err)); }
       alCambiar();
     }
   });

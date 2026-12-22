@@ -105,7 +105,7 @@ export function pinta(raiz, { param } = {}) {
       ${g.l.map(([q, r]) => `<details class="ay-p"><summary>${esc(q)}</summary><p>${texto(r)}</p></details>`).join("")}
     </section>`).join("")}</div>
   <p class="ay-nada tenue" hidden>No hay ninguna pregunta con eso.</p>
-  <p class="ay-pie tenue">¿Falta algo? Las novedades de cada parche están en el menú ⋮ → Novedades, y el recorrido guiado, en ⋮ → Tutorial.</p>`;
+  <p class="ay-pie tenue">¿Falta algo? Las novedades de cada parche están en el menú ⋮ → Novedades, y el recorrido guiado, en ⋮ → Ayuda → Tutorial.</p>`;
   const q = raiz.querySelector(".ay-busca input");
   q.addEventListener("input", () => {
     const t = norm(q.value.trim());

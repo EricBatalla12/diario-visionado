@@ -3,7 +3,7 @@
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
 import * as Hitos from "./hitos.js";
-import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas, textoGrande, ponTextoGrande } from "./ui.js";
+import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas, textoGrande, ponTextoGrande, legible, queFallo } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
@@ -14,7 +14,7 @@ import * as ficha from "./ficha.js";
 import * as paleta from "./paleta.js";
 import * as hoy from "./vistas/hoy.js";
 import * as archivo from "./vistas/archivo.js";
-import * as parches from "./parches.js";
+import * as parches from "./novedad.js";
 import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import * as despertar from "./despertar.js";
@@ -272,7 +272,10 @@ function pintaVista(raiz, anima) {
 const APARTE = [() => import("./resumen.js"), () => import("./importar.js"), () => import("./importar-cuentas.js")];
 function cargaAparte() {
   const libre = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-  const cola = [...Object.values({ ...VISTAS, ...OCULTAS }).filter((v) => v.carga && !v.mod).map((v) => () => v.carga().then((m) => { v.mod = m; })), ...APARTE];
+  // 22-12: las que casi nadie abre, solo al abrirlas (eran 200 KB en cada visita).
+  // Sin conexión salen de la copia igualmente
+  const { admin, zona: _z, novedades, ayuda, apoyar, listas, noticias, ...deDiario } = OCULTAS;
+  const cola = [...Object.values({ ...VISTAS, ...deDiario }).filter((v) => v.carga && !v.mod).map((v) => () => v.carga().then((m) => { v.mod = m; })), ...APARTE];
   const una = () => { const f = cola.shift(); if (f) libre(() => f().catch(() => {}).then(una), { timeout: 4000 }); };
   una();
 }
@@ -351,8 +354,24 @@ function guardaLuego(ms = 25000) {
 // ── Navegación ───────────────────────────────────────────────────────────
 // #/vista · #/@alias · #/@alias/vista (sin nada, Hoy)
 let turno = 0;   // si cambias de dirección mientras llega el archivo de otro, ese ya no se pinta
+// 22-12: Explorar recuerda dónde estabas al volver de otra pestaña (antes, arriba del
+// todo y había que bajar otra vez las tandas). Solo Explorar: en las demás, arriba.
+const RECUERDA = new Set(["temporada"]);
+const posiciones = new Map();
+let rutaAntes = null, vistaAntes = null;
+function vuelveA(y) {
+  // Lo de Explorar llega en un momento (de la caché): se espera a que haya sitio
+  const t0 = performance.now();
+  const prueba = () => {
+    if (document.documentElement.scrollHeight - innerHeight >= y - 4 || performance.now() - t0 > 1500) { scrollTo({ top: y, behavior: "auto" }); return; }
+    requestAnimationFrame(prueba);
+  };
+  prueba();
+}
 async function desdeHash() {
   const mio = ++turno;
+  if (vistaAntes && RECUERDA.has(vistaAntes) && rutaAntes) posiciones.set(rutaAntes, scrollY);
+  rutaAntes = location.hash; 
   const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   let alias = null, v = partes[0] || "hoy";
   // Un perfil público se abre aparte, sin lo demás
@@ -364,7 +383,7 @@ async function desdeHash() {
     if (A.sujetoActual()?.alias !== alias) {
       $("#vista").innerHTML = `<div class="cargando"><span></span>Abriendo el archivo de @${esc(alias)}…</div>`;
       let ok = false;
-      try { ok = await A.visita(alias, () => mio === turno); } catch (err) { if (mio === turno) aviso("No se pudo abrir: " + err.message); }
+      try { ok = await A.visita(alias, () => mio === turno); } catch (err) { if (mio === turno) aviso("No se pudo abrir: " + legible(err)); }
       if (mio !== turno) return;
       if (!ok) { aviso(`No hay ningún operador @${alias}.`); location.hash = "#/operadores"; return; }
     }
@@ -374,8 +393,9 @@ async function desdeHash() {
   }
   param = resto[0] || null;
   vista = vistaDe(v) && !(v === "comparar" && A.esPropio()) ? v : "hoy";
+  vistaAntes = vista;
   ficha.cierra();
-  cambiaVista();
+  cambiaVista(RECUERDA.has(vista) ? posiciones.get(location.hash) || 0 : 0);
 }
 
 // Entre pestañas (0.9.7): con View Transitions, la vista de antes se funde y la
@@ -387,19 +407,20 @@ async function desdeHash() {
 // corto en CSS (.vista.entra), que no bloquea nada.
 let pintadaYa = false;
 const tactil = matchMedia("(pointer: coarse)");
-function cambiaVista() {
+function cambiaVista(y = 0) {
   const conVT = pintadaYa && document.startViewTransition && !reducido() && !tactil.matches && document.visibilityState === "visible";
   const fundido = pintadaYa && !conVT && !reducido();
   pintadaYa = true;
   if (!conVT) {
     pinta(true);
     scrollTo({ top: 0, behavior: "auto" });
+    if (y > 0) vuelveA(y);
     if (fundido) { const v = $("#vista"); v.classList.remove("entra"); void v.offsetWidth; v.classList.add("entra"); }
     return;
   }
   const raiz = document.documentElement;
   raiz.classList.add("vt-vista");
-  const vt = document.startViewTransition(() => { pinta(true); scrollTo(0, 0); });
+  const vt = document.startViewTransition(() => { pinta(true); scrollTo(0, 0); if (y > 0) vuelveA(y); });
   vt.ready.catch(() => {});   // si otra empieza antes, esta se salta: no es un error
   vt.finished.finally(() => raiz.classList.remove("vt-vista"));
 }
@@ -419,7 +440,7 @@ async function refresca(forzar = false) {
     avisosDeEmision();
     if (forzar) aviso(`${fichas.length} fichas revisadas en AniList, ${n} con cambios.`);
   } catch (err) {
-    if (forzar) aviso("AniList no responde: " + err.message);
+    if (forzar) aviso("AniList no responde: " + legible(err));
   }
 }
 
@@ -562,7 +583,7 @@ function conectaMenu() {
       const r = await A.importa(f), op = A.operacion();
       aviso(`Importados ${r.n} registros${r.saltadas ? ` (${r.saltadas} ya los tenías)` : ""}.`, r.n ? { accion: "Deshacer", alPulsar: () => A.deshaz(op) } : {});
       if (r.n) { location.hash = "#/archivo"; refresca(true); }
-    } catch (err) { aviso("No se pudo importar: " + err.message); }
+    } catch (err) { aviso("No se pudo importar: " + legible(err)); }
   });
 }
 
@@ -612,7 +633,7 @@ function borraCuenta() {
     d.dataset.ocupado = "1"; si.disabled = true; si.textContent = "Borrando…";
     // Las fotos primero: los ficheros de Storage no se van solos con el perfil (0.9.3)
     try { await borraTodasFotos(yo.id).catch(() => {}); await borraCuentaNube(yo.id); await A.olvida(); await sal().catch(() => {}); location.hash = ""; location.reload(); }
-    catch (err) { delete d.dataset.ocupado; si.textContent = "Borrar mi cuenta para siempre"; pinta(); aviso("No se pudo borrar: " + err.message); }
+    catch (err) { delete d.dataset.ocupado; si.textContent = "Borrar mi cuenta para siempre"; pinta(); aviso("No se pudo borrar: " + legible(err)); }
   });
   d.showModal();
   alias.focus({ preventScroll: true });
@@ -654,6 +675,13 @@ function conectaTeclado() {
   const arriba = document.createElement("button");
   arriba.className = "a-arriba"; arriba.hidden = true; arriba.type = "button";
   arriba.setAttribute("aria-label", "Volver arriba"); arriba.textContent = "↑";
+  // El brillo de las cartas EX: una vuelta (4 s) cada 16, y al entrar
+  const brilla = () => {
+    const v = $("#vista");
+    if (document.visibilityState !== "visible" || reducido() || !v?.querySelector(".carta.r-ex")) return;
+    v.classList.add("brilla-ex"); setTimeout(() => v.classList.remove("brilla-ex"), 4000);
+  };
+  setTimeout(brilla, 2500); setInterval(brilla, 16000);
   arriba.addEventListener("click", () => scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" }));
   document.body.append(arriba);
   let tArriba = 0;
@@ -775,14 +803,14 @@ async function inicio() {
   // Privacidad y aviso legal (1.0, P): sin cuenta, como el enlace público
   if (/^#\/(privacidad|legal)$/.test(location.hash)) {
     addEventListener("hashchange", () => location.reload());
-    try { (await import("./vistas/legal.js")).abre(); } catch (err) { pantallaError(err.message); }
+    try { (await import("./vistas/legal.js")).abre(); } catch (err) { pantallaError(queFallo(err)); }
     return;
   }
   // Perfil por enlace público: no hace falta sesión
   const pub = /^#\/p\/([a-z0-9_]{3,20})(?:\/([0-9a-f-]{36}))?$/i.exec(location.hash);
   if (pub) {
     addEventListener("hashchange", () => location.reload());
-    try { await (await import("./vistas/publico.js")).abre(pub[1].toLowerCase(), pub[2]); } catch (err) { pantallaError(err.message); }
+    try { await (await import("./vistas/publico.js")).abre(pub[1].toLowerCase(), pub[2]); } catch (err) { pantallaError(queFallo(err)); }
     return;
   }
   let s, yo, lectura, nuevo = false, deCopia;
@@ -802,14 +830,14 @@ async function inicio() {
     yo = await p(miPerfil(s.user.id));
     if (yo) { await p(lectura); dePendientes(await A.carga(yo, lectura)); }
   } catch (err) {
-    if (!esDeRed(err) && navigator.onLine !== false) return pantallaError(err.message);
+    if (!esDeRed(err) && navigator.onLine !== false) return pantallaError(queFallo(err));
     deCopia = await deLaCopia();
-    if (deCopia === undefined) return pantallaError(navigator.onLine === false ? "No hay conexión a internet, y en este navegador aún no hay una copia de tu archivo." : err.message);
+    if (deCopia === undefined) return pantallaError(navigator.onLine === false ? "No hay conexión a internet, y en este navegador aún no hay una copia de tu archivo." : queFallo(err));
     yo = A.yoMismo();
   }
   if (!yo) {
     yo = await pantallaRegistro(s.user); nuevo = true; cuentaNueva = true;
-    try { await A.carga(yo); } catch (err) { return pantallaError(err.message); }
+    try { await A.carga(yo); } catch (err) { return pantallaError(queFallo(err)); }
   }
   quitaCapa();
   document.body.classList.remove("sin-sesion");

@@ -13,7 +13,7 @@
 // XP. Las portadas van con velo (desenfocadas) hasta pulsarlas; el velo se
 // puede quitar (ajuste de cada uno). La primera vez se confirma la edad (una
 // vez por cuenta).
-import { esc, aviso, ESTADOS, MESES, genero, tituloApi, tipoDe, fmtNota, formato } from "../ui.js";
+import { esc, aviso, ESTADOS, MESES, genero, tituloApi, tipoDe, fmtNota, formato, legible } from "../ui.js";
 import * as Z from "../zona.js";
 import * as A from "../almacen.js";
 import { perfilPorAlias } from "../nube.js";
@@ -74,7 +74,7 @@ export async function pinta(raiz, { param } = {}) {
     cargando = null;
     dibuja(raiz);
   } catch (err) {
-    if (cargando === turno) { cargando = null; cerrada(raiz, alias, "No se pudo abrir: " + err.message); }
+    if (cargando === turno) { cargando = null; cerrada(raiz, alias, "No se pudo abrir: " + legible(err)); }
   }
 }
 
@@ -105,7 +105,7 @@ function edad(raiz, alias) {
   b.addEventListener("click", async () => {
     b.disabled = true;
     try { ajus = await Z.ponAjustes(yo.id, { edad: new Date().toISOString() }); pinta(raiz, { param: alias === yo.alias ? null : "@" + alias }); }
-    catch (err) { b.disabled = false; aviso("No se pudo guardar: " + err.message); }
+    catch (err) { b.disabled = false; aviso("No se pudo guardar: " + legible(err)); }
   });
 }
 
@@ -236,7 +236,7 @@ function conecta(raiz) {
       ajus = { ...ajus, velo: !antes };
       z.dataset.velo = ajus.velo ? 1 : 0; t.setAttribute("aria-checked", !ajus.velo);
       try { ajus = await Z.ponAjustes(yo.id, { velo: ajus.velo }); }
-      catch (err) { ajus = { ...ajus, velo: antes }; z.dataset.velo = antes ? 1 : 0; t.setAttribute("aria-checked", !antes); aviso("No se pudo guardar: " + err.message); }
+      catch (err) { ajus = { ...ajus, velo: antes }; z.dataset.velo = antes ? 1 : 0; t.setAttribute("aria-checked", !antes); aviso("No se pudo guardar: " + legible(err)); }
       return;
     }
     if ("znExporta" in d) { exporta(); return; }
@@ -244,12 +244,12 @@ function conecta(raiz) {
     if (d.znQuita) {
       const x = permis.doy.find((p) => p.perfil.id === d.znQuita);
       try { await Z.quitaPase(yo.id, d.znQuita); permis = await Z.permisos(yo.id); dibuja(raiz); aviso(`@${x?.perfil.alias || "?"} ya no ve tu zona.`); }
-      catch (err) { aviso("No se pudo quitar: " + err.message); }
+      catch (err) { aviso("No se pudo quitar: " + legible(err)); }
       return;
     }
     if ("znVete" in d) {
       try { await Z.quitaPase(sujeto.id, yo.id); aviso(`Ya no ves la zona de @${sujeto.alias}.`); location.hash = "#/zona"; }
-      catch (err) { aviso("No se pudo: " + err.message); }
+      catch (err) { aviso("No se pudo: " + legible(err)); }
     }
   });
   z.querySelector(".zn-deja")?.addEventListener("submit", async (ev) => {
@@ -264,7 +264,7 @@ function conecta(raiz) {
       permis = await Z.permisos(yo.id);
       dibuja(raiz);
       aviso(`@${p.alias} ya puede ver tu zona (si también la tiene habilitada).`);
-    } catch (err) { aviso("No se pudo: " + err.message); }
+    } catch (err) { aviso("No se pudo: " + legible(err)); }
   });
   conectaBusca(raiz);
 }
@@ -312,7 +312,7 @@ async function busca(raiz, forzar = false) {
         <em>${ya ? "Ya está" : "Añadir"}</em></button></li>`; }).join("") : `<li class="zn-tenue">Nada con «${esc(q)}».</li>`;
   } catch (err) {
     if (err.name === "AbortError" || ctl !== busqueda) return;
-    res.innerHTML = `<li class="zn-tenue">AniList no responde: ${esc(err.message)}</li>`;
+    res.innerHTML = `<li class="zn-tenue">AniList no responde: ${esc(legible(err))}</li>`;
   }
 }
 let resultados = new Map();
@@ -334,7 +334,7 @@ async function anade(raiz, id, boton) {
     repintaCuerpo(raiz);
     aviso(`«${e.titulo}» añadido a la zona como Pendiente.`);
     abreFicha(e.id);
-  } catch (err) { boton.disabled = false; aviso("No se pudo añadir: " + err.message); }
+  } catch (err) { boton.disabled = false; aviso("No se pudo añadir: " + legible(err)); }
 }
 
 // +1 en Viendo; al llegar al total pasa a Visto con la fecha de hoy
@@ -350,7 +350,7 @@ async function masUno(raiz, id, boton) {
     Object.assign(e, n);
     repintaCuerpo(raiz);
     if (fin) aviso(`«${e.titulo}» terminado: pasa a Visto.`);
-  } catch (err) { boton.disabled = false; aviso("No se pudo guardar: " + err.message); }
+  } catch (err) { boton.disabled = false; aviso("No se pudo guardar: " + legible(err)); }
 }
 
 function exporta() {
@@ -442,7 +442,7 @@ function conectaFicha(d, f, e) {
       d.close();
       if (raizActual) repintaCuerpo(raizActual);
       aviso("Guardado en la zona.");
-    } catch (err) { b.disabled = false; aviso("No se pudo guardar: " + err.message); }
+    } catch (err) { b.disabled = false; aviso("No se pudo guardar: " + legible(err)); }
   });
   const borra = d.querySelector("[data-zf-borra]");
   borra.addEventListener("click", async () => {
@@ -454,6 +454,6 @@ function conectaFicha(d, f, e) {
       d.close();
       if (raizActual) repintaCuerpo(raizActual);
       aviso(`«${e.titulo}» borrado de la zona.`);
-    } catch (err) { borra.disabled = false; aviso("No se pudo borrar: " + err.message); }
+    } catch (err) { borra.disabled = false; aviso("No se pudo borrar: " + legible(err)); }
   });
 }

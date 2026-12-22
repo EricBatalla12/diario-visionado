@@ -106,7 +106,9 @@ export function carta(e, { indice = 0, clase = "" } = {}) {
   const es = ESTADOS[e.estado];
   const m = e.media;
   const total = totalDe(e);
-  const meta = [m ? formato(m) : infoTipo(e.tipo).nombre, m?.seasonYear, total ? `${total} ${unidad(e)}` : null].filter(Boolean).join(" · ");
+  // El año de estreno no cabe en las cartas pequeñas del móvil (a 10 px): ahí se quita por CSS
+  const meta = [m ? formato(m) : infoTipo(e.tipo).nombre, m?.seasonYear ? `<span class="cp-anio">${esc(m.seasonYear)}</span>` : null, total ? `${total} ${unidad(e)}` : null].filter(Boolean)
+    .map((x) => String(x).startsWith("<span") ? x : esc(x)).join(" · ").replace(' · <span class="cp-anio">', '<span class="cp-anio"> · ');
   const prog = e.estado === "viendo" && total ? Math.min(1, (e.progreso || 0) / total) : null;
   const sig = e.estado !== "visto" && m?.nextAiringEpisode;
   return `<article class="carta holo ${r ? r.clase : "sin-nota"} ${clase} ${desliza(e) ? "desliza" : ""}" data-uid="${esc(e.uid)}" tabindex="0" role="button"
@@ -121,7 +123,7 @@ export function carta(e, { indice = 0, clase = "" } = {}) {
         : esReciente(e) ? `<span class="carta-emision completo" title="Terminó de emitirse: ya puedes verlo de tirón">✓ Completo</span>` : ""}
       <div class="carta-pie">
         <h3>${esc(e.titulo)}</h3>
-        <p>${esc(meta)}</p>
+        <p>${meta}</p>
         ${prog != null ? `<div class="carta-prog"><span style="width:${(prog * 100).toFixed(1)}%"></span></div>` : ""}
       </div>
     </div>
@@ -237,7 +239,7 @@ export function pinta(raiz, { stats, primera }) {
 
   <div class="resultado-cuenta" aria-live="polite">${resultado(lista.length, todas.length)}</div>
 
-  <section id="coleccion" class="${f.grandes ? "grandes" : ""}"></section>`;
+  <section id="coleccion" class="${f.grandes ? "grandes" : ""} ${f.estado !== "todos" ? "un-estado" : ""}"></section>`;
   const monta = (l) => {
     const c = raiz.querySelector("#coleccion");
     c.innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
@@ -368,7 +370,9 @@ export function pinta(raiz, { stats, primera }) {
 
 function resultado(n, total) {
   const filtrado = f.texto || ["estado", "tipo", "anio", "genero"].some((k) => f[k] !== "todos");
-  return `<span>${n}</span> ${n === 1 ? "registro" : "registros"} ${n !== total ? `de ${total}` : ""}
+  // Sin filtrar no dice nada: ya lo pone «Todos 121»
+  if (!filtrado && n === total) return "";
+  return `<span>${n}</span> de ${total}
     ${filtrado ? `<button class="enlace" data-limpia>Quitar filtros</button>` : ""}`;
 }
 

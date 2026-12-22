@@ -143,8 +143,8 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const tt = await abre({}), { p } = tt;
   await p.waitForSelector(".hoy"); await espera(800);
   ok(await p.evaluate(() => document.querySelector("#hoy-noticias").hidden), "sin noticias, Hoy no enseña el panel");
-  await p.evaluate(() => { location.hash = "#/noticias"; }); await p.waitForSelector(".nw-vacio", { timeout: 8000 });
-  ok(/no se pueden leer/.test(await p.evaluate(() => document.querySelector(".nw-vacio").textContent)), "y #/noticias lo dice");
+  await p.evaluate(() => { location.hash = "#/noticias"; }); await p.waitForSelector("[data-reintenta]", { timeout: 8000 });
+  ok(/No se pudieron leer/.test(await p.evaluate(() => document.querySelector("[data-reintenta]").closest(".vacio").textContent)), "y #/noticias lo dice, con «Reintentar»");
   ok(!tt.errores.length, "sin Worker, sin errores", tt.errores.join("|"));
   await tt.cierra();
 }

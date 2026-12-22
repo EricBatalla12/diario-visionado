@@ -13,7 +13,7 @@
 //    de TikTok o de YouTube; edit.js), y un filtro para ver solo a esos.
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, legible, queFallo } from "../ui.js";
 import { reportes, modera, desbanea, datosAdmin, opinionesRanking, reportesMensajes, moderaMensaje } from "../nube.js";
 import * as social from "../social.js";
 import * as Z from "../zona.js";
@@ -73,7 +73,7 @@ async function carga(raiz) {
     const [d, m] = await Promise.all([reportes(), reportesMensajes().catch(() => null)]);
     datos = { ...d, mensajes: m || [] };
   }
-  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
+  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(queFallo(err))}</p></div>`; return; }
   social.ponAbiertos(datos.reportes.length + datos.mensajes.length);
   if (caja?.isConnected && pestana === "reportes") dibuja(caja, raiz);
 }
@@ -132,7 +132,7 @@ function dibuja(caja, raiz) {
     try {
       await modera(entrada, acc, texto, dias);
       aviso({ descarta: "Reporte descartado.", oculta: "Comentario ocultado.", avisa: "Comentario ocultado y aviso enviado.", banea: `${r.autor.nombre}, baneado.` }[acc]);
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     ocupado = false;
     carga(raiz);
   }));
@@ -154,14 +154,14 @@ function dibuja(caja, raiz) {
     try {
       await moderaMensaje(id, acc, texto, dias);
       aviso({ descarta: "Reporte descartado.", borra: "Mensaje borrado.", avisa: "Mensaje borrado y aviso enviado.", banea: `${r.autor.nombre}, baneado.` }[acc]);
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     ocupado = false;
     carga(raiz);
   }));
   caja.querySelectorAll("[data-desbanea]").forEach((b) => b.addEventListener("click", async () => {
     if (ocupado || !confirm(`¿Quitar el baneo a ${b.dataset.nombre}?`)) return;
     ocupado = true;
-    try { await desbanea(b.dataset.desbanea); aviso("Baneo quitado."); } catch (err) { aviso(err.message); }
+    try { await desbanea(b.dataset.desbanea); aviso("Baneo quitado."); } catch (err) { aviso(queFallo(err)); }
     ocupado = false;
     carga(raiz);
   }));
@@ -172,7 +172,7 @@ async function opiniones(raiz) {
   const caja = raiz.querySelector("#adm");
   let l;
   try { l = await opinionesRanking(); }
-  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
+  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(queFallo(err))}</p></div>`; return; }
   if (!caja?.isConnected || pestana !== "opiniones") return;
   if (l === null) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">誠</div><p>Falta ejecutar la migración 2026-12-15-ranking-mes.sql.</p></div>`; return; }
   const con = l.filter((x) => x.opinion.trim());
@@ -187,7 +187,7 @@ async function opiniones(raiz) {
 async function cargaGeneral(raiz) {
   const caja = raiz.querySelector("#adm"), p = pestana;
   try { [general, funcs, eds] = await Promise.all([datosAdmin(dias), p === "usuarios" ? Z.funcionesDeTodos().catch(() => null) : funcs, p === "usuarios" ? E.paraAdmin().catch(() => null) : eds]); }
-  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(err.message)}</p></div>`; return; }
+  catch (err) { if (caja?.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">禁</div><p>${esc(queFallo(err))}</p></div>`; return; }
   if (!caja?.isConnected || pestana !== p) return;
   if (p === "usuarios") usuarios(caja, raiz); else uso(caja, raiz);
 }
@@ -246,7 +246,7 @@ function usuarios(caja, raiz) {
       if (b.dataset.zonaF === yoMismo()?.id) Z.lee(yoMismo().id).catch(() => {});   // tu menú ⋮, ya
       usuarios(caja, raiz);
       aviso(activa ? `${b.dataset.nombre} ya tiene la zona +18 (la verá en su menú ⋮ al volver a entrar o en unos minutos).` : `${b.dataset.nombre} ya no tiene la zona +18. Sus datos de la zona se quedan guardados, sin acceso.`);
-    } catch (err) { b.disabled = false; aviso("No se pudo: " + err.message); }
+    } catch (err) { b.disabled = false; aviso("No se pudo: " + legible(err)); }
   }));
   conectaDias(caja, raiz);
 }
@@ -281,12 +281,12 @@ function conectaEdit(fm, caja, raiz) {
       const v = await E.resuelve(url);
       await E.pon(fm.dataset.editU, v);
       await hecho(`${fm.dataset.nombre} ya tiene su edit de ${E.sitio(v)} en la Eclipse.`);
-    } catch (err) { botones(true); estado(err.message, true); }
+    } catch (err) { botones(true); estado(queFallo(err), true); }
   });
   fm.querySelector("[data-edit-quita]")?.addEventListener("click", async () => {
     botones(false); estado("Quitando…");
     try { await E.pon(fm.dataset.editU, null); await hecho(`${fm.dataset.nombre} ya no tiene edit en la Eclipse.`); }
-    catch (err) { botones(true); estado(err.message, true); }
+    catch (err) { botones(true); estado(queFallo(err), true); }
   });
 }
 

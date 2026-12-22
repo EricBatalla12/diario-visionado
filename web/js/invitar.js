@@ -6,7 +6,7 @@
 // y se avisa.
 import { invitaciones, invitadoPor, hay096 } from "./nube.js";
 import { aplicaGacha, yoMismo, propias, escucha as escuchaArchivo } from "./almacen.js";
-import { aviso, esc } from "./ui.js";
+import { aviso, esc, queFallo } from "./ui.js";
 
 const CLAVE = "kiroku:inv";
 const VALE = 30 * 864e5;   // el enlace se recuerda 30 días en este navegador
@@ -96,7 +96,7 @@ export async function arranca() {
     const aMano = escrito();
     // Lo del enlace, sin avisar si falla; lo escrito al registrarse, sí
     if (!e.invita && Date.parse(e.plazo) > Date.now() && pendiente !== yoMismo().alias)
-      await apunta(pendiente).catch((err) => { olvida(); if (aMano) aviso(`${err.message} Puedes apuntarlo desde Gente.`, { dura: 9000 }); });
+      await apunta(pendiente).catch((err) => { olvida(); if (aMano) aviso(`${queFallo(err)} Puedes apuntarlo desde Gente.`, { dura: 9000 }); });
     else olvida();
   }
   escuchaArchivo(() => {
@@ -153,6 +153,6 @@ export function conectaPanel(caja, repinta) {
     const f = ev.currentTarget, b = f.querySelector("button");
     b.disabled = true;
     try { await apunta(f.alias.value); repinta(); }
-    catch (err) { aviso(err.message); b.disabled = false; }
+    catch (err) { aviso(queFallo(err)); b.disabled = false; }
   });
 }

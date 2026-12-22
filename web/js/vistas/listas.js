@@ -1,6 +1,6 @@
 // LISTAS — las tuyas (crear, editar, ordenar, compartir) y, al visitar a otro
 // operador, las que deja ver. `#/listas`, `#/listas/<id>`, `#/@alias/listas…`
-import { esc, aviso, pregunta, cartel, formato, ESTADOS, rango, fmtNota, tipoDe } from "../ui.js";
+import { esc, aviso, pregunta, cartel, formato, ESTADOS, rango, fmtNota, tipoDe, legible, queFallo } from "../ui.js";
 import { esPropio, sujetoActual, yoMismo, porMedia, anade } from "../almacen.js";
 import { refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -29,12 +29,14 @@ export function pinta(raiz, ctx) {
     if (propio && L.enMemoria()) return muestra(L.enMemoria());
     let ls;
     try { ls = await L.deUsuario(dueno.id); }
-    catch (err) { if (caja.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudieron leer las listas.</p><p class="tenue">${esc(err.message)}</p></div>`; return; }
+    catch (err) { if (caja.isConnected) caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudieron leer las listas.</p><p class="tenue">${esc(queFallo(err))}</p></div>`; return; }
     if (caja.isConnected) muestra(ls);
   };
   const muestra = (ls) => {
     const l = id && ls.find((x) => x.id === id);
     if (id && !l) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">無</div><p>Esa lista no existe o es privada.</p><a class="btn" href="${base}">◀ Todas las listas</a></div>`; return; }
+    // Sin listas, un solo botón: el del hueco vacío
+    const nueva = raiz.querySelector("[data-nueva]"); if (nueva) nueva.hidden = !ls.length;
     caja.innerHTML = l ? detalle(l, dueno, propio, base) : indice(ls, propio, base);
     l ? conectaDetalle(caja, l, { propio, dueno, base, repinta, abreFicha: ctx.abreFicha }) : caja.querySelector("[data-nueva2]")?.addEventListener("click", () => raiz.querySelector("[data-nueva]").click());
   };
@@ -85,7 +87,7 @@ function conectaDetalle(caja, l, { propio, dueno, base, repinta, abreFicha }) {
   const guarda = (nuevos, ms = 600) => {
     items = nuevos; l.items = nuevos;
     clearTimeout(t);
-    t = setTimeout(async () => { try { await L.cambia(l.id, { items }); } catch (err) { aviso("No se pudo guardar la lista: " + err.message); await L.propias(true).catch(() => {}); repinta(); } }, ms);
+    t = setTimeout(async () => { try { await L.cambia(l.id, { items }); } catch (err) { aviso("No se pudo guardar la lista: " + legible(err)); await L.propias(true).catch(() => {}); repinta(); } }, ms);
   };
   const repintaItems = () => { const ol = caja.querySelector(".ls-items"); if (ol) ol.innerHTML = items.map((x, i) => item(x, i, l, editando === l.id)).join(""); };
   caja.onclick = async (ev) => {
@@ -101,8 +103,8 @@ function conectaDetalle(caja, l, { propio, dueno, base, repinta, abreFicha }) {
     if (b("borra")) {
       if (!await pregunta(`¿Borrar la lista «${l.nombre}»?`, { texto: "No borra nada de tu archivo.", si: "Borrar", peligro: true })) return;
       const copia = L.nueva(l);
-      try { await L.borra(l.id); location.hash = base; aviso(`Lista «${l.nombre}» borrada.`, { accion: "Deshacer", alPulsar: async () => { try { const n = await L.crea(copia); location.hash = `${base}/${n.id}`; } catch (err) { aviso(err.message); } } }); }
-      catch (err) { aviso("No se pudo borrar: " + err.message); }
+      try { await L.borra(l.id); location.hash = base; aviso(`Lista «${l.nombre}» borrada.`, { accion: "Deshacer", alPulsar: async () => { try { const n = await L.crea(copia); location.hash = `${base}/${n.id}`; } catch (err) { aviso(queFallo(err)); } } }); }
+      catch (err) { aviso("No se pudo borrar: " + legible(err)); }
       return;
     }
     for (const [k, d] of [["sube", -1], ["baja", 1]]) if (b(k)) {
@@ -122,7 +124,7 @@ function conectaDetalle(caja, l, { propio, dueno, base, repinta, abreFicha }) {
         if (!m) throw new Error("AniList no lo encuentra");
         const e = porMedia(id) || anade({ mediaId: id, media: m, titulo: items.find((x) => x.id === id)?.t || "", tipo: tipoDe(m), estado: "pendiente" });
         aviso(`«${e.titulo}» a pendientes.`);
-      } catch (err) { aviso("No se pudo añadir: " + err.message); boton.disabled = false; }
+      } catch (err) { aviso("No se pudo añadir: " + legible(err)); boton.disabled = false; }
       return;
     }
     if (b("abre")) { const id = +b("abre").dataset.abre, e = porMedia(id); return e ? abreFicha(e.uid) : abrePrevia(L.aMedia(items.find((x) => x.id === id))); }
@@ -161,7 +163,7 @@ export function formulario(l, alAcabar) {
     const boton = f.querySelector("[type=submit]");
     boton.disabled = true;
     try { const r = l ? await L.cambia(l.id, datos) : await L.crea({ ...datos, items: [] }); dlg.close(); if (l) Object.assign(l, r); alAcabar?.(r); }
-    catch (err) { aviso("No se pudo guardar: " + err.message); boton.disabled = false; }
+    catch (err) { aviso("No se pudo guardar: " + legible(err)); boton.disabled = false; }
   });
   dlg.showModal();
   f.nombre.focus();
@@ -181,10 +183,10 @@ export async function enFicha(caja, m, titulo) {
   caja.onclick = async (ev) => {
     if (ev.target.closest("[data-ls-abre]")) {
       abierto = !abierto; pinta();
-      if (abierto && !L.enMemoria()) { try { await L.propias(); } catch (err) { aviso(err.message); abierto = false; } if (caja.isConnected) pinta(); }
+      if (abierto && !L.enMemoria()) { try { await L.propias(); } catch (err) { aviso(queFallo(err)); abierto = false; } if (caja.isConnected) pinta(); }
       return;
     }
-    const meter = async (id, nombre) => { try { const si = await L.alterna(id, L.aItem(m, titulo)); aviso(si ? `«${titulo || L.aItem(m).t}» a «${nombre}».` : `Quitado de «${nombre}».`); } catch (err) { aviso(err.message); } if (caja.isConnected) pinta(); };
+    const meter = async (id, nombre) => { try { const si = await L.alterna(id, L.aItem(m, titulo)); aviso(si ? `«${titulo || L.aItem(m).t}» a «${nombre}».` : `Quitado de «${nombre}».`); } catch (err) { aviso(queFallo(err)); } if (caja.isConnected) pinta(); };
     const b = ev.target.closest("[data-ls]");
     if (b) { b.disabled = true; return meter(b.dataset.ls, L.enMemoria().find((x) => x.id === b.dataset.ls)?.nombre || ""); }
     if (ev.target.closest("[data-ls-nueva]")) formulario(null, (l) => meter(l.id, l.nombre));

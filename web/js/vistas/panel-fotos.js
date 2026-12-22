@@ -1,7 +1,7 @@
 // Editar perfil → Fotos (0.9.3, punto 29): hasta 3 fotos de eventos con su pie
 // y quién las ve. Se reducen en el navegador (fotos.js) antes de subirlas. Al
 // subir la primera, el widget «Fotos» se pone solo en el escaparate.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, legible } from "../ui.js";
 import { yoMismo, ponPerfil } from "../almacen.js";
 import { fotosDe, subeFoto, borraFoto, pieFoto, fotosVe, ponFotosVe, limpiaFotos, hayFotos, hayFase2, hay094, MAX_FOTOS } from "../nube.js";
 import { reduce } from "../fotos.js";
@@ -19,7 +19,7 @@ export async function panel(caja) {
   caja.innerHTML = `<h2 class="p-tit"><span>Fotos</span><i>写真</i></h2><div class="cargando"><span></span>Leyendo tus fotos…</div>`;
   let fotos = [], ve = "archivo";
   try { [fotos, ve] = await Promise.all([fotosDe(yo.id), fotosVe(yo.id)]); }
-  catch (err) { caja.innerHTML = `<h2 class="p-tit"><span>Fotos</span><i>写真</i></h2><p class="tenue">No se pudieron leer: ${esc(err.message)}</p>`; return; }
+  catch (err) { caja.innerHTML = `<h2 class="p-tit"><span>Fotos</span><i>写真</i></h2><p class="tenue">No se pudieron leer: ${esc(legible(err))}</p>`; return; }
   if (!caja.isConnected) return;
   MODOS = hay094() ? MODOS_094 : MODOS_093;
   if (hay094() && ve === "archivo") ve = yo.ve_archivo || "todos";
@@ -44,7 +44,7 @@ export async function panel(caja) {
     if (m && m.dataset.fve !== ve && !ocupado) {
       ocupado = true;
       try { await ponFotosVe(yo.id, m.dataset.fve); ve = m.dataset.fve; aviso(`Tus fotos: ${MODOS.find((x) => x[0] === ve)[2].toLowerCase()}.`); }
-      catch (err) { aviso("No se pudo cambiar: " + err.message); }
+      catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
       ocupado = false; pinta();
     }
     const q = ev.target.closest("[data-quita]");
@@ -54,7 +54,7 @@ export async function panel(caja) {
       const f = fotos.find((x) => x.id === q.closest("[data-id]").dataset.id);
       ocupado = true; q.disabled = true; q.textContent = "Quitando…";
       try { await borraFoto(f); fotos = fotos.filter((x) => x !== f); aviso("Foto quitada."); }
-      catch (err) { aviso("No se pudo quitar: " + err.message); }
+      catch (err) { aviso("No se pudo quitar: " + legible(err)); }
       ocupado = false; pinta();
     }
   };
@@ -62,7 +62,7 @@ export async function panel(caja) {
     if (ev.target.matches("[data-pie]")) {
       const f = fotos.find((x) => x.id === ev.target.closest("[data-id]").dataset.id), pie = ev.target.value.trim();
       if (pie === f.pie) return;
-      try { await pieFoto(f.id, pie); f.pie = pie; aviso("Pie guardado."); } catch (err) { aviso("No se pudo guardar el pie: " + err.message); }
+      try { await pieFoto(f.id, pie); f.pie = pie; aviso("Pie guardado."); } catch (err) { aviso("No se pudo guardar el pie: " + legible(err)); }
     }
     if (ev.target.matches("[data-sube]")) {
       const archivo = ev.target.files[0];
@@ -79,7 +79,7 @@ export async function panel(caja) {
         const e = yoMismo().escaparate || {};
         const w = puestos({ escaparate: e });
         if (hayFase2() && !w.includes("fotos")) await ponPerfil({ escaparate: { ...e, w: [...w, "fotos"] } }).catch(() => {});
-      } catch (err) { aviso("No se pudo subir: " + err.message); }
+      } catch (err) { aviso("No se pudo subir: " + legible(err)); }
       ocupado = false;
       if (caja.isConnected) pinta();
     }

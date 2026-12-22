@@ -2,7 +2,7 @@
 // privado, la lista de operadores que pueden ver tu archivo.
 // La lista se guarda aunque vuelvas a público: si después pasas a privado, esas
 // personas siguen teniendo acceso.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, legible } from "../ui.js";
 import { yoMismo, ponPrivado } from "../almacen.js";
 import { misPermisos, concede, retira, sb, hay094, hayFotos, fotosVe, ponFotosVe } from "../nube.js";
 import { ponPerfil } from "../almacen.js";
@@ -36,7 +36,7 @@ export async function panel(caja) {
   if (!permitidos) caja.innerHTML = cabecera(yo) + `<div class="cargando"><span></span>Leyendo tu lista…</div>`;
   else pinta(caja);
   try { await carga(); } catch (err) {
-    if (caja.isConnected) caja.innerHTML = cabecera(yo) + `<p class="ac-error">▲ No se pudo leer la privacidad: ${esc(err.message)}</p>`;
+    if (caja.isConnected) caja.innerHTML = cabecera(yo) + `<p class="ac-error">▲ No se pudo leer la privacidad: ${esc(legible(err))}</p>`;
     return;
   }
   if (caja.isConnected) pinta(caja);
@@ -81,7 +81,7 @@ function pinta(caja) {
     try {
       await ponPrivado(privado);
       aviso(privado ? "Archivo privado: solo lo ven tú y tu lista." : "Archivo público: lo ve cualquiera con sesión.");
-    } catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    } catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
     ocupado = false;
     panel(caja);
   }));
@@ -93,7 +93,7 @@ function pinta(caja) {
       await retira(yo.id, p.id);
       permitidos = permitidos.filter((x) => x.id !== p.id);
       aviso(`${p.nombre} ya no puede ver tu archivo.`);
-    } catch (err) { aviso("No se pudo quitar: " + err.message); }
+    } catch (err) { aviso("No se pudo quitar: " + legible(err)); }
     ocupado = false;
     pinta(caja);
   }));
@@ -108,7 +108,7 @@ function pinta(caja) {
       await concede(yo.id, id);
       permitidos = [...permitidos, p];
       aviso(`${p.nombre} ya puede ver tu archivo.`);
-    } catch (err) { aviso("No se pudo añadir: " + err.message); }
+    } catch (err) { aviso("No se pudo añadir: " + legible(err)); }
     ocupado = false;
     pinta(caja);
   });
@@ -159,12 +159,12 @@ function pinta094(caja) {
       if (col === "fotos_ve") { await ponFotosVe(yoMismo().id, v); fotos = v; }
       else await ponPerfil({ [col]: v });
       aviso(AJUSTES.find((a) => a.col === col).aviso[v]);
-    } catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    } catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
     ocupado = false;
     if (caja.isConnected) pinta094(caja);
   }));
   caja.querySelector("[data-max]")?.addEventListener("change", async (ev) => {
     try { await ponPerfil({ recos_max: +ev.target.value }); aviso(`Como mucho ${ev.target.value} pendientes de cada persona.`); }
-    catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
   });
 }

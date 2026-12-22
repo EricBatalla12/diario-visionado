@@ -7,7 +7,7 @@
 //
 // No hay historial: resolver una recomendación la borra. Si la añades al
 // archivo, la entrada guarda quién te la recomendó (`recomendadoPor`).
-import { esc, aviso, fmtNota, tituloApi, rango, tipoDe, reducido } from "./ui.js";
+import { esc, aviso, fmtNota, tituloApi, rango, tipoDe, reducido, legible, queFallo } from "./ui.js";
 import { yoMismo, porMedia, anade, coleccionPropia, aplicaGacha, recarga } from "./almacen.js";
 import { recosRecibidas, recosEnviadas, mandaReco, borraReco, destinatarios, otrosDe, recibeRegalo, hayRecuerdos } from "./nube.js";
 import { refrescar } from "./anilist.js";
@@ -103,7 +103,7 @@ export async function acepta(r, estado) {
     tipo: tipoDe(m),
     progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0,
   });
-  await quita(r).catch((err) => aviso("Añadido, pero no se pudo quitar del buzón: " + err.message));
+  await quita(r).catch((err) => aviso("Añadido, pero no se pudo quitar del buzón: " + legible(err)));
   return e;
 }
 
@@ -122,7 +122,7 @@ export function descarta(r) {
   aviso(`Descartada «${tituloApi(r.media)}».`, { accion: "Deshacer", alPulsar: () => { deshecho = true; ocultas.delete(r.id); avisa(); } });
   setTimeout(async () => {
     if (deshecho) return;
-    try { await quita(r); } catch (err) { aviso("No se pudo descartar: " + err.message); }
+    try { await quita(r); } catch (err) { aviso("No se pudo descartar: " + legible(err)); }
     ocultas.delete(r.id);
     avisa();
   }, 5200);
@@ -169,7 +169,7 @@ async function formulario(caja, m) {
     const [d, otros] = await Promise.all([destinatarios(yoMismo().id), otrosDe(m.id, yoMismo().id).catch(() => [])]);
     datos = d; suyos = new Map(otros.map((x) => [x.usuario, x]));
   }
-  catch (err) { if (caja.isConnected) caja.innerHTML = `<section class="fi-sec fi-reco"><p class="ac-error">▲ ${esc(err.message)}</p></section>`; return; }
+  catch (err) { if (caja.isConnected) caja.innerHTML = `<section class="fi-sec fi-reco"><p class="ac-error">▲ ${esc(queFallo(err))}</p></section>`; return; }
   if (!caja.isConnected) return;
   const mia = porMedia(m.id);
   const ops = datos.perfiles.map((p) => ({ ...p, suyo: suyos.get(p.id), motivo: motivo(p, datos, m.id, suyos.get(p.id)) }))

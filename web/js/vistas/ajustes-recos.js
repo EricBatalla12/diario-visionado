@@ -2,7 +2,7 @@
 // quién puede recomendarte, cuántas pendientes admites de cada operador y la
 // lista "pueden recomendarme", que es aparte de la de privacidad: dejar que
 // alguien vea tu archivo no es lo mismo que dejarle escribirte.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, legible } from "../ui.js";
 import { yoMismo, ponRecos } from "../almacen.js";
 import { misPermisosReco, concedeReco, retiraReco, sb } from "../nube.js";
 
@@ -34,7 +34,7 @@ export async function panel(caja) {
   pinta(caja);
   if (yoMismo().recibe_recos !== "lista") return;
   try { await carga(); } catch (err) {
-    if (caja.isConnected) caja.querySelector(".rc-lista").innerHTML = `<p class="ac-error">▲ No se pudo leer tu lista: ${esc(err.message)}</p>`;
+    if (caja.isConnected) caja.querySelector(".rc-lista").innerHTML = `<p class="ac-error">▲ No se pudo leer tu lista: ${esc(legible(err))}</p>`;
     return;
   }
   if (caja.isConnected) pinta(caja);
@@ -57,7 +57,7 @@ function pinta(caja) {
     try {
       await ponRecos({ recibe_recos: b.dataset.modo });
       aviso({ todos: "Cualquiera puede recomendarte.", lista: "Solo te recomienda tu lista.", nadie: "Ya no recibes recomendaciones." }[b.dataset.modo]);
-    } catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    } catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
     ocupado = false;
     panel(caja);
   }));
@@ -65,7 +65,7 @@ function pinta(caja) {
     if (ocupado) return;
     ocupado = true;
     try { await ponRecos({ recos_max: +ev.target.value }); aviso(`Máximo de ${ev.target.value} pendiente${ev.target.value === "1" ? "" : "s"} por persona.`); }
-    catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
     ocupado = false;
     pinta(caja);
   });
@@ -75,7 +75,7 @@ function pinta(caja) {
     ocupado = true; b.disabled = true;
     const p = lista.find((x) => x.id === b.dataset.quita);
     try { await retiraReco(yo.id, p.id); lista = lista.filter((x) => x.id !== p.id); aviso(`${p.nombre} ya no puede recomendarte.`); }
-    catch (err) { aviso("No se pudo quitar: " + err.message); }
+    catch (err) { aviso("No se pudo quitar: " + legible(err)); }
     ocupado = false;
     pinta(caja);
   }));
@@ -86,7 +86,7 @@ function pinta(caja) {
     if (!p) return;
     ocupado = true;
     try { await concedeReco(yo.id, p.id); lista = [...lista, p]; aviso(`${p.nombre} ya puede recomendarte.`); }
-    catch (err) { aviso("No se pudo añadir: " + err.message); }
+    catch (err) { aviso("No se pudo añadir: " + legible(err)); }
     ocupado = false;
     pinta(caja);
   });

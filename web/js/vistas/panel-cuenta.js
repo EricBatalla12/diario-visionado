@@ -2,7 +2,7 @@
 // pueden enlazar en la misma cuenta y entrar con cualquiera de los dos.
 // Para enlazar, Supabase tiene que tener activado «manual linking» y el
 // proveedor configurado; si no, el botón lo dice en vez de fallar.
-import { esc, aviso, pregunta } from "../ui.js";
+import { esc, aviso, pregunta, legible, queFallo } from "../ui.js";
 import { identidades, enlaza, desenlaza, proveedoresActivos } from "../nube.js";
 
 const PROVEEDORES = [
@@ -16,7 +16,7 @@ export async function panel(caja) {
   caja.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i></h2><div class="cargando"><span></span>Mirando con qué entras…</div>`;
   let ids = [], activos = null;
   try { [ids, activos] = await Promise.all([identidades(), proveedoresActivos()]); }
-  catch (err) { caja.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i></h2><p class="ac-error">▲ No se pudo leer: ${esc(err.message)}</p>`; return; }
+  catch (err) { caja.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i></h2><p class="ac-error">▲ No se pudo leer: ${esc(legible(err))}</p>`; return; }
   if (!caja.isConnected) return;
   const pinta = () => {
     caja.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i><small>${ids.length} forma${ids.length === 1 ? "" : "s"} de entrar</small></h2>
@@ -37,14 +37,14 @@ export async function panel(caja) {
     if (e) {
       ocupado = true; e.disabled = true; e.textContent = "Abriendo…";
       // Se va a Discord o Google y vuelve aquí (app.js)
-      try { await enlaza(e.dataset.enlaza); } catch (err) { aviso(err.message); ocupado = false; pinta(); }
+      try { await enlaza(e.dataset.enlaza); } catch (err) { aviso(queFallo(err)); ocupado = false; pinta(); }
       return;
     }
     const p = PROVEEDORES.find((x) => x.id === q.dataset.quita), i = ids.find((x) => x.provider === p.id);
     if (!await pregunta(`¿Desenlazar ${p.nombre}?`, { texto: `Ya no podrás entrar con ${p.nombre} a esta cuenta.`, si: "Desenlazar", peligro: true })) return;
     ocupado = true;
     try { await desenlaza(i); ids = ids.filter((x) => x !== i); aviso(`${p.nombre} desenlazada.`); }
-    catch (err) { aviso(err.message); }
+    catch (err) { aviso(queFallo(err)); }
     ocupado = false; pinta();
   };
 }

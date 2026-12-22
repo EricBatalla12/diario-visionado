@@ -4,7 +4,7 @@
 // da un ticket). Al cerrarse, con 3 votos o más, hay ganador y podio, y se queda en
 // «Las de antes». Las reglas las pone la base de datos (kiroku_vota); sin la
 // migración, no sale nada.
-import { esc, aviso, cartel } from "./ui.js";
+import { esc, aviso, cartel, queFallo } from "./ui.js";
 import { propias, coleccionPropia, aplicaGacha } from "./almacen.js";
 import * as nube from "./nube.js";
 import { imagenFiable } from "./sanea.js";
@@ -75,7 +75,7 @@ export async function panel(caja, { alCambiar } = {}) {
       if (r.ticket) { const g = coleccionPropia()?.gacha || {}; aplicaGacha({ gacha: { ...g, extra_tickets: (g.extra_tickets || 0) + 1 } }); }
       aviso(r.ticket ? "Votado. +1 ticket para el Gacha." : "Voto cambiado.");
       alCambiar?.();
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     ocupado = false; pinta();
   };
 }
@@ -109,7 +109,7 @@ export async function avisaSiToca() {
       cierra();
       location.hash = "#/operadores";
       // Cuando se pinte, baja hasta la votación
-      const t0 = Date.now(), baja = () => { const c = document.querySelector(".ops-voto:not([hidden])"); if (c) c.scrollIntoView({ block: "start" }); else if (Date.now() - t0 < 8000) setTimeout(baja, 200); };
+      const t0 = Date.now(), baja = () => { const c = document.querySelector(".ops-voto:not([hidden])"); if (c) { document.querySelector("[data-ir-voto]")?.click(); c.scrollIntoView({ block: "start" }); } else if (Date.now() - t0 < 8000) setTimeout(baja, 200); };
       setTimeout(baja, 200);
     });
     d.showModal();

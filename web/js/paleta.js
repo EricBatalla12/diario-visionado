@@ -2,7 +2,7 @@
 // AniList. Intro abre la ficha previa; los botones de cada resultado lo añaden
 // directamente. En modo "revincula" sirve para cambiar el título de AniList al
 // que apunta una entrada, y en modo "lista" para meter títulos en una lista.
-import { $, esc, FORMATOS, tituloApi, ESTADOS, aviso, TIPOS, infoTipo, tipoDe } from "./ui.js";
+import { $, esc, FORMATOS, tituloApi, ESTADOS, aviso, TIPOS, infoTipo, tipoDe, queFallo } from "./ui.js";
 import { propias, porMedia, anade, actualiza, entrada } from "./almacen.js";
 import { buscar } from "./anilist.js";
 import * as ficha from "./ficha.js";
@@ -101,7 +101,7 @@ function programa(texto, ms = ESPERA) {
     } catch (err) {
       if (err.name === "AbortError" || mio.signal.aborted) return;
       buscando = false;
-      pinta("error", err.message);
+      pinta("error", queFallo(err));
     }
   }, ms);
 }
@@ -133,7 +133,7 @@ function pinta(estado, msg) {
     return `<div class="pa-f ${idx === activo ? "on" : ""} ${ya ? "ya" : ""}" data-i="${idx}" role="option">
       <div class="pa-img">${m.coverImage ? `<img src="${esc(m.coverImage.large)}" alt="">` : ""}</div>
       <div class="pa-t"><b>${esc(tituloApi(m))}</b><small>${esc([m.title.romaji !== tituloApi(m) ? m.title.romaji : null, FORMATOS[m.format] || m.format, m.seasonYear, m.episodes ? m.episodes + " ep" : m.chapters ? m.chapters + " cap" : null, m.studio].filter(Boolean).join(" · "))}</small></div>
-      ${m.averageScore ? `<span class="pa-nota">${(m.averageScore / 10).toFixed(1)}</span>` : ""}
+      ${m.averageScore ? `<span class="pa-nota">${(m.averageScore / 10).toFixed(1).replace(".", ",")}</span>` : ""}
       ${modo.revincula ? `<span class="pa-k">vincular</span>` : modo.lista ? `<span class="pa-k">${enLista(m.id)}</span>` : ya ? `<span class="pa-k ya">✓ en archivo</span>` :
         `<div class="pa-btns">${["pendiente", "viendo", "visto"].map((k) => `<button data-anade="${k}" data-i="${idx}" style="--c:${ESTADOS[k].color}">${ESTADOS[k].nombre}</button>`).join("")}</div>`}
     </div>`;
@@ -181,7 +181,7 @@ function elige() {
   if (modo.lista) {
     const m = r.clase === "local" ? r.e.media : r.m;
     if (!m?.id) return aviso("Ese título no está vinculado con AniList.");
-    modo.lista.pon(m).then(() => { if (dlg().open) pinta(""); }).catch((err) => aviso(err.message));
+    modo.lista.pon(m).then(() => { if (dlg().open) pinta(""); }).catch((err) => aviso(queFallo(err)));
     return;
   }
   if (r.clase === "local") { dlg().close(); ficha.abre(r.e.uid); return; }

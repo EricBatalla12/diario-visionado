@@ -52,7 +52,7 @@ const mod = (p, m) => p.evaluate((m) => import(m).then(() => true), m);
   await p.evaluate(() => document.querySelector('#ficha[open] [data-ep="-1"]').click()); await espera(200);
   e = await p.evaluate(async (id) => (await import("/js/almacen.js")).entrada(id), uidT);
   ok(e.estado === "viendo" && e.progreso === 11, "quitar uno vuelve a Viendo", `${e.estado} ${e.progreso}`);
-  ok(await p.evaluate(() => !!document.querySelector("#ficha[open] .fi-reg h3 [data-borra]")), "Borrar está arriba, junto a Tu registro");
+  ok(await p.evaluate(() => !!document.querySelector("#ficha[open] .fi-reg .reg-mas [data-borra]") && !document.querySelector("#ficha .fi-reg h3 [data-borra]")), "Borrar está en «Más opciones» (22-12)");
   await p.keyboard.press("Escape"); await espera(400);
   await p.evaluate(async (id) => (await import("/js/ficha.js")).abre(id), uidE); await p.waitForSelector("#ficha[open] [data-estado]"); await espera(300);
   ok(await p.evaluate(() => document.querySelector("#ficha[open] [data-aldia]")?.hidden === true), "«Al día» de la ficha, oculto si ya vas al día");

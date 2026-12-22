@@ -18,12 +18,14 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 export function sirve(dir, puerto = 0) {
   return new Promise((ok) => {
+    let alPedir = null;
     const s = createServer((q, r) => {
+      alPedir?.(q.url.split("?")[0]);
       let p = decodeURIComponent(q.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
       try { const d = readFileSync(join(dir, p)); const gz = /\.(js|css|html|json)$/.test(p); r.writeHead(200, { "Content-Type": MIME[extname(p)] || "application/octet-stream", "Cache-Control": "no-store", ...(gz ? { "Content-Encoding": "gzip" } : {}) }); r.end(gz ? gzipSync(d) : d); }
       catch { r.writeHead(404); r.end(); }
     });
-    s.listen(puerto, "127.0.0.1", () => ok({ url: `http://localhost:${s.address().port}`, cierra: () => s.close() }));
+    s.listen(puerto, "127.0.0.1", () => ok({ url: `http://localhost:${s.address().port}`, cierra: () => s.close(), alPedir: (f) => { alPedir = f; } }));
   });
 }
 export const semilla = JSON.parse(readFileSync(join(WEB, "_prueba/semilla.json"), "utf8"));

@@ -3,7 +3,7 @@
 // quieres, tu comentario. Se dibuja en este navegador con las piezas del resumen
 // del año (resumen.js): no se sube nada a ningún sitio. En el móvil, la hoja de
 // compartir del sistema; en el PC, la descarga.
-import { esc, aviso, rango, fmtNota, ESTADOS, listaApartados, formato, nombreTipo, totalDe, unidad, tipoDe, MESES } from "./ui.js";
+import { esc, aviso, rango, fmtNota, ESTADOS, listaApartados, formato, nombreTipo, totalDe, unidad, tipoDe, MESES, legible } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import { F, C, COLOR_R, imagen, fuentes, cabe, lineas, portada } from "./resumen.js";
 
@@ -160,12 +160,12 @@ export function abre(e) {
       a.download = nombre;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch (err) { aviso("No se pudo guardar: " + err.message); }
+    } catch (err) { aviso("No se pudo guardar: " + legible(err)); }
   });
   // En el móvil, la hoja de compartir del sistema (si puede compartir archivos)
   comp.hidden = !(() => { try { return navigator.canShare?.({ files: [new File([""], "x.png", { type: "image/png" })] }); } catch { return false; } })();
   comp.addEventListener("click", async () => {
     try { await navigator.share({ files: [new File([await blob()], nombre, { type: "image/png" })], title: `${e.titulo} en KIROKU` }); }
-    catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + err.message); }
+    catch (err) { if (err.name !== "AbortError") aviso("No se pudo compartir: " + legible(err)); }
   });
 }

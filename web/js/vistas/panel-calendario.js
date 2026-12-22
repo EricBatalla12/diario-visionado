@@ -3,7 +3,7 @@
 // próximos episodios de lo que tienes en Viendo. La base de datos guarda solo la
 // huella del token, así que el enlace se enseña una vez, al crearlo; si lo
 // pierdes, se cambia (el de antes deja de valer). Sin la migración, no sale.
-import { esc, aviso, pregunta } from "../ui.js";
+import { esc, aviso, pregunta, legible, queFallo } from "../ui.js";
 import { calendarioEstado, calendarioCrea, calendarioQuita } from "../nube.js";
 
 const CAB = `<h2 class="p-tit"><span>Calendario en tu móvil</span><i>暦</i></h2>`;
@@ -18,7 +18,7 @@ export async function panel(caja) {
   caja.innerHTML = `${CAB}<div class="cargando"><span></span>Mirando…</div>`;
   let estado;
   try { estado = await calendarioEstado(); }
-  catch (err) { caja.innerHTML = `${CAB}<p class="ac-error">▲ No se pudo leer: ${esc(err.message)}</p>`; return; }
+  catch (err) { caja.innerHTML = `${CAB}<p class="ac-error">▲ No se pudo leer: ${esc(legible(err))}</p>`; return; }
   if (!caja.isConnected) return;
   if (!estado) { caja.hidden = true; return; }   // sin la migración
   let nuevo = null, ocupado = false;
@@ -48,7 +48,7 @@ export async function panel(caja) {
       nuevo = await calendarioCrea();
       estado = { tiene: true, creado: new Date().toISOString(), usado: null };
       aviso(cambia ? "Enlace cambiado: el de antes ya no vale." : "Enlace creado: añádelo a tu calendario.");
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     ocupado = false; pinta();
     caja.querySelector("[data-cal-nuevo]")?.scrollIntoView({ block: "nearest" });
   };
@@ -66,7 +66,7 @@ export async function panel(caja) {
       if (!await pregunta("¿Quitar el enlace?", { texto: "Tu calendario dejará de recibir los episodios.", si: "Quitarlo", peligro: true })) return;
       ocupado = true;
       try { await calendarioQuita(); nuevo = null; estado = { tiene: false, creado: null, usado: null }; aviso("Enlace quitado."); }
-      catch (err) { aviso(err.message); }
+      catch (err) { aviso(queFallo(err)); }
       ocupado = false; pinta();
     }
   };

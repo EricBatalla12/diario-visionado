@@ -10,7 +10,7 @@ import { esc, aviso } from "./ui.js";
 import { yoMismo, esPropio, coleccionPropia, aplicaGacha } from "./almacen.js";
 import * as nube from "./nube.js";
 import { insigniaFundador } from "./cosmeticos.js";
-import * as parches from "./parches.js";
+import * as parches from "./novedad.js";
 
 // En las pruebas (y si algo raro pasa) se puede dar por vista en este navegador
 const clave = (id) => `kiroku:presentacion-1.0:${id}`;

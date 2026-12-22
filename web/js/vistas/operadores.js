@@ -1,7 +1,7 @@
 // 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
 import { paraStats } from "../reto.js";
-import { esc, aviso, fmtNota, ESTADOS, rango, reducido } from "../ui.js";
+import { esc, aviso, fmtNota, fmtMedia, ESTADOS, rango, reducido, queFallo } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
 import { calcula } from "../stats.js";
@@ -56,6 +56,7 @@ export function pinta(raiz) {
 // al momento y, si tiene más de un minuto, se vuelve a leer por detrás y se
 // repinta al llegar. La primera vez se empieza a leer al pasar el ratón o
 // poner el dedo en la pestaña (precarga, desde app.js).
+let zona = ".ops-lista";   // la pestaña de Gente en el móvil, mientras dure la sesión
 let trayendo = null;
 const trae = () => trayendo ||= Promise.all([directorio(yoMismo().id), leeSemana().catch(() => null)])
   .then(([d, sem]) => { cache = d; semanaCache = sem; cargado = Date.now(); })
@@ -76,7 +77,7 @@ async function carga(caja) {
   }
   try { await trae(); }
   catch (err) {
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo leer el registro.</p><p class="tenue">${esc(err.message)}</p></div>`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo leer el registro.</p><p class="tenue">${esc(queFallo(err))}</p></div>`;
     return;
   }
   if (caja.isConnected) pintaGente(caja);
@@ -125,18 +126,18 @@ function pintaGente(caja) {
   if (!conAmigos) filtro.solo = "todos";
 
   caja.innerHTML = `
-  <div class="ops-filtros">
-    ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "友 Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
+  <!-- 0.9.9: índice en el móvil. 22-12 (Eric: «haz todo lo que has dicho»): son
+       pestañas, una cosa cada vez en vez de seis pantallas seguidas. En ancho,
+       las dos columnas de siempre (CSS) -->
+  <nav class="ops-indice chips" aria-label="Qué se ve">
+    ${[[".ops-lista", "Gente"], [".ops-feed", "Actividad"], ...(hay096() && semanaCache ? [[".ops-sem", "Semana"]] : []), [".ops-voto", "Temporada"]].map(([s, t]) =>
+      `<button class="chip ${s === zona ? "on" : ""}" data-ir="${s}" aria-pressed="${s === zona}" ${s === ".ops-voto" ? "data-ir-voto hidden" : ""}>${t}</button>`).join("")}
+  </nav>
+  <div class="ops-filtros" data-zona="${zona.slice(5)}">
+    ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
     <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
   </div>
-  <!-- 0.9.9 (Eric, 12-12): en el móvil, lo de al lado va debajo de toda la
-       gente; un índice para ir directo sin bajar hasta abajo -->
-  <nav class="ops-indice" aria-label="Ir a">
-    <button class="chip" data-ir=".ops-voto" data-ir-voto hidden><i>票</i>Temporada</button>
-    ${hay096() && semanaCache ? `<button class="chip" data-ir=".ops-sem"><i>週</i>La semana</button><button class="chip" data-ir=".ops-inv"><i>招</i>Invitar</button>` : ""}
-    <button class="chip" data-ir=".ops-feed"><i>活</i>Actividad</button>
-  </nav>
-  <div class="ops">
+  <div class="ops" data-zona="${zona.slice(5)}">
     <section class="ops-lista"></section>
     <!-- 0.9.7: lo primero es la gente. La semana e invitar, al lado (debajo en
          el móvil), por delante de la actividad -->
@@ -150,9 +151,10 @@ function pintaGente(caja) {
         return `<li><a href="#/@${esc(p.alias)}" class="feed-av">${avatar(p)}</a>
           <div><p><a href="#/@${esc(p.alias)}">${esc(p.nombre)}</a> · <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
           ${f.nota != null ? `<b class="${rango(+f.nota).clase}">${fmtNota(+f.nota)}</b>` : ""}</p>
-          <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p><span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
+          <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p>` : ""}
+          <div class="feed-pie">${f.comentario ? `<span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
           ${reac.puede(f.estado) ? reac.hueco(f.id) : ""}
-          <small>${hace(Date.parse(f.editado))}</small></div></li>`; }).join("")}</ol>`
+          <small>${hace(Date.parse(f.editado))}</small></div></div></li>`; }).join("")}</ol>`
         : `<p class="tenue">Aún no hay actividad de nadie más.</p><button class="btn" data-copia-vacio>⧉ Copiar enlace para invitar</button>`}
     </section></aside>
   </div>`;
@@ -173,7 +175,7 @@ function pintaGente(caja) {
   const pintaInv = () => { if (!cajaInv?.isConnected) return; cajaInv.innerHTML = invitar.panel(); invitar.conectaPanel(cajaInv, pintaInv); };
   pintaLista();
   pintaSemana();
-  votacion.panel(caja.querySelector(".ops-voto")).then(() => { const v = caja.querySelector(".ops-voto"), c = caja.querySelector("[data-ir-voto]"); if (c && v) c.hidden = v.hidden; });
+  votacion.panel(caja.querySelector(".ops-voto")).then(() => { const v = caja.querySelector(".ops-voto"), c = caja.querySelector("[data-ir-voto]"); if (c && v) { c.hidden = v.hidden; if (v.hidden && zona === ".ops-voto") ponZona(".ops-lista"); } });
   if (cajaInv) {
     // El panel ya tiene su «Copiar»: el de la cabecera sobra
     caja.parentElement?.querySelector("[data-copia]")?.remove();
@@ -183,8 +185,17 @@ function pintaGente(caja) {
   }
   // Si aún no se han leído los amigos, se pinta otra vez al llegar
   if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) { pintaLista(); pintaSemana(); } });
-  caja.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () =>
-    caja.querySelector(b.dataset.ir)?.scrollIntoView({ behavior: reducido() ? "auto" : "smooth", block: "start" })));
+  const ponZona = (z) => {
+    zona = z;
+    caja.querySelector(".ops").dataset.zona = z.slice(5);
+    caja.querySelector(".ops-filtros").dataset.zona = z.slice(5);
+    caja.querySelectorAll("[data-ir]").forEach((x) => { x.classList.toggle("on", x.dataset.ir === z); x.setAttribute("aria-pressed", x.dataset.ir === z); });
+  };
+  caja.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () => {
+    ponZona(b.dataset.ir);
+    const y = caja.querySelector(".ops-indice").getBoundingClientRect().top;
+    if (y < 0) scrollBy({ top: y - 80, behavior: "auto" });
+  }));
   caja.querySelectorAll("[data-solo]").forEach((b) => b.addEventListener("click", () => {
     filtro.solo = b.dataset.solo; guardaFiltro();
     caja.querySelectorAll("[data-solo]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
@@ -258,13 +269,13 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
       <h3>${esc(p.nombre)} ${insignia(eclipse)}${insigniaFundador(esFundador(p.creado))}${insigniaAnios(aniosDe(p.creado))} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
-      ${af ? `<div class="opt-af"><span>Afinidad</span>${af.pct == null
-        ? `<em>${af.enComun ? `${af.enComun} en común · faltan notas` : "nada en común aún"}</em>`
+      ${af && (af.pct != null || af.enComun) ? `<div class="opt-af ${af.pct == null ? "sin-pct" : ""}"><span>Afinidad</span>${af.pct == null
+        ? `<em>${af.enComun} en común · faltan notas</em>`
         : `<div class="opt-af-b"><span style="width:${af.pct}%"></span></div><b>${af.pct}%</b><em>${af.n} notas en común</em>`}</div>` : ""}
     </div>
     <div class="opt-resto">
       <dl class="opt-cifras"><div><dt>Vistos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
-        <div><dt>Media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>
+        <div><dt>Media</dt><dd>${fmtMedia(s.media)}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>
       ${viendo.length ? `<div class="opt-viendo"><span>Viendo</span>${viendo.map((e) => (e.cover || e.media?.coverImage?.large) ? `<img src="${esc(e.cover || e.media.coverImage.large)}" alt="" title="${esc(e.titulo)}" loading="lazy">` : `<i title="${esc(e.titulo)}">${esc(e.titulo[0])}</i>`).join("")}</div>` : ""}
       <small class="opt-ult" title="Última actividad">${ultima ? hace(ultima) : "Sin actividad"}</small>
     </div>

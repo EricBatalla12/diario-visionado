@@ -1,6 +1,6 @@
 // Panel «Enlace público» (solo en tu perfil): apagado por defecto. Con él
 // encendido, quien tenga el enlace ve un resumen de tu perfil sin cuenta.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, legible } from "../ui.js";
 import { yoMismo, ponPerfil } from "../almacen.js";
 import { hayFase2 } from "../nube.js";
 
@@ -21,7 +21,7 @@ export function panel(caja) {
     if (ocupado || v === si) return;
     ocupado = true;
     try { await ponPerfil({ publico: v }); aviso(v ? "Enlace público activado." : "Enlace apagado: ya no se ve sin cuenta."); }
-    catch (err) { aviso("No se pudo cambiar: " + err.message); }
+    catch (err) { aviso("No se pudo cambiar: " + legible(err)); }
     ocupado = false;
     panel(caja);
   }));

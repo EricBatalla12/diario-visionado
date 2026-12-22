@@ -2,7 +2,7 @@
 // su banner pasa a ser tuyo y, 1 de cada 5 veces, sale brillante (lo sortea la
 // base de datos, una vez por carta). Se espera un poco por si lo deshaces, y a
 // que el cambio esté guardado: la base de datos comprueba que la has terminado.
-import { esc, aviso, tituloApi, reducido } from "./ui.js";
+import { esc, aviso, tituloApi, reducido, legible } from "./ui.js";
 import { coleccionPropia, porMedia, aplicaGacha, ponLocal, yoMismo, guardado, sinRed } from "./almacen.js";
 import { despierta, cosmeticos, hayRecuerdos } from "./nube.js";
 import { bannerFiable } from "./cosmeticos.js";
@@ -71,7 +71,7 @@ function ceremonia(filas) {
       ev.currentTarget.disabled = true;
       const yo = yoMismo();
       try { ponLocal(await cosmeticos(yo.marco || null, "banner", yo.titulo || null, b)); aviso("Banner puesto en tu perfil."); ev.target.textContent = "✓ Puesto"; }
-      catch (err) { aviso("No se pudo poner: " + err.message); ev.target.disabled = false; }
+      catch (err) { aviso("No se pudo poner: " + legible(err)); ev.target.disabled = false; }
     });
     capa.querySelector("[data-sigue]").focus();
   };

@@ -19,10 +19,14 @@ const cab = (p, i) => `<header class="pc-cab">
         <span class="pc-jp" aria-hidden="true">${esc(p.jp)}</span>
         <div><small>${p.version ? `v${esc(p.version)}${esBeta(p.version) ? " β" : ""} · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
       </header>`;
-const cuerpo = (p) => p.secciones.map((s) => `<section class="pc-sec">
+const secciones = (p) => p.secciones.map((s) => `<section class="pc-sec">
         <h3><i aria-hidden="true">${esc(s.ico)}</i>${esc(s.titulo)}</h3>
         <ul>${s.items.map((t) => `<li>${texto(t)}</li>`).join("")}</ul>
       </section>`).join("");
+// Los largos, con lo principal a la vista y el resto plegado (el de la 1.0.2
+// tenía 47 puntos)
+const cuerpo = (p) => p.resumen ? `<div class="pc-sec"><ul>${p.resumen.map((t) => `<li>${texto(t)}</li>`).join("")}</ul></div>
+      <details class="pv-mas pc-todo"><summary>Ver todo (${p.secciones.reduce((n, s) => n + s.items.length, 0)})</summary>${secciones(p)}</details>` : secciones(p);
 const parche = (p, i) => i === 0 ? `
     <article class="parche panel esquinas ultimo">${cab(p, i)}${cuerpo(p)}</article>` : `
     <details class="parche panel pc-plegado"><summary>${cab(p, i)}</summary>${cuerpo(p)}</details>`;

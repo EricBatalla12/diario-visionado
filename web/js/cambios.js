@@ -2,7 +2,7 @@
 // suya, de la misma rareza. Se propone desde el álbum del otro y se contesta en
 // el buzón. Aquí va también «La busco» (hasta 12 cartas que quieres, a la vista
 // de los demás). Las reglas las pone la base de datos; aquí solo se pinta.
-import { esc, aviso, tituloApi, pista } from "./ui.js";
+import { esc, aviso, tituloApi, pista, legible, queFallo } from "./ui.js";
 import { yoMismo, coleccionPropia, coleccionSujeto, aplicaGacha, recarga, esPropio, escucha as alCambiarArchivo } from "./almacen.js";
 import { intercambiosDe, propone, intercambia, retiraCambio, ponBusca, hayRecuerdos, cupoCambios, avisosCambio, borraAvisosCambio, cambiosHechos, fechaLibre, quienTiene } from "./nube.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
@@ -146,7 +146,7 @@ export function elige({ titulo, jp, pie, lista, vacio, confirma, alElegir, nota 
     if (!sel || ocupado) return;
     ocupado = true; si.disabled = true; si.textContent = "Un momento…";
     try { await alElegir(sel); dlg.close(); }
-    catch (err) { aviso(err.message); ocupado = false; pinta(); recarga().catch(() => {}); }
+    catch (err) { aviso(queFallo(err)); ocupado = false; pinta(); recarga().catch(() => {}); }
   });
   pinta();
   dlg.showModal();
@@ -232,7 +232,7 @@ export function conectaBusca(raiz, repinta) {
   raiz.querySelector("[data-busca-carta]")?.addEventListener("click", buscaCarta);
   raiz.querySelectorAll("[data-nobusca]").forEach((b) => b.addEventListener("click", async () => {
     b.disabled = true;
-    try { await quitaBusca(+b.dataset.nobusca); } catch (err) { aviso(err.message); repinta(); }
+    try { await quitaBusca(+b.dataset.nobusca); } catch (err) { aviso(queFallo(err)); repinta(); }
   }));
 }
 
@@ -272,7 +272,7 @@ function buscaCarta() {
       ctrl = new AbortController();
       res.innerHTML = `<div class="cargando"><span></span>Buscando…</div>`;
       try { pinta((await buscar(q, pozo.tipo, { signal: ctrl.signal })).filter((m) => m?.id)); }
-      catch (err) { if (err.name !== "AbortError") res.innerHTML = `<p class="tenue">AniList no responde: ${esc(err.message)}</p>`; }
+      catch (err) { if (err.name !== "AbortError") res.innerHTML = `<p class="tenue">AniList no responde: ${esc(legible(err))}</p>`; }
     }, 450);
   };
   inp.addEventListener("input", lanza);
@@ -289,7 +289,7 @@ function buscaCarta() {
       await alternaBusca({ mediaId: m.id, media: m, rareza: rarezaDe(m.averageScore)?.id || "n" });
       aviso(laBusco(m.id) ? `«${tituloApi(m)}» a «La busco».` : `«${tituloApi(m)}» fuera de «La busco».`);
       pinta([...fichas.values()].filter((x) => res.querySelector(`[data-cb="${x.id}"]`)));
-    } catch (err) { aviso(err.message); b.disabled = false; }
+    } catch (err) { aviso(queFallo(err)); b.disabled = false; }
   });
   dlgB.querySelectorAll("[data-cierra]").forEach((b) => b.addEventListener("click", () => dlgB.close()));
   dlgB.showModal();

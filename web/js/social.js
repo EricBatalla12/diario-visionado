@@ -1,7 +1,7 @@
 // Lo social de los comentarios (0.9.4): normas (D2), me gusta (B20),
 // reportes de spoiler (D3), avisos del admin y el contador de reportes que
 // ve el admin en el menú ⋮. Todo lo impone la base de datos; aquí se pinta.
-import { esc, aviso, pregunta } from "./ui.js";
+import { esc, aviso, pregunta, legible, queFallo } from "./ui.js";
 import { yoMismo, ponPerfil } from "./almacen.js";
 import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos, avisoRankingLeido, apuntaAvisoRanking } from "./nube.js";
 
@@ -94,7 +94,7 @@ export async function avisoRanking() {
       ok.disabled = true;
       const opinion = d.querySelector("textarea").value.trim();
       try { await apuntaAvisoRanking(opinion); }
-      catch (err) { ok.disabled = false; aviso("No se pudo guardar: " + err.message); return; }
+      catch (err) { ok.disabled = false; aviso("No se pudo guardar: " + legible(err)); return; }
       try { localStorage.setItem(CLAVE_RANKING(), "1"); } catch {}
       d.close(); d.remove(); listo();
       if (opinion) aviso("Gracias por tu opinión.");
@@ -214,7 +214,7 @@ export function conectaMegusta(raiz, despues = () => {}) {
     const si = b.getAttribute("aria-pressed") !== "true";
     b.disabled = true;
     let ok = true;
-    try { await alterna(b.dataset.dueno, b.dataset.megusta, si); } catch (err) { ok = false; aviso(err.message); }
+    try { await alterna(b.dataset.dueno, b.dataset.megusta, si); } catch (err) { ok = false; aviso(queFallo(err)); }
     b.disabled = false;
     despues(b, ok, si);
   }));
@@ -234,5 +234,5 @@ export async function reportaSpoiler(entrada) {
     (await yaReportados()).add(entrada);
     aviso("Reportado. Gracias: el admin lo revisará.");
     return true;
-  } catch (err) { aviso(err.message); return false; }
+  } catch (err) { aviso(queFallo(err)); return false; }
 }

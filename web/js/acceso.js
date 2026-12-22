@@ -1,6 +1,6 @@
 // Pantallas previas a la web: terminal de acceso (Discord / Google), registro
 // del operador la primera vez, y aviso si falta configurar Supabase.
-import { $, esc } from "./ui.js";
+import { $, esc, queFallo } from "./ui.js";
 import { entra, datosProveedor, aliasLibre, creaPerfil, proveedoresActivos } from "./nube.js";
 import { delEnlace, guardaEscrito, TITULOS, TICKETS } from "./invitar.js";
 
@@ -73,7 +73,7 @@ export async function pantallaEntrada(error) {
     c.querySelectorAll("[data-prov]").forEach((x) => (x.disabled = true));
     b.querySelector("span").textContent = "Conectando…";
     const { error: e } = await entra(b.dataset.prov).catch((error) => ({ error }));
-    if (e) pantallaEntrada(e.message);
+    if (e) pantallaEntrada(queFallo(e));
   }));
 }
 
@@ -144,7 +144,7 @@ export function pantallaRegistro(user) {
         guardaEscrito(f.invita.value);
         resolver(perfil);
       } catch (e) {
-        err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = "Crear expediente ▸";
+        err.textContent = queFallo(e); err.hidden = false; b.disabled = false; b.textContent = "Crear expediente ▸";
       }
     });
   });

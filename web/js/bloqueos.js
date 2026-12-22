@@ -2,7 +2,7 @@
 // deshace en Editar perfil → Privacidad y cuenta. Quien manda es la base de datos
 // (kiroku_bloquea y las reglas de siempre): ninguno de los dos ve al otro, y se
 // borra lo que había entre los dos. Aquí, preguntar, avisar y repintar.
-import { esc, aviso, pregunta } from "./ui.js";
+import { esc, aviso, pregunta, queFallo } from "./ui.js";
 import * as nube from "./nube.js";
 import * as amigos from "./amigos.js";
 
@@ -20,7 +20,7 @@ export async function bloquea(p) {
     op?.olvida?.();
     aviso(`Has bloqueado a @${p.alias}.`);
     location.hash = "#/operadores";
-  } catch (err) { aviso(err.message); }
+  } catch (err) { aviso(queFallo(err)); }
 }
 
 // La lista de bloqueados, al final del panel de Privacidad
@@ -38,7 +38,7 @@ export async function panel(nodo) {
       await nube.desbloquea(b.dataset.desbloquea);
       (await import("./vistas/operadores.js").catch(() => null))?.olvida?.();
       aviso(`@${b.dataset.alias} desbloqueado. Para ser amigos, pedidlo otra vez.`);
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     panel(nodo);
   }));
 }

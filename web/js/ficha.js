@@ -3,7 +3,7 @@
 // sirve de vista previa para algo que aún no está en el archivo, y de ficha
 // en solo lectura cuando el registro es de otro operador.
 import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso, reducido,
-  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, MAX_APARTADOS, listaApartados, claveApartado, nombreApartado, mediaApartados } from "./ui.js";
+  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, MAX_APARTADOS, listaApartados, claveApartado, nombreApartado, mediaApartados, legible } from "./ui.js";
 import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube, propias } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
@@ -228,6 +228,15 @@ export function abreEnNota(uid) {
   }, 350);
 }
 
+// 22-12: desde «Viendo» de Hoy, la ficha abierta en los episodios (antes, arriba del todo)
+export function abreEnEpisodios(uid) {
+  abre(uid);
+  setTimeout(() => {
+    const d = dlg(), n = d.querySelector(".reg-prog");
+    if (d.open && actual === uid && n) n.scrollIntoView({ block: "center", behavior: "auto" });
+  }, 60);
+}
+
 // 1.0 (A): desde el aviso de Hoy, la ficha abierta en las notas
 let notasAlAbrir = null;
 export function abreEnNotas(uid) { notasAlAbrir = uid; abre(uid); }
@@ -261,7 +270,7 @@ function plantilla(e, m) {
     // Manhwa y manhua: el país (en Explorar, el formato es MANGA para los tres)
     formato(m) && ir(formato(m), tipoAl === "MANGA" && ["KR", "CN", "TW"].includes(m.countryOfOrigin) ? { tipo: "MANGA", pais: m.countryOfOrigin }
       : m.format && FORMATOS[m.format] ? { tipo: tipoAl, formato: m.format } : null),
-    m.episodes ? esc(`${m.episodes} ep${m.duration ? " × " + m.duration + " min" : ""}`) : (m.chapters ? esc(m.chapters + " capítulos") : null),
+    m.episodes ? `${esc(m.episodes)} ep${m.duration ? `<span class="fi-dura"> × ${esc(m.duration)} min</span>` : ""}` : (m.chapters ? esc(m.chapters + " capítulos") : null),
     m.season ? ir(`${SEASON[m.season]} ${m.seasonYear}`, m.type === "ANIME" && m.seasonYear ? { temporada: { season: m.season, anio: m.seasonYear } } : null) : m.seasonYear ? esc(m.seasonYear) : null,
     m.studio ? `<span data-estudio>${esc(m.studio)}</span>` : null, STATUS[m.status] ? esc(STATUS[m.status]) : null,
   ].filter(Boolean) : [esc(tipo?.nombre || ""), "Sin vincular a AniList"];
@@ -279,7 +288,7 @@ function plantilla(e, m) {
       ${m ? `<p class="fi-alt" title="Ver entero">${esc([m.title.romaji !== titulo ? m.title.romaji : null, m.title.native].filter(Boolean).join(" · "))}</p>` : ""}
       <ul class="fi-meta">${meta.map((x) => `<li>${x}</li>`).join("")}</ul>
       <div class="fi-cifras">
-        ${m?.averageScore ? `<div title="Nota media en AniList" aria-label="Nota media en AniList: ${(m.averageScore / 10).toFixed(1)}"><b><i class="fi-ico">★</i>${(m.averageScore / 10).toFixed(1)}</b></div>` : ""}
+        ${m?.averageScore ? `<div title="Nota media en AniList" aria-label="Nota media en AniList: ${(m.averageScore / 10).toFixed(1).replace(".", ",")}"><b><i class="fi-ico">★</i>${(m.averageScore / 10).toFixed(1).replace(".", ",")}</b></div>` : ""}
         ${m?.popularity ? `<div title="La tienen en su lista ${m.popularity.toLocaleString("es-ES")} personas en AniList" aria-label="Popularidad: ${m.popularity.toLocaleString("es-ES")}"><b><i class="fi-ico">♥</i>${redondo(m.popularity)}</b></div>` : ""}
         ${sig ? `<div class="fi-sig"><small>Ep ${sig.episode} en</small><b>${cuentaAtras(sig.airingAt - Date.now() / 1000)}</b></div>` : ""}
       </div>
@@ -309,8 +318,7 @@ function registro(e) {
   const hechos = e.progreso || 0;
   return `<section class="fi-reg reg" style="--ce:${es.color}" data-jp="${esc(es.jp)}">
     <h3 class="p-tit"><span>Tu registro</span><i>記録</i><small class="fi-guardado" aria-live="polite"></small>
-      ${haySoloYo() ? `<button class="fi-solo ${e.soloYo ? "on" : ""}" data-solo-yo aria-pressed="${Boolean(e.soloYo)}" title="Solo yo: nadie más lo ve (ni en Gente, ni en tu enlace público, ni en el ranking)">${e.soloYo ? "🔒 Solo yo" : "🔓 Visible"}</button>` : ""}
-      <button class="fi-borra" data-borra title="Borrar del archivo" aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar</button></h3>
+      ${haySoloYo() ? `<button class="fi-solo ${e.soloYo ? "on" : ""}" data-solo-yo aria-pressed="${Boolean(e.soloYo)}" title="Solo yo: nadie más lo ve (ni en Gente, ni en tu enlace público, ni en el ranking)">${e.soloYo ? "🔒 Solo yo" : "🔓 Visible"}</button>` : ""}</h3>
     ${haySoloYo() ? `<p class="fi-solo-nota" ${e.soloYo ? "" : "hidden"}><b>🔒 Solo lo ves tú.</b> Nadie más lo ve: ni en Gente, ni en la actividad, ni en tu enlace público, ni en el ranking. Para ti cuenta igual.</p>` : ""}
     ${e.recomendadoPor ? `<p class="fi-recomendado" hidden></p>` : ""}
     <div class="reg-estados" role="radiogroup" aria-label="Estado" style="--i:${claves.indexOf(e.estado)};--c:${es.color}">
@@ -355,6 +363,7 @@ function registro(e) {
       <details class="reg-mas"><summary>Más opciones</summary><div class="reg-mas-c">
       <label class="campo reg-tipo"><span>Tipo</span><select id="fi-tipo">${Object.entries(TIPOS[e.tipo] ? TIPOS : { ...TIPOS, [e.tipo]: infoTipo(e.tipo) }).map(([k, v]) => `<option value="${k}" ${e.tipo === k ? "selected" : ""}>${v.nombre}</option>`).join("")}</select></label>
       <label class="campo reg-titulo"><span>Tu título</span><input id="fi-titulo" value="${esc(e.titulo)}" maxlength="120"></label>
+      <button class="fi-borra" data-borra aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar del archivo</button>
       </div></details>
     </div>
     ${hayApartados() ? apartadosReg(e) : ""}
@@ -637,7 +646,7 @@ function conectaRegistro(d, e0) {
 
   // 1.0 (T): compartir como imagen (el módulo, al pulsar)
   d.querySelector("[data-comparte-t]")?.addEventListener("click", async () => {
-    try { (await import("./compartir.js")).abre(e()); } catch (err) { aviso("No se pudo abrir: " + err.message); }
+    try { (await import("./compartir.js")).abre(e()); } catch (err) { aviso("No se pudo abrir: " + legible(err)); }
   });
 
   // 1.0 (H): apartados. Mover la barra solo pinta; al soltar se guarda (con la
@@ -851,7 +860,7 @@ async function cargaDetalle(d, id) {
   const caja = d.querySelector("#fi-det"), donde = d.querySelector("#fi-donde");
   let x;
   try { x = await detalle(id); }
-  catch (err) { donde?.remove(); if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(err.message)}).</p>`; return; }
+  catch (err) { donde?.remove(); if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(legible(err))}).</p>`; return; }
   if (!caja.isConnected || !d.open) return;
   if (donde) pintaDonde(donde, x);
   pintaTrailer(d.querySelector("#fi-trailer"), x?.trailer);
@@ -1122,7 +1131,7 @@ async function cargaSaga(d, id) {
       const e = ya || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
       aviso(`«${e.titulo}» a pendientes.`);
       cargaSaga(d, id);
-    } catch (err) { aviso("AniList no responde: " + err.message); b.disabled = false; b.textContent = "＋"; }
+    } catch (err) { aviso("AniList no responde: " + legible(err)); b.disabled = false; b.textContent = "＋"; }
   }));
 }
 
@@ -1350,7 +1359,7 @@ function formSaga(d, id, s, f) {
     // de todas en una sola consulta (AniList cuenta peticiones, no títulos)
     let fichas = [];
     try { fichas = ids.length ? await refrescar(ids) : []; }
-    catch (err) { aviso("AniList no responde: " + err.message); pinta(); return; }
+    catch (err) { aviso("AniList no responde: " + legible(err)); pinta(); return; }
     const porId = new Map(fichas.map((m) => [m.id, m]));
     const lista = [];
     for (const nid of ids) {

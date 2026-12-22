@@ -8,7 +8,7 @@
 // Sin tiempo real (el supabase-js propio no lo trae): las conversaciones se
 // leen con el sondeo del buzón (al arrancar, al volver a la pestaña y cada 3
 // min) y la conversación abierta, cada 6 s mientras está a la vista.
-import { esc, aviso, pregunta } from "./ui.js";
+import { esc, aviso, pregunta, queFallo } from "./ui.js";
 import * as nube from "./nube.js";
 import * as amigos from "./amigos.js";
 
@@ -191,7 +191,7 @@ function conversacion(caja, otro, volver) {
       const c = convs?.find((x) => x.otro.id === otro.id);
       if (c && c.sin_leer) { c.sin_leer = 0; avisa(); }
     } catch (err) {
-      if (!datos && vivo) hilo.innerHTML = `<p class="tenue">${esc(err.message)}</p>`;
+      if (!datos && vivo) hilo.innerHTML = `<p class="tenue">${esc(queFallo(err))}</p>`;
     }
   }
   async function anteriores() {
@@ -206,7 +206,7 @@ function conversacion(caja, otro, volver) {
       viejos.mas = mas;
       if (datos) datos.mas = false;
       dibuja({ mantener: desde });
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
   }
   async function borra(id) {
     if (!await pregunta("¿Borrar el mensaje?", { texto: "Desaparece también para tu amigo.", si: "Borrar", peligro: true })) return;
@@ -216,14 +216,14 @@ function conversacion(caja, otro, volver) {
       if (datos) datos.mensajes = datos.mensajes.filter((m) => m.id !== id);
       dibuja();
       lee();
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
   }
   async function reporta(id) {
     if (!await pregunta("¿Reportar este mensaje al admin?", { si: "Reportar", texto: `Lo verá el admin (solo este mensaje, no la conversación) y decidirá si lo borra o avisa a ${otro.nombre}. No se le dice quién lo ha reportado.\nSi no quieres saber nada de esta persona, también puedes bloquearla desde su perfil.` })) return;
     try {
       const r = await nube.reportaMensaje(id);
       aviso(r === "ya" ? "Ya lo habías reportado." : "Reportado. Gracias: el admin lo mirará.");
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
   }
 
   // Escribir: Intro manda, Mayús+Intro salta de línea
@@ -248,7 +248,7 @@ function conversacion(caja, otro, volver) {
       ta.value = ""; ajusta();
       dibuja({ bajar: true });
       lee();
-    } catch (err) { aviso(err.message); }
+    } catch (err) { aviso(queFallo(err)); }
     enviando = false;
     form.querySelector("[type=submit]").disabled = false;
     ta.focus();

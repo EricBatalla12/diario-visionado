@@ -2,7 +2,7 @@
 // la busco, viendo…). En la base de datos (perfiles.escaparate) van solo
 // identificadores: { favoritos: [ids], cartas: [ids], w: [widgets], resena, lista }.
 // Sin elegir nada, salen tus mejores notas y tus cartas más raras.
-import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, tipoDe, MESES } from "../ui.js";
+import { esc, cartel, rango, fmtNota, aviso, totalDe, unidad, tituloApi, formato, tipoDe, MESES, legible } from "../ui.js";
 import { detalle, personajes as datosPj, buscaPersonajes } from "../anilist.js";
 import { carrusel3d, activa as activaCarruseles } from "../carrusel.js";
 import { entradas, propias, coleccionPropia, coleccionSujeto, esPropio, sujetoActual, yoMismo, ponPerfil } from "../almacen.js";
@@ -469,7 +469,7 @@ async function guarda() {
   if (!borrador) return;
   const b = borrador;
   try { await ponPerfil({ escaparate: b }); if (borrador === b) borrador = null; }
-  catch (err) { borrador = null; aviso("No se pudo guardar: " + err.message); }
+  catch (err) { borrador = null; aviso("No se pudo guardar: " + legible(err)); }
 }
 const cambia = (c) => { borrador = { ...(borrador || yoMismo().escaparate || {}), ...c }; clearTimeout(tGuarda); tGuarda = setTimeout(guarda, 500); repintaPrevia(); };
 // En Editar perfil el escaparate va arriba (21-12): se repinta al momento
@@ -616,7 +616,7 @@ function eligePersonajes(actuales, alGuardar) {
     const id = +sel.value, mio = ++turno;
     caras.innerHTML = `<div class="cargando"><span></span>Buscando personajes…</div>`;
     let x;
-    try { x = await detalle(id); } catch (err) { if (mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(err.message)}).</p>`; return; }
+    try { x = await detalle(id); } catch (err) { if (mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(legible(err))}).</p>`; return; }
     if (mio !== turno) return;
     const p = (x?.characters?.edges || []).map((e) => ({ n: e.node.name.full, u: e.node.image?.large, id: entero(e.node.id), r: { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" }[e.role] || "" })).filter((c) => typeof c.u === "string" && c.u.startsWith(BASE_PJ) && /^[\w.-]{1,80}$/.test(c.u.slice(BASE_PJ.length)));
     caras.innerHTML = p.length ? p.map((c) => `<button class="cs-cara" data-u="${esc(c.u)}" data-n="${esc(c.n)}" data-id="${c.id || ""}" data-r="${c.r}" title="${esc(c.n)}"><img src="${esc(c.u)}" alt="" loading="lazy"><small>${esc(c.n)}</small></button>`).join("") : `<p class="tenue">AniList no tiene personajes de este título.</p>`;
@@ -646,7 +646,7 @@ function eligePersonajes(actuales, alGuardar) {
       caras.innerHTML = `<div class="cargando"><span></span>Buscando «${esc(inp.value.trim())}»…</div>`;
       let r;
       try { r = await buscaPersonajes(inp.value, { signal: ctrl.signal }); }
-      catch (err) { if (err.name !== "AbortError" && mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(err.message)}).</p>`; return; }
+      catch (err) { if (err.name !== "AbortError" && mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(legible(err))}).</p>`; return; }
       if (mio !== turno) return;
       const p = r.map((c) => { const en = c.en.find(([m]) => mios.has(m)); return en && { n: c.n, u: c.u, id: entero(c.id), m: en[0], r: { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" }[en[1]] || "" }; })
         .filter((c) => c && typeof c.u === "string" && c.u.startsWith(BASE_PJ) && /^[\w.-]{1,80}$/.test(c.u.slice(BASE_PJ.length)));

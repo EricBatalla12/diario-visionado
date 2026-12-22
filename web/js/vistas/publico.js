@@ -1,7 +1,7 @@
 // Perfil por enlace público (#/p/alias), sin cuenta. Solo enseña lo que
 // devuelve kiroku_publico, que es un resumen de quien lo haya activado. Todo
 // lo que llega lo escribió otro: se limpia antes de pintarlo.
-import { esc, genero, rango, fmtNota, cartel, formato, tipoDe, aviso } from "../ui.js";
+import { esc, genero, rango, fmtNota, cartel, formato, tipoDe, aviso, queFallo } from "../ui.js";
 import { publico, sesionGuardada } from "../nube.js";
 import { saneaMedia } from "../sanea.js";
 import { nivelDe } from "../stats.js";
@@ -31,7 +31,7 @@ export async function abre(alias, lista = null) {
   caja.innerHTML = marco(`<div class="cargando"><span></span>Abriendo el perfil de @${esc(alias)}…</div>`);
   let d;
   try { d = await publico(alias); }
-  catch (err) { caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo abrir el perfil.</p><p class="tenue">${esc(err.message)}</p></div>`); return; }
+  catch (err) { caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo abrir el perfil.</p><p class="tenue">${esc(queFallo(err))}</p></div>`); return; }
   if (!d?.perfil) { document.title = "KIROKU 記録"; caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">非公開</div><p>Este perfil no existe o no es público.</p></div>`); return; }
 
   const p = { alias: texto(d.perfil.alias, 20), nombre: texto(d.perfil.nombre, 24) || "Operador", avatar: avatarFiable(d.perfil.avatar_url) || (d.perfil.avatar_url && d.perfil.avatar_url === emblemaFiable(d.perfil.emblema) ? d.perfil.avatar_url : null), marco: d.perfil.marco, fondo: d.perfil.fondo, banner: d.perfil.banner, emblema: d.perfil.emblema, titulo: d.perfil.titulo };

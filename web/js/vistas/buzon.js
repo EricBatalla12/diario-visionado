@@ -1,7 +1,7 @@
 // BUZÓN 受信箱 — lo que te recomiendan otros operadores (Recibidas) y lo que
 // has mandado tú y aún no han resuelto (Enviadas, se pueden cancelar).
 // No va en la barra de pestañas: se abre desde el icono de la cabecera.
-import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero, pista } from "../ui.js";
+import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero, legible, queFallo } from "../ui.js";
 import { porMedia, coleccionPropia } from "../almacen.js";
 import { carta as cartaGacha } from "./gacha.js";
 import * as R from "../recos.js";
@@ -72,8 +72,7 @@ function dibuja(raiz, abreFicha) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Buzón</span><i>受信箱</i></h1>
-    ${pista("buzon-" + pestana, `<p class="vista-sub">${pestana === "mensajes" ? "Con tus amigos, de dos en dos." : pestana === "amigos" ? "Ven lo que enseñas solo a los amigos, y tú lo suyo." : "Lo que te recomiendan. Si lo añades, tu registro recuerda quién te lo pasó."}</p>`)}
-    <div class="chips" role="tablist">
+    <div class="chips bz-pest" role="tablist">
       ${M.hay() ? `<button class="chip ${pestana === "mensajes" ? "on" : ""}" data-pestana="mensajes" role="tab" aria-selected="${pestana === "mensajes"}">Mensajes <small>${M.cuenta() || ""}</small></button>` : ""}
       <button class="chip ${pestana === "recibidas" ? "on" : ""}" data-pestana="recibidas" role="tab" aria-selected="${pestana === "recibidas"}">Recibidas <small>${n}</small></button>
       <button class="chip ${pestana === "enviadas" ? "on" : ""}" data-pestana="enviadas" role="tab" aria-selected="${pestana === "enviadas"}">Enviadas${enviadas ? ` <small>${enviadas.length}</small>` : ""}</button>
@@ -84,6 +83,9 @@ function dibuja(raiz, abreFicha) {
   </header>
   <section class="buzon" id="buzon-lista">${esperaChat ? `<div class="cargando"><span></span>Leyendo tus mensajes…</div>` : pestana === "mensajes" ? "" : pestana === "recibidas" ? recibidas() : pestana === "cambios" ? intercambios() : pestana === "amigos" ? listaAmigos() : `<div class="cargando"><span></span>Leyendo lo que has mandado…</div>`}</section>`;
 
+  // En el móvil van en una fila que se desliza: la elegida, a la vista
+  const tira = raiz.querySelector(".bz-pest"), on = tira.querySelector(".on");
+  if (on) tira.scrollLeft = on.offsetLeft - tira.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2;
   raiz.querySelectorAll("[data-pestana]").forEach((b) => b.addEventListener("click", () => {
     pestana = b.dataset.pestana;
     if (pestana !== "mensajes" && location.hash.startsWith("#/buzon/mensajes")) history.replaceState(null, "", "#/buzon");
@@ -144,13 +146,13 @@ function conectaRecibidas(raiz, abreFicha) {
       aviso(visto ? `«${e.titulo}» al archivo como visto: ponle nota.` : `«${e.titulo}» a pendientes.`);
       // "Ya lo he visto" abre la ficha para puntuarlo
       if (visto) abreFicha(e.uid);
-    } catch (err) { aviso("No se pudo añadir: " + err.message); dibuja(raiz, abreFicha); }
+    } catch (err) { aviso("No se pudo añadir: " + legible(err)); dibuja(raiz, abreFicha); }
   }));
   raiz.querySelectorAll("[data-regalo]").forEach((b) => b.addEventListener("click", async () => {
     const r = busca(b.dataset.regalo);
     if (!r) return;
     b.disabled = true;
-    try { await R.acepta(r, "pendiente"); } catch (err) { aviso(err.message); dibuja(raiz, abreFicha); }
+    try { await R.acepta(r, "pendiente"); } catch (err) { aviso(queFallo(err)); dibuja(raiz, abreFicha); }
   }));
   raiz.querySelectorAll("[data-descarta]").forEach((b) => b.addEventListener("click", () => {
     const r = busca(b.dataset.descarta);
@@ -232,7 +234,7 @@ function conectaCambios(raiz, abreFicha) {
     const t = de(b.getAttribute(attr));
     if (!t) return;
     b.closest(".cm-trato").querySelectorAll(".cm-acc button").forEach((x) => (x.disabled = true));
-    try { await fn(t); } catch (err) { aviso(err.message); C.lee(); dibuja(raiz, abreFicha); }
+    try { await fn(t); } catch (err) { aviso(queFallo(err)); C.lee(); dibuja(raiz, abreFicha); }
   }));
   haz("data-acepta-trato", async (t) => { await C.acepta(t); aviso(`Hecho: «${tituloApi(t.da_media)}» está en tu álbum.`, { tipo: "logro" }); });
   haz("data-retira", (t) => C.retira(t));
@@ -261,7 +263,7 @@ function listaAmigos() {
 async function cargaEnviadas(raiz, abreFicha) {
   const caja = raiz.querySelector("#buzon-lista");
   try { enviadas = await R.enviadas(); }
-  catch (err) { if (caja.isConnected) caja.innerHTML = `<p class="ac-error">▲ No se pudieron leer: ${esc(err.message)}</p>`; return; }
+  catch (err) { if (caja.isConnected) caja.innerHTML = `<p class="ac-error">▲ No se pudieron leer: ${esc(legible(err))}</p>`; return; }
   if (!caja.isConnected || pestana !== "enviadas") return;
   const chip = raiz.querySelector('[data-pestana="enviadas"]');
   if (chip) chip.innerHTML = `Enviadas <small>${enviadas.length}</small>`;
@@ -279,7 +281,7 @@ async function cargaEnviadas(raiz, abreFicha) {
       await R.cancela(r);
       enviadas = enviadas.filter((x) => x.id !== r.id);
       aviso(`Cancelada la recomendación a ${r.receptor?.nombre || "?"}.`);
-    } catch (err) { aviso("No se pudo cancelar: " + err.message); }
+    } catch (err) { aviso("No se pudo cancelar: " + legible(err)); }
     cargaEnviadas(raiz, abreFicha);
   }));
   caja.querySelectorAll("[data-previa]").forEach((b) => b.addEventListener("click", () => {

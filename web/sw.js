@@ -1,9 +1,13 @@
-// Abrir KIROKU sin conexión.
+// Abrir KIROKU sin conexión, y más deprisa con ella.
 //
-// Con conexión no cambia nada: todo se pide a la red, como siempre, así que
-// un despliegue se ve al momento. Aparte se guarda una copia completa de la
-// web (la lista y las huellas salen de version.json) y solo se usa si la red
-// falla al abrir.
+// Se guarda una copia completa de la web (la lista y las huellas salen de
+// version.json). Al abrir con conexión se pregunta solo por version.json: si es
+// la misma versión, todo sale de la copia (antes, una pregunta por archivo: unas
+// 80 por visita). Si hay una nueva, o no contesta en 3 s, todo se pide a la red
+// como siempre, así que un despliegue se ve al momento. Si la red falla, la copia.
+//
+// En local (localhost) no se usa con conexión: al editar un archivo sin rehacer
+// version.json saldría el viejo.
 //
 // La copia es de una sola versión: se baja entera a una caché nueva, se
 // comprueba la huella de cada archivo y solo entonces sustituye a la anterior.
@@ -11,7 +15,8 @@
 // queda la que había. Y quien abre desde la copia recibe todo de la copia:
 // nunca se mezclan módulos de dos versiones.
 const META = "kiroku-meta", PRE = "kiroku-copia-", FUENTES = "kiroku-fuentes";
-const deCopia = new Set();   // pestañas que se abrieron desde la copia
+const LOCAL = /^(localhost|127\.)/.test(location.hostname);
+const deCopia = new Map();   // pestañas que se abrieron desde la copia → su caché
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (ev) => ev.waitUntil((async () => {
@@ -57,12 +62,28 @@ async function guardado(ruta) {
   return v ? (await caches.open(PRE + v.id)).match(ruta) : undefined;
 }
 
+// ¿La copia es de la versión publicada ahora mismo? Su nombre, o null
+async function alDia() {
+  if (LOCAL) return null;
+  const v = await meta();
+  if (!v) return null;
+  try {
+    const r = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    return r.ok && (await r.json()).id === v.id && await caches.has(PRE + v.id) ? PRE + v.id : null;
+  } catch { return null; }
+}
 async function navega(ev) {
+  const nombre = await alDia();
+  if (nombre) {
+    const c = await caches.open(nombre), r = await c.match("/");
+    // La portada también de la copia: nunca se mezclan dos versiones
+    if (r) { ev.waitUntil(Promise.resolve(ev.preloadResponse).catch(() => {})); deCopia.set(ev.resultingClientId, c); return r; }
+  }
   try { return (await ev.preloadResponse) || await fetch(ev.request); }
   catch (err) {
-    const r = await guardado("/");
+    const v = await meta(), c = v && await caches.open(PRE + v.id), r = await c?.match("/");
     if (!r) throw err;
-    deCopia.add(ev.resultingClientId);
+    deCopia.set(ev.resultingClientId, c);
     return r;
   }
 }
@@ -87,6 +108,9 @@ self.addEventListener("fetch", (ev) => {
   // La visita (/visita/, 1.0 AA) tampoco: va siempre de la red
   if (u.origin !== location.origin || u.pathname.startsWith("/_prueba/") || u.pathname.startsWith("/visita/")) return;
   if (q.mode === "navigate") return ev.respondWith(u.pathname === "/" || u.pathname === "/index.html" ? navega(ev) : fetch(q));
-  // Con conexión, el resto ni pasa por aquí
-  if (deCopia.has(ev.clientId) || !navigator.onLine) ev.respondWith(guardado(u.pathname).then((r) => r || fetch(q)));
+  // Lo que la web pide sin caché (version.json, recargar a mano) y /api/, a la red
+  if (navigator.onLine && (q.cache === "no-store" || q.cache === "reload" || u.pathname.startsWith("/api/"))) return;
+  const c = deCopia.get(ev.clientId);
+  if (c) ev.respondWith(c.match(u.pathname).then((r) => r || fetch(q)));
+  else if (!navigator.onLine) ev.respondWith(guardado(u.pathname).then((r) => r || fetch(q)));
 });

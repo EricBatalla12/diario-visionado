@@ -3,7 +3,7 @@
 // CORS). Aquí los títulos se casan por su identificador, no por el nombre, así
 // que no hace falta revisar uno a uno: se elige por estados y se quita lo que
 // sobre. Se deshace de una vez.
-import { esc, aviso, ESTADOS, FORMATOS, tituloApi, tipoDe, fmtNota } from "./ui.js";
+import { esc, aviso, ESTADOS, FORMATOS, tituloApi, tipoDe, fmtNota, queFallo } from "./ui.js";
 import { anadeLote, porMedia, propias, deshaz, operacion } from "./almacen.js";
 import { gql, ficha, CAMPOS } from "./anilist.js";
 import { estilos } from "./estilos.js";
@@ -191,7 +191,7 @@ async function lee(fn) {
     if (mio.signal.aborted) return;
     if (!r.lista.length) return paso1(r.sin.length ? "AniList no tiene ninguno de esos títulos." : "Esa lista está vacía (o es privada).");
     revisa(r);
-  } catch (err) { if (err.name !== "AbortError" && !mio.signal.aborted) paso1(err.message); }
+  } catch (err) { if (err.name !== "AbortError" && !mio.signal.aborted) paso1(queFallo(err)); }
 }
 
 function revisa({ lista, sin }) {

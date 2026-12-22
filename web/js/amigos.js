@@ -5,7 +5,7 @@
 //
 // Se lee con el sondeo del buzón (recos.js): al arrancar, al volver a la
 // pestaña y cada pocos minutos. La lista de amigos es privada: solo la ves tú.
-import { esc, aviso, pregunta } from "./ui.js";
+import { esc, aviso, pregunta, queFallo } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import { amistades, pideAmistad, aceptaAmistad, quitaAmistad, hay094 } from "./nube.js";
 
@@ -59,7 +59,7 @@ let ocupado = false;
 async function haz(fn) {
   if (ocupado) return;
   ocupado = true;
-  try { await fn(); } catch (err) { aviso(err.message); }
+  try { await fn(); } catch (err) { aviso(queFallo(err)); }
   ocupado = false;
   await lee();
 }

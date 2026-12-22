@@ -77,6 +77,9 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const t = await abre({ db: base(), w, h, movil }), { p } = t;
   await p.waitForSelector(".hoy", { timeout: 8000 }).catch(() => {});
   await ve(p, "#/operadores", ".sem", 1500);
+  // 22-12: hasta 1320 px, Gente va por pestañas: la semana está en la suya
+  ok(!(await columnas(p)).length, `${w}: la semana no sale hasta abrir su pestaña`);
+  await pulsa(p, '.ops-indice [data-ir=".ops-sem"]');
   const cols = await columnas(p);
   if (!movil) {
     ok(cols.length === 3, `${w}: tres columnas (episodios, capítulos, terminados)`, cols.length);
@@ -98,6 +101,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(am[0] === "episodios:Mio=12,Eric=8", `${w}: con Amigos, solo tus amigos y tú`, am[0]);
   ok(await p.evaluate(() => /Entre tus amigos/i.test(document.querySelector(".sem-cab small").textContent)), `${w}: …y lo dice`);
   await pulsa(p, '[data-solo="todos"]', 700);
+  await pulsa(p, '.ops-indice [data-ir=".ops-lista"]');
 
   // Invitar
   const inv = await p.evaluate(() => ({ url: document.querySelector("[data-inv-url]")?.value, filas: [...document.querySelectorAll(".inv-lista li")].map((l) => l.textContent.replace(/\s+/g, " ").trim()), nota: document.querySelector(".inv-lista + .inv-nota")?.textContent }));

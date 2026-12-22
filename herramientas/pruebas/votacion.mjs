@@ -55,8 +55,9 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(/0 votos hasta ahora · el resultado, el 1 de enero/.test(v.cuenta), `${w}: cuántos van y cuándo sale`, v.cuenta);
   ok(v.chip === false && v.ancho <= w, `${w}: en el índice, «Temporada», y no desborda`, JSON.stringify(v));
   // 21-12 (Eric: «más compacto»): los candidatos en una sola fila que se desliza
+  await p.evaluate(() => document.querySelector("[data-ir-voto]").click()); await espera(200);   // 22-12: en el móvil es una pestaña
   const fila = await p.evaluate(() => { const l = [...document.querySelectorAll(".vo-cand")]; return { tops: new Set(l.map((b) => Math.round(b.getBoundingClientRect().top))).size, alto: Math.round(document.querySelector(".vo-lista").getBoundingClientRect().height) }; });
-  ok(fila.tops === 1 && fila.alto < 200, `${w}: los candidatos, en una fila baja`, JSON.stringify(fila));
+  ok(fila.tops === 1 && fila.alto > 0 && fila.alto < 200, `${w}: los candidatos, en una fila baja`, JSON.stringify(fila));
   await p.evaluate(() => document.querySelector(".ops-voto").scrollIntoView({ block: "start" })); await espera(200);
   await p.evaluate(() => document.querySelector('[data-vo-vota="9001"]').click());
   await p.waitForSelector('.vo-cand.on[data-vo-vota="9001"]', { timeout: 5000 });

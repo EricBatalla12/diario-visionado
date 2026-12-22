@@ -1,6 +1,6 @@
 // Panel «Aspecto» (solo en tu perfil): marco, fondo, banner, minifoto y título
 // propio, según tus cartas brillantes y despertadas.
-import { esc, aviso, tituloApi } from "../ui.js";
+import { esc, aviso, tituloApi, legible } from "../ui.js";
 import { yoMismo, coleccionPropia, ponLocal, propias, ponPerfil, operador, ponOperador } from "../almacen.js";
 import { cosmeticos, ponEmblema, ponFotoPerfil, hayFase2, hayBanner, hayRecuerdos, hayFoto, avatarProveedor, hayNavidad } from "../nube.js";
 import { detalle } from "../anilist.js";
@@ -23,7 +23,7 @@ export function panel(caja) {
   const abre = (k, id) => (k === "marco" && id === "nieve") ? nieve : n >= PIDE[k] || (k === "fondo" && !id);   // «Ninguno» siempre se puede
   const misBanners = banners(), tuBanner = yo.fondo === "banner" ? bannerFiable(yo.banner) : null;
   // El banner va en su fila: no depende de las brillantes
-  const filaBanner = hayBanner() ? `<div class="cs-fila cs-fila-banner"><h3>Banner del perfil <small>${misBanners.length} tuyo${misBanners.length === 1 ? "" : "s"}</small><em>${misBanners.length ? "" : "Con la carta de algo que hayas terminado"}</em></h3>
+  const filaBanner = hayBanner() ? `<div class="cs-fila cs-fila-banner"><h3>Banner del perfil ${misBanners.length ? `<small>${misBanners.length} tuyo${misBanners.length === 1 ? "" : "s"}</small>` : ""}<em>${misBanners.length ? "" : "Con la carta de algo que hayas terminado"}</em></h3>
     <div class="cs-tira">${tuBanner ? `<button class="cs-banner on" data-quita-banner title="Quitar el banner"><img src="${tuBanner}" alt=""><b>✕ Quitar</b></button>` : ""}${misBanners.filter((e) => e.media.bannerImage !== tuBanner).slice(0, tuBanner ? 4 : 5).map((e) => `<button class="cs-banner" data-pon-banner="${esc(e.media.bannerImage)}"><img src="${esc(e.media.bannerImage)}" alt="" loading="lazy"><b>${esc(e.titulo)}</b></button>`).join("")}<button class="cs-mas ${tuBanner ? "on" : ""}" data-banner aria-pressed="${Boolean(tuBanner)}">${misBanners.length > 5 ? `Ver los ${misBanners.length}` : "Elegir"} ▸</button></div></div>` : "";
   const fila = (k, l, muestra) => `<div class="cs-fila ${n >= PIDE[k] || (k === "marco" && nieve) ? "" : "cerrada"}"><h3>${k === "marco" ? "Marco del avatar" : "Fondo del perfil"} <small>${PIDE[k]} ✦</small>${falta(k)}</h3>
     <div class="cs-ops">${[{ id: "", nombre: "Ninguno" }, ...l].map((x) => `<button class="cs-op ${(yo[k] || "") === x.id ? "on" : ""}" data-k="${k}" data-v="${x.id}" aria-pressed="${(yo[k] || "") === x.id}" ${abre(k, x.id) ? "" : "disabled"} title="${esc(x.set ? `${x.nombre}: ${abre(k, x.id) ? "set Invierno completo" : "completa el set Invierno del Gacha"}` : x.nombre)}">${muestra(x)}<small>${esc(x.nombre)}</small></button>`).join("")}</div></div>`;
@@ -58,7 +58,7 @@ export function panel(caja) {
     ocupado = true;
     const q = { marco: yo.marco || null, fondo: yo.fondo === "banner" ? "banner" : null, titulo: yo.titulo || null, banner: yo.banner || null, ...cambios };
     try { ponLocal(await cosmeticos(q.marco, q.fondo, q.titulo, q.banner)); ocupado = false; return true; }
-    catch (err) { aviso("No se pudo poner: " + err.message); }
+    catch (err) { aviso("No se pudo poner: " + legible(err)); }
     ocupado = false;
   };
   caja.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { if ((yo[b.dataset.k] || "") !== b.dataset.v) pon({ [b.dataset.k]: b.dataset.v || null }); }));
@@ -73,12 +73,12 @@ export function panel(caja) {
       const r = await ponEmblema(url, id);
       ponLocal("avatar_url" in r ? r : { ...r, ...(emblemaFiable(yo.avatar_url) && yo.avatar_url !== r.emblema ? { avatar_url: null } : {}) });
       return true;
-    } catch (err) { aviso("No se pudo poner: " + err.message); }
+    } catch (err) { aviso("No se pudo poner: " + legible(err)); }
   };
   caja.querySelector("[data-sin-emblema]")?.addEventListener("click", () => { if (yo.emblema) ponMinifoto(null, null); });
   caja.querySelector("[data-emblema]")?.addEventListener("click", () => eligeFoto(yo.emblema, ponMinifoto));
   // La foto de perfil, aparte (2026-12-16)
-  const ponFoto = async (url, id) => { try { ponLocal(await ponFotoPerfil(url, id)); return true; } catch (err) { aviso("No se pudo poner: " + err.message); } };
+  const ponFoto = async (url, id) => { try { ponLocal(await ponFotoPerfil(url, id)); return true; } catch (err) { aviso("No se pudo poner: " + legible(err)); } };
   caja.querySelector("[data-foto-pj]")?.addEventListener("click", () => eligeFoto(personaje, ponFoto, true));
   caja.querySelector("[data-foto-cuenta]")?.addEventListener("click", async (ev) => {
     if (deCuenta) return;
@@ -100,14 +100,14 @@ export function panel(caja) {
     try {
       await ponPerfil({ avatar_url: minifoto ? yo.emblema : await avatarProveedor() });
       aviso(minifoto ? "Tu minifoto es ahora tu foto de perfil." : "Vuelve la foto de tu cuenta.");
-    } catch (err) { aviso("No se pudo cambiar: " + err.message); b.disabled = false; }
+    } catch (err) { aviso("No se pudo cambiar: " + legible(err)); b.disabled = false; }
   }));
   caja.querySelector(".cs-nombre").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const inp = ev.target.n, t = inp.value.trim().replace(/\s+/g, " ").slice(0, 24);
     if (!t) { inp.value = operador(); return; }
     if (t === operador()) return aviso("Ese ya es tu nombre.");
-    try { await ponOperador(t); aviso(`Nombre cambiado: «${t}».`); } catch (err) { inp.value = operador(); aviso("No se pudo cambiar: " + err.message); }
+    try { await ponOperador(t); aviso(`Nombre cambiado: «${t}».`); } catch (err) { inp.value = operador(); aviso("No se pudo cambiar: " + legible(err)); }
   });
   caja.querySelector(".cs-titulo:not(.cs-nombre)").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -185,7 +185,7 @@ function eligeFoto(actual, pon, deFoto = false) {
     const id = +sel.value, mio = ++turno;
     caras.innerHTML = `<div class="cargando"><span></span>Buscando personajes…</div>`;
     let x;
-    try { x = await detalle(id); } catch (err) { if (mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(err.message)}).</p>`; return; }
+    try { x = await detalle(id); } catch (err) { if (mio === turno) caras.innerHTML = `<p class="tenue">AniList no responde (${esc(legible(err))}).</p>`; return; }
     if (mio !== turno) return;
     const p = (x?.characters?.edges || []).map((e) => ({ n: e.node.name.full, u: emblemaFiable(e.node.image?.large) || emblemaFiable(e.node.image?.medium) })).filter((c) => c.u);
     caras.innerHTML = p.map((c) => `<button class="cs-cara ${c.u === actual ? "on" : ""}" data-u="${esc(c.u)}" aria-pressed="${c.u === actual}" title="${esc(c.n)}"><img src="${esc(c.u)}" alt="" loading="lazy"><small>${esc(c.n)}</small></button>`).join("") || `<p class="tenue">AniList no tiene personajes con foto de este título.</p>`;

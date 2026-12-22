@@ -167,7 +167,10 @@ export const RANGOS = [
   { r: "F",  min: -1,  clase: "r-f" },
 ];
 export const rango = (nota) => nota == null ? null : RANGOS.find((x) => nota >= x.min);
-export const fmtNota = (n) => n == null ? "—" : (Number.isInteger(+n) ? String(+n) : (+n).toFixed(1));
+// Siempre con coma (22-12). Las casillas de nota la entienden al leerla
+export const fmtNota = (n) => n == null ? "—" : (Number.isInteger(+n) ? String(+n) : (+n).toFixed(1).replace(".", ","));
+// La nota media de un archivo: con dos decimales en todas partes
+export const fmtMedia = (n) => n == null ? "—" : (+n).toFixed(2).replace(".", ",");
 
 // ── Títulos ──────────────────────────────────────────────────────────────
 export const tituloApi = (m) => m?.title?.english || m?.title?.romaji || m?.title?.native || "";
@@ -217,6 +220,24 @@ function alFrente(el) {
   if (!el.hasAttribute("popover")) el.setAttribute("popover", "manual");
   try { if (el.matches(":popover-open")) el.hidePopover(); el.showPopover(); } catch {}
 }
+
+// 22-12: un error, en palabras de quien usa KIROKU. Lo que escribe la web va en
+// español y sale tal cual; lo demás («Cannot read properties of…», lo de
+// Postgres sin traducir, un «error 500») va a la consola.
+//   legible(err)   detrás de «No se pudo invocar: …»
+//   queFallo(err)  solo, como frase entera
+const NUESTRO = /[áéíóúñ¿¡«]|\b(la|el|los|las|de|que|ya|se|una?|tu|tus|has|esa?|esta|lo|ha|hay|mucho)\b/i;
+const DE_RED = /failed to fetch|networkerror|load failed|network request|fetch failed|sin respuesta/i;
+function claro(err) {
+  const m = String(err?.message ?? err ?? "").trim();
+  if (DE_RED.test(m)) return navigator.onLine === false ? "no hay conexión a internet" : "el servidor no responde";
+  const delCodigo = err instanceof TypeError || err instanceof ReferenceError || err instanceof SyntaxError || err instanceof RangeError;
+  if (!delCodigo && NUESTRO.test(m)) return m;
+  console.warn("KIROKU:", err);
+  return null;
+}
+export const legible = (err) => claro(err) ?? "prueba otra vez";
+export const queFallo = (err) => { const m = claro(err); return m ? m[0].toUpperCase() + m.slice(1) : "Algo ha fallado. Prueba otra vez."; };
 
 // ── Avisos ───────────────────────────────────────────────────────────────
 // `img` y `cabecera`: aviso grande con portada (el de episodio nuevo)

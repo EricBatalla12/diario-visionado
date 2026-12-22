@@ -1,6 +1,6 @@
 // 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
-import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
+import { esc, fmtNota, fmtMedia, rango, genero, MESES, ESTADOS } from "../ui.js";
 import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto, yoMismo, propias, entradas } from "../almacen.js";
 import { afinidad } from "../afinidad.js";
 import { aviso, reducido, anioResumen } from "../ui.js";
@@ -29,9 +29,10 @@ function entradaEclipse(alias) {
 }
 
 // La tarjeta de operador, también en «Editar perfil» (`previa`: sin botones)
-function identidad(s, { previa = false } = {}) {
+// `corta`: en el móvil, fuera del Escaparate, solo avatar, nombre, rango y nivel
+function identidad(s, { previa = false, corta = false } = {}) {
   const op = s.op, quien = sujetoActual(), propio = esPropio(), hechos = s.logros.filter((l) => l.hecho).length;
-  return `<section class="id-op panel esquinas ${claseFondo(quien)}" ${estiloFondo(quien)}>
+  return `<section class="id-op panel esquinas ${corta ? "corta" : ""} ${claseFondo(quien)}" ${estiloFondo(quien)}>
     <div class="id-avatar ${claseMarco(quien)}">
       ${anillo(op.k)}
       ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`
@@ -44,10 +45,10 @@ function identidad(s, { previa = false } = {}) {
       <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
       <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaFundador(esFundador((esPropio() ? yoMismo() : sujetoActual())?.creado))}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
-      <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
+      <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i><b class="id-nv-t">NV ${op.nivel}</b></div>
       </div>
-      <div class="xp" title="${op.xp.toLocaleString("es-ES")} XP${op.siguiente ? ` · rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}` : ""}"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
-        <small><span>faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} XP para el NV ${op.nivel + 1}</span></small></div>
+      <div class="xp" title="${op.xp.toLocaleString("es-ES")} XP · faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}${op.siguiente ? ` · rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}` : ""}"
+        role="img" aria-label="Faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} XP para el nivel ${op.nivel + 1}"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div></div>
       ${!previa && !esPropio() ? (() => { const af = afinidad(propias(), entradas());
         // 22-12 (Eric): en el perfil de otro, lo primero, lo que compartís
         return `<a class="id-afin" href="#/@${esc(quien.alias)}/comparar">${af.pct != null ? `<b>${af.pct} %</b> de afinidad · ` : ""}${af.enComun} en común <span>Comparar ▸</span></a>`; })() : ""}
@@ -55,14 +56,15 @@ function identidad(s, { previa = false } = {}) {
         <div><dt>Vistos</dt><dd>${s.titulosVistos}</dd></div>
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
-        <div><dt>Nota media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div>
+        <div><dt>Nota media</dt><dd>${fmtMedia(s.media)}</dd></div>
       </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}">Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha">Cartas</a>`}</div>`}
     </div>
   </section>`;
 }
 
 const PESTANAS_PF = ["escaparate", "cifras", "logros"];
+let todosLogros = false;   // «Ver los demás» logros, hasta recargar
 let pestanaPf = "escaparate";
 export function pinta(raiz, { stats: s, abreFicha, param }) {
   const propio = esPropio();
@@ -78,7 +80,7 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   const pest = pestanaPf === "escaparate" && !vitrina ? "cifras" : pestanaPf;
   const tab = (k) => `data-pf="${k}" ${k === pest ? "" : "hidden"}`;
   raiz.innerHTML = `
-  ${identidad(s)}
+  ${identidad(s, { corta: Boolean(vitrina) && pest !== "escaparate" })}
   <nav class="pf-pest" role="tablist" aria-label="Perfil">${[["escaparate", "Escaparate"], ["cifras", "Estadísticas"], ["logros", `Logros <small>${hechos}/${s.logros.length}</small>`]]
     .filter(([k]) => k !== "escaparate" || vitrina).map(([k, t]) => `<button type="button" role="tab" class="ed-pest ${k === pest ? "on" : ""}" aria-selected="${k === pest}" data-pf-ir="${k}"><span>${t}</span></button>`).join("")}</nav>
   <div class="pf-tab" ${tab("escaparate")}>${vitrina}</div>
@@ -112,16 +114,20 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
 
   <div class="pf-tab" ${tab("logros")}>
   <section class="panel p-logros">
-    <h2 class="p-tit"><span>Logros</span><i>実績</i><small>${hechos} de ${s.logros.length}</small></h2>
+    <h2 class="p-tit"><span>Logros</span><i>実績</i></h2>
     ${(() => { const uno = (l) => `
-      <div class="logro ${l.hecho ? "hecho" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
+      <div class="logro ${l.hecho ? "hecho" : l.actual / l.objetivo >= .8 ? "casi" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
         <div class="logro-jp">${l.jp}</div>
         <div><b>${esc(l.nombre)}</b><small>${esc(l.desc)}</small>
         ${l.hecho ? "" : `<div class="logro-prog"><span style="width:${(l.actual / l.objetivo * 100).toFixed(1)}%"></span></div><em>${l.actual.toLocaleString("es-ES")}/${l.objetivo.toLocaleString("es-ES")}</em>`}</div>
-      </div>`, faltan = s.logros.filter((l) => !l.hecho), ya = s.logros.filter((l) => l.hecho);
+      </div>`, cerca = (l) => l.actual / l.objetivo, faltan = s.logros.filter((l) => !l.hecho).sort((a, b) => cerca(b) - cerca(a)), ya = s.logros.filter((l) => l.hecho);
       // 22-12: primero lo que te falta, con su barra; lo conseguido debajo (en el
       // móvil, en una rejilla de solo kanji: tocar uno dice cuál es)
-      return `${faltan.length ? `<div class="logros">${faltan.map(uno).join("")}</div>` : ""}
+      // Los seis que tienes más cerca; el resto, detrás de un botón (eran 8
+      // pantallas en el móvil)
+      const corta = !todosLogros && faltan.length > 8;
+      return `${faltan.length ? `<div class="logros">${(corta ? faltan.slice(0, 6) : faltan).map(uno).join("")}</div>` : ""}
+        ${corta ? `<div class="logros-mas"><button type="button" class="btn" data-logros-todos>Ver los demás (${faltan.length - 6})</button></div>` : ""}
         ${ya.length ? `<h3 class="logros-sub">Conseguidos <small>${ya.length}</small></h3><div class="logros logros-hechos">${ya.map(uno).join("")}</div>` : ""}`; })()}
   </section>
   </div>`;
@@ -132,8 +138,16 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
     pestanaPf = b.dataset.pfIr;
     raiz.querySelectorAll("[data-pf-ir]").forEach((x) => { const si = x === b; x.classList.toggle("on", si); x.setAttribute("aria-selected", si); });
     raiz.querySelectorAll(".pf-tab").forEach((x) => { x.hidden = x.dataset.pf !== pestanaPf; });
+    // Sin escaparate no se encoge: sus botones no estarían en ninguna pestaña
+    raiz.querySelector(".id-op").classList.toggle("corta", Boolean(vitrina) && pestanaPf !== "escaparate");
     // La rejilla del escaparate se mide al verse
     window.dispatchEvent(new Event("resize"));
+  });
+  raiz.querySelector("[data-logros-todos]")?.addEventListener("click", () => {
+    todosLogros = true;
+    const y = scrollY;
+    pinta(raiz, { stats: s, abreFicha, param });
+    scrollTo(0, y);
   });
   // En el móvil los conseguidos son solo su kanji: tocar uno dice cuál es
   raiz.querySelector(".logros-hechos")?.addEventListener("click", (ev) => {
@@ -174,7 +188,7 @@ function sincronia(s) {
     `Tus notas van <b>${(-d).toFixed(2).replace(".", ",")}</b> puntos por debajo de AniList: mano dura.`;
   const extremos = [...s.pares].sort((a, b) => (b.tuya - b.ellos) - (a.tuya - a.ellos));
   const pts = s.pares.map((p) => `<circle cx="${x(Math.max(3, p.ellos)).toFixed(1)}" cy="${y(Math.max(3, p.tuya)).toFixed(1)}" r="3.6"
-      class="${p.tuya - p.ellos >= 0 ? "pt-mas" : "pt-menos"}" data-uid="${esc(p.e.uid)}"><title>${esc(p.e.titulo)} — tú ${fmtNota(p.tuya)} · AniList ${p.ellos.toFixed(1)}</title></circle>`).join("");
+      class="${p.tuya - p.ellos >= 0 ? "pt-mas" : "pt-menos"}" data-uid="${esc(p.e.uid)}"><title>${esc(p.e.titulo)} — tú ${fmtNota(p.tuya)} · AniList ${fmtNota(+p.ellos.toFixed(1))}</title></circle>`).join("");
   const ejes = [4, 6, 8, 10].map((v) => `<line x1="${x(v)}" y1="${y(3)}" x2="${x(v)}" y2="${y(10)}" class="rej"/><text x="${x(v)}" y="${B + 13}" class="eje">${v}</text>
     <line x1="${x(3)}" y1="${y(v)}" x2="${x(10)}" y2="${y(v)}" class="rej"/><text x="${L - 7}" y="${y(v) + 3}" class="eje ini">${v}</text>`).join("");
   return `<div class="sinc-cifra"><b>${sinc.toFixed(1).replace(".", ",")}</b><span>%</span><small>tasa de sincronía con AniList</small></div>
@@ -211,7 +225,7 @@ function histograma(s) {
   const max = Math.max(...cubos);
   return `<div class="histo">${cubos.map((n, i) => { const r = rango(i === 10 ? 10 : i + 0.5);
       return `<div class="histo-c ${r.clase}" title="${n} con nota ${i}${i < 10 ? "–" + (i + 0.9).toFixed(1) : ""}"><span style="height:${max ? n / max * 100 : 0}%"><em>${n || ""}</em></span><small>${i}</small></div>`; }).join("")}</div>
-    <p class="histo-pie">Media <b>${fmtNota(+s.media.toFixed(2))}</b> · Mediana <b>${fmtNota(mediana(s.notas))}</b> · ${s.diez} diez</p>`;
+    <p class="histo-pie">Media <b>${fmtMedia(s.media)}</b> · Mediana <b>${fmtNota(mediana(s.notas))}</b> · ${s.diez} diez</p>`;
 }
 const mediana = (a) => { const b = [...a].sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : +((b[m - 1] + b[m]) / 2).toFixed(2); };
 

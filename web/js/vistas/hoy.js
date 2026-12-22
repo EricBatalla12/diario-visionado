@@ -1,5 +1,6 @@
 // 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
 // episodios de la semana, qué ver si no sabes qué, y las misiones.
+import { abreEnEpisodios } from "../ficha.js";
 import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen, pista } from "../ui.js";
 import { propias, actualiza, deshaz, operacion, entrada, coleccionPropia } from "../almacen.js";
 import * as Adv from "../adviento.js";
@@ -110,7 +111,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     if (ad) { alDia(ad.dataset.aldia); return; }
     if (ev.target.closest("[data-todo]")) { verTodo = !verTodo; raiz.classList.remove("anima"); return pinta(raiz, { abreFicha, stats }); }
     const x = ev.target.closest("[data-uid]");
-    if (x) abreFicha(x.dataset.uid);
+    if (x) abreEnEpisodios(x.dataset.uid);   // 22-12: lo que estás viendo se abre en sus episodios
   });
   conectaDeslizar(v, ".vh[data-uid]");
   const hp = raiz.querySelector(".hoy-pausa");
@@ -251,12 +252,12 @@ function calendario(lista) {
   const hoyDia = semana === 0 ? (new Date().getDay() + 6) % 7 : -1;
   const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(desde); d.setDate(d.getDate() + i); return { d, items: [] }; });
   for (const x of eps) dias[(new Date(x.t * 1000).getDay() + 6) % 7].items.push(x);
-  return `<h2 class="p-tit"><span>${semana ? "La semana que viene" : "Esta semana"}</span><i>放送</i><small>${eps.length} episodio${eps.length === 1 ? "" : "s"}</small>
+  // 22-12: sin nada que enseñar, una sola línea: lo dice el título
+  const nada = que !== "manga" && !eps.length;
+  if (nada && !sigo(lista).length) return `<h2 class="p-tit cal-nada-l"><span>Esta semana</span><small>nada tuyo en emisión</small><a class="btn cal-mueve" href="#/temporada">Esta temporada ▸</a></h2>`;
+  return `<h2 class="p-tit ${nada ? "cal-nada-l" : ""}"><span>${semana ? "La semana que viene" : "Esta semana"}</span><i>放送</i><small>${nada ? "nada tuyo" : `${eps.length} episodio${eps.length === 1 ? "" : "s"}`}</small>
       <button class="btn cal-mueve" data-semana="${semana ? 0 : 1}">${semana ? "◀ Esta semana" : "La que viene ▶"}</button></h2>
-    ${que === "manga" ? ""
-      // 22-12: una semana sin nada, en una línea (antes, siete días vacíos)
-      : sigo(lista).length && !eps.length ? `<p class="tenue cal-vacia">${semana ? "Esa semana" : "Esta semana"} no sale nada de lo tuyo.</p>`
-      : sigo(lista).length ? `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
+    ${que === "manga" || nada ? "" : `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
       <h3><i>${DIAS_JP[i]}</i><b>${DIAS[i]}</b><small>${x.d.getDate()}</small></h3>
       <div class="cal-eps">${x.items.map((it) => { const e = por.get(it.id), salio = it.t <= ahora, visto = (e.progreso || 0) >= it.ep;
         // 0.9.9 (Eric, 12-12): si después de este solo queda uno, se avisa; y el último, también
@@ -265,7 +266,7 @@ function calendario(lista) {
         return `<button class="cal-ep ${visto ? "visto" : salio ? "salio" : ""} ${e.estado === "pendiente" ? "pend" : ""}" data-uid="${esc(e.uid)}" style="--tinte:${esc(e.media?.coverImage?.color || "var(--cian)")}" title="${esc(e.titulo)} · episodio ${it.ep} · ${estado.toLowerCase()}${e.estado === "pendiente" ? " · en pendientes" : ""}">
           <span class="cal-img">${cartel(e)}</span><span class="cal-num">EP ${it.ep}</span><span class="cal-hora">${visto ? "✓" : salio ? "Ya" : estado}</span>
           <span class="cal-t">${fin}${e.estado === "pendiente" && !visto ? `<small>En pendientes</small>` : ""}<b>${esc(e.titulo)}</b></span></button>`; }).join("") || `<span class="cal-nada">—</span>`}</div>
-    </div>`).join("")}</div>` : `<p class="tenue cal-vacia">Nada tuyo en emisión. <a href="#/temporada">Esta temporada ▸</a></p>`}`;
+    </div>`).join("")}</div>`}`;
 }
 
 // En el móvil la semana es una tira: empieza en hoy (o en lo primero que venga)

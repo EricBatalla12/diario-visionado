@@ -1,7 +1,7 @@
 // 05 · TEMPORADA — lo que sigues en emisión con la cuenta atrás al próximo
 // episodio, y el catálogo de la temporada de AniList para apuntarte cosas.
 // Desde la 0.9.3 (B14), la pestaña «Explorar»: todo AniList con filtros.
-import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES, ESTADOS } from "../ui.js";
+import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES, ESTADOS, legible, queFallo } from "../ui.js";
 import { entradas, porMedia, anade, actualiza, yoMismo } from "../almacen.js";
 import { recientes, haceDias, quitados, quita } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
@@ -191,7 +191,7 @@ async function continua(caja, abreFicha) {
     if (a) return abrePrevia(items.find((x) => x.n.id === id).n);
     (a || b).disabled = true;
     let m;
-    try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + err.message); (a || b).disabled = false; return; }
+    try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + legible(err)); (a || b).disabled = false; return; }
     if (!m) { aviso("AniList no lo encuentra."); return; }
     const e = porMedia(id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
     aviso(`«${e.titulo}» a pendientes.`);
@@ -206,7 +206,7 @@ async function catalogo(caja, abreFicha) {
       cache.set(k, { ...r, pagina: 1 });
     }
   } catch (err) {
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(queFallo(err))}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
     caja.querySelector("[data-reintenta]").addEventListener("click", () => {
       caja.innerHTML = `${ESQUELETO}`;
       catalogo(caja, abreFicha);
@@ -228,7 +228,7 @@ async function catalogo(caja, abreFicha) {
         const nuevas = r.media.filter((m) => !c.media.some((x) => x.id === m.id));
         c.media.push(...nuevas); c.hayMas = r.hayMas; c.pagina++;
         if (caja.isConnected) anadeCartas(caja, nuevas.filter((m) => !escondido(m)), c.hayMas);
-      } catch (err) { aviso("AniList no respondió: " + err.message); mas.disabled = false; mas.textContent = "Cargar más"; }
+      } catch (err) { aviso("AniList no respondió: " + legible(err)); mas.disabled = false; mas.textContent = "Cargar más"; }
       return;
     }
     if (ev.target.closest("[data-fuera]")) return editaFuera();
@@ -282,7 +282,7 @@ function tarjeta(m, por = null) {
     <div class="carta-marco" data-abre="${m.id}" role="button" tabindex="0">
       <div class="carta-img">${cartel(falso)}</div>
       <div class="carta-brillo"></div>
-      ${m.averageScore ? `<span class="carta-comunidad">${(m.averageScore / 10).toFixed(1)}</span>` : ""}
+      ${m.averageScore ? `<span class="carta-comunidad">${(m.averageScore / 10).toFixed(1).replace(".", ",")}</span>` : ""}
       ${sig ? `<span class="carta-emision" title="${total ? `Episodio ${sig.episode} de ${total}` : `Episodio ${sig.episode}; total sin confirmar`}">EP ${sig.episode}${total ? `/${total}` : ""} · ${cuentaAtras(sig.airingAt - Date.now() / 1000)}</span>`
         : total ? `<span class="carta-emision total" title="${total} episodios">${total} EP</span>` : ""}
       <div class="carta-pie"><h3>${esc(falso.titulo)}</h3>
@@ -406,7 +406,7 @@ async function resultados(caja, abreFicha) {
     }
   } catch (err) {
     if (!caja.isConnected) return;
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(queFallo(err))}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
     caja.querySelector("[data-reintenta]").addEventListener("click", () => { caja.innerHTML = `${ESQUELETO}`; resultados(caja, abreFicha); });
     return;
   }
@@ -427,7 +427,7 @@ async function resultados(caja, abreFicha) {
         if (caja.isConnected) anadeCartas(caja, visiblesDe(nuevas), yo.hayMas);
         // Sin nada nuevo que enseñar y sin más: que no quede el «Ya tienes los N primeros»
         if (caja.isConnected && !yo.hayMas && !visiblesDe(yo.media).length) { const p = caja.querySelector(".ex-nada"); if (p) p.textContent = "Ya tienes todo lo de aquí."; }
-      } catch (err) { aviso("AniList no respondió: " + err.message); mas.disabled = false; mas.textContent = "Cargar más"; }
+      } catch (err) { aviso("AniList no respondió: " + legible(err)); mas.disabled = false; mas.textContent = "Cargar más"; }
       return;
     }
     const b = ev.target.closest("[data-anade]");
@@ -532,7 +532,7 @@ async function resultadosMezcla(caja, elegidas, abreFicha) {
   }
   catch (err) {
     if (vez !== mzVez || !caja.isConnected) return;
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(err.message)}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo hablar con AniList.</p><p class="tenue">${esc(queFallo(err))}</p><button class="btn" data-reintenta>Reintentar</button></div>`;
     caja.querySelector("[data-reintenta]").addEventListener("click", () => { caja.innerHTML = `<div class="cargando"><span></span>Mezclando…</div>`; resultadosMezcla(caja, elegidas, abreFicha); });
     return;
   }
@@ -601,7 +601,7 @@ function editaFuera() {
   d.querySelector("[data-si]").addEventListener("click", async () => {
     d.close();
     try { await ponGenerosFuera([...sel]); aviso(sel.size ? `No verás ${[...sel].map((g) => genero(g)).join(", ")} en Explorar.` : "Ya no escondes ningún género."); }
-    catch (err) { aviso("Se ha cambiado aquí, pero no se pudo guardar en tu cuenta: " + err.message); }
+    catch (err) { aviso("Se ha cambiado aquí, pero no se pudo guardar en tu cuenta: " + legible(err)); }
   });
   d.showModal();
 }

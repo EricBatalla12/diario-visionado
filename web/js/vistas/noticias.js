@@ -39,7 +39,11 @@ export async function pinta(raiz) {
   const d = await N.carga();
   if (!raiz.isConnected) return;
   const caja = raiz.querySelector("[data-nw-lista]"), fil = raiz.querySelector("[data-nw-filtros]");
-  if (!d) { caja.innerHTML = `<p class="tenue nw-vacio">Ahora no se pueden leer las noticias. Prueba dentro de un rato.</p>`; return; }
+  if (!d) { 
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">断</div><p>No se pudieron leer las noticias.</p><button class="btn" data-reintenta>Reintentar</button></div>`;
+    caja.querySelector("[data-reintenta]").addEventListener("click", () => pinta(raiz));
+    return;
+  }
   conectaTuyo(caja);
   const dibuja = () => {
     const elegidas = N.fuentesElegidas(d);

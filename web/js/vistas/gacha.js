@@ -9,7 +9,7 @@
 // La lógica del sorteo vive en ../gacha.js; aquí solo se pinta. Lo guardado
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
-import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista } from "../ui.js";
+import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista, legible, queFallo } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
 import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
@@ -257,7 +257,7 @@ async function recogeCalendario(b) {
     const r = await recogeNube(G.fechaClave());
     aplicaGacha({ gacha: r.gacha });
     aviso(r.fragmentos ? `暦 Séptimo día: ${r.tickets} tickets y ${r.fragmentos} fragmentos.` : `暦 Calendario: +${r.tickets} ticket.`, { tipo: "logro" });
-  } catch (err) { aviso(err.message); b.disabled = false; }
+  } catch (err) { aviso(queFallo(err)); b.disabled = false; }
 }
 
 // ── Navidad (0.9.10): el regalo del 25 y del 6 ──────────────────────────
@@ -304,7 +304,7 @@ async function regaloNavidad(dia) {
     setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos([c]).fin);
   } catch (err) {
     girando = false;
-    aviso("No se pudo abrir el regalo: " + err.message);
+    aviso("No se pudo abrir el regalo: " + legible(err));
     if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
     recarga().catch(() => {});
   }
@@ -541,7 +541,7 @@ async function invoca(n, { diaria = false } = {}) {
     setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos(res.cartas).fin);
   } catch (err) {
     girando = false;
-    aviso("No se pudo invocar: " + err.message);
+    aviso("No se pudo invocar: " + legible(err));
     if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
     // Si se cortó la red a medias, puede que la tirada sí se guardara
     recarga().catch(() => {});
@@ -677,7 +677,7 @@ async function compruebaSets(pozo) {
       const est = await premia(s.id);
       aplicaGacha({ gacha: est });
       aviso(`Set completo: ${s.nombre}. +${G.TICKETS_SET} tickets${s.id === Adv.SET ? " y el marco Nieve (en Editar perfil → Aspecto)" : ""}`, { tipo: "logro" });
-    } catch (err) { aviso("No se pudo cobrar el set: " + err.message); }
+    } catch (err) { aviso("No se pudo cobrar el set: " + legible(err)); }
     finally { premiando.delete(s.id); }
   }
 }
@@ -722,7 +722,7 @@ function canjear() {
     try {
       aplicaGacha({ gacha: await canjea(n) });
       aviso(`${plural(gasta, "fragmento", "fragmentos")} → ${plural(n, "ticket", "tickets")}`);
-    } catch (err) { aviso(err.message); recarga().catch(() => {}); }
+    } catch (err) { aviso(queFallo(err)); recarga().catch(() => {}); }
     dlgCanje.close();
   });
   dlgCanje.showModal();
@@ -766,7 +766,7 @@ function conecta(raiz, propio) {
       if (porMedia(id)) return repinta();
       const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
       aviso(`«${e.titulo}» a pendientes.`);
-    } catch (err) { aviso("No se pudo añadir: " + err.message); b.disabled = false; }
+    } catch (err) { aviso("No se pudo añadir: " + legible(err)); b.disabled = false; }
   });
   raiz.querySelector("[data-pule]")?.addEventListener("click", () => {
     const n = coleccionPropia().gacha?.fragmentos || 0;
@@ -781,7 +781,7 @@ function conecta(raiz, propio) {
   raiz.querySelectorAll("[data-busca]").forEach((b) => b.addEventListener("click", async () => {
     const c = coleccionSujeto().cartas.find((x) => x.mediaId === +b.dataset.busca);
     b.disabled = true;
-    try { if (c) await cambios.alternaBusca(c); } catch (err) { aviso(err.message); }
+    try { if (c) await cambios.alternaBusca(c); } catch (err) { aviso(queFallo(err)); }
     repinta();
   }));
   // Álbum

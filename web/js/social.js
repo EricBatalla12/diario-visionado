@@ -1,7 +1,7 @@
 // Lo social de los comentarios (0.9.4): normas (D2), me gusta (B20),
 // reportes de spoiler (D3), avisos del admin y el contador de reportes que
 // ve el admin en el menú ⋮. Todo lo impone la base de datos; aquí se pinta.
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, pregunta } from "./ui.js";
 import { yoMismo, ponPerfil } from "./almacen.js";
 import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos, avisoRankingLeido, apuntaAvisoRanking } from "./nube.js";
 
@@ -36,7 +36,7 @@ export function normas() {
     d.setAttribute("aria-labelledby", "normas-tit");
     d.innerHTML = `<div class="am-cab"><i aria-hidden="true">規則</i><h2 id="normas-tit">Una norma antes de seguir</h2></div>
       <p class="normas-grande"><b>Nada de spoilers en los comentarios.</b></p>
-      <p>Lo que escribes en tus registros lo leen otros operadores que quizá aún no lo han visto. Cuenta qué te pareció, no qué pasa.</p>
+      <p>Lo que escribes en tus registros lo lee gente que quizá aún no lo han visto. Cuenta qué te pareció, no qué pasa.</p>
       <ul class="normas-l">
         <li><i>⚑</i><span>Cualquiera puede reportar un comentario como spoiler.</span></li>
         <li><i>隠</i><span>El admin puede ocultarlo, avisarte o <b>banearte</b>: mientras dure, tus comentarios no se ven y no puedes comentar, recomendar, dar me gusta ni pedir amistad.</span></li>
@@ -71,7 +71,8 @@ export async function avisoRanking() {
   if (leido) { try { localStorage.setItem(CLAVE_RANKING(), "1"); } catch {} return; }
   if (document.querySelector("dialog[open]")) await new Promise((r) => setTimeout(r, 1500));
   const entra = entraRanking(), nueva = entra > new Date();
-  return new Promise((listo) => {
+  return new Promise((listo0) => {
+    const listo = () => listo0(true);   // 22-12: ha salido
     const d = document.createElement("dialog");
     d.className = "rk-aviso aviso-modal";
     d.setAttribute("aria-labelledby", "rk-tit");
@@ -83,7 +84,7 @@ export async function avisoRanking() {
         <li><i>∞</i><span>Lo que viste hace tiempo, márcalo como <b>«∞ Atemporal»</b>: así no cuenta para la semana.</span></li>
         <li><i>月</i><span>Las cuentas no entran en el ranking hasta <b>un mes</b> después de crearlas${nueva ? `: la tuya entra el <b>${esc(entra.toLocaleDateString("es-ES", { day: "numeric", month: "long" }))}</b>` : ""}.</span></li>
       </ul>
-      <label class="rk-op"><span>¿Qué te parece el ranking de operadores? <small>Opcional. Lo lee el admin.</small></span>
+      <label class="rk-op"><span>¿Qué te parece el ranking de la semana? <small>Opcional. Lo lee el admin.</small></span>
         <textarea maxlength="1000" rows="3" placeholder="Tu opinión (si quieres)"></textarea></label>
       <div class="fi-acc"><button class="btn primario" data-ok>Lo he leído</button></div>`;
     document.body.append(d);
@@ -227,7 +228,7 @@ export async function yaReportados() {
   return reportados;
 }
 export async function reportaSpoiler(entrada) {
-  if (!confirm("¿Reportar este comentario como spoiler? Lo verá el admin, que decidirá si lo oculta.")) return false;
+  if (!await pregunta("¿Reportar este comentario como spoiler?", { texto: "Lo verá el admin, que decidirá si lo oculta.", si: "Reportar" })) return false;
   try {
     await reporta(entrada);
     (await yaReportados()).add(entrada);

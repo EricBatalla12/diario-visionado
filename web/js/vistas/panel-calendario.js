@@ -3,7 +3,7 @@
 // próximos episodios de lo que tienes en Viendo. La base de datos guarda solo la
 // huella del token, así que el enlace se enseña una vez, al crearlo; si lo
 // pierdes, se cambia (el de antes deja de valer). Sin la migración, no sale.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, pregunta } from "../ui.js";
 import { calendarioEstado, calendarioCrea, calendarioQuita } from "../nube.js";
 
 const CAB = `<h2 class="p-tit"><span>Calendario en tu móvil</span><i>暦</i></h2>`;
@@ -25,7 +25,7 @@ export async function panel(caja) {
   const pinta = () => {
     const e = nuevo && enlaces(nuevo);
     caja.innerHTML = `${CAB}
-      <p class="priv-nota cal-que">Los próximos episodios de lo que tienes en <b>Viendo</b>, en el calendario de tu móvil (Google Calendar, el del iPhone…), con aviso cuando sale cada uno. Se actualiza solo cada pocas horas.</p>
+      <p class="priv-nota cal-que">Los episodios de lo que tienes en <b>Viendo</b>, en el calendario de tu móvil, con aviso cuando sale cada uno.</p>
       ${e ? `<div class="cal-nuevo" data-cal-nuevo>
           <p class="cal-ojo"><b>Este es tu enlace.</b> Solo se enseña ahora: guárdalo o añádelo ya. No lo compartas: quien lo tenga ve lo que tienes en Viendo.</p>
           <div class="cal-url"><input readonly value="${esc(e.url)}" aria-label="Enlace de tu calendario" data-cal-url><button class="btn" data-cal-copia>Copiar</button></div>
@@ -42,7 +42,7 @@ export async function panel(caja) {
   };
   pinta();
   const crea = async (cambia) => {
-    if (cambia && !confirm("¿Cambiar el enlace? El de ahora deja de valer: tendrás que añadir el nuevo a tu calendario.")) return;
+    if (cambia && !await pregunta("¿Cambiar el enlace?", { texto: "El de ahora deja de valer: tendrás que añadir el nuevo a tu calendario.", si: "Cambiarlo" })) return;
     ocupado = true;
     try {
       nuevo = await calendarioCrea();
@@ -63,7 +63,7 @@ export async function panel(caja) {
       return;
     }
     if (ev.target.closest("[data-cal-quita]")) {
-      if (!confirm("¿Quitar el enlace? Tu calendario dejará de recibir los episodios.")) return;
+      if (!await pregunta("¿Quitar el enlace?", { texto: "Tu calendario dejará de recibir los episodios.", si: "Quitarlo", peligro: true })) return;
       ocupado = true;
       try { await calendarioQuita(); nuevo = null; estado = { tiene: false, creado: null, usado: null }; aviso("Enlace quitado."); }
       catch (err) { aviso(err.message); }

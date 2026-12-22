@@ -73,6 +73,23 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
   });
   // `fecha` (p. ej. "2026-12-20T12:00:00+01:00"): finge ese momento con un Date de imitación, en cada carga
   if (fecha) await p.evaluateOnNewDocument((f) => { const D = Date, delta = D.parse(f) - D.now(); window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(D.now() + delta); } static now() { return D.now() + delta; } }; }, fecha);
+  // 22-12: las confirmaciones son ahora una ventana propia (`pregunta` en ui.js), no
+  // el confirm() del navegador. Una prueba que acepta los diálogos (p.on("dialog"))
+  // acepta también esas: se pulsa «sí» en cuanto salen.
+  await p.evaluateOnNewDocument(() => {
+    new MutationObserver(() => {
+      if (sessionStorage.getItem("prueba:acepta") !== "1") return;
+      setTimeout(() => document.querySelector("dialog.pregunta[open] [data-si]")?.click(), 0);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const on0 = p.on.bind(p);
+  p.on = (ev, fn) => {
+    if (ev === "dialog") {
+      p.evaluateOnNewDocument(() => sessionStorage.setItem("prueba:acepta", "1")).catch(() => {});
+      p.evaluate(() => sessionStorage.setItem("prueba:acepta", "1")).catch(() => {});
+    }
+    return on0(ev, fn);
+  };
   await p.evaluateOnNewDocument((db, ses, ls, parche, votoAviso) => {
     if (sessionStorage.getItem("__listo")) return;
     sessionStorage.setItem("__listo", "1"); sessionStorage.setItem("kiroku:arrancado", "1");

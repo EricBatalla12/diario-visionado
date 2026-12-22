@@ -8,7 +8,7 @@
 // Sin tiempo real (el supabase-js propio no lo trae): las conversaciones se
 // leen con el sondeo del buzón (al arrancar, al volver a la pestaña y cada 3
 // min) y la conversación abierta, cada 6 s mientras está a la vista.
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, pregunta } from "./ui.js";
 import * as nube from "./nube.js";
 import * as amigos from "./amigos.js";
 
@@ -120,7 +120,7 @@ function listaConvs(caja) {
   if (location.hash.split("/").length > 3) history.replaceState(null, "", "#/buzon/mensajes");
   const l = lista(), conAmigos = amigos.amigos(), sin = conAmigos.filter((a) => !l.some((c) => c.otro.id === a.id));
   if (!conAmigos.length && !l.length) {
-    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">便</div><p>Los mensajes son solo entre amigos.</p><p class="tenue">Pide amistad desde el perfil de alguien (en Gente) y, cuando la acepte, podréis escribiros.</p></div>${AVISO}`;
+    caja.innerHTML = `<div class="vacio"><div class="vacio-jp">便</div><p>Solo entre amigos.</p><a class="btn" href="#/operadores">Gente ▸</a></div>${AVISO}`;
     return;
   }
   caja.innerHTML = `${l.length ? `<ul class="msj-convs">${l.map((c) => `<li><button class="msj-conv ${c.sin_leer ? "nuevo" : ""}" data-con="${esc(c.otro.id)}">
@@ -209,7 +209,7 @@ function conversacion(caja, otro, volver) {
     } catch (err) { aviso(err.message); }
   }
   async function borra(id) {
-    if (!confirm("¿Borrar el mensaje? Desaparece también para tu amigo.")) return;
+    if (!await pregunta("¿Borrar el mensaje?", { texto: "Desaparece también para tu amigo.", si: "Borrar", peligro: true })) return;
     try {
       await nube.borraMensaje(id);
       viejos = Object.assign(viejos.filter((m) => m.id !== id), { mas: viejos.mas });
@@ -219,7 +219,7 @@ function conversacion(caja, otro, volver) {
     } catch (err) { aviso(err.message); }
   }
   async function reporta(id) {
-    if (!confirm(`¿Reportar este mensaje al admin?\n\nLo verá el admin (solo este mensaje, no la conversación) y decidirá si lo borra o avisa a ${otro.nombre}. No se le dice quién lo ha reportado.\n\nSi no quieres saber nada de esta persona, también puedes bloquearla desde su perfil.`)) return;
+    if (!await pregunta("¿Reportar este mensaje al admin?", { si: "Reportar", texto: `Lo verá el admin (solo este mensaje, no la conversación) y decidirá si lo borra o avisa a ${otro.nombre}. No se le dice quién lo ha reportado.\nSi no quieres saber nada de esta persona, también puedes bloquearla desde su perfil.` })) return;
     try {
       const r = await nube.reportaMensaje(id);
       aviso(r === "ya" ? "Ya lo habías reportado." : "Reportado. Gracias: el admin lo mirará.");

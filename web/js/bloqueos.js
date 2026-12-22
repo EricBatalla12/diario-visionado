@@ -1,8 +1,8 @@
 // 1.0 (H): bloquear a alguien. Desde su perfil (⋮ → Bloquear a @alias) y se
-// deshace en Editar perfil → Privacidad. Quien manda es la base de datos
+// deshace en Editar perfil → Privacidad y cuenta. Quien manda es la base de datos
 // (kiroku_bloquea y las reglas de siempre): ninguno de los dos ve al otro, y se
 // borra lo que había entre los dos. Aquí, preguntar, avisar y repintar.
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, pregunta } from "./ui.js";
 import * as nube from "./nube.js";
 import * as amigos from "./amigos.js";
 
@@ -10,7 +10,7 @@ const avatar = (p) => p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" ref
 
 export async function bloquea(p) {
   if (!p?.id) return;
-  const si = confirm(`¿Bloquear a @${p.alias}?\n\nNinguno de los dos verá al otro: ni el perfil, ni el archivo, ni la actividad, el ranking, los comentarios, las notas o las reacciones. No os podréis pedir amistad, recomendar ni proponer intercambios. Se rompe vuestra amistad y se borra lo pendiente entre los dos, también vuestra conversación de Mensajes.\n\nNo se le avisa. Lo puedes deshacer en Editar perfil → Privacidad.`);
+  const si = await pregunta(`¿Bloquear a @${p.alias}?`, { si: "Bloquear", peligro: true, texto: "Ninguno de los dos verá al otro: ni el perfil, ni el archivo, ni la actividad, el ranking, los comentarios, las notas o las reacciones. No os podréis pedir amistad, recomendar ni proponer intercambios. Se rompe vuestra amistad y se borra lo pendiente entre los dos, también vuestra conversación de Mensajes.\nNo se le avisa. Lo puedes deshacer en Editar perfil → Privacidad y cuenta." });
   if (!si) return;
   try {
     const r = await nube.bloquea(p.id);
@@ -37,7 +37,7 @@ export async function panel(nodo) {
     try {
       await nube.desbloquea(b.dataset.desbloquea);
       (await import("./vistas/operadores.js").catch(() => null))?.olvida?.();
-      aviso(`Has desbloqueado a @${b.dataset.alias}. La amistad no vuelve sola: si queréis, pedidla otra vez.`);
+      aviso(`@${b.dataset.alias} desbloqueado. Para ser amigos, pedidlo otra vez.`);
     } catch (err) { aviso(err.message); }
     panel(nodo);
   }));

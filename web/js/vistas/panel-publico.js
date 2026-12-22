@@ -15,7 +15,7 @@ export function panel(caja) {
       <button role="radio" aria-checked="${si}" class="${si ? "on" : ""}" data-pub="1"><i>開</i><b>Activado</b><small>Quien tenga el enlace ve tu resumen, sin cuenta</small></button>
     </div>
     ${si ? `<p class="pb-url"><code>${esc(url)}</code></p><div class="fi-acc"><button class="btn" data-copia>⧉ Copiar enlace</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Ver cómo se ve ↗</a></div>` : ""}
-    <p class="priv-nota">Enseña tu nombre y foto, el nivel, las cifras, los géneros, el escaparate y las listas que marques como «Enlace público». <b>No enseña</b> tus comentarios ni tu archivo título a título.${yo.privado ? " Tu archivo sigue siendo privado para los demás operadores." : ""}</p>`;
+    <details class="pv-mas"><summary>¿Qué enseña?</summary><p class="priv-nota">Tu nombre y foto, el nivel, las cifras, los géneros, el escaparate y las listas que marques como «Enlace público». <b>No enseña</b> tus comentarios ni tu archivo título a título.${yo.privado ? " Tu archivo sigue siendo privado para los demás operadores." : ""}</p></details>`;
   caja.querySelectorAll("[data-pub]").forEach((b) => b.addEventListener("click", async () => {
     const v = b.dataset.pub === "1";
     if (ocupado || v === si) return;

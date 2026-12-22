@@ -333,7 +333,7 @@ export function traduce(error) {
   if (/kiroku_amistad_tope/.test(m)) return new Error("Tienes 50 solicitudes de amistad sin responder: cancela alguna.");
   if (/kiroku_amistad_max/.test(m)) return new Error("Has llegado al máximo de 500 amigos.");
   if (/kiroku_amistad_id/.test(m)) return new Error("Esa solicitud ya no está.");
-  if (/kiroku_amistad_quien/.test(m)) return new Error("Ese operador ya no existe.");
+  if (/kiroku_amistad_quien/.test(m)) return new Error("Esa cuenta ya no existe.");
   if (/kiroku_reporte_tope/.test(m)) return new Error("Tienes 30 reportes sin resolver: espera a que los revisen.");
   if (/kiroku_reporte_id|kiroku_megusta|row-level security.*megusta/.test(m)) return new Error("Ese comentario ya no se puede ver.");
   if (/megusta_pkey/.test(m)) return new Error("Ya le habías dado me gusta.");
@@ -343,7 +343,7 @@ export function traduce(error) {
   if (/kiroku_zona_tope: límite/.test(m)) return new Error("Has llegado al límite de 2000 títulos en la zona.");
   if (/adulto_permisos_check/.test(m)) return new Error("Tu zona ya la ves tú: elige a otra persona.");
   if (/adulto_entradas_comentario_check/.test(m)) return new Error("El comentario va hasta 600 caracteres.");
-  if (/already linked|identity_already_exists/i.test(m)) return new Error("Esa cuenta ya es de otro operador de KIROKU. Si quieres enlazarla aquí, entra con ella y borra aquella cuenta primero.");
+  if (/already linked|identity_already_exists/i.test(m)) return new Error("Esa cuenta ya es de otra cuenta de KIROKU. Si quieres enlazarla aquí, entra con ella y borra aquella cuenta primero.");
   if (/manual linking|manual_linking_disabled/i.test(m)) return new Error("Enlazar cuentas aún no está activado en el servidor de KIROKU.");
   if (/single identity|single_identity_not_deletable/i.test(m)) return new Error("No puedes quitar la única forma de entrar que tienes.");
   if (/JWT|session|401/.test(m)) return new Error(Math.abs(desfase) > 120
@@ -1031,7 +1031,7 @@ export async function borraNota(id) {
 let conBloqueos = true;
 export const hayBloqueos = () => conBloqueos;
 const ERR_BLOQ = { kiroku_bloqueo_admin: "Al admin no se le puede bloquear.", kiroku_bloqueo_tope: "Ya tienes 500 bloqueados.",
-  kiroku_bloqueo_quien: "Ese operador ya no está.", kiroku_reac_falta: "Eso ya no se puede ver.", kiroku_reac_emoji: "Esa reacción no existe.",
+  kiroku_bloqueo_quien: "Esa cuenta ya no está.", kiroku_reac_falta: "Eso ya no se puede ver.", kiroku_reac_emoji: "Esa reacción no existe.",
   kiroku_baneado: "Estás baneado: mientras dure, no puedes reaccionar." };
 const traduceBloq = (error) => {
   const m = error?.message || String(error), k = Object.keys(ERR_BLOQ).find((x) => m.includes(x));

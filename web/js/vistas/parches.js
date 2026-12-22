@@ -13,17 +13,19 @@ let visibles = POR_TANDA;
 // Escapa el texto y convierte **así** en negrita
 const texto = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
-const parche = (p, i) => `
-    <article class="parche panel ${i === 0 ? "esquinas ultimo" : ""}">
-      <header class="pc-cab">
+// 22-12 (Eric: «solo la última abierta»): las anteriores, plegadas con su
+// título y su fecha
+const cab = (p, i) => `<header class="pc-cab">
         <span class="pc-jp" aria-hidden="true">${esc(p.jp)}</span>
         <div><small>${p.version ? `v${esc(p.version)}${esBeta(p.version) ? " β" : ""} · ` : ""}${esc(p.fecha)}${i === 0 ? ` · <em>último</em>` : ""}</small><h2>${esc(p.titulo)}</h2></div>
-      </header>
-      ${p.secciones.map((s) => `<section class="pc-sec">
+      </header>`;
+const cuerpo = (p) => p.secciones.map((s) => `<section class="pc-sec">
         <h3><i aria-hidden="true">${esc(s.ico)}</i>${esc(s.titulo)}</h3>
         <ul>${s.items.map((t) => `<li>${texto(t)}</li>`).join("")}</ul>
-      </section>`).join("")}
-    </article>`;
+      </section>`).join("");
+const parche = (p, i) => i === 0 ? `
+    <article class="parche panel esquinas ultimo">${cab(p, i)}${cuerpo(p)}</article>` : `
+    <details class="parche panel pc-plegado"><summary>${cab(p, i)}</summary>${cuerpo(p)}</details>`;
 
 const boton = () => {
   const quedan = PARCHES.length - visibles;

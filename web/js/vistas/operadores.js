@@ -47,7 +47,7 @@ export function pinta(raiz) {
   raiz.querySelector("[data-copia]").addEventListener("click", async () => {
     // 0.9.6: con tu alias, para la invitación (sin la migración no estorba)
     const url = invitar.enlace(yoMismo().alias);
-    try { await navigator.clipboard.writeText(url); aviso("Enlace copiado: pásaselo a quien quieras."); } catch { aviso(url); }
+    try { await navigator.clipboard.writeText(url); aviso("Enlace copiado."); } catch { aviso(url); }
   });
   carga(raiz.querySelector("#op-cuerpo"));
 }
@@ -133,7 +133,7 @@ function pintaGente(caja) {
        gente; un índice para ir directo sin bajar hasta abajo -->
   <nav class="ops-indice" aria-label="Ir a">
     <button class="chip" data-ir=".ops-voto" data-ir-voto hidden><i>票</i>Temporada</button>
-    ${hay096() && semanaCache ? `<button class="chip" data-ir=".ops-sem"><i>週</i>Ranking</button><button class="chip" data-ir=".ops-inv"><i>招</i>Invitar</button>` : ""}
+    ${hay096() && semanaCache ? `<button class="chip" data-ir=".ops-sem"><i>週</i>La semana</button><button class="chip" data-ir=".ops-inv"><i>招</i>Invitar</button>` : ""}
     <button class="chip" data-ir=".ops-feed"><i>活</i>Actividad</button>
   </nav>
   <div class="ops">
@@ -153,7 +153,7 @@ function pintaGente(caja) {
           <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p><span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
           ${reac.puede(f.estado) ? reac.hueco(f.id) : ""}
           <small>${hace(Date.parse(f.editado))}</small></div></li>`; }).join("")}</ol>`
-        : `<p class="tenue">Aún no hay actividad de otros operadores. Pásales el enlace.</p>`}
+        : `<p class="tenue">Aún no hay actividad de nadie más.</p><button class="btn" data-copia-vacio>⧉ Copiar enlace para invitar</button>`}
     </section></aside>
   </div>`;
   // Solo se repinta la lista: el campo no pierde el foco al escribir
@@ -165,7 +165,7 @@ function pintaGente(caja) {
     const vis = base.map((o, i) => [o, i]).filter(([o]) => !q || norm(o.p.alias).includes(q) || norm(o.p.nombre).includes(q));
     lista.innerHTML = vis.map(([o, i]) => tarjeta(o, i)).join("")
       || `<div class="vacio"><div class="vacio-jp">${q ? "無" : "友"}</div><p>${q ? `Nadie con «${esc(filtro.q.trim())}»${filtro.solo === "amigos" ? " entre tus amigos" : ""}.` : "Aún no tienes amigos en KIROKU."}</p>
-        ${!q && filtro.solo === "amigos" ? `<p class="tenue">Entra en el perfil de alguien y pulsa «Pedir amistad».</p>` : ""}</div>`;
+        ${!q && filtro.solo === "amigos" ? `<button class="btn" data-solo-todos>Ver a todos ▸</button>` : ""}</div>`;
   };
   // La semana (0.9.6): sigue al filtro de Todos / Amigos
   const cajaSem = caja.querySelector(".ops-sem"), cajaInv = caja.querySelector(".ops-inv");
@@ -191,6 +191,9 @@ function pintaGente(caja) {
     pintaLista(); pintaSemana();
   }));
   caja.querySelector("[data-ops-busca]").addEventListener("input", (ev) => { filtro.q = ev.target.value; guardaFiltro(); pintaLista(); });
+  // 22-12: los vacíos llevan su botón
+  caja.querySelector("[data-copia-vacio]")?.addEventListener("click", () => document.querySelector("#vista [data-copia]")?.click());
+  caja.addEventListener("click", (ev) => { if (ev.target.closest("[data-solo-todos]")) caja.querySelector('[data-solo="todos"]')?.click(); });
   megustaFeed(caja);
   reac.monta(caja.querySelector(".ops-feed"));
 }
@@ -307,7 +310,7 @@ function semanaHTML(d, solo, catAbierta = "episodios") {
     <div class="chips sem-chips" role="tablist" aria-label="Qué se cuenta">${CATEGORIAS.map(([k, nombre]) => `<button class="chip ${k === catAbierta ? "on" : ""}" role="tab" aria-selected="${k === catAbierta}" data-sem-cat="${k}">${nombre}</button>`).join("")}</div>
     <div class="sem-cols">${CATEGORIAS.map(col).join("")}</div>
     ${social.entraRanking(yo) > new Date() ? `<p class="sem-nota sem-entras">Tu cuenta entra en el ranking el <b>${esc(social.entraRanking(yo).toLocaleDateString("es-ES", { day: "numeric", month: "long" }))}</b>, un mes después de crearla.</p>` : ""}
-    <p class="sem-nota">Cuenta lo que avanzas y lo que terminas. No cuentan las importaciones, el primer mes de cada cuenta ni lo que marcas como visto «Atemporal».</p>
+    <details class="pv-mas sem-mas"><summary>¿Qué cuenta?</summary><p class="sem-nota">Lo que avanzas y lo que terminas. No cuentan las importaciones, el primer mes de cada cuenta ni lo que marcas como visto «Atemporal».</p></details>
   </section>`;
 }
 

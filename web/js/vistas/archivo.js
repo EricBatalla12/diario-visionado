@@ -9,7 +9,7 @@ import { conectaDeslizar } from "../deslizar.js";
 import { sumable } from "../progreso.js";
 
 const CLAVE_F = "kiroku:filtros";
-const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true };
+const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true, grandes: false };
 let f = { ...def };
 // Al visitar a otro: solo lo que tú no has terminado (Eric, 3-12). No se guarda:
 // es de cada visita
@@ -18,6 +18,8 @@ let noVisto = false;
 let soloOcultos = false;
 try { f = { ...def, ...JSON.parse(localStorage.getItem(CLAVE_F) || "{}"), texto: "" }; } catch {}
 const guardaF = () => { try { localStorage.setItem(CLAVE_F, JSON.stringify({ ...f, texto: "" })); } catch {} };
+// 22-12: desde el Ranking (▦ ☰ de su cabecera) se vuelve al Archivo en ese modo
+export function ponModo(m) { if (m === "cartas" || m === "dossier") { f.modo = m; guardaF(); } }
 
 // En móvil, los desplegables (tipo, año, género, orden) van recogidos detrás
 // del botón ⚙ para que las cartas asomen sin bajar; esto recuerda si los abriste
@@ -167,7 +169,7 @@ function fila(e) {
     <div class="fila-img">${cartel(e)}</div>
     <div class="fila-t"><h3>${e.soloYo && esPropio() ? `<span class="fila-solo" title="Solo yo: nadie más lo ve">🔒</span> ` : ""}${esc(e.titulo)}</h3><p>${esc(subtitulo(e))}</p></div>
     <span class="fila-estado" style="--c:${es.color}">${es.jp} ${es.nombre}</span>
-    <div class="fila-ep">${total ? `<div class="barra"><span style="width:${Math.min(100, ep / total * 100)}%"></span></div><small>${ep}/${total}</small>` : `<small>${infoTipo(e.tipo).nombre}</small>`}</div>
+    <div class="fila-ep">${total ? `<div class="barra"><span style="width:${Math.min(100, ep / total * 100)}%"></span></div><small>${ep}/${total}</small>` : tipoTipo(e)}</div>
     <p class="fila-com">${esc(e.comentario || "")}</p>
     <span class="fila-nota">${r ? `<b>${fmtNota(e.nota)}</b><i>${r.r}</i>` : "—"}</span>
   </article>`;
@@ -223,17 +225,19 @@ export function pinta(raiz, { stats, primera }) {
       <div class="conmuta" role="group" aria-label="Vista">
         <button class="${f.modo === "cartas" ? "on" : ""}" data-f="modo" data-v="cartas" title="Cartas" aria-label="Ver en cartas">▦</button>
         <button class="${f.modo === "dossier" ? "on" : ""}" data-f="modo" data-v="dossier" title="Dossier" aria-label="Ver en lista">☰</button>
+        <a href="${esPropio() ? "#/tier" : `#/@${esc(sujetoActual().alias)}/tier`}" title="Ranking" aria-label="Ver el ranking">格</a>
       </div>
+      ${f.modo === "cartas" ? `<button class="btn-sagas btn-grandes ${f.grandes ? "on" : ""}" data-grandes aria-pressed="${f.grandes}" title="Cartas más grandes: dos por fila" aria-label="Cartas grandes">⊞</button>` : ""}
       ${f.modo === "cartas" ? `<button class="btn-sagas ${f.agrupa ? "on" : ""}" data-agrupa aria-pressed="${f.agrupa}" title="Agrupar las temporadas de un mismo anime en una carta" aria-label="Sagas">⧉ <span class="bs-t">Sagas</span></button>` : ""}
       ${esPropio() && (soloOcultos || todas.some((e) => e.soloYo)) ? `<button class="btn-sagas btn-solo ${soloOcultos ? "on" : ""}" data-solo-yo aria-pressed="${soloOcultos}" title="Solo lo que tienes como «Solo yo» (nadie más lo ve)" aria-label="Solo yo">🔒 <span class="bs-t">Solo yo</span><small>${todas.filter((e) => e.soloYo).length}</small></button>` : ""}
       ${esPropio() ? "" : `<button class="btn-sagas btn-novisto ${noVisto ? "on" : ""}" data-novisto aria-pressed="${noVisto}" title="Solo lo que tú aún no has terminado" aria-label="No lo he visto">◌ <span class="bs-t">No lo he visto</span></button>`}
-      <button class="btn-filtros ${filtrosAbiertos ? "on" : ""}" data-filtros aria-expanded="${filtrosAbiertos}" aria-label="Tipo, año, género y orden" title="Tipo, año, género y orden">⚙${nActivos ? `<b>${nActivos}</b>` : ""}</button>
+      <button class="btn-filtros ${filtrosAbiertos ? "on" : ""}" data-filtros aria-expanded="${filtrosAbiertos}" aria-label="Tipo, año, género y orden" title="Tipo, año, género y orden">Filtros${nActivos ? ` <b>${nActivos}</b>` : ""}</button>
     </div>
   </section>
 
   <div class="resultado-cuenta" aria-live="polite">${resultado(lista.length, todas.length)}</div>
 
-  <section id="coleccion"></section>`;
+  <section id="coleccion" class="${f.grandes ? "grandes" : ""}"></section>`;
   const monta = (l) => {
     const c = raiz.querySelector("#coleccion");
     c.innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
@@ -283,6 +287,8 @@ export function pinta(raiz, { stats, primera }) {
     ev.currentTarget.setAttribute("aria-expanded", filtrosAbiertos);
   });
   raiz.querySelector("[data-agrupa]")?.addEventListener("click", () => { f.agrupa = !f.agrupa; guardaF(); repinta(); });
+  // 22-12: en el móvil, cartas de dos en dos (de serie, tres)
+  raiz.querySelector("[data-grandes]")?.addEventListener("click", () => { f.grandes = !f.grandes; guardaF(); repinta(); });
   raiz.querySelector("[data-novisto]")?.addEventListener("click", () => { noVisto = !noVisto; repinta(); });
   raiz.querySelector("[data-solo-yo]")?.addEventListener("click", () => { soloOcultos = !soloOcultos; repinta(); });
   // Desplegar o plegar una saga: sus temporadas salen detrás de la carta
@@ -372,6 +378,13 @@ function sel(k, etiqueta, ops) {
   return `<label class="sel"><span>${etiqueta}</span><select data-sel="${k}">${ops.map(([v, n]) =>
     `<option value="${esc(v)}" ${f[k] === v ? "selected" : ""}>${esc(nombre(v, n))}</option>`).join("")}</select></label>`;
 }
+// 22-12: «Anime» en cada carta sobraba (casi todo lo es): solo manga y pelis, con
+// un icono y el nombre para lectores y al pasar el ratón
+const ICONO_TIPO = { manga: "📖", peli: "🎬" };
+function tipoTipo(e) {
+  const i = ICONO_TIPO[e.tipo];
+  return i ? `<small class="fila-tipo" title="${infoTipo(e.tipo).nombre}" aria-label="${infoTipo(e.tipo).nombre}">${i}</small>` : "";
+}
 function cifra(et, jp, n, d, suf) {
   return `<div class="cifra panel"><span class="cifra-et">${et}<i>${jp}</i></span><b data-n="${n}" data-d="${d}">0</b><em>${suf}</em></div>`;
 }
@@ -387,10 +400,10 @@ export function vacio(hay) {
   return `<div class="vacio vacio-nuevo"><div class="vacio-jp">始</div><p>Tu archivo está vacío. Empieza por aquí:</p>
     <div class="vacio-acc">
       <button class="btn primario" data-arranque-rapido>✓ Marcar los populares que ya has visto</button>
-      <button class="btn" data-pulsa="btn-busca">⌕ Buscar en AniList</button>
+      <button class="btn" data-pulsa="btn-busca">⌕ Buscar anime o manga</button>
       <a class="btn" href="#/temporada">Ver la temporada</a>
       <button class="btn" data-acc-menu="cuentas">⇣ Traer mi lista de AniList o MyAnimeList</button>
       <button class="btn" data-pulsa="fichero">↑ Importar una copia o una lista</button>
     </div>
-    <p class="tenue">¿Venías de la versión local de KIROKU o del diario antiguo? Exporta allí e importa aquí.</p></div>`;
+    </div>`;
 }

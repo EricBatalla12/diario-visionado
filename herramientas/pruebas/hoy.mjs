@@ -20,7 +20,7 @@ const { p } = t;
 await p.waitForSelector(".vh"); await espera(1500);
 ok(await p.evaluate(() => document.querySelector("#vista").dataset.vista) === "hoy", "sin hash abre Hoy");
 ok(await p.evaluate(() => document.querySelectorAll(".vh").length) >= 4, "lista de viendo", await p.evaluate(() => document.querySelectorAll(".vh").length));
-ok(await p.evaluate(() => document.querySelectorAll(".pestana").length) === 7, "7 pestañas");
+ok(await p.evaluate(() => document.querySelectorAll(".pestana").length) === 6, "6 pestañas (el Ranking va dentro del Archivo desde el 22-12)");
 ok(await p.evaluate(() => document.querySelectorAll(".cal-ep").length) > 0, "calendario con episodios", await p.evaluate(() => document.querySelectorAll(".cal-ep").length));
 ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, "sin desbordar a lo ancho", await p.evaluate(() => document.documentElement.scrollWidth));
 const desborda = await p.evaluate(() => [...document.querySelectorAll("#vista *, .nav *")].filter((x) => !x.closest(".cal") && x.getBoundingClientRect().right > 391 && x.getClientRects().length).map((x) => x.className).slice(0, 5));

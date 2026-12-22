@@ -46,9 +46,9 @@ function cabecera(yo) {
   return `<h2 class="p-tit"><span>Privacidad</span><i>公開設定</i><small>${yo.privado ? "archivo privado" : "archivo público"}</small></h2>
   <div class="priv-modo" role="radiogroup" aria-label="Quién ve tu archivo">
     <button role="radio" aria-checked="${!yo.privado}" class="${yo.privado ? "" : "on"}" data-privado="0">
-      <i>公開</i><b>Público</b><small>Cualquier operador con sesión ve tu archivo</small></button>
+      <i>公開</i><b>Público</b><small>Cualquiera con sesión ve tu archivo</small></button>
     <button role="radio" aria-checked="${yo.privado}" class="${yo.privado ? "on" : ""}" data-privado="1">
-      <i>非公開</i><b>Privado</b><small>Solo tú y los operadores de tu lista</small></button>
+      <i>非公開</i><b>Privado</b><small>Solo tú y la gente de tu lista</small></button>
   </div>`;
 }
 
@@ -65,14 +65,14 @@ function pinta(caja) {
           <button class="btn" data-quita="${esc(p.id)}" aria-label="Quitar a ${esc(p.nombre)}">Quitar</button></li>`).join("")}</ul>`
         : `<p class="tenue">Nadie más. Ahora mismo tu archivo solo lo ves tú.</p>`}
       ${libres.length ? `<form class="priv-anade">
-          <label class="sel"><span>Añadir operador</span><select name="op">
+          <label class="sel"><span>Añadir a alguien</span><select name="op">
             ${libres.map((o) => `<option value="${esc(o.id)}">${esc(o.nombre)} · @${esc(o.alias)}</option>`).join("")}
           </select></label>
           <button class="btn primario" type="submit">＋ Dar acceso</button>
-        </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todos los operadores." : "Todavía no hay más operadores. Pásales el enlace desde Operadores."}</p>`}
+        </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todo el mundo." : "Todavía no hay nadie más. Pásales el enlace desde Operadores."}</p>`}
     </div>`
-    : `<p class="priv-nota">Ahora tu archivo lo ve cualquier operador con sesión.${permitidos.length
-        ? ` Tu lista de ${permitidos.length} operador${permitidos.length === 1 ? "" : "es"} se conserva para cuando vuelvas a privado.` : ""}</p>`);
+    : `<p class="priv-nota">Ahora tu archivo lo ve cualquiera con sesión.${permitidos.length
+        ? ` Tu lista (${permitidos.length}) se conserva para cuando vuelvas a privado.` : ""}</p>`);
 
   caja.querySelectorAll("[data-privado]").forEach((b) => b.addEventListener("click", async () => {
     const privado = b.dataset.privado === "1";
@@ -80,7 +80,7 @@ function pinta(caja) {
     ocupado = true;
     try {
       await ponPrivado(privado);
-      aviso(privado ? "Archivo privado: solo lo ven tú y tu lista." : "Archivo público: lo ve cualquier operador con sesión.");
+      aviso(privado ? "Archivo privado: solo lo ven tú y tu lista." : "Archivo público: lo ve cualquiera con sesión.");
     } catch (err) { aviso("No se pudo cambiar: " + err.message); }
     ocupado = false;
     panel(caja);
@@ -139,13 +139,13 @@ function pinta094(caja) {
   const yo = yoMismo(), n = amigos.amigos().length, r = amigos.cuenta(), max = yo.recos_max || 3;
   const filas = AJUSTES.filter((a) => a.col !== "fotos_ve" || (hayFotos() && fotos !== null));
   caja.innerHTML = `<h2 class="p-tit"><span>Privacidad</span><i>公開設定</i><small>${n} amigo${n === 1 ? "" : "s"}</small></h2>
-    <p class="priv-nota">Cada cosa, para <b>todos</b> (cualquiera con sesión), solo para tus <b>amigos</b> o <b>solo para ti</b>. Los amigos se piden desde el perfil de cada uno y hay que aceptarlos.
+    <p class="priv-nota">Para <b>todos</b>, solo tus <b>amigos</b> o <b>solo tú</b>.
       <a href="#/buzon/amigos">${r ? `Tienes ${r} solicitud${r === 1 ? "" : "es"} esperando ▸` : "Tus amigos, en el Buzón ▸"}</a></p>
     <div class="pv-ajustes">${filas.map((a) => { const v = valor(a.col);
       return `<div class="pv-fila"><div class="pv-que"><i aria-hidden="true">${a.jp}</i><b>${a.nombre}</b><small>${a.desc}</small></div>
-        <div class="pv-niveles" role="radiogroup" aria-label="${esc(a.nombre)}">${NIVELES.map(([k, jp, t]) =>
-          `<button role="radio" aria-checked="${v === k}" class="${v === k ? "on" : ""}" data-col="${a.col}" data-v="${k}"><i aria-hidden="true">${jp}</i>${esc(a.nombres?.[k] || t)}</button>`).join("")}</div></div>`; }).join("")}</div>
-    ${valor("recibe_recos") !== "nadie" ? `<label class="sel rc-max"><span>Recomendaciones pendientes como máximo de cada operador</span>
+        <div class="pv-niveles" role="radiogroup" aria-label="${esc(a.nombre)}">${NIVELES.map(([k, , t]) =>
+          `<button role="radio" aria-checked="${v === k}" class="${v === k ? "on" : ""}" data-col="${a.col}" data-v="${k}">${esc(a.nombres?.[k] || t)}</button>`).join("")}</div></div>`; }).join("")}</div>
+    ${valor("recibe_recos") !== "nadie" ? `<label class="sel rc-max"><span>Recomendaciones pendientes por persona, como mucho</span>
       <select data-max>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${max === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>` : ""}
     ${valor("ve_comentarios") === "todos" && valor("ve_archivo") !== "todos" ? `<p class="priv-nota pv-nota">Tus comentarios siguen a tu archivo: ahora los ven ${valor("ve_archivo") === "amigos" ? "solo tus amigos" : "solo tú"}.</p>` : ""}
     <div data-bloqueados></div>`;
@@ -164,7 +164,7 @@ function pinta094(caja) {
     if (caja.isConnected) pinta094(caja);
   }));
   caja.querySelector("[data-max]")?.addEventListener("change", async (ev) => {
-    try { await ponPerfil({ recos_max: +ev.target.value }); aviso(`Como mucho ${ev.target.value} pendientes de cada operador.`); }
+    try { await ponPerfil({ recos_max: +ev.target.value }); aviso(`Como mucho ${ev.target.value} pendientes de cada persona.`); }
     catch (err) { aviso("No se pudo cambiar: " + err.message); }
   });
 }

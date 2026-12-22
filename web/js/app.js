@@ -3,7 +3,7 @@
 // cabecera con el nivel, teletipo, atajos, refresco de AniList, estado del
 // guardado y menú de datos.
 import * as Hitos from "./hitos.js";
-import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas } from "./ui.js";
+import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas, textoGrande, ponTextoGrande } from "./ui.js";
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
@@ -18,6 +18,7 @@ import * as parches from "./parches.js";
 import * as copia from "./copia.js";
 import * as misiones from "./misiones.js";
 import * as despertar from "./despertar.js";
+import * as siguiente from "./siguiente.js";
 import * as cambios from "./cambios.js";
 import { claseMarco, insignia, insigniaNavidad, insigniaAnios, aniosDe, insigniaFundador, esFundador } from "./cosmeticos.js";
 import { recuerdoPendiente } from "./gacha.js";
@@ -50,15 +51,27 @@ const VISTAS = {
   hoy:        { n: "01", ic: "今", nombre: "Hoy",        jp: "今日", mod: hoy },
   archivo:    { n: "02", ic: "蔵", nombre: "Archivo",    jp: "アーカイブ", mod: archivo },
   perfil:     { n: "03", ic: "人", nombre: "Perfil",     jp: "プロフィール", carga: () => import("./vistas/perfil.js") },
-  tier:       { n: "04", ic: "格", nombre: "Tier",       jp: "ティア", carga: () => import("./vistas/tier.js") },
   // Desde la 0.9.9, Explorar (la temporada es un filtro rápido dentro); la ruta sigue siendo #/temporada
-  temporada:  { n: "05", ic: "探", nombre: "Explorar", jp: "探索", carga: () => import("./vistas/temporada.js") },
-  gacha:      { n: "06", ic: "運", nombre: "Gacha",      jp: "ガチャ", carga: () => import("./vistas/gacha.js") },
+  temporada:  { n: "04", ic: "探", nombre: "Explorar", jp: "探索", carga: () => import("./vistas/temporada.js") },
+  gacha:      { n: "05", ic: "運", nombre: "Gacha",      jp: "ガチャ", carga: () => import("./vistas/gacha.js") },
   // «Gente» en el PC y en el móvil (auditoría C1, 3-12: era Operadores en uno y Gente en el otro)
-  operadores: { n: "07", ic: "友", nombre: "Gente", jp: "仲間", carga: () => import("./vistas/operadores.js") },
+  operadores: { n: "06", ic: "友", nombre: "Gente", jp: "仲間", carga: () => import("./vistas/operadores.js") },
+};
+// 22-12 (Eric: iconos en las pestañas): en el móvil, un dibujo de línea; el
+// kanji, solo en la encendida
+const ICONOS = {
+  hoy: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  archivo: '<rect x="3.5" y="3.5" width="7" height="9"/><rect x="13.5" y="3.5" width="7" height="9"/><rect x="3.5" y="15.5" width="7" height="5"/><rect x="13.5" y="15.5" width="7" height="5"/>',
+  perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  temporada: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  gacha: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/>',
+  operadores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.3 4.3 2.1 5 5.4"/>',
 };
 // Vistas que no van en la barra de pestañas (se abren desde la cabecera)
 const OCULTAS = {
+  // 22-12 (Eric: seis pestañas, no siete): el Ranking es una vista más del
+  // Archivo (▦ ☰ 格); la ruta sigue siendo #/tier y en la barra se enciende Archivo
+  tier: { n: "04", ic: "格", nombre: "Ranking", jp: "格付け", carga: () => import("./vistas/tier.js") },
   comparar: { ic: "比", n: "⇄", nombre: "Comparar", jp: "比較", carga: () => import("./vistas/comparar.js") },
   listas: { nombre: "Listas", jp: "名簿", carga: () => import("./vistas/listas.js") },
   buzon: { nombre: "Buzón", jp: "受信箱", carga: () => import("./vistas/buzon.js") },
@@ -74,9 +87,9 @@ const OCULTAS = {
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
 // Lo que se puede mirar del archivo de otro
-const VISTAS_AJENAS = ["archivo", "perfil", "tier", "gacha", "comparar"];
-// Y sin pestaña, desde su perfil
-const AJENAS_OCULTAS = ["listas"];
+const VISTAS_AJENAS = ["archivo", "perfil", "gacha", "comparar"];
+// Y sin pestaña, desde su perfil (y el Ranking, desde su Archivo)
+const AJENAS_OCULTAS = ["listas", "tier"];
 const REFRESCO_MS = 12 * 3600 * 1000;
 const REFRESCO_EMISION_MS = 3 * 3600 * 1000;
 
@@ -121,16 +134,17 @@ async function avisosEnSuMomento() {
   if (avisando || !A.esPropio() || document.querySelector(".tuto")) return;
   avisando = true;
   try {
+    // 22-12 (Eric): como mucho una ventana por entrada; lo demás espera a la
+    // siguiente (cada una se apunta como vista solo cuando sale)
+    let salio = false;
     // 1.0 (V y M): la presentación de la 1.0 con el regalo de la beta, antes que nada
-    if (await presentacion()) pintaNovedades();
-    if (A.propias().length && !social.normasVistas()) await social.normas();
-    if (social.normasVistas() && Date.now() >= social.entraRanking().getTime()) await social.avisoRanking();
+    if (await presentacion()) { pintaNovedades(); salio = true; }
+    if (!salio && A.propias().length && !social.normasVistas()) { await social.normas(); salio = true; }
+    if (!salio && social.normasVistas() && Date.now() >= social.entraRanking().getTime()) salio = Boolean(await social.avisoRanking());
     // 1.0 (AC y AB): el aniversario de la cuenta y la votación del anime de la temporada
-    if (social.normasVistas()) {
-      await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => {});
-      await import("./reto.js").then((m) => m.revelaSiToca(A.propias())).catch(() => {});   // 1.0 (Y): cómo quedó el reto del año pasado
-      if (!enVisita()) import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
-    }
+    if (!salio && social.normasVistas()) salio = Boolean(await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => false));
+    if (!salio && social.normasVistas()) salio = Boolean(await import("./reto.js").then((m) => m.revelaSiToca(A.propias())).catch(() => false));   // 1.0 (Y): cómo quedó el reto del año pasado
+    if (!salio && social.normasVistas() && !enVisita()) import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
   } finally { avisando = false; }
 }
 
@@ -146,8 +160,9 @@ function pintaNav() {
   $("#nav").innerHTML = (ajeno ? `<a href="#/operadores" class="pestana volver" title="Volver"><span class="pe-ic" aria-hidden="true">◀</span><span class="pe-n">◀</span><span class="pe-t">Volver</span><span class="pe-jp">戻る</span></a>
       ${visita}` : "") +
     claves.map((k) => { const v = ajeno && k === "gacha" ? { ...vistaDe(k), nombre: "Cartas", jp: "札" } : vistaDe(k);
-      return `<a href="${ruta(k)}" class="pestana ${k === vista ? "on" : ""}" ${k === vista ? 'aria-current="page"' : ""}>
-        <span class="pe-ic" aria-hidden="true">${v.ic}</span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${(k === "gacha" && ex) || (k === "hoy" && exHoy) ? `<span class="exclama" title="${k === "hoy" ? exHoy : ex}"><span aria-hidden="true">!</span><span class="solo-lector">${k === "hoy" ? exHoy : ex}</span></span>` : ""}</a>`; }).join("");
+      const on = k === vista || (k === "archivo" && vista === "tier");
+      return `<a href="${ruta(k)}" class="pestana ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""}>
+        <span class="pe-ic" aria-hidden="true">${ICONOS[k] ? `<svg viewBox="0 0 24 24">${ICONOS[k]}</svg>` : ""}<span class="pe-kj">${v.ic}</span></span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${(k === "gacha" && ex) || (k === "hoy" && exHoy) ? `<span class="exclama" title="${k === "hoy" ? exHoy : ex}"><span aria-hidden="true">!</span><span class="solo-lector">${k === "hoy" ? exHoy : ex}</span></span>` : ""}</a>`; }).join("");
   $("#visita-movil").innerHTML = visita;
   document.body.classList.toggle("visitando", ajeno);
 }
@@ -164,20 +179,14 @@ function pintaCabecera() {
 
 // Icono del buzón con el número de recomendaciones sin resolver
 function pintaBuzon() {
-  // Los mensajes, con su propio botón (Eric, 21-12: «no quiero que haya que entrar en el buzón»)
-  const conMsj = mensajes.hay(), enMsj = vista === "buzon" && location.hash.startsWith("#/buzon/mensajes");
-  const n = recos.cuenta() + cambios.cuenta() + amigos.cuenta() + (conMsj ? 0 : mensajes.cuenta()), b = $("#btn-buzon");
+  // 22-12 (Eric: «junta el mensaje y buzón»): un solo botón y un solo número; con
+  // mensajes sin leer, abre Mensajes (la primera pestaña del Buzón)
+  const nm = mensajes.cuenta(), n = recos.cuenta() + cambios.cuenta() + amigos.cuenta() + nm, b = $("#btn-buzon");
   b.querySelector(".buzon-n").textContent = n > 99 ? "99+" : String(n);
   b.classList.toggle("con", n > 0);
-  b.classList.toggle("on", vista === "buzon" && !(conMsj && enMsj));
-  b.setAttribute("aria-label", n ? `Buzón: ${n} por contestar` : "Buzón");
-  const m = $("#btn-msj"), nm = mensajes.cuenta();
-  if (!m) return;
-  m.hidden = !conMsj;
-  m.querySelector(".buzon-n").textContent = nm > 99 ? "99+" : String(nm);
-  m.classList.toggle("con", nm > 0);
-  m.classList.toggle("on", enMsj);
-  m.setAttribute("aria-label", nm ? `Mensajes: ${nm} sin leer` : "Mensajes");
+  b.classList.toggle("on", vista === "buzon");
+  b.setAttribute("href", nm ? "#/buzon/mensajes" : "#/buzon");
+  b.setAttribute("aria-label", n ? `Buzón: ${n} por mirar${nm ? ` (${nm} mensaje${nm === 1 ? "" : "s"})` : ""}` : "Buzón");
 }
 
 // Marca de parche sin ver en el botón ⋮ y en "Novedades" del menú. Se pinta
@@ -291,7 +300,7 @@ function pintaBloqueado(raiz) {
   // 0.9.4: solo amigos (con el botón para pedir amistad) o nadie
   const texto = s.ve_archivo === "nadie" ? `<p>Este archivo es <b>solo suyo</b>.</p><p class="tenue">@${esc(s.alias)} no se lo enseña a nadie, ni a sus amigos.</p>`
     : amigos.hayAmigos() ? `<p>Este archivo es <b>solo para sus amigos</b>.</p><p class="tenue">${amigos.relacion(s.id) === "enviada" ? "Ya le has pedido amistad: cuando la acepte, lo verás." : `Pídele amistad: cuando la acepte, verás su archivo.`}</p><div class="fi-acc bloqueo-acc">${amigos.boton(s)}</div>`
-    : `<p>Este archivo es <b>privado</b>.</p><p class="tenue">Solo pueden verlo los operadores que @${esc(s.alias)} añada a su lista. Pídele que te dé acceso desde su perfil.</p>`;
+    : `<p>Este archivo es <b>privado</b>.</p><p class="tenue">Solo puede verlo la gente que @${esc(s.alias)} añada a su lista. Pídele que te dé acceso desde su perfil.</p>`;
   raiz.innerHTML = `<div class="vacio bloqueo">
     <div class="bloqueo-av">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span>非公開</span></div>
     <h2>${esc(s.nombre)} <small>@${esc(s.alias)}</small></h2>
@@ -322,6 +331,7 @@ function vigila() {
   guardaLuego();
   misiones.revisa();
   despertar.revisa();
+  siguiente.revisa();   // 22-12: «¿La siguiente?» al terminar algo con continuación
 }
 
 // Los logros se guardan cuando llevan un rato cumplidos: marcar algo por error
@@ -471,6 +481,7 @@ function conectaGuardado() {
   A.escuchaCola((estado, detalle) => {
     if (estado === "rechazada") { aviso(`No se pudo guardar ${detalle}`); return; }
     punto.className = "estado-red " + ({ guardado: "ok", guardando: "sinc", pendiente: "sinc", error: "mal", sinred: "mal" }[estado] || "");
+    document.documentElement.classList.toggle("sin-red", estado === "sinred");   // 22-12: franja fina arriba mientras dure
     el.textContent = { guardado: "Guardado", guardando: "Guardando…", pendiente: "Guardando…", error: "Sin guardar · reintentando", sinred: "Guardado aquí · sin conexión" }[estado] || "";
     if (estado === "error" && !avisado) { avisado = true; aviso(`No se pudo guardar (${detalle}). Se reintenta solo.`); }
     if (estado === "guardado") avisado = false;
@@ -483,7 +494,8 @@ function conectaMenu() {
   const menu = $("#menu");
   // Donaciones: el enlace sale solo si config.js tiene DONAR
   const donar = typeof config.DONAR === "string" && /^https:\/\//.test(config.DONAR) ? config.DONAR : null;
-  const v = $("#pie-version"); if (v) v.textContent = `v${parches.VERSION}${parches.esBeta() ? " β" : ""}`;
+  const v = $("#pie-version"), ver = `v${parches.VERSION}${parches.esBeta() ? " β" : ""}`; if (v) v.textContent = ver;
+  const mv = $("#menu-version"); if (mv) mv.textContent = `KIROKU ${ver}`;
   // 0.9.6: van al apartado #/apoyar (con el mensaje y el objetivo), que lleva al enlace
   for (const a of document.querySelectorAll("[data-donar]")) { a.hidden = !donar; a.href = "#/apoyar"; a.removeAttribute("target"); }
   const btn = $("#btn-menu");
@@ -492,6 +504,7 @@ function conectaMenu() {
   const pintaAnima = () => {
     menu.querySelector('[data-acc="animaciones"] .menu-valor').textContent = ANIMA[animaciones()];
     menu.querySelector('[data-acc="rayas"] .menu-valor').textContent = rayas() ? "Sí" : "No";
+    const tg = menu.querySelector('[data-acc="texto"] .menu-valor'); if (tg) tg.textContent = textoGrande() ? "Sí" : "No";
     const i = menu.querySelector('[data-acc="idioma"] .menu-valor'); if (i) i.textContent = traducir.IDIOMAS[traducir.idioma()];
   };
   pintaAnima();
@@ -511,6 +524,7 @@ function conectaMenu() {
       return pintaAnima();
     }
     if (acc === "rayas") { ponRayas(!rayas()); return pintaAnima(); }
+    if (acc === "texto") { ponTextoGrande(!textoGrande()); return pintaAnima(); }
     // 1.0 (W): las sinopsis en español (por defecto) o como vienen de AniList
     if (acc === "idioma") { traducir.ponIdioma(traducir.idioma() === "es" ? "orig" : "es"); return pintaAnima(); }
     abreMenu(false);
@@ -635,7 +649,26 @@ function conectaTeclado() {
   });
   // Gente (0.9.9): se empieza a leer al pasar el ratón o poner el dedo en su
   // pestaña, unos cientos de ms antes del clic
-  const precargaGente = (ev) => { if (ev.target.closest?.('a[href="#/operadores"]')) VISTAS.operadores.carga().then((m) => m.precarga?.()).catch(() => {}); };
+  // 22-12: «↑ Arriba» en el Archivo cuando has bajado mucho (con muchos títulos
+  // eran 9 pantallas en el móvil)
+  const arriba = document.createElement("button");
+  arriba.className = "a-arriba"; arriba.hidden = true; arriba.type = "button";
+  arriba.setAttribute("aria-label", "Volver arriba"); arriba.textContent = "↑";
+  arriba.addEventListener("click", () => scrollTo({ top: 0, behavior: reducido() ? "auto" : "smooth" }));
+  document.body.append(arriba);
+  let tArriba = 0;
+  addEventListener("scroll", () => {
+    if (tArriba) return;
+    tArriba = requestAnimationFrame(() => { tArriba = 0; arriba.hidden = !(vista === "archivo" && scrollY > innerHeight * 2.5); });
+  }, { passive: true });
+  // 22-12: al poner el dedo en cualquier pestaña, su código empieza a cargar ya
+  // (si la carga en segundo plano aún no llegó a ella), antes de soltarlo
+  const precargaGente = (ev) => {
+    const a = ev.target.closest?.("#nav a.pestana"), k = a?.getAttribute("href")?.replace(/^#\/(@[^/]+\/)?/, "").split("/")[0];
+    const v = k && vistaDe(k);
+    if (v?.carga && !v.mod) v.carga().then((m) => { v.mod = m; }).catch(() => {});
+    if (a?.getAttribute("href") === "#/operadores") VISTAS.operadores.carga().then((m) => m.precarga?.()).catch(() => {});
+  };
   $("#nav").addEventListener("pointerover", precargaGente, { passive: true });
   $("#nav").addEventListener("pointerdown", precargaGente, { passive: true });
   $("#nav").addEventListener("focusin", precargaGente);

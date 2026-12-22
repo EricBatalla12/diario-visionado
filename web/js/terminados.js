@@ -51,7 +51,7 @@ export function avisaNuevos(lista, usuario) {
       const ep = e.media.episodes;
       aviso(`«${e.titulo}» ha terminado${ep ? `: ${ep} episodios para verlo de tirón` : ""}.`, { tipo: "logro" });
     }
-  } else aviso(`${nuevos.length} de tus pendientes han terminado de emitirse. Míralos en Temporada.`, { tipo: "logro" });
+  } else aviso(`${nuevos.length} pendientes ya han terminado de emitirse.`, { tipo: "logro" });
   // Solo se recuerdan los de los últimos 30 días: la lista no crece sin fin
   const vigentes = new Set(recientes(lista).map((e) => e.mediaId));
   try { localStorage.setItem(clave, JSON.stringify([...ya.filter((id) => vigentes.has(id)), ...nuevos.map((e) => e.mediaId)])); } catch {}

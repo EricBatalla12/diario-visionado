@@ -1,6 +1,6 @@
 // LISTAS — las tuyas (crear, editar, ordenar, compartir) y, al visitar a otro
 // operador, las que deja ver. `#/listas`, `#/listas/<id>`, `#/@alias/listas…`
-import { esc, aviso, cartel, formato, ESTADOS, rango, fmtNota, tipoDe } from "../ui.js";
+import { esc, aviso, pregunta, cartel, formato, ESTADOS, rango, fmtNota, tipoDe } from "../ui.js";
 import { esPropio, sujetoActual, yoMismo, porMedia, anade } from "../almacen.js";
 import { refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -46,7 +46,7 @@ export function portadas(l, n = 4) {
 }
 function indice(ls, propio, base) {
   if (!ls.length) return `<div class="vacio"><div class="vacio-jp">空</div><p>${propio ? "Aún no tienes listas." : "No tiene listas a la vista."}</p>
-    ${propio ? `<p class="tenue">«Para ver con amigos», «Top Ghibli», «Lloré con estos»… Se comparten con un enlace.</p><button class="btn primario" data-nueva2>＋ Crear la primera</button>` : ""}</div>`;
+    ${propio ? `<p class="tenue">Se comparten con un enlace.</p><button class="btn primario" data-nueva2>＋ Crear la primera</button>` : ""}</div>`;
   return `<div class="ls-indice">${ls.map((l) => `<a class="ls-tarjeta panel" href="${base}/${l.id}">${portadas(l)}
     <span class="ls-t"><b>${esc(l.nombre)}</b><small>${l.items.length} título${l.items.length === 1 ? "" : "s"}${propio ? ` · ${L.VE[l.ve].ic} ${L.VE[l.ve].nombre.toLowerCase()}` : ""}</small>${l.descripcion ? `<em>${esc(l.descripcion)}</em>` : ""}</span></a>`).join("")}</div>`;
 }
@@ -99,7 +99,7 @@ function conectaDetalle(caja, l, { propio, dueno, base, repinta, abreFicha }) {
       return;
     }
     if (b("borra")) {
-      if (!confirm(`¿Borrar la lista «${l.nombre}»? No borra nada de tu archivo.`)) return;
+      if (!await pregunta(`¿Borrar la lista «${l.nombre}»?`, { texto: "No borra nada de tu archivo.", si: "Borrar", peligro: true })) return;
       const copia = L.nueva(l);
       try { await L.borra(l.id); location.hash = base; aviso(`Lista «${l.nombre}» borrada.`, { accion: "Deshacer", alPulsar: async () => { try { const n = await L.crea(copia); location.hash = `${base}/${n.id}`; } catch (err) { aviso(err.message); } } }); }
       catch (err) { aviso("No se pudo borrar: " + err.message); }
@@ -145,7 +145,7 @@ export function formulario(l, alAcabar) {
   const v = l || { nombre: "", descripcion: "", numerada: false, ve: "operadores" };
   dlg.innerHTML = `<form class="imp-caja panel ls-form" method="dialog">
     <header class="imp-cab"><h2 class="p-tit"><span>${l ? "Ajustes de la lista" : "Lista nueva"}</span><i>名簿</i></h2><button type="button" class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
-    <label class="campo"><span>Nombre</span><input name="nombre" maxlength="60" required value="${esc(v.nombre)}" autocomplete="off"></label>
+    <label class="campo"><span>Nombre</span><input name="nombre" maxlength="60" required value="${esc(v.nombre)}" autocomplete="off" placeholder="Para ver con amigos, Top Ghibli…"></label>
     <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="2" maxlength="280">${esc(v.descripcion)}</textarea></label>
     <label class="ic-rellena"><input type="checkbox" name="numerada" ${v.numerada ? "checked" : ""}> Numerada (un top)</label>
     <div class="campo"><span>Quién la ve</span><div class="priv-modo ls-ve">${[["yo", "Solo yo", "Nadie más"], ["operadores", "Operadores", "Quien pueda ver tu archivo"], ["enlace", "Enlace público", "También sin cuenta, desde tu enlace"]].map(([k, n, d]) => `<button type="button" data-ve="${k}" class="${v.ve === k ? "on" : ""}" aria-pressed="${v.ve === k}"><i>${L.VE[k].ic}</i><b>${n}</b><small>${d}</small></button>`).join("")}</div></div>

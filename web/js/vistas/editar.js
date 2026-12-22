@@ -24,35 +24,49 @@ const PESTANAS = {
   aspecto:    { nombre: "Aspecto", jp: "装飾", id: "ajustes-aspecto", pinta: panelAspecto },
   escaparate: { nombre: "Escaparate", jp: "陳列", id: "ajustes-escaparate", pinta: (c, s) => escaparate.editor(c, s) },
   fotos:      { nombre: "Fotos", jp: "写真", id: "ajustes-fotos", pinta: panelFotos },
-  privacidad: { nombre: "Privacidad", jp: "公開", partes: [["privacidad", panelPrivacidad], ["ajustes-recos", panelRecos], ["ajustes-publico", panelPublico]] },
-  // 0.9.4 (B2): Discord y Google en la misma cuenta
-  // 1.0 (E): y el calendario en el móvil
-  cuenta:     { nombre: "Cuenta", jp: "鍵", partes: [["ajustes-cuenta", panelCuenta], ["ajustes-calendario", panelCalendario], ["ajustes-visita", panelVisita]] },
+  // 21-12 (Eric: «juntar cuenta y privacidad»): una sola pestaña. Primero quién te
+  // ve; luego con qué entras (Discord y Google, 0.9.4) y el calendario (1.0, E)
+  privacidad: { nombre: "Privacidad y cuenta", jp: "鍵", partes: [["privacidad", panelPrivacidad], ["ajustes-recos", panelRecos], ["ajustes-publico", panelPublico],
+    ["ajustes-cuenta", panelCuenta], ["ajustes-calendario", panelCalendario], ["ajustes-visita", panelVisita]] },
 };
 // Con la 0.9.4, «quién te recomienda» va dentro de Privacidad
-const parteVale = (id) => (hayFase2() || id !== "ajustes-publico") && !(hay094() && id === "ajustes-recos")
+const parteVale = (id) => (hayFase2() || !["ajustes-publico", "ajustes-cuenta", "ajustes-calendario"].includes(id)) && !(hay094() && id === "ajustes-recos")
   // En la visita (1.0, AA) no hay cuenta: ni enlace público, ni con qué entras, ni calendario
   && !(enVisita() ? ["ajustes-publico", "ajustes-cuenta", "ajustes-calendario"].includes(id) : id === "ajustes-visita");
 // Las pestañas de antes (enlaces guardados, el botón del Buzón): a su apartado
-const ANTES = { recos: "ajustes-recos", publico: "ajustes-publico" };
+// Índice de la pestaña larga (21-12): a cada apartado de un toque
+const NOMBRES = { privacidad: "Quién te ve", "ajustes-recos": "Recomendaciones", "ajustes-publico": "Enlace público", "ajustes-cuenta": "Con qué entras", "ajustes-calendario": "Calendario", "ajustes-visita": "Cuenta" };
+const ANTES = { recos: "ajustes-recos", publico: "ajustes-publico", cuenta: "ajustes-cuenta" };
 export const esEditar = (param) => /^editar(-|$)/.test(param || "");
 
 export function pinta(raiz, { param, previa, stats }) {
   const lista = Object.entries(PESTANAS).filter(([k]) => hayFase2() || k === "privacidad");
-  let pedida = param.slice(7);
+  // `editar-escaparate:favoritos`: el lápiz de un widget (21-12) lleva a su fila
+  let [pedida, widget] = param.slice(7).split(":");
   const apartado = pedida === "recos" && hay094() ? "privacidad" : ANTES[pedida];
   if (apartado) pedida = "privacidad";
   const k = lista.some(([x]) => x === pedida) ? pedida : lista[0][0], p = PESTANAS[k];
   raiz.innerHTML = `
   <header class="vista-cab ed-cab"><a class="btn" href="#/perfil">◀ Mi perfil</a><h1 class="vista-tit"><span>Editar perfil</span><i>編集</i></h1></header>
-  <nav class="ed-nav" aria-label="Qué editar">${lista.map(([x, t]) => `<a href="#/perfil/editar-${x}" class="ed-pest ${x === k ? "on" : ""}" ${x === k ? 'aria-current="page"' : ""}><i aria-hidden="true">${t.jp}</i><span>${t.nombre}</span></a>`).join("")}</nav>
+  <nav class="ed-nav" aria-label="Qué editar">${lista.map(([x, t]) => `<a href="#/perfil/editar-${x}" class="ed-pest ${x === k ? "on" : ""}" ${x === k ? 'aria-current="page"' : ""}><span>${t.nombre}</span></a>`).join("")}</nav>
   ${k === "aspecto" ? `<div class="ed-previa">${previa}</div>` : ""}
+  ${k === "escaparate" ? `<p class="ed-guia tenue">Así se ve en tu perfil. Toca <b>✎</b> en un recuadro para cambiarlo, o <button type="button" class="enlace" data-ed-ir="ajustes-escaparate">elige abajo</button> qué enseñar y en qué orden.</p>${escaparate.html(stats)}` : ""}
+  ${p.partes && p.partes.filter(([id]) => parteVale(id)).length > 2 ? `<nav class="ed-indice" aria-label="Apartados">${p.partes.filter(([id]) => parteVale(id)).map(([id]) => `<button type="button" class="chip" data-ed-ir="${id}">${NOMBRES[id]}</button>`).join("")}</nav>` : ""}
   ${p.partes ? p.partes.filter(([id]) => parteVale(id)).map(([id]) => `<section class="panel esquinas p-priv ed-panel" id="${id}"></section>`).join("")
-    : `<section class="panel esquinas p-priv ed-panel" id="${p.id}"></section>`}
-  ${k === "escaparate" ? escaparate.html(stats) : ""}`;
+    : `<section class="panel esquinas p-priv ed-panel" id="${p.id}"></section>`}`;
   if (p.partes) for (const [id, pinta] of p.partes) { const c = parteVale(id) && raiz.querySelector("#" + id); if (c) pinta(c, stats); }
   else p.pinta(raiz.querySelector("#" + p.id), stats);
-  if (apartado) requestAnimationFrame(() => raiz.querySelector("#" + apartado)?.scrollIntoView({ block: "start" }));
+  // Los apartados se rellenan al llegar sus datos y lo mueven: durante un
+  // segundo y medio, si no te has movido tú, se vuelve a colocar
+  if (apartado) {
+    let y = null;
+    const va = () => { raiz.querySelector("#" + apartado)?.scrollIntoView({ block: "start" }); y = scrollY; };
+    const ro = new ResizeObserver(() => { if (y !== null && Math.abs(scrollY - y) < 4) va(); });
+    requestAnimationFrame(() => { va(); ro.observe(raiz); });
+    setTimeout(() => ro.disconnect(), 1500);
+  }
+  if (k === "escaparate" && widget) escaparate.enfoca(raiz, widget);
+  raiz.querySelectorAll("[data-ed-ir]").forEach((b) => b.addEventListener("click", () => raiz.querySelector("#" + b.dataset.edIr)?.scrollIntoView({ block: "start", behavior: "smooth" })));
   const nav = raiz.querySelector(".ed-nav"), on = nav.querySelector(".on");
   if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 12;
 }

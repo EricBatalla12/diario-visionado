@@ -27,7 +27,7 @@ export function ponAnimaciones(v) {
 export function preguntaAnimaciones() {
   const CLAVE = "kiroku:animaciones-preguntado";
   try { if (localStorage.getItem(CLAVE) || modoAnima !== "sistema" || !matchMedia("(prefers-reduced-motion: reduce)").matches) return; localStorage.setItem(CLAVE, "1"); } catch { return; }
-  aviso("Tu sistema tiene las animaciones quitadas, así que KIROKU tampoco las enseña. ¿Quieres verlas? (se cambia en ⋮ → Animaciones)",
+  aviso("Tu sistema pide menos animaciones. ¿Las quieres ver? (⋮ → Ajustes)",
     { accion: "Verlas", alPulsar: () => { ponAnimaciones("siempre"); aviso("Animaciones activadas en este navegador."); }, dura: 14000 });
 }
 // Rayitas de pantalla (0.9.9, Eric 12-12: a su madre le molestan, y
@@ -41,6 +41,17 @@ aplicaRayas(rayas());
 export function ponRayas(si) {
   try { if (si) localStorage.removeItem(CLAVE_RAYAS); else localStorage.setItem(CLAVE_RAYAS, "no"); } catch {}
   aplicaRayas(si);
+}
+// 22-12: «Texto más grande» (⋮ → Ajustes), en <html data-texto="grande">: toda la
+// web un 12 % más grande con `zoom`, sin el zoom del navegador, que en el móvil
+// descoloca la barra de abajo. En este navegador, como las rayitas.
+const CLAVE_TEXTO = "kiroku:texto";
+export function textoGrande() { try { return localStorage.getItem(CLAVE_TEXTO) === "grande"; } catch { return false; } }
+function aplicaTexto(si) { if (si) document.documentElement.dataset.texto = "grande"; else delete document.documentElement.dataset.texto; }
+aplicaTexto(textoGrande());
+export function ponTextoGrande(si) {
+  try { if (si) localStorage.setItem(CLAVE_TEXTO, "grande"); else localStorage.removeItem(CLAVE_TEXTO); } catch {}
+  aplicaTexto(si);
 }
 export const reducido = () => modoAnima === "nunca" || (modoAnima === "sistema" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -309,4 +320,38 @@ export function htmlSeguro(html) {
   const div = document.createElement("div");
   div.append(salida);
   return div.innerHTML;
+}
+
+// ── Pistas que se van (22-12, Eric: «quitar texto») ──────────────────────
+// Las explicaciones de cómo se usa algo salen los primeros días que lo ves
+// (cinco, contados una vez al día) y luego ya no. En ese navegador.
+export function pista(clave, html, dias = 5) {
+  const k = "kiroku:pista:" + clave, hoy = new Date().toISOString().slice(0, 10);
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(k) || "null"); } catch { /* sin guardar: se enseña */ }
+  if (!v || typeof v.n !== "number") v = { n: 0, d: "" };
+  if (v.d !== hoy) { v = { n: v.n + 1, d: hoy }; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* lleno */ } }
+  return v.n <= dias ? html : "";
+}
+
+// 22-12 (Eric: «confirmaciones con la ventana de KIROKU»): en lugar del
+// confirm() del navegador. Devuelve true solo si se pulsa el botón de sí;
+// Esc, «Cancelar» o tocar fuera, false. `texto` puede llevar saltos de línea.
+export function pregunta(titulo, { texto = "", si = "Sí", no = "Cancelar", peligro = false } = {}) {
+  return new Promise((fin) => {
+    const d = document.createElement("dialog");
+    d.className = "aviso-modal pregunta";
+    d.innerHTML = `<div class="am-cab"><h2>${esc(titulo)}</h2></div>
+      ${texto ? String(texto).split(/\n+/).map((t) => `<p>${esc(t)}</p>`).join("") : ""}
+      <div class="fi-acc"><button class="btn" data-no>${esc(no)}</button><button class="btn ${peligro ? "peligro" : "primario"}" data-si>${esc(si)}</button></div>`;
+    document.body.append(d);
+    let dicho = false;
+    const cierra = (v) => { if (dicho) return; dicho = true; d.close(); d.remove(); fin(v); };
+    d.querySelector("[data-si]").addEventListener("click", () => cierra(true));
+    d.querySelector("[data-no]").addEventListener("click", () => cierra(false));
+    d.addEventListener("cancel", (ev) => { ev.preventDefault(); cierra(false); });
+    d.addEventListener("click", (ev) => { if (ev.target === d) cierra(false); });
+    d.showModal();
+    d.querySelector("[data-no]").focus();
+  });
 }

@@ -3,7 +3,7 @@
 // la imitación de la base de datos y todo guardado en la pestaña (aislar.js).
 // Aquí, lo que la web hace distinto: la franja de arriba, salir y empezar de
 // nuevo, y saber si se está de visita para esconder lo que no tiene sentido.
-import { esc } from "./ui.js";
+import { esc, pregunta } from "./ui.js";
 
 export const enVisita = () => location.pathname.startsWith("/visita/");
 
@@ -32,7 +32,7 @@ export function monta() {
       <button type="button" class="vis-otra" data-vis="otra">Empezar de nuevo</button>
       <button type="button" class="vis-crea" data-vis="crea">Crear mi cuenta</button>
     </span>`;
-  f.querySelector('[data-vis="otra"]').addEventListener("click", () => { if (confirm("¿Volver a los datos de ejemplo del principio? Se pierde lo que hayas cambiado.")) empiezaDeNuevo(); });
+  f.querySelector('[data-vis="otra"]').addEventListener("click", async () => { if (await pregunta("¿Volver a los datos de ejemplo del principio?", { texto: "Se pierde lo que hayas cambiado.", si: "Empezar de nuevo" })) empiezaDeNuevo(); });
   f.querySelector('[data-vis="crea"]').addEventListener("click", () => saleDeVisita("/"));
   document.body.prepend(f);
   // El menú ⋮: «Cerrar sesión» es salir de la visita

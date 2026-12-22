@@ -26,9 +26,12 @@ const mod = (p, m) => p.evaluate((m) => import(m).then(() => true), m);
   ok(s.eps === 12 + 2 + 3 + 24 && s.cont === 1, "Doraemon no suma episodios", JSON.stringify(s));
   ok(s.titulos === 5 && s.vistos === 1, "saga = 1: 5 títulos y 1 visto (la saga a medias, no)", JSON.stringify(s));
   // Al día: solo en lo que se emite y va por detrás
-  const ad = await p.evaluate(() => [...document.querySelectorAll("[data-aldia]")].map((b) => b.dataset.aldia));
+  // 22-12: un solo botón; mantener pulsado +1 pone al día
+  const ad = await p.evaluate(() => [...document.querySelectorAll("[data-aldia-n]")].map((b) => b.dataset.mas));
   ok(ad.length === 1, "«al día» solo en lo que se emite", ad.join());
-  await p.evaluate(() => document.querySelector("[data-aldia]").click()); await espera(300);
+  ok(await p.evaluate(() => !document.querySelector(".vh-aldia")), "y sin un segundo botón");
+  await p.evaluate(() => document.querySelector("[data-aldia-n]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))); await espera(800);
+  await p.evaluate(() => { const b = document.querySelector("[data-aldia-n]") || document.querySelector(".vh-mas"); b?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); }); await espera(300);
   const pr = await p.evaluate(async () => (await import("/js/almacen.js")).propias().find((e) => e.mediaId === 950));
   ok(pr.progreso === 5 && pr.estado === "viendo", "al día: hasta el 5, el último emitido", `${pr.progreso} ${pr.estado}`);
   // Archivo: con ⧉ Sagas los estados suman el total

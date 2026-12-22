@@ -9,7 +9,7 @@
 // La lógica del sorteo vive en ../gacha.js; aquí solo se pinta. Lo guardado
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
-import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe } from "../ui.js";
+import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
 import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
@@ -88,7 +88,7 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   const dePozo = col.cartas.filter((c) => c.pozo === pozo);
   const cab = `<header class="vista-cab">
     <h1 class="vista-tit"><span>${modo === "invocar" ? "Invocación" : propio ? "Álbum" : "Cartas"}</span><i>${modo === "invocar" ? "召喚" : "図鑑"}</i></h1>
-    <p class="vista-sub">${propio ? "Cartas de anime y manga. Se ganan viendo y te descubren lo que aún no conoces." : `Las cartas de ${esc(sujetoActual().nombre)}.`}</p>
+    ${propio ? "" : `<p class="vista-sub">Las cartas de ${esc(sujetoActual().nombre)}.</p>`}
   </header>`;
   if (propio && !col.listo) {
     raiz.innerHTML = cab + `<div class="vacio"><div class="vacio-jp">断</div><p>El Gacha no está disponible ahora mismo.</p>
@@ -135,7 +135,8 @@ function cuenta(t, est) {
   const frag = est?.fragmentos || 0;
   return `<div class="gch-cuenta">
     <details class="gch-tk">
-      <summary title="De dónde salen tus tickets"><i>券</i><b>${t.quedan.toLocaleString("es-ES")}</b><small>${t.quedan === 1 ? "ticket" : "tickets"}</small></summary>
+      <!-- 22-12: el único contador de tickets; el desglose, al tocarlo («¿De dónde salen?») -->
+      <summary title="¿De dónde salen tus tickets?"><i>券</i><b>${t.quedan.toLocaleString("es-ES")}</b><small>${t.quedan === 1 ? "ticket" : "tickets"}</small></summary>
       <div class="gch-tk-det">
         <p class="p-tit"><span>Tus tickets</span><i>券</i></p>
         <dl>
@@ -155,7 +156,6 @@ function cuenta(t, est) {
           <div class="menos"><dt>Gastados</dt><dd>−${t.gastados}</dd></div>
           <div class="total"><dt>Te quedan</dt><dd>${t.quedan}</dd></div>
         </dl>
-        <p class="tenue">Además, el Recuerdo del día es gratis. Las cartas repetidas dan un fragmento; con ${G.FRAG_TICKET}, un ticket${hayRecuerdos() ? `; con ${G.PULIR}, una carta despertada pasa a brillante` : ""}.</p>
       </div>
     </details>
     <div class="gch-frag" title="Fragmentos: uno por cada carta repetida">
@@ -199,7 +199,7 @@ function invocar(pozo, col, t, stats) {
         <div class="pt-nucleo"></div>
       </div>
       <div class="rayos" aria-hidden="true"></div>
-      <div id="revelada">${rev ? (enfocada ? revela(enfocada, rev) : rejilla(rev)) : `<p class="altar-pista">${t.quedan ? `Tienes ${plural(t.quedan, "ticket", "tickets")}. Invoca y descubre algo nuevo.` : diariaHecha ? "Sin tickets: sube de nivel o termina algo para ganar más." : "Sin tickets, pero el Recuerdo del día es gratis."}</p>`}</div>
+      <div id="revelada">${rev ? (enfocada ? revela(enfocada, rev) : rejilla(rev)) : `${t.quedan ? "" : `<p class="altar-pista">${diariaHecha ? "Sin tickets: sube de nivel o termina algo para ganar más." : "Sin tickets, pero el Recuerdo del día es gratis."}</p>`}`}</div>
     </section>
 
     <aside class="panel gacha-lado">
@@ -214,7 +214,7 @@ function invocar(pozo, col, t, stats) {
         <button class="btn-invocar" data-invoca="1" ${t.quedan >= 1 && !girando ? "" : "disabled"}>
           <span class="bi-jp">召喚</span><span class="bi-t">Invocar ×1</span><small>1 ticket</small></button>
         <button class="btn-invocar x10" data-invoca="10" ${t.quedan >= 10 && !girando ? "" : "disabled"}>
-          <span class="bi-jp">十連</span><span class="bi-t">Invocar ×10</span><small>${banner ? "10 tickets" : "10 tickets · SR o más segura"}</small></button>
+          <span class="bi-jp">十連</span><span class="bi-t">Invocar ×10</span><small>10 tickets</small></button>
       </div>
       <div class="piedad ${conSSR ? "" : "sin-ssr"}" title="Cada carta sin SSR suma; a la ${G.PIEDAD}.ª, SSR segura. Cada pozo lleva la suya.">
         ${conSSR ? `<span>SSR segura en <b>${faltan}</b> ${faltan === 1 ? "invocación" : "invocaciones"}</span>
@@ -222,7 +222,7 @@ function invocar(pozo, col, t, stats) {
       </div>
       <button class="btn diaria ${diariaHecha ? "hecha" : ""}" data-diaria ${diariaHecha || girando ? "disabled" : ""}>
         <i>憶</i><span><b>${diariaHecha ? "Recuerdo de hoy hecho" : "Recuerdo del día"}</b>
-        <small>${diariaHecha ? `Vuelve en ${hastaManana()}` : premioRacha ? `Día ${rachaSig} seguido: SR o más segura` : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta" : rec.length ? "Gratis: ya tienes todas las tuyas, sale del pozo con más SSR" : "Gratis, con más suerte de SSR y brillante"}</small></span>
+        <small title="${esc(String(diariaHecha ? `Vuelve en ${hastaManana()}` : premioRacha ? `Día ${rachaSig} seguido: SR o más segura` : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta" : rec.length ? "Gratis: ya tienes todas las tuyas, sale del pozo con más SSR" : "Gratis, con más suerte de SSR y brillante"))}">${diariaHecha ? `Vuelve en ${hastaManana()}` : "Gratis"}</small></span>
         <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
         ${diariaHecha ? "" : EXCLAMA}
       </button>
@@ -588,7 +588,7 @@ function album(pozo, dePozo, col, propio) {
     </section>
 
     <section class="panel album-sets">
-      <h2 class="p-tit"><span>Sets</span><i>揃</i><small>${G.TICKETS_SET} tickets por set completo</small></h2>
+      <h2 class="p-tit"><span>Sets</span><i>揃</i><small title="${G.TICKETS_SET} tickets por set completo">+${G.TICKETS_SET} 券</small></h2>
       <div class="sets">${sets.map((s) => {
         const l = G.miembrosGuardados(s), n = l ? l.filter((m) => tengo.has(m.id)).length : null;
         // Completo es tenerlas todas ahora: si cambias una carta de un set ya
@@ -770,7 +770,7 @@ function conecta(raiz, propio) {
   });
   raiz.querySelector("[data-pule]")?.addEventListener("click", () => {
     const n = coleccionPropia().gacha?.fragmentos || 0;
-    if (n < G.PULIR) return aviso(`✦ Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante. Te faltan ${G.PULIR - n}: cada repetida da uno.`);
+    if (n < G.PULIR) return aviso(`✦ Te faltan ${G.PULIR - n} fragmentos para pulir una carta (cada repetida da uno).`);
     pulir();
   });
   raiz.querySelectorAll("[data-cambia]").forEach((b) => b.addEventListener("click", () => {

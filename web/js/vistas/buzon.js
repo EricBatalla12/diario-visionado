@@ -1,7 +1,7 @@
 // BUZÓN 受信箱 — lo que te recomiendan otros operadores (Recibidas) y lo que
 // has mandado tú y aún no han resuelto (Enviadas, se pueden cancelar).
 // No va en la barra de pestañas: se abre desde el icono de la cabecera.
-import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero } from "../ui.js";
+import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero, pista } from "../ui.js";
 import { porMedia, coleccionPropia } from "../almacen.js";
 import { carta as cartaGacha } from "./gacha.js";
 import * as R from "../recos.js";
@@ -72,13 +72,13 @@ function dibuja(raiz, abreFicha) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Buzón</span><i>受信箱</i></h1>
-    <p class="vista-sub">${pestana === "mensajes" ? "Conversaciones de dos en dos con tus amigos. No llegan al momento: se miran cada pocos segundos con la conversación abierta." : pestana === "amigos" ? "Tus amigos ven lo que solo enseñas a los amigos (lo eliges en Privacidad), y tú lo suyo. La lista solo la ves tú." : "Lo que te recomiendan otros operadores. Al resolver una recomendación desaparece; si la añades, tu registro recuerda quién te la pasó."}</p>
+    ${pista("buzon-" + pestana, `<p class="vista-sub">${pestana === "mensajes" ? "Con tus amigos, de dos en dos." : pestana === "amigos" ? "Ven lo que enseñas solo a los amigos, y tú lo suyo." : "Lo que te recomiendan. Si lo añades, tu registro recuerda quién te lo pasó."}</p>`)}
     <div class="chips" role="tablist">
+      ${M.hay() ? `<button class="chip ${pestana === "mensajes" ? "on" : ""}" data-pestana="mensajes" role="tab" aria-selected="${pestana === "mensajes"}">Mensajes <small>${M.cuenta() || ""}</small></button>` : ""}
       <button class="chip ${pestana === "recibidas" ? "on" : ""}" data-pestana="recibidas" role="tab" aria-selected="${pestana === "recibidas"}">Recibidas <small>${n}</small></button>
       <button class="chip ${pestana === "enviadas" ? "on" : ""}" data-pestana="enviadas" role="tab" aria-selected="${pestana === "enviadas"}">Enviadas${enviadas ? ` <small>${enviadas.length}</small>` : ""}</button>
       ${hayRecuerdos() ? `<button class="chip ${pestana === "cambios" ? "on" : ""}" data-pestana="cambios" role="tab" aria-selected="${pestana === "cambios"}">Intercambios <small>${C.cuenta()}</small></button>` : ""}
       ${AM.hayAmigos() ? `<button class="chip ${pestana === "amigos" ? "on" : ""}" data-pestana="amigos" role="tab" aria-selected="${pestana === "amigos"}">Amigos <small>${AM.cuenta() ? `${AM.cuenta()} nueva${AM.cuenta() === 1 ? "" : "s"}` : AM.amigos().length}</small></button>` : ""}
-      ${M.hay() ? `<button class="chip ${pestana === "mensajes" ? "on" : ""}" data-pestana="mensajes" role="tab" aria-selected="${pestana === "mensajes"}">Mensajes <small>${M.cuenta() || ""}</small></button>` : ""}
       <a class="chip" href="#/perfil/editar-${hay094() ? "privacidad" : "recos"}" data-ajustes>Ajustes</a>
     </div>
   </header>
@@ -118,7 +118,7 @@ function carta(r, { pie, extra = "", suya = true }) {
 function recibidas() {
   const l = R.lista();
   if (!l.length) return `<div class="vacio"><div class="vacio-jp">空</div><p>No tienes recomendaciones pendientes.</p>
-    <p class="tenue">Cuando un operador te recomiende algo aparecerá aquí. Tú puedes recomendar desde cualquier ficha con «Recomendar a…».</p></div>`;
+    </div>`;
   return l.map((r) => {
     const ya = porMedia(r.media_id), p = r.remitente;
     const de = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span><b>${esc(p?.nombre || "Operador")}</b> te lo recomienda${r.regalo ? " y te regala su carta 🎁" : ""} <small>${cuando(r.creado)}</small></span></p>`;
@@ -200,7 +200,7 @@ function intercambios() {
   const cab = cupo ? `<p class="cm-cupo ${cupo.yo.n >= C.MAX_SEMANA ? "lleno" : ""}"><span class="cm-puntos" aria-hidden="true">${Array.from({ length: C.MAX_SEMANA }, (_, i) => `<i class="${i < cupo.yo.n ? "on" : ""}"></i>`).join("")}</span><b>${cupo.yo.n} de ${C.MAX_SEMANA}</b> intercambios en estos 7 días${cupo.yo.n && cupo.yo.libre ? ` · se libera uno ${esc(fechaLibre(cupo.yo.libre))}` : ""}</p>` : "";
   const hechosHtml = `<div id="cm-hechos">${hechos ? pintaHechos() : ""}</div>`;
   if (!a.length && !b.length) return cab + `<div class="vacio"><div class="vacio-jp">空</div><p>No hay propuestas de intercambio.</p>
-    <p class="tenue">Entra en el álbum de otro operador y pulsa ⇄ en una de sus cartas. Tres intercambios cada 7 días.</p></div>` + hechosHtml;
+    <p class="tenue">Pulsa ⇄ en una carta de otra persona.</p></div>` + hechosHtml;
   return cab + (a.length ? `<h2 class="p-tit"><span>Te proponen</span><i>受信</i><small>${a.length}</small></h2>` + a.map((t) => fila(t, false)).join("") : "")
     + (b.length ? `<h2 class="p-tit"><span>Tus propuestas</span><i>提案</i><small>${b.length}</small></h2>` + b.map((t) => fila(t, true)).join("") : "") + hechosHtml;
 }
@@ -254,7 +254,7 @@ function listaAmigos() {
     + bloque("Amigos", "友達", am, (f) => fila(f, `${M.boton({ id: f.id, alias: f.otro.alias, nombre: f.otro.nombre })}<button class="btn" ${d(f)} data-que="amigos">Quitar</button>`, `desde ${new Date(f.aceptada).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}`))
     + bloque("Has pedido", "送信", env, (f) => fila(f, `<button class="btn" ${d(f)} data-que="enviada">Cancelar</button>`, `${cuando(f.creado)} · sin responder`));
   return todo || `<div class="vacio"><div class="vacio-jp">友</div><p>Aún no tienes amigos en KIROKU.</p>
-    <p class="tenue">Entra en el perfil de alguien (desde Gente) y pulsa «Pedir amistad». Cuando la acepte, os veréis lo que solo enseñáis a los amigos.</p></div>`;
+    <a class="btn" href="#/operadores">Ir a Gente ▸</a></div>`;
 }
 
 // ── Enviadas ─────────────────────────────────────────────────────────────

@@ -46,7 +46,7 @@ export async function abre(alias, lista = null) {
   caja.innerHTML = marco(`
   <section class="id-op panel esquinas ${claseFondo(p)}" ${estiloFondo(p)}>
     <div class="id-avatar ${claseMarco(p)}">${p.avatar ? `<img class="id-foto" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}<div class="id-nv">NV<b>${op.nivel}</b></div>${emblema(p)}</div>
-    <div class="id-datos"><div class="id-cab"><span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(p.alias)}</span>
+    <div class="id-datos"><div class="id-cab"><span class="etq">@${esc(p.alias)}</span>
       <h1 class="id-nombre">${esc(p.nombre)}</h1>${insignia(d.perfil.eclipse === true)}
       ${tituloPropio(p) ? `<div class="id-titulo">«${esc(tituloPropio(p))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div></div>
@@ -54,8 +54,8 @@ export async function abre(alias, lista = null) {
         .map(([t, v]) => `<div><dt>${t}</dt><dd>${typeof v === "number" ? v.toLocaleString("es-ES") : v}</dd></div>`).join("")}</dl></div>
   </section>
   ${favs.length || cartas.length ? `<section class="escaparate"><h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2><div class="wgs">
-    ${favs.length ? `<section class="panel wg wg-favoritos"><h3><span>Favoritos</span><i>殿堂</i></h3>${favoritos(favs)}</section>` : ""}
-    ${cartas.length ? `<section class="panel wg wg-cartas"><h3><span>Vitrina</span><i>札</i></h3>${vitrina(cartas)}</section>` : ""}</div></section>` : ""}
+    ${favs.length ? `<section class="panel wg wg-favoritos"><h3><span>Favoritos</span></h3>${favoritos(favs)}</section>` : ""}
+    ${cartas.length ? `<section class="panel wg wg-cartas"><h3><span>Vitrina</span></h3>${vitrina(cartas)}</section>` : ""}</div></section>` : ""}
   <div class="pb-rejilla">
     ${generos.length ? `<section class="panel pb-panel"><h2 class="p-tit"><span>Géneros</span><i>ジャンル</i></h2><ol class="barras">${generos.map(([g, k]) => `<li><span class="b-n">${esc(genero(g))}</span><span class="b-b"><span style="width:${k / max * 100}%"></span></span><b>${k}</b></li>`).join("")}</ol></section>` : ""}
     ${listas.map((l) => `<section class="panel pb-panel" data-lista="${esc(l.id)}"><h2 class="p-tit"><span>${esc(l.nombre)}</span><i>名簿</i><small>${l.items.length}</small></h2>

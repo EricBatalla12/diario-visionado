@@ -8,74 +8,24 @@ const CLAVE = "kiroku:tutorial";
 // Por capítulos: cada uno tiene su sección (`ruta`) y el recorrido va a ella
 // solo. Un paso cuyo `sel` no esté (archivo vacío, sección que no ha cargado)
 // se cuenta igual, en el centro: a una cuenta nueva también le sirve.
+// 22-12 (Eric: «tutorial más corto»): cuatro pasos. Lo demás lo enseña cada
+// sitio la primera vez, con sus pistas (`pista()` en ui.js).
 const CAPITULOS = [
-  { jp: "記録", nombre: "Bienvenida", pasos: [
-    { titulo: "Bienvenido a KIROKU", jp: "記録",
-      texto: "Tu archivo de anime, manga, manhwa y manhua. Te lo enseño por secciones en un par de minutos. Con los botones de arriba saltas a la que quieras, y puedes dejarlo cuando te apetezca." },
-    { sel: "#btn-busca", titulo: "Buscar y añadir", jp: "検索",
-      texto: "Busca cualquier anime o manga y añádelo como pendiente, viendo o visto. En el ordenador, la tecla / también abre el buscador." },
-    { sel: "#btn-menu", titulo: "¿Ya tienes una lista?", jp: "輸入",
-      texto: "En el menú ⋮ puedes traer tu lista de AniList con tu nombre de usuario, la de MyAnimeList con su archivo, o una lista de títulos escrita a mano." },
+  { jp: "記録", nombre: "Apuntar", pasos: [
+    { sel: "#btn-busca", titulo: "Bienvenido a KIROKU", jp: "記録",
+      texto: "Tu archivo de anime y manga. Busca cualquier título aquí y apúntalo como pendiente, viendo o visto. ¿Ya tienes una lista? En ⋮ → Tus datos la traes de AniList o MyAnimeList." },
   ] },
   { jp: "今", nombre: "Hoy", ruta: "hoy", pasos: [
     { sel: ".hoy-viendo", titulo: "Lo que tienes a medias", jp: "視聴中",
-      texto: "Lo primero que ves al entrar. Pulsa +1 para sumar un episodio o un capítulo; en el móvil también puedes deslizar la carta a la derecha. Al llegar al último, se marca como visto." },
-    { sel: ".hoy-que-es", titulo: "Anime o manga", jp: "種",
-      texto: "Para ver solo uno de los dos en «Viendo» y en «Esta semana». Se queda como lo dejes." },
-    { sel: "#hoy-cal", titulo: "Los episodios de la semana", jp: "放送",
-      texto: "Qué sale cada día de lo que sigues. Si un episodio ya ha salido y no lo has visto, te avisa al entrar." },
-    { sel: "#hoy-que", titulo: "¿Qué veo hoy?", jp: "何見る",
-      texto: "Dile cuánto tiempo tienes y qué te apetece, y elige uno de tus pendientes." },
-    { sel: "#hoy-misiones", titulo: "Misiones", jp: "任務",
-      texto: "Tres por semana. Cada una da 2 tickets para el Gacha y se cobran solas." },
-  ] },
-  { jp: "蔵", nombre: "Archivo", ruta: "archivo", pasos: [
-    { sel: ".filtros", titulo: "Tu archivo", jp: "蔵",
-      texto: "Todo lo que registras, agrupado por el mes en que lo viste. Filtra por estado, tipo, año o género, o busca dentro. «Sagas» junta las temporadas en una sola carta." },
-    { sel: "#coleccion .carta, #coleccion .fila", titulo: "La ficha", jp: "札",
-      texto: "Toca una carta para abrir su ficha: estado, nota (arrastra la barra o escríbela), por qué episodio vas, cuándo lo viste y un comentario. Debajo tienes sus temporadas, dónde verlo, recomendarlo o meterlo en una lista." },
-    { sel: "#coleccion .carta", titulo: "Mantener pulsado", jp: "移",
-      texto: "Mantén pulsada una carta y se levanta: suéltala en una de las cajas para cambiarle el estado sin abrir la ficha." },
-    { titulo: "Nada se pierde", jp: "戻",
-      texto: "Cada cambio sale con un botón Deshacer, y KIROKU se abre también sin conexión: lo que cambies se guarda en el dispositivo y se envía al volver." },
+      texto: "Pulsa +1 al ver un episodio (o desliza la carta). Al llegar al último, se marca como visto. Debajo, lo que sale esta semana." },
   ] },
   { jp: "人", nombre: "Perfil", ruta: "perfil", pasos: [
-    { sel: ".id-op", titulo: "Tu nivel", jp: "級",
-      texto: "Subes viendo episodios, terminando títulos, puntuando y comentando. Cada nivel da 2 tickets para el Gacha." },
-    { ruta: "perfil/editar-aspecto", sel: "#ajustes-aspecto", titulo: "Editar perfil: aspecto", jp: "装飾",
-      texto: "Marcos, fondos, banners, la minifoto de un personaje y un título propio. Se desbloquean con cartas del Gacha: la primera brillante abre casi todo y cada carta despertada da su banner." },
-    { ruta: "perfil/editar-privacidad", sel: "#privacidad", titulo: "Quién te ve", jp: "鍵",
-      texto: "Deja tu archivo abierto a todos los operadores o elige quién puede entrar. En las otras pestañas decides quién puede recomendarte y si quieres un enlace público." },
-    { sel: ".escaparate", titulo: "Tu escaparate", jp: "陳列",
-      texto: "Lo que enseñas en tu perfil: favoritos, cartas, las que buscas, una reseña, una lista… Se elige y se ordena en Editar perfil." },
-    { sel: ".paneles", titulo: "Tus estadísticas", jp: "統計",
-      texto: "Cómo puntúas frente a AniList, tus géneros, tus estudios y tu actividad mes a mes." },
-    { sel: ".p-logros", titulo: "Logros", jp: "実績",
-      texto: "Se consiguen usando KIROKU, dan experiencia y no se pierden." },
+    { sel: ".id-op", titulo: "Tu perfil", jp: "人",
+      texto: "Tu nivel, tu escaparate, tus estadísticas y tus logros. Con el lápiz ✎ cambias cada caja del escaparate." },
   ] },
-  { jp: "格", nombre: "Tier y Explorar", pasos: [
-    { ruta: "tier", sel: ".tiers", titulo: "Tier list", jp: "格付け",
-      texto: "Sale sola de tus notas. Fíltrala por año o por tipo, o junta cada saga en una portada." },
-    { ruta: "temporada", sel: ".ex-esta", titulo: "Explorar", jp: "探索",
-      texto: "Todo AniList con filtros, y con «Esta temporada» lo que se emite ahora (y lo de otras temporadas). Arriba, lo que continúa algo que ya viste y los pendientes que acaban de terminar." },
-  ] },
-  { jp: "運", nombre: "Gacha", ruta: "gacha", pasos: [
-    { sel: "#altar", titulo: "Invocar", jp: "召喚",
-      texto: "Cartas coleccionables de anime y manga, para descubrir títulos. Se invocan con tickets, que ganas subiendo de nivel, terminando títulos, con las misiones y completando sets." },
-    { sel: ".btn.diaria", titulo: "El Recuerdo del día", jp: "記憶",
-      texto: "Gratis, uno al día: la carta de algo que ya has terminado. Si no lo has usado, la pestaña del Gacha lleva una exclamación." },
-    { sel: ".banners", titulo: "Los sets de la semana", jp: "組",
-      texto: "Colecciones con un tema. Invocar en un set hace que salgan más las cartas que te faltan, y completarlo da tickets. Cambian cada lunes." },
-    { sel: "[data-modo=album]", titulo: "El álbum", jp: "図鑑",
-      texto: "Todas tus cartas. Si terminas un título del que tienes carta, despierta 覚醒: su banner es tuyo y 1 de cada 5 sale brillante ✦. Las repetidas dan fragmentos y se pueden regalar al recomendar o cambiar con otros." },
-  ] },
-  { jp: "友", nombre: "Los demás", ruta: "operadores", pasos: [
+  { jp: "友", nombre: "Gente", ruta: "operadores", pasos: [
     { sel: ".ops-lista", titulo: "Gente", jp: "友",
-      texto: "Los demás que usan KIROKU, con vuestra afinidad. Entra en uno para ver su archivo y comparar lo que habéis visto los dos." },
-    { sel: "#btn-buzon", titulo: "Buzón", jp: "受",
-      texto: "Las recomendaciones y los intercambios que te proponen. Tú recomiendas desde la ficha de cualquier título." },
-    { sel: "#btn-menu", titulo: "Y lo demás, aquí", jp: "⋮",
-      texto: "Copias de seguridad, tus listas, las novedades, las animaciones… y volver a ver este tutorial. Que lo disfrutes." },
+      texto: "Quién más usa KIROKU y vuestra afinidad. Y en ⋮, lo demás: ajustes, tus datos y este tutorial. Que lo disfrutes." },
   ] },
 ];
 const PASOS = CAPITULOS.flatMap((c, k) => c.pasos.map((p) => ({ ...p, cap: k, ruta: p.ruta || c.ruta })));

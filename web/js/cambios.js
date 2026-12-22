@@ -2,7 +2,7 @@
 // suya, de la misma rareza. Se propone desde el álbum del otro y se contesta en
 // el buzón. Aquí va también «La busco» (hasta 12 cartas que quieres, a la vista
 // de los demás). Las reglas las pone la base de datos; aquí solo se pinta.
-import { esc, aviso, tituloApi } from "./ui.js";
+import { esc, aviso, tituloApi, pista } from "./ui.js";
 import { yoMismo, coleccionPropia, coleccionSujeto, aplicaGacha, recarga, esPropio, escucha as alCambiarArchivo } from "./almacen.js";
 import { intercambiosDe, propone, intercambia, retiraCambio, ponBusca, hayRecuerdos, cupoCambios, avisosCambio, borraAvisosCambio, cambiosHechos, fechaLibre, quienTiene } from "./nube.js";
 import { saneaMedia, imagenFiable } from "./sanea.js";
@@ -191,7 +191,7 @@ export function panelBusca(lista, propio) {
   // En tu álbum se enseña aunque esté vacío: con el buscador (0.9.2)
   if (!l.length && !propio) return "";
   if (!l.length) return `<section class="panel cm-busca"><h2 class="p-tit"><span>La busco</span><i>探</i><small>0 de ${MAX_BUSCA}</small></h2>
-    <p class="tenue">Apunta las cartas que quieres: los demás lo verán al visitarte y te las podrán cambiar.</p><button class="btn" data-busca-carta>＋ Buscar una carta</button></section>`;
+    ${pista("la-busco", `<p class="tenue">Apunta las cartas que quieres: los demás lo verán al visitarte y te las podrán cambiar.</p>`)}<button class="btn" data-busca-carta>＋ Buscar una carta</button></section>`;
   return `<section class="panel cm-busca"><h2 class="p-tit"><span>${propio ? "La busco" : "Busca"}</span><i>探</i><small>${propio ? `${l.length} de ${MAX_BUSCA} · pulsa para quitarla` : "lo que tú le podrías dar, marcado"}</small></h2>
     <div class="cm-fila">${l.map((x) => { const sobra = !propio && sePuedeDar(tengo.get(x.id));
       return `<${propio ? `button data-nobusca="${x.id}"` : "div"} class="cm-item r-${x.r} ${sobra ? "sobra" : ""}" title="${esc(x.t)}">${x.c ? `<img src="${esc(x.c)}" alt="" loading="lazy">` : `<span>？</span>`}<small>${esc(x.t)}</small>${sobra ? `<b>la tienes${tengo.get(x.id).veces > 1 ? ` ×${tengo.get(x.id).veces}` : ""}</b>` : ""}</${propio ? "button" : "div"}>`; }).join("")}</div>

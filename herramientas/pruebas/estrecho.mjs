@@ -11,7 +11,8 @@ for (const [w, letra] of [[390, 1], [390, 1.3], [300, 1]]) {
   await p.evaluate(() => { location.hash = "#/archivo"; }); await p.waitForSelector("#coleccion .carta, #coleccion .rejilla", { timeout: 9000 }); await espera(500);
   let v = await p.evaluate(() => {
     const ch = document.querySelector(".filtros > .chips"), fila = document.querySelector(".filtros-fila");
-    const cs = [...fila.children].filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }), filas = Math.max(...cs) - Math.min(...cs) < 8 ? 1 : 2;
+    // 22-12: por debajo de 360 px el buscador va en su propia fila (con ⊞ ya no cabía): se miran las herramientas
+    const cs = [...fila.children].filter((x) => x.offsetParent && !(innerWidth <= 360 && x.classList.contains("campo-busca"))).map((x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }), filas = Math.max(...cs) - Math.min(...cs) < 8 ? 1 : 2;
     const col = document.querySelector("#coleccion").getBoundingClientRect().top, hud = document.querySelector(".hud-cifras").getBoundingClientRect().top;
     return { chipsUnaFila: new Set([...ch.children].map((x) => Math.round(x.getBoundingClientRect().top))).size === 1, desliza: ch.scrollWidth > ch.clientWidth ? getComputedStyle(ch).overflowX : "cabe",
       filas, alto: Math.round(col - hud), ancho: document.documentElement.scrollWidth, partido: [...ch.children].some((x) => x.getBoundingClientRect().height > 44) };

@@ -2,7 +2,7 @@
 // pueden enlazar en la misma cuenta y entrar con cualquiera de los dos.
 // Para enlazar, Supabase tiene que tener activado «manual linking» y el
 // proveedor configurado; si no, el botón lo dice en vez de fallar.
-import { esc, aviso } from "../ui.js";
+import { esc, aviso, pregunta } from "../ui.js";
 import { identidades, enlaza, desenlaza, proveedoresActivos } from "../nube.js";
 
 const PROVEEDORES = [
@@ -20,7 +20,8 @@ export async function panel(caja) {
   if (!caja.isConnected) return;
   const pinta = () => {
     caja.innerHTML = `<h2 class="p-tit"><span>Cuenta</span><i>鍵</i><small>${ids.length} forma${ids.length === 1 ? "" : "s"} de entrar</small></h2>
-      <p class="priv-nota">Enlaza Discord y Google y entrarás a <b>esta misma cuenta</b> con cualquiera de los dos (por ejemplo, desde un móvil sin Discord). Si ya te habías hecho otra cuenta con Google, enlazarla aquí no se puede: entra con ella y bórrala primero.</p>
+      <p class="priv-nota">Enlaza los dos y entras a <b>esta misma cuenta</b> con cualquiera.</p>
+      <details class="pv-mas"><summary>¿Ya tienes otra cuenta con Google?</summary><p class="priv-nota">Enlazarla aquí no se puede: entra con ella y bórrala primero.</p></details>
       <ul class="cu-lista">${PROVEEDORES.map((p) => {
         const i = ids.find((x) => x.provider === p.id), activo = !activos || activos.has(p.id);
         const quien = i?.identity_data?.email || i?.identity_data?.full_name || i?.identity_data?.name || "";
@@ -40,7 +41,7 @@ export async function panel(caja) {
       return;
     }
     const p = PROVEEDORES.find((x) => x.id === q.dataset.quita), i = ids.find((x) => x.provider === p.id);
-    if (!confirm(`¿Desenlazar ${p.nombre}? Ya no podrás entrar con ${p.nombre} a esta cuenta.`)) return;
+    if (!await pregunta(`¿Desenlazar ${p.nombre}?`, { texto: `Ya no podrás entrar con ${p.nombre} a esta cuenta.`, si: "Desenlazar", peligro: true })) return;
     ocupado = true;
     try { await desenlaza(i); ids = ids.filter((x) => x !== i); aviso(`${p.nombre} desenlazada.`); }
     catch (err) { aviso(err.message); }

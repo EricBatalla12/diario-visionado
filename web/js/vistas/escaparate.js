@@ -284,14 +284,40 @@ function cuerpo(k, { perfil, lista, col, x, stats }) {
   return "";
 }
 
+// En tu perfil, cada recuadro lleva un lápiz a su fila del editor (21-12, Eric)
+const lapiz = (k) => esPropio() ? `<a class="wg-lapiz" href="#/perfil/editar-escaparate:${k}" data-wg-lapiz="${k}" aria-label="Editar ${esc(WIDGETS[k].nombre)}" title="Editar">✎</a>` : "";
+// Al llegar con el lápiz: su fila, a la vista y marcada; si se elige en un
+// diálogo (favoritos, cartas, personajes), se abre
+export function enfoca(raiz, k) {
+  // Sin el widget en la dirección: un repintado no lo vuelve a abrir
+  history.replaceState(null, "", "#/perfil/editar-escaparate");
+  // El editor se puede repintar justo después (al llegar las listas): la marca
+  // la vuelve a poner él mientras dure
+  destaque = { k, hasta: Date.now() + 2400 };
+  setTimeout(() => document.querySelectorAll(".ed-destaca").forEach((x) => x.classList.remove("ed-destaca")), 2450);
+  requestAnimationFrame(() => {
+    const li = raiz.querySelector(`.ed-wgs [data-pone="${CSS.escape(k)}"]`)?.closest("li");
+    if (!li) return;
+    li.scrollIntoView({ block: "center" });
+    li.classList.add("ed-destaca");
+    const dialogo = li.querySelector(".ed-pie :is([data-elige], [data-pj])");
+    if (dialogo) dialogo.click();
+    else (li.querySelector(".ed-pie .dsp-btn") || li.querySelector(".ed-pie .btn") || li.querySelector("[data-pone]"))?.focus({ preventScroll: true });
+  });
+}
+
 export function html(stats) {
-  const col = esPropio() ? coleccionPropia() : coleccionSujeto(), perfil = sujetoActual(), lista = entradas();
+  // Lo tuyo, con lo que acabas de cambiar aunque aún no se haya guardado
+  const col = esPropio() ? coleccionPropia() : coleccionSujeto(), lista = entradas();
+  const perfil = esPropio() && borrador ? { ...sujetoActual(), escaparate: borrador } : sujetoActual();
   const ctx = { perfil, lista, col, stats, x: elegidos(perfil, lista, col.cartas) };
   const w = puestos(perfil).map((k) => [k, cuerpo(k, ctx)]).filter(([, h]) => h);
   if (!w.length && !esPropio()) return "";
-  return `<section class="escaparate">
+  // 22-12 (más fresco): un brillo tenue del color de tu número uno detrás del escaparate
+  const fav = ctx.x.favoritos[0]?.media?.coverImage?.color;
+  return `<section class="escaparate ${fav ? "con-fav" : ""}" ${fav ? `style="--fav:${esc(fav)}"` : ""}>
     <h2 class="p-tit"><span>Escaparate</span><i>陳列</i></h2>
-    ${w.length ? `<div class="wgs">${w.map(([k, h]) => `<section class="panel wg wg-${k}" data-wg="${k}"><h3><span>${WIDGETS[k].nombre}</span><i>${WIDGETS[k].jp}</i></h3>${h}</section>`).join("")}</div>`
+    ${w.length ? `<div class="wgs">${w.map(([k, h]) => `<section class="panel wg wg-${k}" data-wg="${k}"><h3><span>${WIDGETS[k].nombre}</span>${lapiz(k)}</h3>${h}</section>`).join("")}</div>`
       : `<p class="panel wg-nada tenue">Tu escaparate está vacío. Elige qué enseñar en <a href="#/perfil/editar-escaparate">Editar</a>.</p>`}</section>`;
 }
 
@@ -361,7 +387,9 @@ export function sinHuecos(caja) {
   coloca();
 }
 
+let ultimaFicha = null, destaque = null;
 export function conecta(raiz, abreFicha) {
+  ultimaFicha = abreFicha;
   raiz.querySelectorAll("[data-carta-ep]").forEach((b) => b.addEventListener("click", () => {
     const id = +b.dataset.cartaEp, e = entradas().find((x) => x.mediaId === id);
     if (e) return abreFicha(e.uid);
@@ -443,13 +471,29 @@ async function guarda() {
   try { await ponPerfil({ escaparate: b }); if (borrador === b) borrador = null; }
   catch (err) { borrador = null; aviso("No se pudo guardar: " + err.message); }
 }
-const cambia = (c) => { borrador = { ...(borrador || yoMismo().escaparate || {}), ...c }; clearTimeout(tGuarda); tGuarda = setTimeout(guarda, 500); };
+const cambia = (c) => { borrador = { ...(borrador || yoMismo().escaparate || {}), ...c }; clearTimeout(tGuarda); tGuarda = setTimeout(guarda, 500); repintaPrevia(); };
+// En Editar perfil el escaparate va arriba (21-12): se repinta al momento
+let tPrevia = null, previaStats = null;
+function repintaPrevia() {
+  clearTimeout(tPrevia);
+  tPrevia = setTimeout(() => {
+    const vieja = document.querySelector("#vista .ed-guia + .escaparate");
+    if (!vieja) return;
+    const t = document.createElement("template");
+    t.innerHTML = html(previaStats);
+    const nueva = t.content.firstElementChild;
+    if (!nueva) return;
+    vieja.replaceWith(nueva);
+    conecta(nueva, ultimaFicha || (() => {}));
+  }, 150);
+}
 export const alSalir = () => { if (tGuarda) guarda(); };
 
 const opciones = (clave, todas, v) => `<select data-estilo="${clave}" aria-label="${clave === "vf" ? "Qué se ve" : "Cómo se ven"}">${Object.entries(todas).map(([k, t]) => `<option value="${k}" ${v === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 // Lo de serie no se guarda (los 1000 bytes)
 const DE_SERIE_ESTILO = { vt: ["abanico", MODELOS_VT], fs: ["podio", ESTILOS_FAV], ps: ["ficha", ESTILOS_PJ], vf: ["todo", FILTROS_VIENDO] };
 export async function editor(caja, stats) {
+  previaStats = stats;
   const act = () => borrador || yoMismo().escaparate || {};
   // La Eclipse solo sale en la lista a quien la tiene
   const sale = (k) => k !== "eclipse" || (conEdit() && coleccionPropia().cartas.some((c) => c.eclipse));
@@ -471,10 +515,10 @@ export async function editor(caja, stats) {
     };
     const vacio = (k) => !["lista", "fotos"].includes(k) && !cuerpo(k, { perfil: { escaparate: e }, lista: propias(), col, stats, x });
     caja.innerHTML = `<h2 class="p-tit"><span>Widgets</span><i>陳列</i><small>${on.length} puestos</small></h2>
-      <p class="priv-nota cs-nota">Elige qué se ve en tu perfil y en qué orden. Se guarda solo.</p>
       <ol class="ed-wgs">${orden.map((k, i) => { const w = WIDGETS[k], si = on.includes(k), p = on.indexOf(k);
-        return `<li class="${si ? "on" : ""}"><button class="ed-wg" data-pone="${k}" aria-pressed="${si}"><i>${w.jp}</i><span><b>${w.nombre}</b><small>${si && vacio(k) ? "Ahora mismo no hay nada que enseñar" : w.desc}</small></span><em>${si ? "✓" : "＋"}</em></button>
-          <div class="ed-acc">${si ? pie(k) : ""}${si ? `<button class="btn" data-mueve="${k}" data-a="-1" ${p ? "" : "disabled"} aria-label="Subir ${w.nombre}">▲</button><button class="btn" data-mueve="${k}" data-a="1" ${p < on.length - 1 ? "" : "disabled"} aria-label="Bajar ${w.nombre}">▼</button>` : ""}</div></li>`; }).join("")}</ol>`;
+        const marca = destaque?.k === k && Date.now() < destaque.hasta ? " ed-destaca" : "";
+        return `<li class="${si ? "on" : ""}${marca}"><button class="ed-wg" data-pone="${k}" aria-pressed="${si}"><i>${w.jp}</i><span><b>${w.nombre}</b><small>${si && vacio(k) ? "Ahora mismo no hay nada que enseñar" : w.desc}</small></span><em>${si ? "✓" : "＋"}</em></button>
+          <div class="ed-acc">${si ? `<span class="ed-pie">${pie(k)}</span>` : ""}${si ? `<span class="ed-mueve"><button class="btn" data-mueve="${k}" data-a="-1" ${p ? "" : "disabled"} aria-label="Subir ${w.nombre}">▲</button><button class="btn" data-mueve="${k}" data-a="1" ${p < on.length - 1 ? "" : "disabled"} aria-label="Bajar ${w.nombre}">▼</button></span>` : ""}</div></li>`; }).join("")}</ol>`;
   };
   pinta();
   caja.onclick = (ev) => {

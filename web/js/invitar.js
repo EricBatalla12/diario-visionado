@@ -115,10 +115,14 @@ export function panel(e = estado) {
   const yo = yoMismo(), url = enlace(yo.alias);
   const cobradas = e.invitados.filter((x) => x.cobrada).length;
   const puede = !e.invita && Date.parse(e.plazo) > Date.now();
+  // 22-12 (Eric: Gente más corta): el enlace y la lista, plegados; abiertos si
+  // tienes invitados a medias o aún puedes decir quién te invitó
+  const abierto = puede || e.invitados.some((x) => !x.cobrada) || (e.invita && !e.mia?.cobrada);
   return `<section class="panel inv" aria-labelledby="inv-tit">
     <div class="inv-cab"><i class="inv-jp" aria-hidden="true">招</i>
       <div><h2 class="inv-tit" id="inv-tit">Invita a un amigo</h2>
       <p>Cuando llegue a <b>${TITULOS} títulos</b>, <b>${TICKETS} tickets</b> para cada uno.</p></div></div>
+    <details class="pv-mas inv-plegable" ${abierto ? "open" : ""}><summary>Mi enlace${e.invitados.length ? ` y mis invitados (${e.invitados.length})` : ""}</summary>
     <div class="inv-enlace"><input readonly value="${esc(url)}" aria-label="Tu enlace para invitar" data-inv-url>
       <button class="btn" data-inv-copia>Copiar</button>${navigator.share ? `<button class="btn" data-inv-comparte>Compartir</button>` : ""}</div>
     <p class="inv-nota">Tu código es tu alias, <b>@${esc(yo.alias)}</b>: también vale que lo escriba al registrarse.</p>
@@ -131,13 +135,14 @@ export function panel(e = estado) {
       : puede ? `<form class="inv-form" data-inv-form><label for="inv-quien">¿Te invitó alguien?</label>
         <span class="campo-busca"><span>@</span><input id="inv-quien" name="alias" maxlength="21" autocomplete="off" spellcheck="false" placeholder="su alias"></span>
         <button class="btn" type="submit">Apuntar</button></form>` : ""}
+    </details>
   </section>`;
 }
 
 export function conectaPanel(caja, repinta) {
   const url = caja.querySelector("[data-inv-url]")?.value;
   caja.querySelector("[data-inv-copia]")?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(url); aviso("Enlace copiado: pásaselo a quien quieras."); }
+    try { await navigator.clipboard.writeText(url); aviso("Enlace copiado."); }
     catch { caja.querySelector("[data-inv-url]").select(); aviso("Cópialo a mano: está seleccionado."); }
   });
   caja.querySelector("[data-inv-comparte]")?.addEventListener("click", () => {

@@ -45,7 +45,7 @@ export function abre(opciones = {}) {
       <div class="pa-cab">
         <span class="pa-prompt">${modo.revincula ? "VINCULAR&gt;" : modo.lista ? "A LA LISTA&gt;" : "BUSCAR&gt;"}</span>
         <input id="pa-q" type="text" autocomplete="off" spellcheck="false" placeholder="${modo.revincula ? "Busca el título correcto en AniList…" : "Título de anime o manga…"}" value="${esc(modo.texto || "")}">
-        <button class="pa-tipo" id="pa-tipo" title="Tab cambia entre anime y manga">${tipo === "ANIME" ? "アニメ ANIME" : "漫画 MANGA"}</button>
+        <button class="pa-tipo" id="pa-tipo" title="Tab cambia entre anime y manga">${tipo === "ANIME" ? "Anime" : "Manga"}</button>
       </div>
       <div class="pa-res" id="pa-res" role="listbox"></div>
       <div class="pa-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>↵</kbd> ${modo.revincula ? "vincular" : modo.lista ? "meter o quitar" : "abrir ficha"}</span><span><kbd>Tab</kbd> anime/manga</span><span><kbd>Esc</kbd> cerrar</span><span class="pa-fuente">datos: AniList</span></div>
@@ -63,7 +63,7 @@ export function abre(opciones = {}) {
 
 function cambiaTipo() {
   tipo = tipo === "ANIME" ? "MANGA" : "ANIME";
-  dlg().querySelector("#pa-tipo").textContent = tipo === "ANIME" ? "アニメ ANIME" : "漫画 MANGA";
+  dlg().querySelector("#pa-tipo").textContent = tipo === "ANIME" ? "Anime" : "Manga";
   programa(dlg().querySelector("#pa-q").value, 0);
 }
 
@@ -72,11 +72,16 @@ function programa(texto, ms = ESPERA) {
   ctrl?.abort();   // la respuesta de lo que escribías antes ya no vale
   const t = texto.trim();
   buscando = Boolean(t);
+  // 22-12: «@alias» lleva a su perfil (sin ir a Gente a buscarlo)
+  const al = !modo.revincula && !modo.lista && /^@[a-z0-9_]{1,30}$/i.exec(t);
+  if (al) { resultados = [{ clase: "persona", alias: t.slice(1).toLowerCase() }]; activo = 0; buscando = false; pinta(""); return; }
   // Lo local sale al instante; AniList espera a que dejes de teclear
   const locales = !t || modo.revincula ? [] : ordena(t, propias().filter((e) => norm(e.titulo + " " + (e.media?.title.romaji || "") + " " + (e.media?.title.english || "")).includes(norm(t))),
     (e) => ({ ...e.media, title: { ...(e.media?.title || {}), native: e.titulo } }))
     .slice(0, 5).map((e) => ({ clase: "local", e }));
   resultados = [...locales];
+  // 22-12: vacío, las últimas fichas que abriste
+  if (!t && !modo.revincula) resultados = ficha.recientes().map((uid) => propias().find((e) => e.uid === uid)).filter(Boolean).map((e) => ({ clase: "local", e }));
   if (t && !modo.revincula && !modo.lista) resultados.push({ clase: "manual", texto: t });
   activo = 0;
   // A AniList, con 2 letras o más: con una sale casi cualquier cosa
@@ -121,6 +126,9 @@ function pinta(estado, msg) {
         <div class="pa-img"><span>＋</span></div>
         <div class="pa-t"><b>Añadir «${esc(r.texto)}» sin AniList</b><small>Para lo que AniList no tiene</small></div>
         <div class="pa-btns">${["anime", "manga"].map((k) => `<button data-manual="${k}" data-i="${idx}">${TIPOS[k].nombre}</button>`).join("")}</div></div>`;
+    if (r.clase === "persona") return `<div class="pa-f ${idx === activo ? "on" : ""}" data-i="${idx}" role="option">
+        <div class="pa-img"><span>@</span></div>
+        <div class="pa-t"><b>@${esc(r.alias)}</b><small>Ver su perfil</small></div><span class="pa-k">abrir</span></div>`;
     const m = r.m, ya = porMedia(m.id);
     return `<div class="pa-f ${idx === activo ? "on" : ""} ${ya ? "ya" : ""}" data-i="${idx}" role="option">
       <div class="pa-img">${m.coverImage ? `<img src="${esc(m.coverImage.large)}" alt="">` : ""}</div>
@@ -131,14 +139,16 @@ function pinta(estado, msg) {
     </div>`;
   };
   let html = "";
-  if (loc.length) html += `<h4>En tu archivo</h4>` + loc.map(fila).join("");
+  if (loc.length) html += `<h4>${estado === "vacio" ? "Abiertas hace poco" : "En tu archivo"}</h4>` + loc.map(fila).join("");
   if (api.length) html += `<h4>AniList</h4>` + api.map(fila).join("");
   if (estado === "cargando") html += `<div class="cargando"><span></span>Consultando AniList…</div>`;
-  if (estado === "corto") html += `<p class="pa-nada">Escribe una letra más para buscar en AniList.</p>`;
+  if (estado === "corto") html += `<p class="pa-nada">Escribe una letra más para buscar.</p>`;
   if (estado === "nada") html += `<p class="pa-nada">AniList no encuentra nada con ese nombre${tipo === "ANIME" ? " (prueba en manga con Tab)" : ""}.</p>`;
   if (estado === "error") html += `<p class="pa-nada">AniList no responde: ${esc(msg)}</p>`;
-  if (estado === "vacio") html += `<div class="pa-ayuda"><div class="pa-ayuda-jp">検索</div><p>Escribe para buscar en AniList.<br><span class="tenue">Prueba «frieren», «bocchi» o «one piece».</span></p></div>`;
+  if (estado === "vacio" && !loc.length) html += `<div class="pa-ayuda"><div class="pa-ayuda-jp">検索</div><p>Escribe el nombre de un anime o manga.</p></div>`;
   if (man.length) html += man.map(fila).join("");
+  const per = resultados.filter((r) => r.clase === "persona");
+  if (per.length) html += per.map(fila).join("");
   caja.innerHTML = html;
 
   caja.querySelectorAll(".pa-f").forEach((f) => {
@@ -175,6 +185,7 @@ function elige() {
     return;
   }
   if (r.clase === "local") { dlg().close(); ficha.abre(r.e.uid); return; }
+  if (r.clase === "persona") { dlg().close(); location.hash = `#/@${r.alias}`; return; }
   // Intro antes de que llegue AniList: «añadir sin AniList» es lo único que
   // hay aún, y no es lo que se quiere. Se espera al resultado.
   if (r.clase === "manual" && (buscando || r.texto.length < MIN_LETRAS)) return;

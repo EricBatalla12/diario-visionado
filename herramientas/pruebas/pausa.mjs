@@ -16,8 +16,11 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => document.querySelectorAll(".reg-estados [data-estado]").length === 6 && !!document.querySelector('.reg-estados [data-estado="pausa"]')), `${w}: el raíl de la ficha tiene «En pausa»`);
   await p.evaluate(() => document.querySelector('.reg-estados [data-estado="pausa"]').click()); await espera(700);
   ok(await est() === "pausa", `${w}: se guarda en pausa`);
-  const luz = await p.evaluate(() => { const l = document.querySelector(".reg-luz").getBoundingClientRect(), b = document.querySelector('.reg-estados [data-estado="pausa"]').getBoundingClientRect(); return Math.abs(l.left - b.left) < 3 && Math.abs(l.width - b.width) < 3; });
-  ok(luz, `${w}: la luz del raíl se pone sobre «En pausa»`);
+  // 22-12: en el móvil no hay luz que se desliza (dos filas de tres): el elegido va relleno de su color
+  const luz = await p.evaluate(() => { const l = document.querySelector(".reg-luz"), b = document.querySelector('.reg-estados [data-estado="pausa"]');
+    if (!l.getClientRects().length) return b.classList.contains("on") && getComputedStyle(b).backgroundImage !== "none";
+    const r = l.getBoundingClientRect(), q = b.getBoundingClientRect(); return Math.abs(r.left - q.left) < 3 && Math.abs(r.width - q.width) < 3; });
+  ok(luz, `${w}: la luz del raíl (o en el móvil, el relleno) se pone sobre «En pausa»`);
   await p.screenshot({ path: `${S}/pausa-ficha-${w}.png` });
   await p.evaluate(async () => (await import("/js/ficha.js")).cierra()); await espera(500);
   // Hoy: fuera de Viendo, en «En pausa» plegado; Retomar

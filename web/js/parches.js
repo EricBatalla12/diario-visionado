@@ -7,10 +7,54 @@
 
 // Versión de KIROKU: la beta fue la 0.9.x; desde la 1.0 ya no lleva «β».
 // Sale en el arranque, en el pie y en Novedades.
-export const VERSION = "1.0.1";
+export const VERSION = "1.0.2";
 export const esBeta = (v = VERSION) => /^0\./.test(String(v));
 
 export const PARCHES = [
+  {
+    id: "1.0.2",
+    version: "1.0.2",
+    fecha: "diciembre de 2026",
+    titulo: "Más limpio",
+    jp: "整",
+    secciones: [
+      { titulo: "Cambios", ico: "調", items: [
+        "Tu **Perfil** va en tres pestañas: **Escaparate**, **Estadísticas** (con tu diario) y **Logros**. En el móvil ya no hay que bajar tanto.",
+        "**Editar perfil**: en el **Escaparate** ves arriba cómo queda, y cada recuadro lleva un **✎** para cambiarlo (también en tu perfil). **Privacidad** y **Cuenta** son ahora una sola pestaña, con un índice arriba.",
+        "Arriba, **Mensajes** y **Buzón** llevan un icono (y su nombre en pantallas anchas) en vez de 便 y 受.",
+        "Menos texto: las pistas de cómo se usa algo salen los primeros días y luego se van, y las explicaciones largas van plegadas («¿Qué enseña?», «¿Qué cuenta?»).",
+        "Menos kanji repetidos: fuera de las cajas del escaparate, de los botones de Privacidad y de las pestañas de Editar perfil.",
+        "En **Gente**, el enlace para invitar va plegado mientras no tengas a nadie a medias.",
+        "**Seis pestañas** abajo: **Tier** se llama ahora **Ranking** y va dentro del **Archivo**, como tercera vista junto a cartas y lista (▦ ☰ 格).",
+        "El **menú ⋮**, en grupos: arriba lo de cada día y, plegados, **Ajustes**, **Tus datos** (deshacer, importar, exportar…) y **Ayuda**.",
+        "**La ficha, más corta**: el mes va en un desplegable, «Tipo» y «Tu título» en **Más opciones**, la sinopsis en cuatro líneas con **Ver más**, y un **?** al lado de ∞ Atemporal que lo explica.",
+        "**Hoy**: un solo botón **+1** por título; si te faltan varios episodios ya salidos, **mantenlo pulsado** para ponerte al día. La semana sin episodios ocupa una línea, y Todo / Anime / Manga solo sale si apuntas manga.",
+        "Al entrar sale **una ventana como mucho**: lo demás, la próxima vez.",
+        "En el **perfil de otra persona**, arriba, vuestra afinidad y cuántos tenéis en común, con **Comparar**.",
+        "En **Explorar**, lo que ya tienes lleva el color de su estado. En el móvil, los filtros de Explorar y del Archivo van detrás de **Filtros**, con cuántos tienes puestos.",
+        "**Logros**: primero los que te faltan; los conseguidos, en el móvil, en una rejilla compacta (tócalos para ver cuál es).",
+        "Las preguntas de «¿Seguro?» usan la ventana de KIROKU y no la del navegador.",
+        "Un **tutorial** más corto (cuatro pasos), **Novedades** con solo la última abierta, **Gacha** con menos letreros y un solo contador de tickets, y el buscador dice «Buscar anime o manga».",
+        "**Mensajes y Buzón, en un solo botón** arriba: su número cuenta los dos y, si tienes mensajes sin leer, te lleva a ellos.",
+        "**¿La siguiente?** Al terminar algo que tiene continuación, el aviso te la ofrece con **＋ Pendiente**.",
+        "**El buscador recuerda**: vacío, enseña las últimas fichas que abriste; y si escribes **@alias**, te lleva a su perfil.",
+        "**Archivo**: botón **↑** para volver arriba, en el móvil **⊞ cartas de dos en dos** y las cifras en una línea pequeña.",
+        "En **⋮ → Ajustes**, **Texto más grande** (sin usar el zoom del navegador). La Zona +18 también va ahí.",
+        "**Sin conexión**, una franja fina arriba te lo dice mientras dure.",
+        "**La ficha**: un halo del color de la portada, un destello al darla por vista, los personajes en una fila con la foto redonda y, en el móvil, **deslízala hacia abajo** para cerrarla. Con menos letras: el título alternativo en una línea (tócalo para verlo entero), ★ y ♥ en vez de «AniList» y «Popularidad», etiquetas sin porcentaje y solo un punto verde al guardar.",
+        "En el **perfil**, un brillo tenue del color de tu número uno detrás del escaparate.",
+        "Menos texto en general: las cartas de Explorar con una línea de datos, las del Archivo sin «Anime», Hoy y el Gacha con frases más cortas, y fuera el «OPERADOR ·» del perfil.",
+        "En el móvil, las pestañas de abajo llevan un **dibujo**; el kanji, solo en la que estás. Y cambiar de pestaña es un poco más rápido: empieza a cargar en cuanto la tocas.",
+        "Mientras carga Explorar, cartas en gris en vez de «Consultando AniList…».",
+        "Todavía menos letreros: en la ficha (sin «Episodios» ni «Cuándo» encima de lo que ya se entiende), en el Gacha, las Noticias, el Buzón, los Mensajes, Aspecto (la explicación, plegada) y el buscador (Anime / Manga, sin kanji).",
+      ] },
+      { titulo: "Arreglos", ico: "修", items: [
+        "En Editar perfil, los botones de la lista del escaparate van alineados.",
+        "«En pausa» de Hoy salía desordenado: ahora va por lo último que tocaste.",
+        "En el móvil, la fila «Cuándo» de la ficha ya no se sale de la pantalla, y los estados (Visto, Viendo…) van en dos filas de tres para que no se corten.",
+      ] },
+    ],
+  },
   {
     id: "1.0.1",
     version: "1.0.1",

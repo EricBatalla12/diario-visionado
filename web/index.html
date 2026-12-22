@@ -69,6 +69,7 @@
   <link rel="modulepreload" href="js/misiones.js">
   <link rel="modulepreload" href="js/cosmeticos.js">
   <link rel="modulepreload" href="js/despertar.js">
+  <link rel="modulepreload" href="js/siguiente.js">
   <link rel="modulepreload" href="js/cambios.js">
   <link rel="modulepreload" href="js/episodios.js">
   <link rel="modulepreload" href="js/elegir.js">
@@ -100,9 +101,8 @@
       <span class="logo-t"><b>KIROKU</b></span>
     </a>
     <div class="cab-der">
-      <button class="btn-busca" id="btn-busca"><span>⌕</span><span class="bb-t">Buscar en AniList</span><kbd>/</kbd></button>
-      <a class="btn-icono btn-buzon btn-msj" id="btn-msj" href="#/buzon/mensajes" hidden aria-label="Mensajes" title="Mensajes 便"><span>便</span><b class="buzon-n">0</b></a>
-      <a class="btn-icono btn-buzon" id="btn-buzon" href="#/buzon" aria-label="Buzón de recomendaciones" title="Buzón 受信箱"><span>受</span><b class="buzon-n">0</b></a>
+      <button class="btn-busca" id="btn-busca"><span>⌕</span><span class="bb-t">Buscar anime o manga</span><kbd>/</kbd></button>
+      <a class="btn-icono btn-buzon" id="btn-buzon" href="#/buzon" aria-label="Buzón de recomendaciones" title="Buzón"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg><em class="bz-txt">Buzón</em><b class="buzon-n">0</b></a>
       <div class="op" id="op"></div>
       <div class="menu-caja">
         <button class="btn-icono" id="btn-menu" aria-label="Menú de datos" aria-haspopup="true" aria-expanded="false" aria-controls="menu">⋮</button>
@@ -114,29 +114,38 @@
             <button data-acc="noticias"><i>報</i>Noticias de anime</button>
             <button data-acc="tutorial"><i>?</i>Tutorial</button>
           </div>
-          <button data-acc="refresca"><i>↻</i>Actualizar fichas de AniList</button>
-          <button data-acc="deshaz"><i>↶</i>Deshacer último cambio</button>
-          <button data-acc="animaciones" title="Pulsa para cambiarlo"><i>◌</i>Animaciones<b class="menu-valor"></b></button>
-          <button data-acc="rayas" title="Las líneas finas de fondo. Pulsa para cambiarlo"><i>≡</i>Rayitas de pantalla<b class="menu-valor"></b></button>
-          <button data-acc="idioma" title="El idioma de las sinopsis de AniList. Pulsa para cambiarlo"><i>文</i>Sinopsis<b class="menu-valor"></b></button>
-          <button data-acc="ayuda"><i>？</i>Preguntas frecuentes</button>
-          <button data-acc="instalar" hidden><i>装</i>Instalar KIROKU</button>
-          <a href="#/privacidad" target="_blank" rel="noopener"><i>§</i>Privacidad y aviso legal</a>
-          <button data-acc="zona" hidden><i>♥</i>Zona +18</button>
           <button data-acc="bloquea" class="peligro-suave" hidden><i>禁</i>Bloquear a <b class="menu-quien"></b></button>
           <button data-acc="admin" hidden><i>管</i>Admin<b class="menu-nuevo menu-admin" hidden></b></button>
+          <button data-acc="instalar" hidden><i>装</i>Instalar KIROKU</button>
+          <!-- 22-12 (Eric: «más limpio»): lo de cada día arriba; lo demás, en tres grupos -->
           <details class="menu-grupo">
-            <summary><i>⇅</i>Importar y exportar</summary>
-            <button data-acc="cuentas"><i>⇣</i>De AniList o MyAnimeList</button>
-            <button data-acc="lista"><i>≡</i>Una lista de títulos</button>
-            <button data-acc="importa"><i>↑</i>Un archivo (JSON o .txt)</button>
+            <summary><i>⚙</i>Ajustes</summary>
+            <button data-acc="animaciones" title="Pulsa para cambiarlo"><i>◌</i>Animaciones<b class="menu-valor"></b></button>
+            <button data-acc="rayas" title="Las líneas finas de fondo. Pulsa para cambiarlo"><i>≡</i>Rayitas de pantalla<b class="menu-valor"></b></button>
+            <button data-acc="texto" title="Toda la web un poco más grande. Pulsa para cambiarlo"><i>Aa</i>Texto más grande<b class="menu-valor"></b></button>
+            <button data-acc="idioma" title="El idioma de las sinopsis de AniList. Pulsa para cambiarlo"><i>文</i>Sinopsis<b class="menu-valor"></b></button>
+            <button data-acc="zona" hidden><i>♥</i>Zona +18</button>
+          </details>
+          <details class="menu-grupo">
+            <summary><i>⇅</i>Tus datos</summary>
+            <button data-acc="deshaz"><i>↶</i>Deshacer último cambio</button>
+            <button data-acc="refresca"><i>↻</i>Actualizar fichas de AniList</button>
+            <button data-acc="cuentas"><i>⇣</i>Importar de AniList o MyAnimeList</button>
+            <button data-acc="lista"><i>≡</i>Importar una lista de títulos</button>
+            <button data-acc="importa"><i>↑</i>Importar un archivo (JSON o .txt)</button>
             <button data-acc="exporta"><i>↓</i>Exportar copia (JSON)</button>
+          </details>
+          <details class="menu-grupo">
+            <summary><i>？</i>Ayuda</summary>
+            <button data-acc="ayuda"><i>？</i>Preguntas frecuentes</button>
+            <a href="#/privacidad" target="_blank" rel="noopener"><i>§</i>Privacidad y aviso legal</a>
           </details>
           <a data-acc="donar" data-donar href="#" target="_blank" rel="noopener" hidden><i>♥</i>Apoyar KIROKU</a>
           <div class="menu-pie">
             <button data-acc="sal"><i>⏻</i>Cerrar sesión</button>
             <button data-acc="borra-cuenta" class="peligro" title="Borrar mi cuenta y mi archivo">Borrar cuenta</button>
           </div>
+          <p class="menu-ver"><span id="menu-version"></span> · Datos de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>
         </div>
       </div>
       <input type="file" id="fichero" accept="application/json,.json,.txt,.csv,.md,text/plain" hidden>

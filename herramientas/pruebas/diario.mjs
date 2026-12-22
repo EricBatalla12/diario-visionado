@@ -46,7 +46,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     || db.entradas.find((e) => e.usuario === ERIC && e.tipo === "anime" && e.media_id);
   v.estado = "viendo"; v.progreso = 2; v.media = { ...v.media, episodes: 12 };
   const t = await abre({ db, w, h, movil }), { p } = t; await p.waitForSelector(".hoy"); await espera(400);
-  await p.evaluate(() => { location.hash = "#/perfil"; });
+  await p.evaluate(() => { location.hash = "#/perfil/cifras"; });
   await p.waitForSelector(".p-diario:not([hidden]) .dr-celdas", { timeout: 8000 }).catch(() => {});
   const m = await p.evaluate(() => {
     const n = document.querySelector(".p-diario");
@@ -78,7 +78,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const fila = await p.evaluate((mid) => window.__fakeDb().visionados.filter((x) => x.media_id === mid).at(-1), v.media_id);
   ok(fila && fila.desde === 2 && fila.hasta === 3, `${w}: el +1 queda apuntado (2 → 3)`, JSON.stringify(fila));
   await p.evaluate(() => { location.hash = "#/archivo"; }); await espera(400);
-  await p.evaluate(() => { location.hash = "#/perfil"; }); await espera(1200);
+  await p.evaluate(() => { location.hash = "#/perfil/cifras"; }); await espera(1200);
   ok(await p.evaluate(() => { const c = document.querySelector(".dr-c.dr-hoy"); return c?.tagName === "BUTTON" && /n[1-4]/.test(c.className); }), `${w}: y el cuadrado de hoy se pinta`);
   // El de otro: sin «tu hora»
   await p.evaluate(() => { location.hash = "#/@kai/perfil"; });
@@ -91,13 +91,13 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 // Sin la migración no sale; sin nada apuntado, la explicación
 {
   const t = await abre({ db: dbBase(10), ls: { "fake-sindiario": "1" } }), { p } = t; await p.waitForSelector(".hoy");
-  await p.evaluate(() => { location.hash = "#/perfil"; }); await espera(1500);
+  await p.evaluate(() => { location.hash = "#/perfil/cifras"; }); await espera(1500);
   ok(await p.evaluate(() => document.querySelector(".p-diario")?.hidden === true && !!document.querySelector(".p-logros")), "sin la migración, el diario no sale y el Perfil sigue");
   ok(!t.errores.length, "sin errores (sin la migración)", t.errores.join("|")); await t.cierra();
 }
 {
   const t = await abre({ db: dbBase(10) }), { p } = t; await p.waitForSelector(".hoy");
-  await p.evaluate(() => { location.hash = "#/perfil"; }); await espera(1500);
+  await p.evaluate(() => { location.hash = "#/perfil/cifras"; }); await espera(1500);
   ok(await p.evaluate(() => /Desde la 1\.0/.test(document.querySelector(".p-diario:not([hidden]) .dr-vacio")?.textContent || "")), "vacío: explica que empieza ahora");
   await t.cierra();
 }

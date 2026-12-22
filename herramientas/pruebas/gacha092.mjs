@@ -61,7 +61,7 @@ for (const [w, alto, movil] of [[1400, 1000, false], [390, 844, true]]) {
   // Editar: Privacidad junta los tres; la minifoto como foto
   // 0.9.4: «quién te recomienda» va dentro de Privacidad, y hay pestaña Cuenta
   await ir(p, "#/perfil/editar-recos", "#privacidad .pv-fila");
-  ok(await p.evaluate(() => !!document.querySelector('#privacidad [data-col="recibe_recos"]') && !document.querySelector("#ajustes-recos") && !!document.querySelector("#ajustes-publico") && document.querySelectorAll(".ed-pest").length === 5), "Privacidad junta lo de antes; el enlace viejo lleva allí (5 pestañas, con Fotos y Cuenta)");
+  ok(await p.evaluate(() => !!document.querySelector('#privacidad [data-col="recibe_recos"]') && !document.querySelector("#ajustes-recos") && !!document.querySelector("#ajustes-publico") && document.querySelectorAll(".ed-pest").length === 4 && !!document.querySelector("#ajustes-cuenta")), "Privacidad junta lo de antes; el enlace viejo lleva allí (4 pestañas: Cuenta va dentro de Privacidad)");
   await ir(p, "#/perfil/editar-aspecto", "#ajustes-aspecto .cs-fila");
   ok(await p.evaluate(() => !/Fondo del perfil/.test(document.querySelector("#ajustes-aspecto").textContent)), "sin fila de fondos");
   // Desde 2026-12-16 la foto va aparte de la minifoto (lo prueba foto.mjs)

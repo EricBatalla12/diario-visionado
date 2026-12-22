@@ -41,7 +41,7 @@ export function abre() {
       <li><b>Tus reacciones</b> (🔥 😭 😂 😱 ❤️) a lo que terminan otros: a qué y cuándo. Quien terminó el título ve quién ha reaccionado; los demás, solo cuántas hay de cada una.</li>
       <li><b>Los géneros que no quieres ver</b> (Explorar → 🚫 Géneros fuera): solo los ves tú; se guardan en tu cuenta para que valgan en todos tus dispositivos.</li>
       <li><b>Tu voto del anime de la temporada</b>: qué título votaste en cada temporada (con su título y portada de AniList). Nadie lo ve, ni el admin desde la web: solo se enseña el recuento, y solo al cerrarse. Y qué aniversarios de tu cuenta y qué regalos (como el de la beta) has cobrado.</li>
-      <li><b>El calendario en tu móvil</b>, si lo creas (Editar perfil → Cuenta): una huella del enlace secreto (no el enlace), cuándo lo creaste y cuándo lo pidió tu calendario por última vez. Quien tenga el enlace ve los títulos que tienes en Viendo (sin manga) y cuándo salen sus episodios; nada más. Lo cambias o lo quitas cuando quieras.</li>
+      <li><b>El calendario en tu móvil</b>, si lo creas (Editar perfil → Privacidad y cuenta): una huella del enlace secreto (no el enlace), cuándo lo creaste y cuándo lo pidió tu calendario por última vez. Quien tenga el enlace ve los títulos que tienes en Viendo (sin manga) y cuándo salen sus episodios; nada más. Lo cambias o lo quitas cuando quieras.</li>
       <li><b>Tus mensajes</b> (Buzón → Mensajes, solo entre amigos): el texto, a quién, cuándo y si ya lo ha leído. Solo los leéis los dos; si uno borra el suyo, desaparece para los dos, y si alguien bloquea al otro o borra su cuenta, se borra la conversación. <b>No van cifrados</b>: quien administra la base de datos podría leerlos (el admin, desde la web, solo ve los que te reporten). Si reportas uno, se guarda una copia de ese mensaje hasta que el admin lo mire.</li>
       <li><b>A quién has bloqueado</b>: solo lo ves tú (al bloqueado no se le avisa ni puede saberlo desde KIROKU, aunque notará que no te ve).</li>
       <li><b>Lo social</b>: amistades, quién te invitó, recomendaciones, intercambios, me gusta, reportes de spoilers, los avisos y baneos del admin, las fotos que subas (3 como mucho) y, si la escribes, tu opinión del ranking.</li>
@@ -52,7 +52,7 @@ export function abre() {
     <p><b>Echar un vistazo sin cuenta</b> no guarda nada en ningún servidor: la cuenta de ejemplo vive solo en esa pestaña de tu navegador y se borra al cerrarla. Solo se habla con AniList (portadas y fichas).</p>`)}
 
     ${s("Quién lo ve", "公開", `<ul class="lg-l">
-      <li>Por defecto, tu perfil y tu archivo los ve <b>cualquiera con cuenta</b> en KIROKU. En <b>Editar perfil → Privacidad</b> eliges, para tu archivo, tus comentarios, tus fotos y quién te recomienda: todos, solo tus amigos o solo tú. Lo impone la base de datos, no la web.</li>
+      <li>Por defecto, tu perfil y tu archivo los ve <b>cualquiera con cuenta</b> en KIROKU. En <b>Editar perfil → Privacidad y cuenta</b> eliges, para tu archivo, tus comentarios, tus fotos y quién te recomienda: todos, solo tus amigos o solo tú. Lo impone la base de datos, no la web.</li>
       <li>Además, cada título puede ser <b>«Solo yo»</b> (el candado de su ficha): ese no lo ve nadie más, ni en Gente, ni en la actividad, ni en tu enlace público, ni en el ranking, el diario, las notas o las reacciones. También lo impone la base de datos.</li>
       <li>Sin cuenta, nadie ve nada, salvo el <b>enlace público</b> de tu perfil si tú lo activas (un resumen, sin comentarios ni archivo).</li>
       <li>Desde la web, el admin (Eric) lee los comentarios y los mensajes reportados (solo el mensaje reportado, nunca la conversación), para ocultarlos o borrarlos, avisar o banear, y ve de cada cuenta la fecha de alta, cuándo entró por última vez, cuántas entradas, cartas y amigos tiene y el uso de AniList; lo que tienes en «solo tú», no. Como responsable, tiene acceso técnico a la base de datos.</li>
@@ -71,7 +71,7 @@ export function abre() {
     <p>Algunos de estos servicios son de empresas de fuera de la Unión Europea.</p>`)}
 
     ${s("Tus derechos", "権利", `<ul class="lg-l">
-      <li><b>Llevártelo</b>: menú ⋮ → Importar y exportar → Exportar copia (JSON).</li>
+      <li><b>Llevártelo</b>: menú ⋮ → Tus datos → Exportar copia (JSON).</li>
       <li><b>Corregirlo</b>: todo lo tuyo se cambia desde la propia web.</li>
       <li><b>Borrarlo</b>: menú ⋮ → <b>Borrar cuenta</b>. Antes de confirmar puedes descargar tu archivo. Se borran tu cuenta de acceso (el identificador de Discord o Google y su correo), tu perfil, tu archivo, tus fotos y todo lo tuyo de KIROKU, al momento y sin vuelta atrás. Los registros técnicos de Cloudflare se borran solos a los pocos días.</li>
       <li>Si crees que algo no se hace bien, puedes reclamar ante la <b>Agencia Española de Protección de Datos</b> (aepd.es).</li>

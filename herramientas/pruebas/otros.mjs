@@ -28,7 +28,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await espera(400);
   let v = await estado(p);
   ok(v.hay && v.abierto === false, `${w}: «Otros operadores» sale plegado`, JSON.stringify(v));
-  ok(/Otros operadores/.test(v.resumen) && /2 lo tienen · media 7/.test(v.resumen), `${w}: plegado, se ve cuántos y la media`, v.resumen);
+  ok(/Qué opina la gente/.test(v.resumen) && /2 lo tienen · media 7/.test(v.resumen), `${w}: plegado, se ve cuántos y la media`, v.resumen);
   ok(v.pest === "amigos" && v.nombres.join() === "Kai" && v.chips.join("|") === "Amigos 1|Todos 2", `${w}: de entrada, la pestaña Amigos (solo Kai)`, JSON.stringify(v));
   // Plegado, uno de verdad a la vista: el amigo que ha comentado
   const as = await p.evaluate(() => { const x = document.querySelector("#fi-otros .fo-asomo"); return x && { txt: x.textContent.replace(/\s+/g, " "), ve: x.getBoundingClientRect().height > 30 }; });

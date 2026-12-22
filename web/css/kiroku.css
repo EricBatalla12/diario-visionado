@@ -231,9 +231,8 @@ kbd {
 /* Buscador: una línea, como antes (Eric, 8-12: el de dos líneas en naranja no le gustó) */
 .btn-busca { flex: 0 1 auto; min-width: min(300px, 24vw); padding: 0 10px 0 14px; }
 .btn-busca .bb-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.btn-buzon span { font: 700 19px "Zen Kaku Gothic New", sans-serif; }
 .btn-buzon.con { border-color: var(--naranja); box-shadow: 0 0 18px -6px var(--naranja); }
-.btn-buzon.con span { color: var(--naranja); }
+.btn-buzon.con svg { color: var(--naranja); }
 .op {
   gap: 12px; padding: 4px 14px 4px 4px;
   border: 1px solid rgba(255, 107, 26, .5);
@@ -271,6 +270,12 @@ kbd {
 .parches { display: grid; gap: 16px; max-width: 860px; }
 .parche { padding: 20px 22px; }
 .parche.ultimo { border-color: rgba(255, 107, 26, .45); }
+.pc-plegado > summary { cursor: pointer; list-style: none; }
+.pc-plegado > summary::-webkit-details-marker { display: none; }
+.pc-plegado > summary .pc-cab { margin-bottom: 0; }
+.pc-plegado > summary h2::after { content: " ›"; color: var(--naranja); }
+.pc-plegado[open] > summary .pc-cab { margin-bottom: 14px; }
+.pc-plegado[open] > summary h2::after { content: " ⌄"; }
 .pc-cab { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
 .pc-jp { font: 700 26px/1 "Zen Kaku Gothic New", sans-serif; color: var(--naranja); }
 .pc-cab small { font: 600 10.5px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--texto-3); }
@@ -309,7 +314,7 @@ kbd {
 .menu-grupo[open] summary::after { transform: rotate(90deg); }
 .menu-grupo summary i { font-style: normal; width: 16px; color: var(--naranja); }
 .menu-grupo summary:hover { background: var(--panel-3); }
-.menu-grupo > button { padding-left: 38px; font-size: 12.5px; color: var(--texto-2); }
+.menu-grupo > :is(button, a) { padding-left: 38px; font-size: 12.5px; color: var(--texto-2); }
 .menu-pie { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--linea); }
 .menu .menu-pie button { width: auto; }
 .menu .menu-pie .peligro { font: 600 11px var(--f-mono); letter-spacing: .04em; opacity: .8; }
@@ -338,10 +343,16 @@ kbd {
 .pe-n { font: 800 22px/1 var(--f-mono); color: var(--texto-3); transition: color .2s; }
 .pe-t { font: 700 13px/1.1 var(--f-hud); text-transform: uppercase; letter-spacing: .16em; }
 .pe-jp { display: none; }   /* 0.9.7: el katakana pequeño, fuera */
+/* 22-12 (Eric): sin los números «01 02…» (no servían de nada); la flecha de Volver se queda */
+.pestana:not(.volver) .pe-n { display: none; }
+@media (min-width: 721px) { .pestana:not(.volver) { grid-template-columns: 1fr; } }
 .pestana:hover { color: var(--texto); background: var(--panel-2); }
 .pestana.on { background: var(--naranja); color: var(--negro); border-color: var(--naranja); }
 .pestana.on .pe-n { color: rgba(6, 6, 9, .6); }
 .pe-ic, .pe-corto, .visita-movil { display: none; }
+.pe-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.pe-ic .pe-kj, .pestana.on .pe-ic svg { display: none; }
+.pestana.on .pe-ic .pe-kj, .pestana.volver .pe-ic .pe-kj { display: inline; }
 /* Tirada gratis del Gacha sin usar: en la pestaña y en sus botones */
 .exclama { display: grid; place-items: center; width: 18px; height: 18px; font: 800 13px/1 var(--f-mono); text-decoration: none; color: var(--negro); background: var(--oro); box-shadow: 0 0 12px rgba(255, 210, 63, .65); }
 .pestana .exclama { position: absolute; top: 7px; right: 20px; }
@@ -366,6 +377,9 @@ kbd {
 .p-tit { display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px; font-weight: 400; }
 .p-tit span { font: 800 22px/1.1 var(--f-display); letter-spacing: -.01em; }
 .p-tit i { font: 700 12px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--texto-3); }
+/* 22-12 (Eric: menos kanji): fuera de un panel, el kanji pequeño junto al
+   título solo repetía la palabra; dentro, queda de marca de agua */
+:not(.panel) > .p-tit > i { display: none; }
 .panel > .p-tit > i { position: absolute; top: 8px; right: 14px; font-size: 64px; line-height: 1; letter-spacing: -.04em; color: var(--texto); opacity: .04; pointer-events: none; user-select: none; }
 .p-tit small { position: relative; font: 12px var(--f-mono); color: var(--texto-3); }
 .p-tit > :is(.btn, button, a):not(:first-child) { position: relative; margin-left: auto; }
@@ -454,6 +468,10 @@ kbd {
 .conmuta { display: flex; border: 1px solid var(--linea-2); height: 40px; }
 .conmuta button { width: 40px; font-size: 16px; color: var(--texto-3); }
 .conmuta button.on { background: var(--naranja); color: var(--negro); }
+/* 22-12: el tercer botón (格, el Ranking) es un enlace */
+.conmuta > a { display: grid; place-items: center; width: 40px; font: 700 15px "Zen Kaku Gothic New", sans-serif; color: var(--texto-3); text-decoration: none; }
+.conmuta > a:hover, .conmuta button:hover { color: var(--texto); }
+.tier-conmuta { width: fit-content; margin-top: 10px; }
 .resultado-cuenta { display: flex; align-items: center; gap: 10px; margin: 0 2px 16px; font: 500 11.5px var(--f-mono); color: var(--texto-3); text-transform: uppercase; letter-spacing: .14em; }
 .resultado-cuenta span { color: var(--naranja); font-weight: 800; }
 
@@ -472,6 +490,14 @@ kbd {
 
 /* ── Cartas ───────────────────────────────────────────────────────────── */
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 18px 14px; }
+.esq-carta { display: grid; gap: 8px; }
+.esq-carta i { aspect-ratio: 2 / 3; background: var(--panel-2); }
+.esq-carta b { height: 10px; width: 80%; background: var(--panel-2); }
+.esq-carta b + b { width: 50%; }
+.esqueleto .esq-carta > * { animation: esq-late 1.4s ease-in-out infinite; }
+@keyframes esq-late { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .esqueleto .esq-carta > * { animation: none; } }
+html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
 .carta { --tinte: var(--naranja); --rc: var(--linea-2); perspective: 900px; cursor: pointer; outline: none; transition: filter .25s; }
 .vista.anima .carta { animation: entra .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i, 0), 28) * 22ms); }
 /* En el móvil, más corta (21-12): la última de la pantalla entraba pasado un segundo */
@@ -741,6 +767,12 @@ kbd {
 .logro-prog { height: 3px; background: var(--linea); margin-top: 6px; }
 .logro-prog span { display: block; height: 100%; background: var(--texto-3); }
 .logro em { font: 10px var(--f-mono); font-style: normal; color: var(--texto-3); }
+.id-afin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; width: fit-content; margin: 8px 0 4px; padding: 6px 10px; font: 13px var(--f-texto); color: var(--texto-2); text-decoration: none; border: 1px solid var(--linea-2); background: rgba(255, 107, 26, .06); }
+.id-afin b { font: 800 16px var(--f-mono); color: var(--naranja); }
+.id-afin span { margin-left: 6px; font: 700 11px var(--f-hud); letter-spacing: .1em; text-transform: uppercase; color: var(--naranja); }
+.id-afin:hover { border-color: var(--naranja); }
+.logros-sub { display: flex; align-items: baseline; gap: 8px; margin: 22px 0 10px; font: 600 10.5px var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--texto-2); }
+.logros-sub small { font-size: 11px; letter-spacing: 0; color: var(--texto-3); }
 
 /* ── Tier list ────────────────────────────────────────────────────────── */
 .tiers { display: grid; gap: 6px; }
@@ -792,6 +824,9 @@ kbd {
 /* +1 y, si faltan varios de lo ya emitido, «al día» debajo */
 .vh-acc { display: grid; border-left: 1px solid var(--linea); }
 .vh-acc.doble { grid-template-rows: 1fr auto; }
+/* 22-12: +1 que, mantenido, pone al día: una marca pequeña en la esquina */
+.vh-mas[data-aldia-n] { position: relative; -webkit-touch-callout: none; user-select: none; }
+.vh-mas[data-aldia-n]::after { content: "⏭"; position: absolute; top: 3px; right: 4px; font-size: 9px; color: var(--texto-3); }
 .vh-aldia { display: grid; place-content: center; padding: 5px 0 6px; border-top: 1px solid var(--linea); font: 700 12px/1.1 var(--f-mono); color: var(--naranja); transition: background .15s, color .15s; }
 .vh-aldia small { font: 600 8.5px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
 .vh-aldia:hover { background: var(--naranja); color: var(--negro); }
@@ -1055,7 +1090,8 @@ kbd {
 .t-gen { color: var(--naranja-2) !important; }
 .t-anade, .t-ya { height: 34px; font: 700 11.5px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--linea-2); background: var(--panel); transition: all .15s; }
 .t-anade:hover { background: var(--naranja); border-color: var(--naranja); color: var(--negro); }
-.t-ya { color: var(--verde); border-color: rgba(55, 242, 154, .3); }
+.t-ya { color: var(--c, var(--verde)); border-color: color-mix(in srgb, var(--c, var(--verde)) 35%, transparent); }
+.t-tuyo .carta-marco { outline: 2px solid var(--c); outline-offset: -2px; }
 .cargar-mas { display: grid; place-items: center; margin-top: 26px; }
 
 /* ── Gacha ────────────────────────────────────────────────────────────── */
@@ -1505,6 +1541,22 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
   overflow-y: auto; overscroll-behavior: contain;
 }
 .ficha[open] { animation: abreFicha .35s cubic-bezier(.2, .9, .2, 1) both; }
+/* 22-12 (más fresco): un halo del color de la portada arriba de la ficha */
+.ficha { background: radial-gradient(130% 520px at 50% 0, color-mix(in srgb, var(--tinte) 14%, transparent), transparent 75%), var(--panel); }
+/* … y un destello al terminarlo (solo opacidad y transform) */
+.reg-estados button.destello { position: relative; }
+.reg-estados button.destello::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; background: radial-gradient(closest-side, color-mix(in srgb, var(--tinte) 70%, #fff), transparent); pointer-events: none; animation: destello .7s ease-out forwards; }
+.escaparate.con-fav { position: relative; }
+.escaparate.con-fav::before { content: ""; position: absolute; inset: -80px 0 auto; height: 620px; z-index: -1; pointer-events: none;
+  background: radial-gradient(45% 50% at 30% 35%, color-mix(in srgb, var(--fav) 16%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 75% 60%, color-mix(in srgb, var(--fav) 10%, transparent), transparent 70%);
+  animation: deriva-fav 26s ease-in-out infinite alternate; }
+@keyframes deriva-fav { to { transform: translate3d(4%, 3%, 0) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .escaparate.con-fav::before { animation: none; } }
+html[data-anima="nunca"] .escaparate.con-fav::before { animation: none; }
+/* 22-12 (más fresco): los textos largos de la gente, más aireados */
+.fo-texto, .nt-t { line-height: 1.68; letter-spacing: .005em; max-width: 68ch; }
+@keyframes destello { from { opacity: .9; transform: scale(.6); } to { opacity: 0; transform: scale(1.6); } }
 @keyframes abreFicha { from { opacity: 0; transform: translateY(20px) scale(.98); } }
 /* El banner de AniList mide 1900×400: con esa proporción se ve entero, sin
    recortar por los lados, sea cual sea el ancho. Solo se funde el último 20 %. */
@@ -1526,6 +1578,8 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 .fi-meta { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
 .fi-meta li { padding: 3px 9px; font: 600 11px var(--f-mono); color: var(--texto-2); border: 1px solid var(--linea-2); }
 .fi-cifras { display: flex; gap: 26px; margin-bottom: 12px; }
+.fi-alt:not(.entera) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fi-cifras .fi-ico { font-style: normal; font-size: .7em; margin-right: 5px; color: var(--texto-3); vertical-align: .15em; }
 .fi-cifras small { display: block; font: 600 9.5px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--texto-3); }
 .fi-cifras b { font: 800 22px var(--f-mono); }
 .fi-sig b { color: var(--cian); }
@@ -1661,21 +1715,28 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
   transition: color .25s;
 }
 .reg-estados button + button { box-shadow: -1px 0 0 var(--linea); }
-.reg-estados button i { font: 700 15px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--c); transition: color .25s; }
+/* 22-12: sin el kanji (repetía la palabra); la palabra lleva el color del estado */
+.reg-estados button:not(.on) b { color: color-mix(in srgb, var(--c) 75%, var(--texto-3)); }
 .reg-estados button:hover { color: var(--texto); }
 .reg-estados button.on { color: var(--negro); box-shadow: none; }
 .reg-estados button.on + button { box-shadow: none; }
-.reg-estados button.on i { color: rgba(6, 6, 9, .6); }
+
 
 .reg-cuerpo {
   display: grid; gap: 16px 18px; margin-bottom: 16px; align-items: start;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "dial dial" "prog prog" "tipo titulo" "cuando cuando";
+  grid-template-areas: "dial dial" "prog prog" "cuando cuando" "mas mas";
 }
 /* Solo dentro de la consola: la barra de nota también va en el formulario de
    saga, y un nombre de área que su rejilla no tiene le crea columnas fantasma */
 .reg-cuerpo > .reg-dial { grid-area: dial; } .reg-prog { grid-area: prog; } .reg-tipo { grid-area: tipo; }
-.reg-titulo { grid-area: titulo; } .reg-cuando { grid-area: cuando; }
+.reg-titulo { grid-area: titulo; } .reg-cuando { grid-area: cuando; } .reg-mas { grid-area: mas; }
+.reg-mas > summary { cursor: pointer; width: fit-content; list-style: none; font: 700 11px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-2); }
+.reg-mas > summary::-webkit-details-marker { display: none; }
+.reg-mas > summary::before { content: "› "; color: var(--naranja); }
+.reg-mas[open] > summary::before { content: "⌄ "; }
+.reg-mas > summary small { margin-left: 6px; font: 11px var(--f-texto); letter-spacing: 0; text-transform: none; color: var(--texto-3); }
+.reg-mas-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; margin-top: 10px; grid-template-areas: "tipo titulo"; }
 /* Los campos no encogen solos por debajo de su ancho por defecto */
 .reg-cuerpo > * { min-width: 0; }
 .reg-cuerpo .campo :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -1736,6 +1797,7 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 /* Episodios: un segmento por episodio, inclinados, que se encienden */
 .reg-prog { display: grid; gap: 12px; padding: 12px 14px 14px; border: 1px solid var(--linea-2); background: rgba(6, 6, 9, .55); }
 .reg-prog-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.reg-prog-cab .reg-paso { margin-left: auto; }   /* 22-12: sin la etiqueta «Episodios», el contador sigue a la derecha */
 .reg-paso { display: flex; align-items: center; gap: 8px; }
 .reg-aldia { margin-left: auto; padding: 4px 10px; border: 1px solid rgba(255, 107, 26, .5); background: rgba(255, 107, 26, .1); color: var(--naranja); font: 700 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; touch-action: manipulation; }
 .reg-aldia:hover { background: var(--naranja); color: var(--negro); }
@@ -1851,6 +1913,10 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 /* Cuándo: año con ◀ ▶, los doce meses y Atemporal */
 .cuando { display: grid; gap: 6px; }
 .cu-cab { display: flex; gap: 6px; }
+.cu-cab .dsp-btn { flex: 1; min-width: 0; height: 40px; }
+.cu-que { display: grid; place-items: center; flex: none; width: 28px; align-self: center; height: 28px; font: 700 13px var(--f-mono); color: var(--texto-3); text-decoration: none; border: 1px solid var(--linea-2); border-radius: 50%; }
+.cu-que:hover { color: var(--naranja); border-color: var(--naranja); }
+.cuando.atemporal .cu-cab .dsp-btn { opacity: .4; }
 .cu-anio { display: flex; align-items: center; height: 40px; border: 1px solid var(--linea-2); background: var(--negro); }
 .cu-anio button { width: 38px; height: 100%; font: 700 13px var(--f-mono); color: var(--naranja); touch-action: manipulation; }
 .cu-anio button:hover { background: var(--panel-2); }
@@ -1937,6 +2003,13 @@ dialog::backdrop { background: rgba(3, 3, 6, .78); backdrop-filter: blur(6px) sa
 body.arrastrando { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 /* Mientras arrastras, los avisos suben por encima de las cajas para no taparlas */
 .avisos { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.a-arriba { position: fixed; right: 18px; bottom: 56px; z-index: 900; width: 44px; height: 44px; font: 700 18px var(--f-mono); color: var(--naranja); background: rgba(6, 6, 9, .9); border: 1px solid var(--naranja); }
+.a-arriba[hidden] { display: none; }
+@media (min-width: 721px) { .btn-grandes { display: none !important; } }
+html[data-texto="grande"] body { zoom: 1.12; }
+/* 22-12: sin conexión, una franja fina arriba (antes, un punto en el pie que en el móvil ni se veía) */
+html.sin-red body::before { content: "Sin conexión · se guardará al volver"; position: fixed; inset: 0 0 auto 0; z-index: 1000; padding: 3px 10px calc(3px); padding-top: calc(3px + env(safe-area-inset-top)); font: 600 11px var(--f-mono); text-align: center; color: #000; background: var(--naranja); pointer-events: none; }
+@media (max-width: 720px) { .a-arriba { right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); } }
 body.arrastrando .avisos { transform: translateY(calc(-1 * var(--alto-soltar, 0px))); }
 /* La carta original se queda como un hueco mientras la otra flota */
 .carta.arrastrada { opacity: .22; filter: grayscale(1); transition: opacity .2s; }
@@ -2063,16 +2136,19 @@ body.arrastrando .avisos { transform: translateY(calc(-1 * var(--alto-soltar, 0p
 #fi-det > .cargando, .fi-error { margin: 10px 30px 30px; }
 .fi-sinopsis { font: 14.5px/1.7 var(--f-texto); color: var(--texto-2); max-width: 72ch; }
 .fi-sinopsis i { color: var(--texto-3); }
+.fi-sinopsis.corta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.fi-sin-mas { margin-top: 6px; }
 .fi-ranks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .rk { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; font: 800 18px var(--f-mono); color: var(--oro); border: 1px solid rgba(255, 210, 63, .35); background: rgba(255, 210, 63, .06); }
 .rk small { font: 600 11px var(--f-hud); color: var(--texto-2); text-transform: capitalize; }
 .fi-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .fi-tags span { padding: 4px 10px; font: 500 12px var(--f-hud); background: var(--panel-2); border: 1px solid var(--linea); }
 .fi-tags i { font: 10px var(--f-mono); font-style: normal; color: var(--texto-3); margin-left: 6px; }
-.fi-pers { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; }
-.fi-pers figure { margin: 0; }
-.fi-pers img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--linea-2); background: var(--panel-2); }
-.fi-pers figcaption { margin-top: 5px; font: 600 11.5px/1.2 var(--f-hud); }
+/* 22-12 (más fresco): una fila que se desliza, con la foto redonda */
+.fi-pers { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; padding-bottom: 6px; }
+.fi-pers figure { flex: 0 0 78px; margin: 0; text-align: center; scroll-snap-align: start; }
+.fi-pers img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; border: 2px solid color-mix(in srgb, var(--tinte) 55%, var(--linea-2)); background: var(--panel-2); }
+.fi-pers figcaption { margin-top: 5px; font: 600 11px/1.2 var(--f-hud); overflow-wrap: anywhere; }
 .fi-pers small { display: block; font: 10px var(--f-mono); color: var(--texto-3); }
 .fi-rel { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .rel { display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center; padding: 6px 12px 6px 6px; text-align: left; background: var(--negro); border: 1px solid var(--linea); transition: border-color .15s, background .15s; }
@@ -2127,6 +2203,11 @@ body.arrastrando .avisos { transform: translateY(calc(-1 * var(--alto-soltar, 0p
   background: rgba(6, 6, 9, .92); border-top: 1px solid var(--linea); backdrop-filter: blur(8px);
   font: 600 11px var(--f-mono); letter-spacing: .1em; color: var(--texto-2);
 }
+/* 22-12: el teletipo repetía lo de Hoy; sale solo en Hoy (fuera, el hueco se queda) */
+body:not(:has(#vista[data-vista="hoy"])) .teletipo > * { display: none; }
+/* 22-12 (Eric: «Gacha con menos letreros»): el kanji se queda en el banner y en
+   el botón de invocar; fuera de las pestañas, los pozos y los títulos de panel */
+.gch-modo > i, .gch-pozo > i, .album-sets > .p-tit > i, .cal-cab b > i { display: none; }
 .teletipo { flex: 1; overflow: hidden; color: var(--texto-3);   /* 0.9.7: más tenue y más lento */ mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
 .tt-pista { display: inline-flex; gap: 22px; white-space: nowrap; animation: teletipo 120s linear infinite; padding-left: 22px; }
 .tt-pista b { color: var(--naranja); opacity: .7; }
@@ -2280,6 +2361,12 @@ body.sin-sesion > .cab, body.sin-sesion > .nav, body.sin-sesion > .vista, body.s
 .op-nv small, .op-nv b { position: relative; }
 .estado-guardado { min-width: 0; }
 .pie-sep { color: var(--linea-2); }
+/* 22-12 (Eric: «pie solo con el estado de guardado»): versión y AniList van al pie
+   del ⋮, y Privacidad y Apoyar ya estaban allí */
+.pie-der > :not(.estado-red, .estado-guardado) { display: none; }
+.menu-ver { margin: 6px 0 0; padding: 8px 14px 2px; font: 10.5px var(--f-mono); letter-spacing: .06em; color: var(--texto-3); }
+.menu .menu-ver a { display: inline; width: auto; padding: 0; font: inherit; color: var(--texto-2); text-decoration: underline; }
+.menu .menu-ver a:hover { background: none; color: var(--naranja); }
 
 /* ── Visitando a otro operador ────────────────────────────────────────── */
 .pestana.volver { min-width: 0; background: var(--panel-2); }
@@ -2442,7 +2529,11 @@ body.visitando .vista { --naranja: var(--cian); }
 
 /* Icono del buzón en la cabecera */
 .btn-buzon { position: relative; text-decoration: none; color: var(--texto-2); }
-.btn-buzon span { font: 17px/1 var(--f-jp); }
+/* 22-12 (Eric): Mensajes y Buzón con icono, no con 便 y 受 (quien no lee
+   japonés no sabía qué eran); en pantallas anchas, también con su nombre */
+.btn-buzon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.bz-txt { display: none; font: 700 11px var(--f-hud); font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
+@media (min-width: 1280px) { .btn-buzon.btn-icono { display: flex; align-items: center; width: auto; gap: 8px; padding: 0 14px; } .bz-txt { display: inline; } }
 .btn-buzon.con { color: var(--texto); border-color: var(--naranja); }
 .btn-buzon.on { background: var(--naranja); color: var(--negro); border-color: var(--naranja); }
 .buzon-n {
@@ -2719,10 +2810,14 @@ body.visitando .vista { --naranja: var(--cian); }
   .filtros-fila > .sel-chips { flex-basis: 100%; }
   .chips-mini button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: 11px; }
   /* Archivo compacto: desplegables recogidos tras ⚙, tres cartas por fila */
+  /* 22-12: con su nombre y cuántos hay puestos, para que se vea que hay algo */
   .btn-filtros {
-    display: grid; place-items: center; order: -1; width: 36px; height: 36px; flex: none;
-    font-size: 16px; color: var(--texto-2); border: 1px solid var(--linea-2); background: var(--negro);
+    display: inline-flex; align-items: center; gap: 6px; order: -1; height: 36px; padding: 0 10px; flex: none;
+    font: 700 11px var(--f-hud); letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); border: 1px solid var(--linea-2); background: var(--negro);
   }
+  .btn-filtros b { position: static; }
+  .ex-tipo .ex-btn-filtros { margin-left: auto; }
+  .ex-filtros:not(.abiertos):not(.ex-con-estudio) > :not(.ex-tipo) { display: none; }
   .btn-filtros.on { color: var(--naranja); border-color: var(--naranja); background: rgba(255, 107, 26, .1); }
   .filtros:not(.abiertos) .filtros-fila > .sel { display: none; }
   .filtros { padding: 8px; gap: 8px; }
@@ -2738,6 +2833,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .rotulo-n { font-size: 11px; }
   .rotulo-jp { font-size: 11px; }
   #coleccion .rejilla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; }
+  #coleccion.grandes .rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   #coleccion .carta, .carta-flotante { --bisel: 10px; }
   :is(#coleccion, .carta-flotante) .carta-estado { top: 4px; left: 4px; padding: 2px 4px; gap: 0; font-size: 7.5px; letter-spacing: .06em; }
   :is(#coleccion, .carta-flotante) .carta-estado i { display: none; }
@@ -2763,7 +2859,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .sel select, .campo select, .campo input { height: 36px; font-size: 13px; }
   .sel span, .campo > span { font-size: 8.5px; }
   .p-tit { margin-bottom: 12px; }
-  .p-tit span { font-size: 20px; }
+  .p-tit span { font-size: 18px; }   /* 22-12: un poco más bajo, para que cada panel gane una línea */
   .panel > .p-tit > i { font-size: 52px; }
   .panel.esquinas::before, .panel.esquinas::after { display: none; }
 
@@ -2818,9 +2914,17 @@ body.visitando .vista { --naranja: var(--cian); }
   .reg { padding: 12px 10px; }
   .reg::before { font-size: 84px; top: 52px; }
   .reg-estados { margin-bottom: 12px; }
-  .reg-estados button { padding: 7px 0 6px; gap: 1px; font-size: 7.5px; letter-spacing: .02em; }
-  .reg-estados button i { font-size: 12px; }
-  .reg-cuerpo { gap: 10px; margin-bottom: 12px; grid-template-areas: "dial dial" "prog prog" "tipo titulo" "cuando cuando"; }
+  .reg-estados button { padding: 11px 0 10px; gap: 1px; font-size: 10.5px; letter-spacing: 0; text-transform: none; }
+  /* 22-12 (Eric: «se sale el texto»): seis en fila no caben («Abandonado» cortado); dos filas de tres,
+     y el elegido relleno de su color en vez de la luz que se desliza */
+  .reg-estados { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .reg-estados .reg-luz { display: none; }
+  .reg-estados button { padding: 10px 2px; font-size: 12px; }
+  .reg-estados button:nth-child(n + 5) { border-top: 1px solid var(--linea); }
+  .reg-estados button + button { box-shadow: none; }
+  .reg-estados button:not(:nth-child(3n + 2)) { border-left: 1px solid var(--linea); }
+  .reg-estados button.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 22%), var(--c)); border-color: transparent; }
+  .reg-cuerpo { gap: 10px; margin-bottom: 12px; grid-template-areas: "dial dial" "prog prog" "cuando cuando" "mas mas"; }
   .reg-dial { grid-template-columns: 1fr; gap: 6px; padding: 10px 12px 8px; }
   .dial-lectura { justify-content: space-between; }
   .dial-centro { min-width: 0; }
@@ -2876,7 +2980,13 @@ body.visitando .vista { --naranja: var(--cian); }
   .xp { grid-column: 1 / -1; width: 100%; max-width: none; margin: 0; }
   .xp small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 14px; margin-top: 8px; font-size: 10.5px; }
   .xp small span + span::before { content: none; }
-  .id-cifras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: 5px; width: 100%; margin: 0; }
+  .id-afin { grid-column: 1 / -1; width: auto; margin: 0; }
+  /* 22-12: en el móvil, año y mes en una línea; Atemporal y su «?», en otra */
+  .cu-cab { flex-wrap: wrap; }
+  .cu-cab .cu-anio { flex: 1 1 55%; }
+  .cu-cab .dsp-btn { flex: 1 1 35%; }
+  .cu-cab .cu-atemporal { flex: 1 1 auto; }
+  .id-cifras { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: stretch; gap: 5px; width: 100%; margin: 0; }
   .id-cifras > div { min-width: 0; padding: 7px 4px 6px; text-align: center; }
   .id-cifras dt { font-size: 8px; letter-spacing: .02em; white-space: nowrap; }
   .id-cifras dd { margin-top: 4px; font-size: 16px; letter-spacing: -.03em; }
@@ -2888,7 +2998,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .id-rango { font-size: 11.5px; }
   .xp small { margin-top: 5px; font-size: 10px; }
   .id-cifras > div { padding: 5px 4px 4px; border-top-width: 1px; }
-  .id-op .id-cifras { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .id-op .id-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .id-op .id-cifras dt { font-size: 7.5px; letter-spacing: 0; }
   .id-cifras dd { margin-top: 1px; font-size: 15px; }
 
@@ -3058,7 +3168,6 @@ dialog.aviso-modal[open] { animation: abreFicha .25s cubic-bezier(.2, .9, .2, 1)
 .pv-niveles { display: inline-flex; border: 1px solid var(--linea-2); }
 .pv-niveles button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; font: 700 12px var(--f-hud); letter-spacing: .06em; color: var(--texto-2); background: var(--negro); transition: background .15s, color .15s; }
 .pv-niveles button + button { border-left: 1px solid var(--linea-2); }
-.pv-niveles button i { font: 700 10px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--texto-3); }
 .pv-niveles button:hover { color: var(--texto); }
 .pv-niveles button.on { background: rgba(255, 107, 26, .16); color: var(--texto); box-shadow: inset 0 -2px 0 var(--naranja); }
 .pv-niveles button.on i { color: var(--naranja-2); }
@@ -3361,6 +3470,11 @@ html[data-navidad] .logo::before {
 @media (max-width: 340px) {
   .p-tit { flex-wrap: wrap; }
   .logros { grid-template-columns: minmax(0, 1fr); }
+  /* 22-12: los conseguidos, en el móvil, una rejilla de solo kanji */
+  .logros-hechos { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; }
+  .logros-hechos .logro { display: grid; place-items: center; grid-template-columns: none; padding: 4px; background: none; border: 0; cursor: pointer; }
+  .logros-hechos .logro > div:not(.logro-jp) { display: none; }
+  .logros-hechos .logro-jp { width: 46px; height: 46px; font-size: 21px; box-shadow: 0 0 12px -2px var(--naranja); }
   .gch-pozos { flex-wrap: wrap; gap: 6px; }
   .gch-interruptor { min-width: 0; max-width: 100%; }
   .gch-pozo { min-width: 0; padding: 5px 10px; }
@@ -3705,9 +3819,12 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
    herramientas en otra, con ⧉ y 🔒 solo con su icono y la vista en un botón
    (el que se ve es la otra vista, la que pondrías). */
 @media (max-width: 720px) {
-  .hud-cifras { gap: 5px; margin: 8px 0 8px; }
-  .cifra { padding: 6px 7px 6px; }
-  .cifra b { margin-top: 2px; font-size: 17px; }
+  /* 22-12: en una línea pequeña («247 vistos · 820 h…»): las mismas cifras ya están en el Perfil */
+  .hud-cifras { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 8px; }
+  .hud-cifras .cifra { display: flex; align-items: baseline; gap: 4px; padding: 0; background: none; border: 0; box-shadow: none; }
+  .hud-cifras .cifra b { order: 0; margin: 0; font-size: 14px; }
+  .hud-cifras .cifra em { display: none; }   /* «453 horas», no «453 h horas» */
+  .hud-cifras .cifra-et { order: 2; font-size: 10px; text-transform: lowercase; letter-spacing: .02em; overflow: visible; }
   .filtros { padding: 6px; gap: 6px; margin-bottom: 8px; }
   .filtros > .chips { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; margin: 0 -6px; padding: 0 6px; }
   .filtros > .chips::-webkit-scrollbar { display: none; }
@@ -3716,11 +3833,23 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
   .filtros.abiertos .filtros-fila { flex-wrap: wrap; }
   .filtros-fila .campo-busca { flex: 1 1 0; min-width: 72px; height: 36px; padding: 0 8px; gap: 5px; }
   .filtros-fila .conmuta { height: 36px; }
-  .filtros-fila .conmuta button { width: 36px; }
+  .filtros-fila .conmuta :is(button, a) { width: 36px; }
   .filtros-fila .conmuta button.on { display: none; }
   .filtros-fila .btn-sagas { flex: none; padding: 0 8px; gap: 3px; }
   .filtros-fila .btn-sagas .bs-t { display: none; }
   .filtros-fila .btn-sagas small { margin-left: 2px; }
+}
+/* 22-12: con ⊞ ya no caben en una fila por debajo de 360 px (o con la letra grande del
+   móvil): el buscador en su fila y las herramientas debajo; por debajo de 300, «Filtros»
+   solo con su icono */
+@media (max-width: 360px) {
+  .filtros-fila { flex-wrap: wrap; }
+  .filtros-fila .campo-busca { flex: 1 1 100%; }
+}
+@media (max-width: 300px) {
+  .btn-filtros { font-size: 0; gap: 4px; }
+  .btn-filtros::before { content: "⚙"; font-size: 15px; }
+  .btn-filtros b { font-size: 9.5px; }
 }
 
 /* ── Versión nueva: franja con «↻ Recargar» (version.js, 21-12) ───────── */
@@ -3736,7 +3865,6 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 }
 
 /* Mensajes con su botón en la cabecera (21-12); `hidden` gana al display de .btn-icono */
-.btn-msj[hidden] { display: none !important; }
 
 /* Cambio de pestaña en el móvil (app.js, 21-12): un fundido corto, sin bloquear toques */
 .vista.entra { animation: vistaEntra .16s ease-out; }

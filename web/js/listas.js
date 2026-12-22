@@ -7,7 +7,7 @@ import { imagenFiable } from "./sanea.js";
 import { tituloApi } from "./ui.js";
 
 export const MAX_ITEMS = 100;
-export const VE = { yo: { nombre: "Solo yo", ic: "⚿" }, operadores: { nombre: "Operadores", ic: "◉" }, enlace: { nombre: "Enlace público", ic: "↗" } };
+export const VE = { yo: { nombre: "Solo yo", ic: "⚿" }, operadores: { nombre: "Gente con sesión", ic: "◉" }, enlace: { nombre: "Enlace público", ic: "↗" } };
 
 const texto = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
 // Los títulos llegan de otro operador: se limpian antes de pintarlos

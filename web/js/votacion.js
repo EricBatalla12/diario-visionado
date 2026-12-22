@@ -45,7 +45,7 @@ export async function panel(caja, { alCambiar } = {}) {
       // 21-12 (Eric: «más compacto»): el texto en dos líneas y los candidatos en una
       // fila que se desliza, con tu voto el primero
       const l = candidatos(v.temporada).sort((a, b) => (b.mediaId === v.mio) - (a.mediaId === v.mio));
-      cuerpo = `<p class="vo-nota">Tu favorito del <b>${esc(nombreDe(v.temporada))}</b>, hasta el <b>${esc(fecha(v.cierra))}</b>. De lo que tienes en Visto o Viendo; se puede cambiar y es secreto${v.mio ? "" : " · votar da 1 ticket"}.</p>
+      cuerpo = `<p class="vo-nota">Tu favorito del <b>${esc(nombreDe(v.temporada))}</b>, hasta el <b>${esc(fecha(v.cierra))}</b>. Es secreto${v.mio ? " y lo puedes cambiar" : " y votar da 1 ticket"}.</p>
         ${!v.puedes ? `<p class="vo-aviso">Tu cuenta es de después de abrirse esta votación: votarás en la siguiente.</p>`
           : l.length ? `<div class="vo-lista" role="group" aria-label="Elige tu voto">${l.map((e) => `<button class="vo-cand ${e.mediaId === v.mio ? "on" : ""}" data-vo-vota="${e.mediaId}" aria-pressed="${e.mediaId === v.mio}">
               ${cartel(e)}<span>${esc(e.titulo)}</span>${e.mediaId === v.mio ? `<em>✓ Tu voto</em>` : ""}</button>`).join("")}</div>`
@@ -114,4 +114,5 @@ export async function avisaSiToca() {
     });
     d.showModal();
   });
+  return true;   // 22-12: ha salido (app.js enseña uno por entrada)
 }

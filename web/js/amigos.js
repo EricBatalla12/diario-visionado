@@ -5,7 +5,7 @@
 //
 // Se lee con el sondeo del buzón (recos.js): al arrancar, al volver a la
 // pestaña y cada pocos minutos. La lista de amigos es privada: solo la ves tú.
-import { esc, aviso } from "./ui.js";
+import { esc, aviso, pregunta } from "./ui.js";
 import { yoMismo } from "./almacen.js";
 import { amistades, pideAmistad, aceptaAmistad, quitaAmistad, hay094 } from "./nube.js";
 
@@ -70,7 +70,7 @@ export const pide = (p) => haz(async () => {
 export const acepta = (p) => haz(async () => { await aceptaAmistad(p.id); aviso(`${p.nombre} y tú ya sois amigos.`); });
 // Rechazar, cancelar o dejar de ser amigos (con confirmación en lo último)
 export const quita = (p, que) => haz(async () => {
-  if (que === "amigos" && !confirm(`¿Dejar de ser amigo de ${p.nombre}? Dejaréis de ver lo que solo enseñáis a los amigos.`)) return;
+  if (que === "amigos" && !await pregunta(`¿Dejar de ser amigo de ${p.nombre}?`, { texto: "Dejaréis de ver lo que solo enseñáis a los amigos.", si: "Dejar de ser amigos", peligro: true })) return;
   await quitaAmistad(yoMismo().id, p.id);
   aviso({ amigos: `Ya no eres amigo de ${p.nombre}.`, enviada: "Solicitud cancelada.", recibida: "Solicitud rechazada." }[que] || "Hecho.");
 });

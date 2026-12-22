@@ -47,7 +47,7 @@ export function pantallas(alias, tickets) {
   P.push({ id: "mas", dura: 7000, color: "#5fd39a", html: `${jp("探")}
     <div class="wr-centro">
       <p class="wr-pre wr-in">Explorar y Hoy</p>
-      ${lista([["混", "Haz una mezcla", "de 2 o 3 que te gustaron"], ["🚫", "Géneros fuera", "lo que no quieres ver"], ["報", "Noticias de anime", "en Hoy y en el ⋮"], ["暦", "Calendario en el móvil", "Editar perfil → Cuenta"]])}
+      ${lista([["混", "Haz una mezcla", "de 2 o 3 que te gustaron"], ["🚫", "Géneros fuera", "lo que no quieres ver"], ["報", "Noticias de anime", "en Hoy y en el ⋮"], ["暦", "Calendario en el móvil", "Editar perfil → Privacidad y cuenta"]])}
     </div>` });
   P.push({ id: "regalo", dura: null, color: "#e8b04a", html: `${jp("贈")}
     <div class="wr-centro p10-regalo">

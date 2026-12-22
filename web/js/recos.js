@@ -90,7 +90,7 @@ export async function quedate(r) {
   const res = await recibeRegalo(r.id);
   r.regalo = false;
   aplicaGacha(res);
-  aviso(`🎁 Carta de ${r.remitente?.nombre || "un operador"}: «${tituloApi(r.media)}».`, { tipo: "logro" });
+  aviso(`🎁 Carta de ${r.remitente?.nombre || "alguien"}: «${tituloApi(r.media)}».`, { tipo: "logro" });
 }
 
 export async function acepta(r, estado) {
@@ -163,7 +163,7 @@ export function boton(caja, m) {
 }
 
 async function formulario(caja, m) {
-  caja.innerHTML = `<section class="fi-sec fi-reco abierta"><div class="cargando"><span></span>Buscando operadores…</div></section>`;
+  caja.innerHTML = `<section class="fi-sec fi-reco abierta"><div class="cargando"><span></span>Buscando gente…</div></section>`;
   let datos, suyos;
   try {
     const [d, otros] = await Promise.all([destinatarios(yoMismo().id), otrosDe(m.id, yoMismo().id).catch(() => [])]);
@@ -185,7 +185,7 @@ async function formulario(caja, m) {
       <button class="rc-op" data-para="${esc(p.id)}" ${p.motivo ? `disabled title="${esc(p.motivo)}"` : ""} aria-pressed="false">
         <span class="rc-av">${avatar(p)}</span><span class="rc-n"><b>${esc(p.nombre)}</b><small>${p.motivo ? esc(p.motivo) : "@" + esc(p.alias) + (p.suyo?.estado === "pendiente" ? " · lo tiene pendiente" : "")}</small></span>
       </button>`).join("")}</div>`
-      : `<p class="tenue">Todavía no hay más operadores. Pásales el enlace desde Operadores.</p>`}
+      : `<p class="tenue">Todavía no hay nadie más. Invita a alguien desde Gente.</p>`}
     <label class="campo rc-msg"><span>Mensaje · <b>sin spoilers</b></span>
       <textarea rows="3" maxlength="${MAX_MENSAJE}" placeholder="Por qué le va a gustar, sin destripar nada."></textarea>
       <small class="rc-cuenta">0/${MAX_MENSAJE}</small></label>

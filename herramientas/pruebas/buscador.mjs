@@ -25,7 +25,7 @@ ok(api[0] === "One Piece" && api[1] === "One Piece: Stampede" && api[2] === "One
 ok(api.indexOf("Piece of Mind") > api.indexOf("Wan Pisu (One Piece)"), "lo que coincide peor va detrás aunque tenga más nota", api.join(" | "));
 // Teclado: ↓ y Tab (manga)
 await p.keyboard.press("ArrowDown"); ok(await p.evaluate(() => +document.querySelector(".pa-f.on").dataset.i) === 1, "↓ baja");
-await p.keyboard.press("Tab"); await espera(800); ok(pedidas.at(-1) === "MANGA:one piece" && /漫画/.test(await p.evaluate(() => document.querySelector("#pa-tipo").textContent)), "Tab cambia a manga", pedidas.at(-1));
+await p.keyboard.press("Tab"); await espera(800); ok(pedidas.at(-1) === "MANGA:one piece" && /^Manga$/.test(await p.evaluate(() => document.querySelector("#pa-tipo").textContent)), "Tab cambia a manga", pedidas.at(-1));
 await p.keyboard.press("Tab"); await espera(800);
 ok(pedidas.filter((x) => x === "ANIME:one piece").length === 1, "volver a anime sale de la caché, sin pedirlo otra vez", pedidas.join());
 await p.keyboard.press("Escape"); await espera(200);

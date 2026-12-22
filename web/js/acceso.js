@@ -65,7 +65,7 @@ export async function pantallaEntrada(error) {
     ${error ? `<p class="ac-error">▲ ${esc(error)}</p>` : ""}
     ${delEnlace() ? `<p class="ac-inv"><b>招</b> Te ha invitado <b>@${esc(delEnlace())}</b>: cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno.</p>` : ""}
     <ul class="ac-notas">
-      <li>Tu archivo lo ven los demás operadores con sesión iniciada; solo tú puedes cambiarlo.</li>
+      <li>Tu archivo lo ve la gente con sesión iniciada; solo tú puedes cambiarlo.</li>
       <li>De tu cuenta de ${visibles.map((p) => p.nombre).join(" o ") || "Discord o Google"} solo se usan el nombre y la foto.</li>
       <li><a href="#/privacidad" target="_blank" rel="noopener">Privacidad y aviso legal</a>: qué se guarda, quién lo ve y cómo borrarlo.</li>
     </ul>`);

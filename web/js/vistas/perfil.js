@@ -1,7 +1,8 @@
 // 03 · PERFIL — tarjeta de operador, sincronía con AniList, radar de géneros,
 // estudios, reparto de notas, actividad por mes y logros.
 import { esc, fmtNota, rango, genero, MESES, ESTADOS } from "../ui.js";
-import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto, yoMismo } from "../almacen.js";
+import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto, yoMismo, propias, entradas } from "../almacen.js";
+import { afinidad } from "../afinidad.js";
 import { aviso, reducido, anioResumen } from "../ui.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
@@ -40,35 +41,49 @@ function identidad(s, { previa = false } = {}) {
     </div>
     <div class="id-datos">
       <div class="id-cab">
-      <span class="etq"><span class="id-lema">OPERADOR · オペレーター · </span>@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
+      <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
       <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaFundador(esFundador((esPropio() ? yoMismo() : sujetoActual())?.creado))}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i></div>
       </div>
-      <div class="xp"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
-        <small><span>${op.xp.toLocaleString("es-ES")} XP</span><span>faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}</span>${op.siguiente ? `<span>rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}</span>` : ""}</small></div>
+      <div class="xp" title="${op.xp.toLocaleString("es-ES")} XP${op.siguiente ? ` · rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}` : ""}"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div>
+        <small><span>faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} XP para el NV ${op.nivel + 1}</span></small></div>
+      ${!previa && !esPropio() ? (() => { const af = afinidad(propias(), entradas());
+        // 22-12 (Eric): en el perfil de otro, lo primero, lo que compartís
+        return `<a class="id-afin" href="#/@${esc(quien.alias)}/comparar">${af.pct != null ? `<b>${af.pct} %</b> de afinidad · ` : ""}${af.enComun} en común <span>Comparar ▸</span></a>`; })() : ""}
       <dl class="id-cifras">
         <div><dt>Vistos</dt><dd>${s.titulosVistos}</dd></div>
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
         <div><dt>Nota media</dt><dd>${s.media == null ? "—" : fmtNota(+s.media.toFixed(2))}</dd></div>
-        <div><dt>Logros</dt><dd>${hechos}/${s.logros.length}</dd></div>
       </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/comparar"><i>比較</i>Comparar</a><a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar><i>編集</i>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}"><i>名簿</i>Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen><i>総集編</i>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha"><i>札</i>Cartas</a>`}</div>`}
     </div>
   </section>`;
 }
 
+const PESTANAS_PF = ["escaparate", "cifras", "logros"];
+let pestanaPf = "escaparate";
 export function pinta(raiz, { stats: s, abreFicha, param }) {
   const propio = esPropio();
   if (propio && editar.esEditar(param)) { editar.pinta(raiz, { param, previa: identidad(s, { previa: true }), stats: s }); escaparate.conecta(raiz, abreFicha); return; }
   escaparate.alSalir();
   if (!propio && conEclipse()) entradaEclipse(sujetoActual().alias);
   const hechos = s.logros.filter((l) => l.hecho).length;
+  // 22-12 (Eric: «más intuitivo»): el Perfil medía 11 pantallas en el móvil. En
+  // tres pestañas: el escaparate, las cifras (con el diario) y los logros. La
+  // elegida se recuerda mientras dure la sesión; `#/perfil/logros` abre esa
+  const vitrina = escaparate.html(s);
+  if (PESTANAS_PF.includes(param)) pestanaPf = param;
+  const pest = pestanaPf === "escaparate" && !vitrina ? "cifras" : pestanaPf;
+  const tab = (k) => `data-pf="${k}" ${k === pest ? "" : "hidden"}`;
   raiz.innerHTML = `
   ${identidad(s)}
-  ${escaparate.html(s)}
+  <nav class="pf-pest" role="tablist" aria-label="Perfil">${[["escaparate", "Escaparate"], ["cifras", "Estadísticas"], ["logros", `Logros <small>${hechos}/${s.logros.length}</small>`]]
+    .filter(([k]) => k !== "escaparate" || vitrina).map(([k, t]) => `<button type="button" role="tab" class="ed-pest ${k === pest ? "on" : ""}" aria-selected="${k === pest}" data-pf-ir="${k}"><span>${t}</span></button>`).join("")}</nav>
+  <div class="pf-tab" ${tab("escaparate")}>${vitrina}</div>
 
+  <div class="pf-tab" ${tab("cifras")}>
   <div class="paneles">
     <section class="panel p-sinc">
       <h2 class="p-tit"><span>Sincronía</span><i>同期率</i></h2>
@@ -93,17 +108,38 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   </div>
 
   <section class="panel p-diario" data-diario hidden></section>
+  </div>
 
+  <div class="pf-tab" ${tab("logros")}>
   <section class="panel p-logros">
     <h2 class="p-tit"><span>Logros</span><i>実績</i><small>${hechos} de ${s.logros.length}</small></h2>
-    <div class="logros">${s.logros.map((l) => `
+    ${(() => { const uno = (l) => `
       <div class="logro ${l.hecho ? "hecho" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
         <div class="logro-jp">${l.jp}</div>
         <div><b>${esc(l.nombre)}</b><small>${esc(l.desc)}</small>
         ${l.hecho ? "" : `<div class="logro-prog"><span style="width:${(l.actual / l.objetivo * 100).toFixed(1)}%"></span></div><em>${l.actual.toLocaleString("es-ES")}/${l.objetivo.toLocaleString("es-ES")}</em>`}</div>
-      </div>`).join("")}</div>
-  </section>`;
+      </div>`, faltan = s.logros.filter((l) => !l.hecho), ya = s.logros.filter((l) => l.hecho);
+      // 22-12: primero lo que te falta, con su barra; lo conseguido debajo (en el
+      // móvil, en una rejilla de solo kanji: tocar uno dice cuál es)
+      return `${faltan.length ? `<div class="logros">${faltan.map(uno).join("")}</div>` : ""}
+        ${ya.length ? `<h3 class="logros-sub">Conseguidos <small>${ya.length}</small></h3><div class="logros logros-hechos">${ya.map(uno).join("")}</div>` : ""}`; })()}
+  </section>
+  </div>`;
 
+  raiz.querySelector(".pf-pest").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-pf-ir]");
+    if (!b) return;
+    pestanaPf = b.dataset.pfIr;
+    raiz.querySelectorAll("[data-pf-ir]").forEach((x) => { const si = x === b; x.classList.toggle("on", si); x.setAttribute("aria-selected", si); });
+    raiz.querySelectorAll(".pf-tab").forEach((x) => { x.hidden = x.dataset.pf !== pestanaPf; });
+    // La rejilla del escaparate se mide al verse
+    window.dispatchEvent(new Event("resize"));
+  });
+  // En el móvil los conseguidos son solo su kanji: tocar uno dice cuál es
+  raiz.querySelector(".logros-hechos")?.addEventListener("click", (ev) => {
+    const l = ev.target.closest(".logro");
+    if (l && matchMedia("(max-width: 720px)").matches) aviso(`${l.querySelector("b")?.textContent}: ${l.querySelector("small")?.textContent}`);
+  });
   escaparate.conecta(raiz, abreFicha);
   // 1.0 (C): el diario llega aparte (sin la migración, no sale)
   diario.monta(raiz.querySelector("[data-diario]"), { usuario: sujetoActual()?.id, propio, abreFicha });
@@ -126,7 +162,7 @@ function anillo(k) {
 }
 
 function sincronia(s) {
-  if (!s.pares.length) return `<p class="tenue">Puntúa títulos vinculados a AniList para comparar.</p>`;
+  if (!s.pares.length) return `<p class="tenue">Aún no hay notas para comparar.</p>`;
   // Márgenes propios para los rótulos de los ejes: «Tú» en vertical a la
   // izquierda y «AniList» debajo de los números, sin pisar el 10 de ninguno
   const W = 300, H = 236, L = 36, R = W - 10, T = 10, B = H - 34;

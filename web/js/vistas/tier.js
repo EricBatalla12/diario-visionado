@@ -2,7 +2,8 @@
 // por tipo, y ver por sagas (cada saga, una sola portada con la nota media de
 // sus temporadas puntuadas); pulsar una portada abre su ficha.
 import { esc, cartel, RANGOS, fmtNota, TIPOS } from "../ui.js";
-import { entradas } from "../almacen.js";
+import { entradas, esPropio, sujetoActual } from "../almacen.js";
+import { ponModo } from "./archivo.js";
 
 const NOMBRES = { "EX": "Obra maestra", "S+": "Leyenda", "S": "Brutal", "A": "Muy bueno", "B": "Bueno", "C": "Cumple", "D": "Flojo", "F": "Basura" };
 let anio = "todos", tipo = "todos";
@@ -58,7 +59,13 @@ export function pinta(raiz, { abreFicha }) {
 
   raiz.innerHTML = `
   <header class="vista-cab">
-    <h1 class="vista-tit"><span>Tier list</span><i>格付け</i></h1>
+    <h1 class="vista-tit"><span>Ranking</span><i>格付け</i></h1>
+    <!-- 22-12: el Ranking es una vista del Archivo: el mismo conmutador -->
+    <div class="conmuta tier-conmuta" role="group" aria-label="Vista">
+      <a href="${esPropio() ? "#/archivo" : `#/@${esc(sujetoActual().alias)}/archivo`}" data-modo-arch="cartas" title="Cartas" aria-label="Ver en cartas">▦</a>
+      <a href="${esPropio() ? "#/archivo" : `#/@${esc(sujetoActual().alias)}/archivo`}" data-modo-arch="dossier" title="Dossier" aria-label="Ver en lista">☰</a>
+      <button class="on" aria-pressed="true" title="Ranking" aria-label="Ranking">格</button>
+    </div>
     <div class="tier-filtros">
       <div class="chips tf-anios" role="group" aria-label="Año">
         ${["todos", ...anios.map(String)].map((a) => `<button class="chip ${anio === a ? "on" : ""}" data-a="${a}">${a === "todos" ? "Siempre" : a}</button>`).join("")}
@@ -86,6 +93,7 @@ export function pinta(raiz, { abreFicha }) {
     </div>` : ""}
   </section>`;
 
+  raiz.querySelectorAll("[data-modo-arch]").forEach((a) => a.addEventListener("click", () => ponModo(a.dataset.modoArch)));
   raiz.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => { anio = b.dataset.a; pinta(raiz, { abreFicha }); }));
   raiz.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { tipo = b.dataset.t; pinta(raiz, { abreFicha }); }));
   raiz.querySelector("[data-sagas]").addEventListener("click", () => {

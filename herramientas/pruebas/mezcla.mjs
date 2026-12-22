@@ -51,7 +51,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.screenshot({ path: `${S}/mezcla-${w}.png` });
   // Añadir una a pendientes
   await p.evaluate((s) => document.querySelector(s).click(), ".mz-res .t-carta [data-anade]"); await espera(600);
-  ok(await p.evaluate(() => document.querySelector(".mz-res .t-carta .t-ya")?.textContent) === "✓ En el archivo", `${w}: ＋ Pendiente la apunta y se queda a la vista`);
+  ok(await p.evaluate(() => document.querySelector(".mz-res .t-carta .t-ya")?.textContent) === "✓ Pendiente", `${w}: ＋ Pendiente la apunta y se queda a la vista`);
   ok(await p.evaluate(() => window.__fakeDb().entradas.some((e) => e.media_id === 9002 && e.estado === "pendiente")), `${w}: …en pendientes`);
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|"));
   // Se recuerda, y la segunda vez sale de la caché

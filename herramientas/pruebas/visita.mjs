@@ -33,6 +33,8 @@ async function pagina(w = 1300, h = 900, movil = false) {
   p.on("pageerror", (e) => errores.push("pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errores.push("console: " + m.text()); });
   p.on("dialog", (d) => d.accept());
+  // 22-12: «Empezar de nuevo» pregunta con la ventana propia (pregunta en ui.js): sí
+  await p.evaluateOnNewDocument(() => new MutationObserver(() => setTimeout(() => document.querySelector("dialog.pregunta[open] [data-si]")?.click(), 0)).observe(document, { childList: true, subtree: true }));
   await p.setRequestInterception(true);
   p.on("request", (r) => {
     const u = r.url(); pet.push(u);

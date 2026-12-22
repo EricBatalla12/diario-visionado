@@ -143,7 +143,7 @@ export function conecta(caja, alCambiar) {
     const c = ev.target.closest("[data-rt-cambia]");
     if (c) { formulario(caja, +c.dataset.rtCambia, alCambiar); return; }
     const no = ev.target.closest("[data-rt-no]");
-    if (no) { try { localStorage.setItem(CLAVE_NO(+no.dataset.rtNo), "1"); } catch {} aviso("Vale. Si cambias de idea, está en la ayuda: «¿Cómo me pongo un reto?»."); alCambiar(); return; }
+    if (no) { try { localStorage.setItem(CLAVE_NO(+no.dataset.rtNo), "1"); } catch {} aviso("Vale. Si cambias de idea, está en la ayuda."); alCambiar(); return; }
     const q = ev.target.closest("[data-rt-quita]");
     if (q) {
       const anio = +q.dataset.rtQuita, ya = retoDel(yoMismo(), anio);
@@ -193,4 +193,5 @@ export async function revelaSiToca(lista, perfil = yoMismo(), hoy = fecha()) {
     d.querySelector("[data-ok]").addEventListener("click", cierra);
     d.showModal();
   });
+  return true;   // 22-12: ha salido (app.js enseña uno por entrada)
 }

@@ -54,4 +54,5 @@ export async function celebraSiToca() {
     d.querySelector("[data-ok]").addEventListener("click", cierra);
     d.showModal();
   });
+  return true;   // 22-12: ha salido (app.js enseña uno por entrada)
 }

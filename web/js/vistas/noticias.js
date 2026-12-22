@@ -33,7 +33,7 @@ export function conectaTuyo(caja) {
 export async function pinta(raiz) {
   raiz.innerHTML = `
   <header class="vista-cab"><h1 class="vista-tit"><span>Noticias</span><i>報道</i></h1>
-    <p class="vista-sub">De las webs que sigues. Cada una se abre en su web.</p></header>
+    </header>
   <div class="nw-filtros" data-nw-filtros></div>
   <div class="nw-lista" data-nw-lista><div class="cargando"><span></span>Leyendo las noticias…</div></div>`;
   const d = await N.carga();

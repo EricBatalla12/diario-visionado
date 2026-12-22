@@ -402,7 +402,7 @@ function abreFicha(id) {
         <label class="zn-f-campo"><span>Mes</span><select name="mes"><option value="">—</option>${MESES.map((x, i) => `<option value="${i + 1}" ${e.mes === i + 1 ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       </div>
       <label class="zn-f-campo"><span>Comentario <small data-zf-cuenta>${(e.comentario || "").length}/600</small></span>
-        <textarea name="comentario" maxlength="600" rows="4" placeholder="Lo que te pareció (también lo verán quienes dejes pasar)">${esc(e.comentario || "")}</textarea></label>
+        <textarea name="comentario" maxlength="600" rows="4" placeholder="Lo que te pareció">${esc(e.comentario || "")}</textarea></label>
       <div class="zn-f-acc"><button class="zn-btn lleno">Guardar</button><button type="button" class="zn-btn sutil" data-zf-cierra>Cerrar</button>
         <button type="button" class="zn-btn peligro" data-zf-borra>Borrar de la zona</button></div>
     </form>` : `<div class="zn-f-lee">

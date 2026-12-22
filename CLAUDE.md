@@ -28,8 +28,8 @@ se prueba y se publica, y la arquitectura.
     abierta que guarde los apartados de un título borra los propios de ese título (los filtra); lo tapa la recarga.
   - **Aviso de versión nueva** (Eric: «que le salga que tiene que recargar»): franja `.vn-franja` con «↻ Recargar»
     (guarda antes la cola) y «Luego» (hasta la siguiente versión); se mira cada 10 min (`version.js`; `version.mjs`).
-  - **Botón 便 Mensajes en la cabecera** (`#btn-msj`, a `#/buzon/mensajes`, con su número; el del buzón ya no los
-    cuenta; sale si `mensajes.hay()`). El Buzón avisa con `kiroku:cabecera` al cambiar de pestaña (`mensajes.mjs`).
+  - ~~Botón 便 Mensajes en la cabecera~~ (`#btn-msj`): **quitado el 22-12** (Eric: «junta el mensaje y buzón»; ver la
+    tercera tanda de la 1.0.2). El Buzón avisa con `kiroku:cabecera` al cambiar de pestaña (`mensajes.mjs`).
 - **Publicado el 21-12 (madrugada)**: commit `3939af8`, huellas `315b1bdaa9ea1576`, 97 de 97; batería 78 de 79 + `mezcla`
   (fallaba a veces por `p.click` sobre un nodo repintado: ahora pulsa con `evaluate`). Lleva:
   - **Cambiar de pestaña en el móvil** (Eric: «lo he notado un poco lento»): medido con CPU ×4 y 500 títulos, ~500 ms
@@ -45,7 +45,8 @@ se prueba y se publica, y la arquitectura.
     algo tuyo llevan su portada («◆ Lo tienes», abre tu ficha: `conectaTuyo`) y borde naranja (`.nw-sigo`); el filtro se
     llama «De lo que tienes» (sin el rombo doble); chips «Sigues» por web (`kiroku:noticias-fuentes`, en ese navegador;
     sin elegir, las de español o lo de «También en inglés» de antes). `nombresDe` da entradas, no títulos.
-- **21-12, en `pruebas`, sin publicar (después de `3939af8`)**:
+- **Publicada la 1.0.1 el 21-12**: commit `570a2e8`, huellas `82f3e32ea222b51a`, 98 de 98; batería 79 de 80 + `misiones`
+  (esperaba 27 s; la racha del diario a los 9 s de entrar retrasa el guardado de logros: ahora 31 s). Lleva:
   - **Logros de lo nuevo (Z)**: «話 Diario de a bordo» (`notaep`, primera nota por episodio), «響 Eco» (`reacc`,
     primera reacción) y «続 Constancia» (`constan`, 4 semanas seguidas en el diario): 68 logros. Los apunta `hitos.js`
     (`kiroku:hitos:<id>`, en ese navegador; `marca()` lanza `kiroku:hitos` y `app.js` recalcula sin repintar):
@@ -55,6 +56,93 @@ se prueba y se publica, y la arquitectura.
   - **Filtro «蝕 Eclipse» en el álbum** (Eric), con cuántas hay (`album.mjs`).
   - **Nota 1.0.1** (Eric: «con los fixes y pequeños añadidos»): `id: "1.0.1"`, `VERSION = "1.0.1"`; lo de después de
     publicar la 1.0 sale de la nota de la 1.0 y va aquí (apartados propios, Mensajes arriba, versión nueva, noticias…).
+- **Publicada el 22-12 la 1.0.2 «Más limpio»** (Eric: «con esto acabamos por hoy, hazlo todo, pasa las pruebas y
+  publica»): batería entera (83) y luego las 55 que corrieron antes de los últimos cambios, todas en verde salvo las
+  puestas al día por textos cambiados (`ajustes`, `recuerdos`, `pausa`, `mensajes`, `estrecho`, `buscador`, repetidas
+  solas en verde) y `anchura`/`edit` (desbordes arreglados, repetidas en verde). Commit y huellas: ver `git log`.
+- **Lo que lleva la 1.0.2 (21/22-12): Editar perfil y la 1.0.2 «Más limpio»** (nota `id: "1.0.2"`, `VERSION = "1.0.2"`):
+  - Editar perfil (Eric: «alinear los botones», «el escaparate arriba», «lápiz», «juntar cuenta y privacidad»): la
+    lista de widgets con `subgrid` (`.ed-pie`, `.ed-mueve`, anchos fijos); el escaparate encima del editor y repintado
+    al momento (`repintaPrevia`, `html()` usa el `borrador`); ✎ en cada caja de tu escaparate (`.wg-lapiz`, a
+    `#/perfil/editar-escaparate:<widget>`, `enfoca()` marca la fila con `.ed-destaca`, abre su diálogo y limpia la
+    dirección); Privacidad y Cuenta en la pestaña `privacidad` («Privacidad y cuenta», índice `.ed-indice`;
+    `editar-cuenta` sigue valiendo por `ANTES`). Prueba `editar.mjs`.
+  - 1.0.2 (Eric: «quita los kanjis de las cajas del escaparate» y las ideas): Mensajes y Buzón con SVG y nombre en
+    ≥ 1280 px (`.bz-txt`); Perfil en pestañas Escaparate · Estadísticas (con el diario) · Logros (`.pf-pest`,
+    `.pf-tab`, `#/perfil/logros|cifras`, se recuerda en la sesión; sin escaparate, empieza en Estadísticas);
+    `pista(clave, html)` en `ui.js` (los primeros 5 días, `kiroku:pista:*`) en Hoy, Gacha, Buzón y Noticias;
+    explicaciones plegadas `details.pv-mas` (enlace público, otra cuenta de Google, «¿Qué cuenta?» del ranking,
+    invitar `.inv-plegable`); sin kanji en las cajas del escaparate, botones de Privacidad, pestañas de Editar y
+    títulos fuera de un panel (`:not(.panel) > .p-tit > i`). Prueba `limpia.mjs`; `diario.mjs` va a `#/perfil/cifras`.
+  - **Más de la 1.0.2 (22-12, sin publicar; Eric: «la 1.0.2 no la saques hasta que hagamos todo lo que tenemos
+    pensado»)**, las cuatro tandas de ideas que Eric aprobó:
+    - Perfil: logros que faltan arriba y «Conseguidos» en rejilla de kanji en el móvil (`.logros-hechos`, aviso al
+      tocar); XP en una línea (el resto, en el `title`); cifras sin Logros; en el de otro, «N % de afinidad · M en común
+      · Comparar ▸» arriba (`.id-afin`).
+    - Menú ⋮: lo de cada día arriba y tres grupos plegados «Ajustes», «Tus datos» (Deshacer, Actualizar, importar,
+      exportar) y «Ayuda»; al final, versión y «Datos de AniList» (`.menu-ver`, `#menu-version`). El pie del ordenador,
+      solo con Guardado.
+    - Gente en el móvil sin cifras en la tarjeta (`.opt-resto` oculto); teletipo solo en Hoy (CSS con `:has`).
+    - Ficha: estados solo con la palabra; «Tipo» y «Tu título» en `details.reg-mas`; el mes es un `<select id="fi-mes">`
+      (antes 12 `data-mes`); sinopsis en 4 líneas con «Ver más» (`.fi-sinopsis.corta`); «?» de Atemporal (`.cu-que`) a
+      `#/ayuda/atemporal` (la ayuda busca lo que va tras `/ayuda/`). «Otros operadores» se llama «Qué opina la gente».
+    - Hoy: semana sin episodios en una línea (`.cal-vacia`); Todo/Anime/Manga solo si tienes manga; un solo +1: con
+      episodios salidos por ver, **mantenerlo pulsado** pone al día (`data-aldia-n`, `aldiaDe`; la ficha sigue con «⏭ Al
+      día»); al entrar, **una ventana como mucho** (`avisosEnSuMomento`: cada aviso devuelve true si sale); títulos de
+      panel a 18 px en el móvil.
+    - «Gente» en vez de «operadores» en los textos (queda de adorno en la entrada, Apoyar y Berserk); Archivo con
+      «Filtros N» en el móvil; Explorar igual (`.ex-btn-filtros`, `exAbiertos`); avisos más cortos; **tutorial de 4
+      pasos** (`varios.mjs` y `tutorial.mjs` cuentan 4); Gacha sin kanji en pestañas, pozos y Sets; un solo contador de
+      tickets; vacíos con botón (Hoy → Explorar, Gente → invitar o «Ver a todos», Buzón → Gente).
+    - **Tier se llama «Ranking» y ya no va en la barra** (6 pestañas; teclas 1-6): es la tercera vista del Archivo
+      (▦ ☰ 格; `ponModo` de `archivo.js`), la ruta sigue siendo `#/tier` y en la barra se enciende Archivo. El chip de la
+      semana en Gente: «La semana».
+    - «Buscar anime o manga»; Novedades con solo la última abierta (`details.pc-plegado`); sin los números de las
+      pestañas del ordenador; confirmaciones con `pregunta()` de `ui.js` en vez de `confirm()` (menos en el admin, que
+      usa también `prompt`). **En las pruebas**, `p.on("dialog")` acepta también `pregunta` (lo hace `lib.mjs`).
+    - Explorar: lo tuyo con el borde y el botón del color de su estado (`.t-tuyo`, `botonYa`).
+    - «Ficha de algo que no tienes con tres botones»: ya lo hacía (`alta()` en `ficha.js`). Escaparate de serie para
+      cuentas nuevas: ya lo hacía (`DE_SERIE` de `escaparate.js`, se rellena solo). «Viendo» por lo que toca: ya lo
+      hacía (`ordena` de `vistas/hoy.js`).
+  - **Tercera tanda de la 1.0.2 (22-12, sin publicar; Eric: «añádelas todas y ponte a hacerlo todo»)**. Prueba
+    `fresco.mjs` (en `todo.sh` tras `pulido`):
+    - **Mensajes y Buzón, un solo botón** (`#btn-msj` fuera de los dos `index.html`): `pintaBuzon` suma los mensajes y
+      pone `href` a `#/buzon/mensajes` si hay sin leer; Mensajes es la primera pestaña del Buzón. `mensajes.mjs` y
+      `limpia.mjs`, al día.
+    - Precarga: `pointerdown`/`pointerover` en cualquier pestaña carga su módulo (`precargaGente` en `app.js`).
+    - **«¿La siguiente?»** (`siguiente.js`, en `modulepreload`): `revisa()` tras cada recálculo (`app.js`, junto a
+      `despertar.revisa`); lo que pasa a Visto/Revisto (1-3 a la vez; la primera vuelta solo toma nota), la siguiente
+      canon de la saga que no tengas (`sagas`, `papeles`), aviso con «＋ Pendiente».
+    - Buscador: vacío, las 5 últimas fichas tuyas abiertas (`recientes()` de `ficha.js`, `kiroku:fichas-recientes`);
+      `@alias` → `#/@alias` (clase `persona` en `paleta.js`).
+    - Archivo: «↑» (`.a-arriba`, en `app.js`, solo en Archivo tras 2,5 pantallas), ⊞ en el móvil (`f.grandes`,
+      `#coleccion.grandes`), cifras en una línea en el móvil, sin «Anime» en las cartas (`tipoTipo`: 📖/🎬), y fuera
+      el «¿Venías de la versión local…?».
+    - Explorar: cartas grises al cargar (`ESQUELETO`, clases `esqueleto`/`esq-carta`); una línea de datos (formato y
+      año; estudio y géneros, en el `title`).
+    - Comentario: el contador solo desde 500 letras. ⋮ → Ajustes: **Texto más grande** (`ponTextoGrande` en `ui.js`,
+      `<html data-texto="grande">` → `body { zoom: 1.12 }`) y la Zona +18. Sin conexión: `html.sin-red` →
+      `body::before` (franja fina arriba).
+    - Ficha: halo `radial-gradient` con `--tinte`, destello al pasar a Visto (`.destello`), personajes en fila con foto
+      redonda (`.fi-pers`), deslizar hacia abajo cierra en el móvil (`deslizaParaCerrar`), `.fi-alt` en una línea
+      (tocar → `.entera`), ★/♥ con `redondo()`, etiquetas sin %, «● guardado» solo el punto (`.solo-lector`).
+      En el móvil, «Cuándo» en dos líneas (`.cu-cab` con `flex-wrap`) y los estados en dos filas de tres, el elegido
+      relleno de su color y sin `.reg-luz` (Eric: «se sale el texto»; `fresco.mjs` mira que no se corte ninguno).
+    - Perfil: sin «OPERADOR ·» (también en `publico.js`), sin el segundo «Comparar», `.id-afin` a lo ancho en el móvil,
+      brillo del color del favorito tras el escaparate (`.escaparate.con-fav`, `--fav`).
+    - Hoy: con Manga elegido no sale el calendario; «Nada tuyo en emisión»; «Tu 2026» sin cifras. Gacha: ×10 «10
+      tickets», Recuerdo «Gratis»/«Vuelve en…» (lo largo en el `title`), Sets «+5 券», fuera el párrafo de fragmentos.
+    - Pestañas del móvil: SVG de línea (`ICONOS` en `app.js`), kanji solo en la encendida (`.pe-kj`).
+    - Arreglado de paso: «En pausa» de Hoy ordenaba con `Date.parse(número)` → NaN (salía desordenado).
+    - Más texto fuera (22-12, Eric: «añádelas todas»): subtítulos del Gacha y Noticias; «en inglés, de AniList» de la
+      sinopsis; vacíos de Buzón, intercambios («Pulsa ⇄…»), Mensajes y Gente (solo el botón); La busco con `pista()`;
+      Listas, ejemplos en el `placeholder`; en la ficha, «Episodios» y «Cuándo» solo para lectores (`.solo-lector`),
+      «Más opciones» y «Por apartados» sin subtítulo; Editar escaparate sin su frase; Aspecto, explicación plegada
+      (`details.cs-como`); mezcla vacía «Nada nuevo con estos.»; Comparar «Aún no hay notas para comparar.»; buscador
+      «Anime»/«Manga» sin kanji; comentario de la zona «Lo que te pareció».
+    - `anchura.mjs` (que quita la red de `.vista`): el brillo del favorito salía un 10 % por los lados (ahora `inset` 0
+      en horizontal) y con ⊞ la fila de herramientas del Archivo no cabía: por debajo de 360 px el buscador va en su
+      fila, y por debajo de 300 «Filtros» solo con ⚙.
 - **Quedan del plan**: I (edit de la Eclipse para todos, tras probar TikTok), U (copias: dónde).
 - **Publicado el 21-12 (noche)**: commit `648e501`, huellas `02469efc50bb5ed3`, 97 de 97; batería entera 78 de 78; con
   `--migracion 2026-12-31-obsequios.sql`. Lleva todo lo de abajo (M, Z-Fundador, V y los arreglos del 21-12).

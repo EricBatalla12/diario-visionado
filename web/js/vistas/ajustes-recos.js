@@ -7,8 +7,8 @@ import { yoMismo, ponRecos } from "../almacen.js";
 import { misPermisosReco, concedeReco, retiraReco, sb } from "../nube.js";
 
 const MODOS = [
-  { id: "todos", jp: "全員", nombre: "Cualquiera", desc: "Cualquier operador puede recomendarte" },
-  { id: "lista", jp: "名簿", nombre: "Mi lista", desc: "Solo los operadores que añadas" },
+  { id: "todos", jp: "全員", nombre: "Cualquiera", desc: "Cualquiera puede recomendarte" },
+  { id: "lista", jp: "名簿", nombre: "Mi lista", desc: "Solo la gente que añadas" },
   { id: "nadie", jp: "停止", nombre: "Nadie", desc: "No recibes recomendaciones" },
 ];
 
@@ -47,7 +47,7 @@ function pinta(caja) {
       ${MODOS.map((m) => `<button role="radio" aria-checked="${modo === m.id}" class="${modo === m.id ? "on" : ""}" data-modo="${m.id}">
         <i>${m.jp}</i><b>${m.nombre}</b><small>${m.desc}</small></button>`).join("")}
     </div>
-    ${modo !== "nadie" ? `<label class="sel rc-max"><span>Pendientes como máximo de cada operador</span>
+    ${modo !== "nadie" ? `<label class="sel rc-max"><span>Pendientes como máximo de cada persona</span>
       <select data-max>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${max === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>` : ""}
     ${modo === "lista" ? `<div class="priv-lista rc-lista">${lista ? listaHtml() : `<div class="cargando"><span></span>Leyendo tu lista…</div>`}</div>` : ""}`;
 
@@ -56,7 +56,7 @@ function pinta(caja) {
     ocupado = true;
     try {
       await ponRecos({ recibe_recos: b.dataset.modo });
-      aviso({ todos: "Cualquier operador puede recomendarte.", lista: "Solo te recomienda tu lista.", nadie: "Ya no recibes recomendaciones." }[b.dataset.modo]);
+      aviso({ todos: "Cualquiera puede recomendarte.", lista: "Solo te recomienda tu lista.", nadie: "Ya no recibes recomendaciones." }[b.dataset.modo]);
     } catch (err) { aviso("No se pudo cambiar: " + err.message); }
     ocupado = false;
     panel(caja);
@@ -64,7 +64,7 @@ function pinta(caja) {
   caja.querySelector("[data-max]")?.addEventListener("change", async (ev) => {
     if (ocupado) return;
     ocupado = true;
-    try { await ponRecos({ recos_max: +ev.target.value }); aviso(`Máximo de ${ev.target.value} pendiente${ev.target.value === "1" ? "" : "s"} por operador.`); }
+    try { await ponRecos({ recos_max: +ev.target.value }); aviso(`Máximo de ${ev.target.value} pendiente${ev.target.value === "1" ? "" : "s"} por persona.`); }
     catch (err) { aviso("No se pudo cambiar: " + err.message); }
     ocupado = false;
     pinta(caja);
@@ -102,9 +102,9 @@ function listaHtml() {
         <button class="btn" data-quita="${esc(p.id)}" aria-label="Quitar a ${esc(p.nombre)}">Quitar</button></li>`).join("")}</ul>`
       : `<p class="tenue">Nadie todavía: ahora mismo no te llega ninguna recomendación.</p>`}
     ${libres.length ? `<form class="priv-anade">
-        <label class="sel"><span>Añadir operador</span><select name="op">
+        <label class="sel"><span>Añadir a alguien</span><select name="op">
           ${libres.map((o) => `<option value="${esc(o.id)}">${esc(o.nombre)} · @${esc(o.alias)}</option>`).join("")}
         </select></label>
         <button class="btn primario" type="submit">＋ Puede recomendarme</button>
-      </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todos los operadores." : "Todavía no hay más operadores."}</p>`}`;
+      </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todo el mundo." : "Todavía no hay nadie más."}</p>`}`;
 }

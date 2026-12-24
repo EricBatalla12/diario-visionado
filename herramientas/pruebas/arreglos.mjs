@@ -52,8 +52,8 @@ for (const w of [390, 300, 1280]) {
 
   await ir("#/@kai/perfil", ".id-afin"); await p.evaluate(() => document.querySelector("[data-pf-ir=escaparate]")?.click()); await espera(300);
   const aj = await p.evaluate(() => { const una = (s) => { const e = document.querySelector(s); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
-    const on = document.querySelector(".pestana.on"), c = getComputedStyle(on); return { amigo: una(".id-amigo"), comp: una(".id-afin span"), fondo: c.backgroundColor, color: c.color, svg: [...document.querySelectorAll(".pestana:not(.volver)")].every((x) => x.querySelector("svg")) }; });
-  ok(aj.amigo === 1 && aj.comp === 1, `${w}: «AMIGOS» y «Comparar» no se parten`, JSON.stringify(aj));
+    const on = document.querySelector(".pestana.on"), c = getComputedStyle(on); return { comp: una(".id-afin span"), fondo: c.backgroundColor, color: c.color, svg: [...document.querySelectorAll(".pestana:not(.volver)")].every((x) => x.querySelector("svg")) }; });
+  ok(aj.comp === 1, `${w}: «Comparar» no se parte`, JSON.stringify(aj));
   ok(aj.fondo !== aj.color && !(movil && /255, 107, 26/.test(aj.color)) && aj.svg, `${w}: la pestaña elegida se lee y todas tienen dibujo`, JSON.stringify(aj));
   await ir("#/@kai/comparar", ".cp-op");
   ok(await p.evaluate(() => { const c = document.querySelector(".cp-cab").getBoundingClientRect(); return [...document.querySelectorAll(".cp-op small")].every((e) => { const r = e.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right; }); }), `${w}: Comparar, sin salirse`);

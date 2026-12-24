@@ -21,4 +21,33 @@ for (const [w, h, movil] of [[1440, 1000, false], [390, 844, true]]) {
   await espera(4500); ok(t.pet.some((u) => /comparar\.js/.test(u)), "módulo cargado aparte");
   ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra();
 }
+// 24-12: la cabecera sin nada tapado ni repetido, y «Para ver juntos»
+const PJ = "https://s4.anilist.co/file/anilistcdn/character/large/";
+for (const [w, movil] of [[1280, false], [390, true], [300, true]]) for (const foto of [true, false]) {
+  const db = dbBase(121), kai = db.perfiles[1].id;
+  Object.assign(db.perfiles[1], { emblema: PJ + "b2-x.png", avatar_url: foto ? PJ + "b1-x.png" : null });
+  (db.amistades ||= []).push({ de: db.perfiles[0].id, para: kai, creado: "2026-12-01T10:00:00Z", aceptada: "2026-12-01T11:00:00Z" });
+  // Once pendientes de los dos: nueve que se ven, un manga y uno sin estrenar
+  const suyas = db.entradas.filter((e) => e.usuario === kai && e.media_id), de = new Map(db.entradas.filter((e) => e.usuario !== kai && e.media_id).map((e) => [e.media_id, e]));
+  for (const e of db.entradas) if (e.estado === "pendiente") e.estado = "visto";
+  const com = suyas.filter((e) => de.has(e.media_id)).slice(0, 11);
+  com.forEach((e, i) => { for (const x of [e, de.get(e.media_id)]) { x.estado = "pendiente"; x.tipo = i === 9 ? "manga" : "anime"; x.media = { ...x.media, status: i === 10 ? "NOT_YET_RELEASED" : "FINISHED" }; } });
+  const no = [9, 10].map((i) => de.get(com[i].media_id).id);
+  const t = await abre({ w, h: 844, movil, db }), { p } = t, n = `${w}${foto ? " con foto" : ""}`;
+  await p.waitForSelector(".vh"); await p.evaluate(() => { location.hash = "#/@kai/perfil"; }); await p.waitForSelector(".id-op .am-boton"); await espera(500);
+  const c = await p.evaluate(() => { const q = (s) => document.querySelector(".id-op " + s), a = q(".id-nv").getBoundingClientRect(), b = q(".emblema").getBoundingClientRect(), txt = q("").innerText;
+    return { pisa: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, amigos: (txt.match(/amigos/gi) || []).length, kanji: [...document.querySelectorAll(".id-op .id-kanji, .id-op .id-rango i, .id-op .id-kanji-mini")].length }; }).catch((e) => ({ error: e.message }));
+  ok(c.pisa === false, `${n}: el personaje no tapa el nivel`, JSON.stringify(c)); ok(c.amigos === 1 && c.kanji === 1, `${n}: «Amigos» y el kanji del rango, una vez`, JSON.stringify(c));
+  if (S) await (await p.$(".id-op")).screenshot({ path: `${S}/cabecera-${w}-${foto}.png` });
+  if (foto) { await t.cierra(); continue; }
+  await p.evaluate(() => { location.hash = "#/@kai/comparar"; }); await p.waitForSelector("#cp-juntos"); await espera(400);
+  const j = () => p.evaluate(() => { const c = document.querySelector("#cp-juntos"); return { primero: c.parentElement.firstElementChild === c, filas: c.querySelectorAll(".cp-lista li").length, sale: c.querySelector(".cp-toca")?.dataset.cp.slice(2) || null, boton: c.querySelector("[data-cp-azar]")?.textContent, todos: Boolean(c.querySelector("[data-cp-todos]")), ancho: document.documentElement.scrollWidth }; });
+  let r = await j(); ok(r.primero && r.filas === 8 && !r.sale && r.todos && r.ancho <= w, `${n}: «Para ver juntos», lo primero y con ocho`, JSON.stringify(r));
+  const salen = []; for (let i = 0; i < 9; i++) { await p.evaluate(() => document.querySelector("[data-cp-azar]").click()); r = await j(); salen.push(r.sale); }
+  ok(new Set(salen).size === 9 && !salen.some((x) => no.includes(x)) && r.boton === "Otro ↻" && r.ancho <= w, `${n}: nueve sorteos sin repetir, sin el manga ni lo que no se ha estrenado`, JSON.stringify([salen, no]));
+  await espera(500); if (S) await p.screenshot({ path: `${S}/juntos-${w}.png` });
+  await p.evaluate(() => document.querySelector("[data-cp-todos]").click()); r = await j(); ok(r.filas === 11 && !r.todos && r.sale, `${n}: «Ver los 11»`, JSON.stringify(r));
+  await p.evaluate(() => document.querySelector(".cp-toca").click()); await espera(300); ok(await p.evaluate(() => document.querySelector("#ficha").open), `${n}: el elegido abre tu ficha`);
+  ok(!t.errores.length, `${n}: sin errores`, t.errores.join("|")); await t.cierra();
+}
 fin();

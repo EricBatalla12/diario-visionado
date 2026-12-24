@@ -37,6 +37,12 @@
 .cp-ap { display: flex; gap: 4px; }
 .cp-ap i { font: 700 13px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--rosa); }
 .cp-nota { min-width: 34px; text-align: center; font: 800 17px var(--f-mono); color: var(--rc, var(--texto)); }
+.cp-azar, .cp-todos { width: 100%; }
+.cp-azar { margin-bottom: 10px; } .cp-todos { margin-top: 8px; }
+.cp-toca { width: 100%; margin: 0 0 10px; text-align: left; cursor: pointer; }
+.cp-toca .qv-d { align-self: center; }
+.cp-toca b { font: 800 17px/1.15 var(--f-display); overflow-wrap: anywhere; }
+.cp-toca small { font: 11px var(--f-mono); color: var(--texto-2); }
 .cp-gen { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .cp-gen li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .cp-gen li > span { grid-row: span 2; font: 600 12px var(--f-hud); overflow: hidden; text-overflow: ellipsis; }
@@ -1612,7 +1618,7 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 @media (max-width: 720px) {
   .id-op.corta { grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; padding: 8px 12px; }
   .id-op.corta .id-avatar { zoom: .56; }
-  .id-op.corta :is(.id-nv, .id-kanji-mini, .emblema, .etq, .id-titulo, .id-rango i, .id-cab > [class*="insignia"]), .id-op.corta .id-datos > :not(.id-cab) { display: none; }
+  .id-op.corta :is(.id-nv, .emblema, .etq, .id-titulo, .id-rango i, .id-cab > [class*="insignia"]), .id-op.corta .id-datos > :not(.id-cab) { display: none; }
   .id-op.corta .id-cab { display: flex; align-items: center; gap: 10px; }
   .id-op.corta .id-nombre { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 19px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .id-op.corta .id-rango { flex: none; margin-left: auto; font-size: 11px; }

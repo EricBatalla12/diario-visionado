@@ -2420,12 +2420,12 @@ body.visitando .vista { --naranja: var(--cian); }
 
 /* Minifoto de un personaje, en la esquina del avatar */
 .emblema { position: absolute; z-index: 3; right: 8px; bottom: 14px; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; background: var(--panel-3); border: 2px solid var(--naranja); box-shadow: 0 4px 14px rgba(0, 0, 0, .7); }
+.id-avatar .emblema { top: 8px; bottom: auto; }   /* arriba: abajo tapaba el nivel (24-12) */
 .opt-av .emblema, .op-tarjeta .opt-av .emblema { right: -6px; bottom: 6px; width: 28px; height: 28px; clip-path: none; border-width: 2px; }
-@media (max-width: 720px) { .id-avatar .emblema { right: -2px; bottom: 8px; width: 36px; height: 36px; } }
+@media (max-width: 720px) { .id-avatar .emblema { right: -2px; top: 0; width: 36px; height: 36px; } }
 
 /* ── Perfil con foto ──────────────────────────────────────────────────── */
 .id-foto { width: 104px; height: 104px; object-fit: cover; border-radius: 50%; filter: saturate(1.1); }
-.id-kanji-mini { position: absolute; top: 4px; right: 4px; padding: 3px 6px; font: 700 12px "Zen Kaku Gothic New", sans-serif; background: var(--negro); border: 1px solid var(--naranja); color: var(--naranja-2); }
 .id-nombre:not(.editable) { cursor: default; border-bottom-color: transparent !important; }
 
 /* ── Archivo vacío ────────────────────────────────────────────────────── */
@@ -3024,7 +3024,6 @@ body.visitando .vista { --naranja: var(--cian); }
   .id-avatar { width: 92px; height: 92px; }
   .id-kanji { font-size: calc(58px / max(var(--n, 2), 1.6)); max-width: 64px; }
   .id-foto { width: 64px; height: 64px; }
-  .id-kanji-mini { top: 0; right: 0; padding: 2px 5px; font-size: 10px; }
   .id-nv { font-size: 8.5px; padding: 1px 6px; bottom: 0; }
   .id-nv b { font-size: 11px; }
   .id-cab .etq { display: block; font-size: 10.5px; letter-spacing: .08em; overflow-wrap: anywhere; }
@@ -3168,7 +3167,6 @@ body.visitando .vista { --naranja: var(--cian); }
 .am-boton.am-si i { color: var(--verde); }
 .am-boton.am-espera { border-style: dashed; color: var(--texto-2); }
 .am-par { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.id-amigo { white-space: nowrap; margin-left: 8px; padding: 1px 6px; font: 700 10px var(--f-mono); letter-spacing: .12em; color: var(--negro); background: var(--verde); }
 .bloqueo-acc { justify-content: center; margin: 6px 0 14px; }
 
 /* Me gusta y reportar, bajo un comentario */

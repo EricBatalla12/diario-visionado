@@ -70,6 +70,10 @@ se prueba y se publica, y la arquitectura.
     - **Admin**: el texto de cada pestaña, plegado («¿Qué es esto?», `.adm-que`).
     - Con las letras de verdad en las pruebas salieron dos desbordes, arreglados: las pestañas del perfil en el móvil y, en Gente,
       un nombre largo se comía las insignias (`.opt-nom`).
+  - **Hechas después de publicar (24-12, sin publicar)**: cabecera del perfil sin nada repetido (fuera `.id-kanji-mini` y
+    `.id-amigo`; el kanji del rango junto al nombre, solo con foto) y la minifoto (`.id-avatar .emblema`) arriba, que tapaba el
+    nivel. En Comparar, «Pendiente de los dos» es ahora **«Para ver juntos»** (`#cp-juntos`, el primero; sorteo con `elige()` y las
+    notas de ambos, sin lo no estrenado y sin manga si hay otra cosa). `comparar.mjs`. Va también `gacha.mjs` (altar al 90 %).
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

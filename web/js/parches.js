@@ -26,6 +26,7 @@ export const PARCHES = [
         "**Tu enlace público se ve al compartirlo**: en Discord o WhatsApp sale una imagen con tu nota media, tus cifras y tus favoritos. Se activa en **Editar perfil → Privacidad**.",
         "**Historial del Gacha**: las 200 últimas cartas que te han salido, y a la cuántas salió cada SSR.",
         "**Solo en mis plataformas**: marca las que tienes (Crunchyroll, Netflix…) y **Explorar** y **¿Qué veo hoy?** te enseñan solo eso.",
+        "**Para ver juntos**: en **Comparar**, lo que los dos tenéis pendiente sale lo primero, con un botón que elige uno al azar.",
         "En el **perfil de otra persona**, botón **Ranking** para ver el suyo.",
         "**Términos de uso**, y **Privacidad** explica para qué se usa cada dato y cuánto tiempo.",
       ] },

@@ -35,17 +35,17 @@ function identidad(s, { previa = false, corta = false } = {}) {
   return `<section class="id-op panel esquinas ${corta ? "corta" : ""} ${claseFondo(quien)}" ${estiloFondo(quien)}>
     <div class="id-avatar ${claseMarco(quien)}">
       ${anillo(op.k)}
-      ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer"><div class="id-kanji-mini">${op.rango.jp}</div>`
+      ${quien?.avatar_url ? `<img class="id-foto" src="${esc(quien.avatar_url)}" alt="" referrerpolicy="no-referrer">`
         : `<div class="id-kanji" style="--n:${[...op.rango.jp].length}">${op.rango.jp}</div>`}
       <div class="id-nv">NV<b>${op.nivel}</b></div>
       ${emblema(quien)}
     </div>
     <div class="id-datos">
       <div class="id-cab">
-      <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">AMIGOS</b>` : ""}</span>
+      <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}</span>
       <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaFundador(esFundador((esPropio() ? yoMismo() : sujetoActual())?.creado))}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
-      <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i><b class="id-nv-t">NV ${op.nivel}</b></div>
+      <div class="id-rango">${esc(op.rango.nombre)}${quien?.avatar_url ? ` <i>${op.rango.jp}</i>` : ""}<b class="id-nv-t">NV ${op.nivel}</b></div>
       </div>
       <div class="xp" title="${op.xp.toLocaleString("es-ES")} XP · faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} para el NV ${op.nivel + 1}${op.siguiente ? ` · rango «${esc(op.siguiente.nombre)}» en el NV ${op.siguiente.min}` : ""}"
         role="img" aria-label="Faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} XP para el nivel ${op.nivel + 1}"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div></div>

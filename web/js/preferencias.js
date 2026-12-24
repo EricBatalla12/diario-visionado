@@ -5,7 +5,7 @@
 // ni de tu archivo.
 // Mientras llega de la base de datos se usa la copia de este navegador; sin la
 // migración (2026-12-26-preferencias.sql), solo esa copia.
-import { sb } from "./nube.js";
+import { sb, traduce } from "./nube.js";
 import { GENEROS_ES } from "./ui.js";
 
 let yo = null, fuera = [], hayTabla = true;
@@ -41,7 +41,7 @@ export async function carga(id) {
 async function guarda() {
   if (!hayTabla || !yo) return;
   const { error } = await sb.from("preferencias").upsert({ usuario: yo, generos_fuera: fuera, actualizado: new Date().toISOString() }, { onConflict: "usuario" });
-  if (error) { if (sinTabla(error)) { hayTabla = false; return; } throw new Error(error.message); }
+  if (error) { if (sinTabla(error)) { hayTabla = false; return; } throw traduce(error); }
 }
 
 export async function ponGenerosFuera(lista) {

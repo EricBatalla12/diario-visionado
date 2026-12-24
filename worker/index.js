@@ -43,12 +43,12 @@ export async function kofi(req, fetchSb = fetch) {
       headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" },
       body: JSON.stringify({ p_token: String(aviso.verification_token || ""), p_datos: datos }),
     });
-  } catch { return new Response("Supabase no responde", { status: 502 }); }
+  } catch { return new Response("El servidor no responde", { status: 502 }); }
   if (r.ok) return new Response("ok");
   const texto = await r.text().catch(() => "");
   if (/kiroku_kofi: token/.test(texto)) return new Response("Token incorrecto", { status: 403 });
   if (/kiroku_kofi: /.test(texto)) return new Response("Aviso no válido", { status: 400 });
-  return new Response("Supabase falló", { status: 502 });
+  return new Response("El servidor falló", { status: 502 });
 }
 
 // /api/tiktok?u=<enlace corto> (13-12, el edit de la Eclipse): los enlaces de
@@ -128,11 +128,11 @@ export async function calendario(req, pide = fetch) {
   let r;
   try {
     r = await pide(`${SUPABASE_URL}/rest/v1/rpc/kiroku_ics`, { method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify({ p_token: m[1] }) });
-  } catch { return texto("Supabase no responde", 502); }
+  } catch { return texto("El servidor no responde", 502); }
   if (!r.ok) {
     const t = await r.text().catch(() => "");
     // Un enlace cambiado o quitado: 404 (el calendario deja de pedirlo)
-    return /kiroku_ics: token/.test(t) ? texto("Ese enlace de calendario ya no vale: crea otro en KIROKU (Editar perfil → Cuenta)", 404) : texto("Supabase falló", 502);
+    return /kiroku_ics: token/.test(t) ? texto("Ese enlace de calendario ya no vale: crea otro en KIROKU (Editar perfil → Cuenta)", 404) : texto("El servidor falló", 502);
   }
   const filas = (await r.json().catch(() => [])) || [];
   const titulo = new Map(filas.filter((f) => Number.isInteger(f.media_id)).map((f) => [f.media_id, String(f.titulo || "").slice(0, 120)]));

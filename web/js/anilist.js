@@ -102,7 +102,8 @@ async function pide({ query, variables, signal, intento }) {
   }
   // Cuando AniList está caído contesta con una página, no con JSON
   const json = await r.json().catch(() => null);
-  if (!json) throw new Error(`error ${r.status}`);
+  // 5xx, o 403 con la API apagada a propósito (ya les ha pasado): está caído, y no por ti
+  if (!json || r.status >= 500 || (r.status === 403 && /disabled|stability/i.test(json.errors?.[0]?.message || ""))) throw new Error("AniList está caído ahora mismo: prueba en un rato");
   // Con error, AniList puede mandar `data` con todo a null ({ Page: null }):
   // se dice el error en vez de fallar luego al leerlo
   if (json.errors?.length && (!json.data || Object.values(json.data).every((x) => x == null))) throw new Error(json.errors[0].message);

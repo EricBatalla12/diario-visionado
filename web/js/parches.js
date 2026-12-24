@@ -29,6 +29,7 @@ export const PARCHES = [
       { titulo: "Cambios", ico: "調", items: [
         "**Gacha** en el móvil: la carta, mucho más grande, y los botones de **Invocar** siempre a la vista. Lo que puedes recoger hoy, arriba.",
         "**La ficha**: cada sección en su caja, y **Recomendar** a lo ancho, encima de las notas por episodio.",
+        "**Tu registro**, en pestañas: **Comentario**, **Apartados**, **Fecha** y **Más**.",
         "**Archivo** en el móvil: las cartas van siempre de dos en dos.",
         "Cuando termina un anime que sigues, el aviso lleva su portada y dura más.",
         "Fuera el botón de **Traducir** y el **reto del año**.",
@@ -36,6 +37,7 @@ export const PARCHES = [
       { titulo: "Arreglado", ico: "直", items: [
         "Al entrar con Discord o Google desde una dirección sin https, a veces daba error a la primera.",
         "**Tus meses** solo cuenta lo que tienes en Visto y Revisto.",
+        "En un **Archivo** largo, al puntuar algo y cerrar la ficha la página ya no salta de sitio.",
         "Si AniList está caído, te lo dice claro.",
       ] },
     ],

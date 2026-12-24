@@ -10,7 +10,7 @@ se prueba y se publica, y la arquitectura.
 ## Empezar aquí (21-12-2026)
 
 - **1.0.3, SIN PUBLICAR (24-12), en `seguridad-y-pulido`** (sale de `pruebas`; un commit por punto; `publica.sh` sube los
-  commits que haya). **Antes: Eric ejecuta `2027-01-03-notas-y-cambios.sql`** (`listo` true). Lleva:
+  commits que haya). **Antes: Eric ejecuta `2027-01-03-notas-y-cambios.sql` y `2027-01-04-gacha-servidor.sql`** (`listo` true las dos). Lleva:
   - De la lista de Eric (24-12): Gacha del móvil con el altar grande e Invocar pegado abajo (`.invocar-x`; lo del día, en la tira
     `.gch-hoy`); ficha por cajas y Recomendar (`.rc-banda`) encima de las notas; **quitados Traducir y el reto del año** (67
     logros; `reto.js` y `traducir.js` ya no existen: lo de abajo que hable de ellos es historia); Archivo del móvil siempre a
@@ -25,9 +25,22 @@ se prueba y se publica, y la arquitectura.
     sola), `pg_carrera.sh`, copia semanal cifrada (`herramientas/copia/`, `docs/copias.md`, `copia_bd.sh`; la monta Eric).
   - Repaso: `#/terminos` (en `legal.js`), título y descripción por vista (`DESCRIPCION` en `app.js`: **vista nueva → la suya**),
     `img/og.png`, favicon, `robots.txt`, `sitemap.xml`, 404 propia (`worker/no-encontrada.js`), `repaso.mjs` (13 pantallas).
-    `CONTACTO.nombre` y `.correo` de `config.js` están en «[RELLENAR…»: publicada, la web no los enseña.
-  - **Falta que Eric decida**: modelo de «Tu registro» (3, en `web/_prueba/modelos.html`; Claude recomienda el 1) y el Gacha en
-    el servidor (`docs/ideas/gacha-servidor.md`). El repo de GitHub es público: recomendado ponerlo privado.
+    `CONTACTO` de `config.js`, puesto (Eric, 24-12: nombre y correo públicos en Privacidad y Términos).
+  - **«Tu registro» en pestañas** (Eric, 24-12, modelo 1): `.rgp` (`data-rgp` com/ap/cu/mas) y paneles `.rgv` (`#rgv-…`).
+  - **El Gacha se sortea en la base** (Eric, 24-12: «haz ya lo del gacha»; plan en `docs/ideas/gacha-servidor.md`). Tablas
+    `gacha_pozo`, `gacha_sets` y `gacha_estado` (nadie las lee ni escribe a mano), `kiroku_tira`, `kiroku_adviento_abre`,
+    `kiroku_sets` y, solo admin, `kiroku_pozo_guarda`/`kiroku_pozo_estado`; por dentro siguen `kiroku_invoca` y
+    `kiroku_adviento`. El pozo lo rellena **el navegador del admin** (`pozo.js`, de fondo, 20 s después de entrar: pozo cada 30
+    días, sets cada semana, lo terminado que falte; se ve y se fuerza en Admin → Uso). Sin migración o sin rellenar, la web
+    sortea como antes (`tiraDeAqui`, `regaloDeAqui`): igual en la visita. Orden:
+    1. Eric ejecuta `2027-01-04-gacha-servidor.sql` (después de la 01-03). 2. Se publica. 3. Eric entra y espera a que Admin →
+    Uso diga «Listo». 4. Pasados unos días (que nadie siga en la versión vieja), `2027-01-05-gacha-cierra.sql`: **hasta esa,
+    el Gacha se puede seguir falseando**. Al ejecutarla, pasar su contenido a `esquema.sql` (ahora no lo lleva).
+    **Set nuevo o cambio de orden en `SETS`** → también en `kiroku_sets_banner`; tasas o piedad → también en
+    `kiroku_rareza_azar`/`kiroku_tira`. Pruebas `pg_gacha_servidor.sql` (sola o la última: cierra lo viejo), `pg_carrera.sh` y
+    `gacha-servidor.mjs`; en la imitación, `fake-pozo=1` y `fake-cerrado=1`.
+  - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
+  - El repo de GitHub es público: recomendado ponerlo privado.
 
 - **Publicada la 1.0** el 21-12 (Eric: «prefiero que salga ya la 1.0, y así la gente va probando, pon un disclaimer de
   que pueden haber bugs»): commit `879152a`, huellas `1756278db0381b22`, 96 de 96. Batería entera antes: 72 de 72 (dos

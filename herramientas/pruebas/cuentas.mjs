@@ -52,7 +52,7 @@ const mod = (p, m) => p.evaluate((m) => import(m).then(() => true), m);
   await p.evaluate(() => document.querySelector('#ficha[open] [data-ep="-1"]').click()); await espera(200);
   e = await p.evaluate(async (id) => (await import("/js/almacen.js")).entrada(id), uidT);
   ok(e.estado === "viendo" && e.progreso === 11, "quitar uno vuelve a Viendo", `${e.estado} ${e.progreso}`);
-  ok(await p.evaluate(() => !!document.querySelector("#ficha[open] .fi-reg .reg-mas [data-borra]") && !document.querySelector("#ficha .fi-reg h3 [data-borra]")), "Borrar está en «Más opciones» (22-12)");
+  ok(await p.evaluate(() => !!document.querySelector("#ficha[open] .fi-reg #rgv-mas [data-borra]") && !document.querySelector("#ficha .fi-reg h3 [data-borra]")), "Borrar está en la pestaña «Más»");
   await p.keyboard.press("Escape"); await espera(400);
   await p.evaluate(async (id) => (await import("/js/ficha.js")).abre(id), uidE); await p.waitForSelector("#ficha[open] [data-estado]"); await espera(300);
   ok(await p.evaluate(() => document.querySelector("#ficha[open] [data-aldia]")?.hidden === true), "«Al día» de la ficha, oculto si ya vas al día");
@@ -100,11 +100,15 @@ for (const [w, movil] of [[390, true], [1400, false]]) {
   const t = await abre({ db: dbBase(300), w, h: 844, movil }), { p } = t;
   await p.waitForSelector(".vh, .hoy"); await p.evaluate(() => { location.hash = "#/archivo"; }); await p.waitForSelector("#coleccion .carta"); await espera(600);
   for (let i = 0; i < 8; i++) { await p.evaluate(() => scrollBy(0, 3000)); await espera(250); }
-  const y0 = await p.evaluate(() => { const c = [...document.querySelectorAll("#coleccion .carta")].at(-5); c.scrollIntoView({ block: "center" }); c.click(); return Math.round(scrollY); });
+  await p.evaluate(() => { const c = [...document.querySelectorAll("#coleccion .carta")].at(-5); c.scrollIntoView({ block: "center" }); return 0; });
+  await espera(1200);   // que se pinten los meses de alrededor
+  // Dónde está la carta en la pantalla: la página puede no moverse y el contenido sí (24-12)
+  const donde = () => p.evaluate(() => { const l = document.querySelectorAll("#coleccion .carta"); return Math.round(l[window.__i ??= l.length - 5].getBoundingClientRect().top); });
+  const y0 = await donde(); await p.evaluate(() => document.querySelectorAll("#coleccion .carta")[window.__i].click());
   await espera(800);
   await p.evaluate(() => { const b = document.querySelector("#ficha[open] [data-paso='1']"); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 })); b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 })); });
   await espera(800); await p.keyboard.press("Escape"); await espera(1000);
-  const y1 = await p.evaluate(() => Math.round(scrollY));
+  const y1 = await donde();
   ok(Math.abs(y1 - y0) < 5, `${w}: puntuar y cerrar no mueve el archivo`, `${y0} → ${y1}`);
   await t.cierra();
 }

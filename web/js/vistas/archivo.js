@@ -182,9 +182,11 @@ export function pinta(raiz, { stats, primera }) {
   // Cada mes (.grupo) lleva content-visibility con una altura estimada de
   // 620 px. Al repintar, los de arriba volvían a esa estimación y la página se
   // movía (más de 1000 px bajando por un archivo grande). Se guarda la altura
-  // que tenía cada uno y se le pone de estimación a su sustituto.
+  // que tenía cada uno y se le pone de estimación a su sustituto. Sin el relleno
+  // (16 px arriba y abajo): la estimación es solo del contenido, y contarlo
+  // movía la página 32 px por mes (24-12).
   const alturas = raiz.classList.contains("anima") ? null
-    : new Map([...raiz.querySelectorAll("#coleccion .grupo[data-k]")].map((g) => [g.dataset.k, g.getBoundingClientRect().height]));
+    : new Map([...raiz.querySelectorAll("#coleccion .grupo[data-k]")].map((g) => [g.dataset.k, g.getBoundingClientRect().height - 32]));
   const todas = entradas();
   const anios = [...new Set(todas.map((e) => e.anio).filter(Boolean))].sort((a, b) => b - a);
   const generos = [...stats.generos.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);

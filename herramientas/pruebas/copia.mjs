@@ -11,7 +11,7 @@ writeFileSync(D + "/index.html", html.replace(/'sha256-[^']+'/, `'sha256-${creat
 // En local no se usa: aquí se finge que no lo es
 const sw = readFileSync(D + "/sw.js", "utf8"); ok(/const LOCAL = .*;/.test(sw), "en local, siempre de la red");
 writeFileSync(D + "/sw.js", sw.replace(/const LOCAL = .*;/, "const LOCAL = false;"));
-const version = () => execSync(`python3 /home/eric/Proyectos/diario-visionado/herramientas/version.py ${D}`).toString();
+const version = () => execSync(`python3 ${WEB}/../herramientas/version.py ${D}`).toString();
 version();
 const t = await abre({ dir: D, db: dbBase(60), w: 390, h: 844, movil: true, ruta: "/" }), { p } = t;
 // Lo que de verdad llega al servidor

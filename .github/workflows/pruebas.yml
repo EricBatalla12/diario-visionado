@@ -1,0 +1,77 @@
+# Las pruebas de KIROKU, solas en cada push (24-12-2026). No publica nada: la web la
+# sube Cloudflare al llegar un commit a main, pasen o no estas pruebas.
+# La batería de la web va en seis partes a la vez; demo.mjs no se lanza aquí (el modo
+# demo solo está en el PC de Eric).
+name: Pruebas
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TZ: Europe/Madrid
+jobs:
+  repaso:
+    name: Sintaxis, secretos y generados
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: find web/js worker -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
+      - run: bash herramientas/secretos.sh
+      - run: python3 herramientas/visita.py --mira
+      - run: python3 herramientas/version.py --mira
+  web:
+    name: Web ${{ matrix.parte }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Chrome, puppeteer y las letras que faltan
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji > /dev/null
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/npm" puppeteer-core@25.17.0 @puppeteer/browsers@3
+          cd "$RUNNER_TEMP" && npm/node_modules/.bin/browsers install chrome-headless-shell@158.0.8127.36 --path "$RUNNER_TEMP/chrome"
+          echo "KIROKU_PUPPETEER=$RUNNER_TEMP/npm/node_modules" >> "$GITHUB_ENV"
+          echo "KIROKU_CHROME=$(find "$RUNNER_TEMP/chrome" -type f -name chrome-headless-shell)" >> "$GITHUB_ENV"
+      - run: python3 herramientas/pruebas/prepara.py
+      - run: bash herramientas/pruebas/todo.sh
+        env:
+          PARTE: ${{ matrix.parte }}
+          OTRA: 1
+          LANG: es_ES.UTF-8
+          S: ${{ runner.temp }}/salida
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salida-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/salida
+          retention-days: 7
+  datos:
+    name: Base de datos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cada prueba, sola y con la base recién montada
+        # pg_test es de las viejas (no marca ✓/✗) y pg_banner, de antes de la regla de la carta despertada
+        run: |
+          mal=0
+          for t in herramientas/pruebas/pg_*.sql; do
+            case "$t" in *pg_prep.sql|*pg_test.sql|*pg_banner.sql) continue;; esac
+            BASE=HEAD bash herramientas/pruebas/pg.sh "" "$t" > salida.txt 2>&1
+            if grep -q '^Todo bien' salida.txt; then echo "bien  $t"; else echo "MAL   $t"; grep -E '✗|FALLA|ERROR' salida.txt | head -20; mal=1; fi
+          done
+          exit $mal
+      - run: bash herramientas/pruebas/pg_carrera.sh | tee /dev/stderr | grep -q "^Todo bien"

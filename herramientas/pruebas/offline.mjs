@@ -7,7 +7,7 @@ cpSync(D + "/visita/fake-sb.js", D + "/falso/fake-sb.js");   // la de _prueba so
 html = html.replaceAll("/_prueba/", "/falso/");
 const { createHash } = await import("node:crypto"); const mapa = /<script type="importmap">(.*?)<\/script>/s.exec(html)[1];
 html = html.replace(/'sha256-[^']+'/, `'sha256-${createHash("sha256").update(mapa).digest("base64")}'`); writeFileSync(D + "/index.html", html);
-const version = () => execSync(`python3 /home/eric/Proyectos/diario-visionado/herramientas/version.py ${D}`).toString();
+const version = () => execSync(`python3 ${WEB}/../herramientas/version.py ${D}`).toString();
 version();
 const db = dbBase(121, (e, i) => e);
 const t = await abre({ dir: D, db, w: 1200, h: 800, ruta: "/" }); const { p, b } = t;

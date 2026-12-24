@@ -1,17 +1,24 @@
 // Arnés de pruebas: sirve una carpeta, abre Chrome sin cabeza con la página de
 // pruebas y contesta por AniList (sin gastar cupo).
 import { createRequire } from "node:module";
-import { readFileSync, readdirSync, mkdtempSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, mkdtempSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
 import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
-const npx = join(process.env.HOME, ".npm/_npx");
-const con = readdirSync(npx).find((d) => { try { readdirSync(join(npx, d, "node_modules/puppeteer-core")); return true; } catch { return false; } });
-const puppeteer = createRequire(join(npx, con, "node_modules/"))("puppeteer-core");
-const CHROME = join(process.env.HOME, ".cache/hyperframes/chrome/chrome-headless-shell/linux-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell");
-const PARCHE = readFileSync("/home/eric/Proyectos/diario-visionado/web/js/parches.js", "utf8").match(/id: "([^"]+)"/)[1];   // el último, para que no salte el aviso
-export const WEB = "/home/eric/Proyectos/diario-visionado/web";
+const RAIZ = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
+// En el PC, el puppeteer y el Chrome que trae HyperFrames; en GitHub Actions
+// (.github/workflows/pruebas.yml), los que dicen KIROKU_PUPPETEER y KIROKU_CHROME.
+function modulos() {
+  if (process.env.KIROKU_PUPPETEER) return process.env.KIROKU_PUPPETEER;
+  const npx = join(process.env.HOME, ".npm/_npx");
+  return join(npx, readdirSync(npx).find((d) => existsSync(join(npx, d, "node_modules/puppeteer-core"))), "node_modules");
+}
+const puppeteer = createRequire(modulos() + "/")("puppeteer-core");
+const CHROME = process.env.KIROKU_CHROME || join(process.env.HOME, ".cache/hyperframes/chrome/chrome-headless-shell/linux-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell");
+export const WEB = join(RAIZ, "web");
+const PARCHE = readFileSync(join(WEB, "js/parches.js"), "utf8").match(/id: "([^"]+)"/)[1];   // el último, para que no salte el aviso
 export { puppeteer, CHROME };   // para las pruebas que no usan la página de pruebas (visita.mjs)
 export const ERIC = "11111111-1111-4111-8111-111111111111", KAI = "22222222-2222-4222-8222-222222222222", MIO = "33333333-3333-4333-8333-333333333333";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };

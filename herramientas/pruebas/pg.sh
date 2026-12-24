@@ -2,7 +2,7 @@
 # Prueba la base de datos en Docker (postgres:16-alpine) con la réplica mínima
 # de Supabase de pg_prep.sql. Monta dos bases:
 #   · «nueva»: esquema.sql dos veces (instalación de cero, idempotente)
-#   · «vieja»: el esquema.sql de `main` y luego las migraciones dadas, dos veces
+#   · «vieja»: el esquema.sql de `main` (o de BASE=commit) y luego las migraciones dadas, dos veces
 # Compara la estructura de las dos (tienen que salir iguales) y lanza cada
 # prueba en las dos.
 #     bash herramientas/pruebas/pg.sh "migración1.sql migración2.sql" prueba.sql…
@@ -30,7 +30,7 @@ monta() {   # $1 = base; el resto, ficheros en orden
     if ! psql -d "$base" < "$f" > /tmp/kiroku-pg-$$.log 2>&1; then echo "FALLA al cargar $f en $base:"; tail -5 /tmp/kiroku-pg-$$.log; return 1; fi
   done
 }
-VIEJO=$(mktemp); git show main:supabase/esquema.sql > "$VIEJO"
+VIEJO=$(mktemp); git show "${BASE:-main}:supabase/esquema.sql" > "$VIEJO"
 LISTA=(); for m in $MIGS; do LISTA+=("supabase/migraciones/$m"); done
 PREVIAS=(); for m in ${YA:-}; do PREVIAS+=("supabase/migraciones/$m"); done
 monta nueva supabase/esquema.sql supabase/esquema.sql || fallos=1

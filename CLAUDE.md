@@ -10,7 +10,8 @@ se prueba y se publica, y la arquitectura.
 ## Empezar aquí (21-12-2026)
 
 - **1.0.3, SIN PUBLICAR (24-12), en `seguridad-y-pulido`** (sale de `pruebas`; un commit por punto; `publica.sh` sube los
-  commits que haya). **Antes: Eric ejecuta `2027-01-03-notas-y-cambios.sql` y `2027-01-04-gacha-servidor.sql`** (`listo` true las dos). Lleva:
+  commits que haya). Las migraciones
+  `2027-01-03-notas-y-cambios.sql` y `2027-01-04-gacha-servidor.sql`, ejecutadas (comprobadas desde fuera el 24-12). Lleva:
   - De la lista de Eric (24-12): Gacha del móvil con el altar grande e Invocar pegado abajo (`.invocar-x`; lo del día, en la tira
     `.gch-hoy`); ficha por cajas y Recomendar (`.rc-banda`) encima de las notas; **quitados Traducir y el reto del año** (67
     logros; `reto.js` y `traducir.js` ya no existen: lo de abajo que hable de ellos es historia); Archivo del móvil siempre a
@@ -33,7 +34,7 @@ se prueba y se publica, y la arquitectura.
     `kiroku_adviento`. El pozo lo rellena **el navegador del admin** (`pozo.js`, de fondo, 20 s después de entrar: pozo cada 30
     días, sets cada semana, lo terminado que falte; se ve y se fuerza en Admin → Uso). Sin migración o sin rellenar, la web
     sortea como antes (`tiraDeAqui`, `regaloDeAqui`): igual en la visita. Orden:
-    1. Eric ejecuta `2027-01-04-gacha-servidor.sql` (después de la 01-03). 2. Se publica. 3. Eric entra y espera a que Admin →
+    1. `2027-01-04-gacha-servidor.sql` (hecho). 2. Se publica. 3. Eric entra y espera a que Admin →
     Uso diga «Listo». 4. Pasados unos días (que nadie siga en la versión vieja), `2027-01-05-gacha-cierra.sql`: **hasta esa,
     el Gacha se puede seguir falseando**. Al ejecutarla, pasar su contenido a `esquema.sql` (ahora no lo lleva).
     **Set nuevo o cambio de orden en `SETS`** → también en `kiroku_sets_banner`; tasas o piedad → también en

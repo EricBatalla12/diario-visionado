@@ -40,6 +40,12 @@ for (const w of [390, 300, 1280]) {
   const mes = await p.evaluate(() => [...document.querySelectorAll(".mes-c")].at(-1).textContent.trim());
   ok(/^3/.test(mes), `${w}: «Tus meses» cuenta lo terminado (3 de 6 de este mes)`, mes);
 
+  // Tu registro: cuatro pestañas y una a la vista (24-12)
+  await p.evaluate(async () => { const A = await import("/js/almacen.js"); (await import("/js/ficha.js")).abre(A.propias()[0].uid); }); await p.waitForSelector("#ficha[open] .rgp"); await espera(300);
+  const rg = await p.evaluate(() => { const ve = () => [...document.querySelectorAll(".rgv")].filter((x) => x.getClientRects().length).map((x) => x.id.slice(4)).join(), b = [...document.querySelectorAll("[data-rgp]")]; const r = [b.map((x) => x.textContent).join(), ve()]; for (const x of b.slice(1)) { x.click(); r.push(ve()); } b[3].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); r.push(ve(), b.every((x) => x.scrollWidth <= x.clientWidth + 1)); return r.join(" "); });
+  ok(rg === "Comentario,Apartados,Fecha,Más com ap cu mas com true", `${w}: Tu registro, en cuatro pestañas`, rg);
+  await p.evaluate(() => document.querySelector("#ficha").close()); await espera(300);
+
   await ir("#/buzon", ".bz-pest, .vista-tit");
   const bz = await p.evaluate(() => { const b = document.querySelector("#btn-buzon"); b.classList.add("con"); const c = getComputedStyle(b); return { on: b.classList.contains("on"), fondo: c.backgroundColor, svg: getComputedStyle(b.querySelector("svg")).color }; });
   ok(bz.on && bz.fondo !== bz.svg, `${w}: el icono del Buzón se ve también encendido y con algo nuevo`, JSON.stringify(bz));

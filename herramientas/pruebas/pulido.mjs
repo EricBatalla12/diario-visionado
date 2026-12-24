@@ -32,9 +32,9 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   // Ficha: mes en desplegable, «Más opciones» plegado, estados sin kanji, sinopsis corta
   await p.evaluate(() => document.querySelector("#coleccion [data-uid]").click()); await p.waitForSelector("#ficha[open] .reg"); await espera(900);
   const fi = await p.evaluate(() => ({ mes: !!document.querySelector("#fi-mes"), botones: document.querySelectorAll("[data-mes]").length,
-    mas: document.querySelector(".reg-mas")?.open === false && !!document.querySelector(".reg-mas .reg-tipo"),
+    mas: document.querySelector("#rgv-mas")?.hidden === true && !!document.querySelector("#rgv-mas .reg-tipo"),
     kanji: [...document.querySelectorAll(".reg-estados button")].some((b) => /[\u4e00-\u9fff]/.test(b.textContent)), que: !!document.querySelector(".cu-que") }));
-  ok(fi.mes && !fi.botones && fi.mas && !fi.kanji && fi.que, "ficha: mes en desplegable, Más opciones plegado, estados sin kanji y «?» de Atemporal", JSON.stringify(fi));
+  ok(fi.mes && !fi.botones && fi.mas && !fi.kanji && fi.que, "ficha: mes en desplegable, lo demás en su pestaña, estados sin kanji y «?» de Atemporal", JSON.stringify(fi));
   // Cambiar el mes con el desplegable lo guarda
   const antes = await p.evaluate(() => document.querySelector("#ficha").dataset.uid || document.querySelector("#ficha [data-uid]")?.dataset.uid);
   await p.evaluate(() => { const s = document.querySelector("#fi-mes"); s.value = "3"; s.dispatchEvent(new Event("change", { bubbles: true })); }); await espera(400);

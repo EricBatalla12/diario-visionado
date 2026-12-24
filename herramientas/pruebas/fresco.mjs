@@ -112,7 +112,7 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   // 22-12, quinta tanda: datos en una línea sin puntos sueltos, contador centrado y Borrar en «Más opciones»
   const f5 = await p.evaluate(() => { const c = document.querySelector("#ficha .reg-prog-cab").getBoundingClientRect(), q = document.querySelector("#ficha .reg-paso").getBoundingClientRect(), m = document.querySelector("#ficha .fi-meta"), izq = m.getBoundingClientRect().left;
     const txt = [...m.querySelectorAll("li")].map((l) => { const r = document.createRange(); r.selectNodeContents(l); return Math.round(r.getBoundingClientRect().left - izq); });
-    return { centro: Math.abs((c.left + c.right) / 2 - (q.left + q.right) / 2) < 3, dentro: txt[0] >= -1, dura: !!document.querySelector("#ficha .fi-dura")?.getClientRects().length, borra: !!document.querySelector("#ficha .reg-mas [data-borra]") && !document.querySelector("#ficha .reg-mas").open }; });
+    return { centro: Math.abs((c.left + c.right) / 2 - (q.left + q.right) / 2) < 3, dentro: txt[0] >= -1, dura: !!document.querySelector("#ficha .fi-dura")?.getClientRects().length, borra: !!document.querySelector("#ficha #rgv-mas [data-borra]") && !document.querySelector("#ficha .reg-mas").open }; });
   ok(f5.centro && f5.dentro && f5.dura === !movil && f5.borra, "ficha: contador centrado, datos en su sitio y Borrar en «Más opciones»", JSON.stringify(f5));
   // La ficha, sin el kanji junto a cada título de sección
   ok(await p.evaluate(() => { const i = [...document.querySelectorAll("#ficha .p-tit > i")]; return i.length > 0 && i.every((x) => !x.getClientRects().length); }), "ficha: títulos de sección sin kanji");

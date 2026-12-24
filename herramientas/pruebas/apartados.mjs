@@ -15,7 +15,7 @@ const mueve = (p, k, v) => p.evaluate((k, v) => {
 }, k, v);
 const fila = (p) => p.evaluate(() => ({
   nota: document.querySelector("dialog[open] #fn-num")?.value, media: document.querySelector("dialog[open] [data-ap-media]")?.textContent,
-  poner: !document.querySelector("dialog[open] [data-ap-nota]")?.hidden, resumen: document.querySelector("dialog[open] [data-ap-resumen]")?.textContent,
+  poner: !document.querySelector("dialog[open] [data-ap-nota]")?.hidden,
   vacias: [...document.querySelectorAll("dialog[open] .ap-fila.vacia")].map((f) => f.dataset.ap),
 }));
 const enBase = async (p, id) => { const e = (await D(p)).entradas.find((x) => x.id === id); return { nota: e?.nota, apartados: e?.apartados }; };
@@ -33,11 +33,11 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const t = await abre({ db, w, h, movil }), { p } = t;
   await p.waitForSelector(".hoy");
   await abreFicha(p, e.id); await p.waitForSelector("dialog[open] [data-apart]", { timeout: 6000 }).catch(() => {});
-  const ini = await p.evaluate(() => ({ hay: Boolean(document.querySelector("dialog[open] [data-apart]")), abierto: document.querySelector("dialog[open] [data-apart]")?.open,
+  const ini = await p.evaluate(() => ({ hay: Boolean(document.querySelector("dialog[open] [data-apart]")), abierto: document.querySelector("dialog[open] [data-apart]")?.hidden === false,
     filas: [...document.querySelectorAll("dialog[open] [data-ap]")].map((f) => f.querySelector("span").textContent) }));
-  ok(ini.hay && ini.abierto === false, `${w}: en Tu registro, «Por apartados» plegado`, JSON.stringify(ini));
+  ok(ini.hay && ini.abierto === false, `${w}: en Tu registro, «Apartados», en su pestaña`, JSON.stringify(ini));
   ok(ini.filas.join() === "Historia,Animación,Música,Personajes", `${w}: los cuatro de serie (sin Disfrute)`, ini.filas.join());
-  await p.evaluate(() => document.querySelector("dialog[open] [data-apart] > summary").click()); await espera(200);
+  await p.evaluate(() => document.querySelector("dialog[open] [data-rgp=ap]").click()); await espera(200);
   ok((await fila(p)).vacias.length === 4, `${w}: al abrirlo, los cuatro vacíos`);
 
   // La nota sigue a la media
@@ -47,7 +47,6 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await mueve(p, "musica", 10); await espera(150);
   f = await fila(p);
   ok(/9[.,]5/.test(f.nota) && f.media === "9,5" && !f.poner, `${w}: con Música 10, la nota sigue a la media (9,5)`, JSON.stringify(f));
-  ok(/話9/.test(f.resumen) && /音10/.test(f.resumen), `${w}: arriba, en pequeño, lo puntuado`, f.resumen);
   await p.waitForFunction((id) => window.__fakeDb().entradas.find((x) => x.id === id)?.apartados?.musica === 10, { timeout: 8000 }, e.id).catch(() => {});
   let b = await enBase(p, e.id);
   ok(b.apartados?.historia === 9 && b.apartados?.musica === 10 && b.nota === 9.5, `${w}: se guarda en la base de datos`, JSON.stringify(b));
@@ -85,7 +84,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => document.querySelectorAll('dialog[open] [data-ap="musica"]').length === 1 && !document.querySelector('dialog[open] [data-ap="x:Música"]')), `${w}: «música» es el de serie, no uno nuevo`);
   await mueve(p, K, 8); await espera(150);
   f = await fila(p);
-  ok(/◇8/.test(f.resumen) && f.media === "9", `${w}: puntuado, cuenta en la media (9, 10 y 8 → 9)`, JSON.stringify(f));
+  ok(f.media === "9", `${w}: puntuado, cuenta en la media (9, 10 y 8 → 9)`, JSON.stringify(f));
   await p.waitForFunction((id, K) => window.__fakeDb().entradas.find((x) => x.id === id)?.apartados?.[K] === 8, { timeout: 8000 }, e.id, K).catch(() => {});
   b = await enBase(p, e.id);
   ok(b.apartados?.[K] === 8, `${w}: se guarda con su nombre`, JSON.stringify(b));
@@ -110,7 +109,6 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(async () => (await import("/js/almacen.js")).guardado(8000));   // (con algo en la cola, recargar pregunta «¿salir?»)
   await p.evaluate(() => { location.hash = "#/hoy"; location.reload(); }); await espera(800); await p.waitForSelector(".hoy", { timeout: 15000 });
   await abreFicha(p, e.id); await p.waitForSelector("dialog[open] [data-apart]", { timeout: 6000 }).catch(() => {});
-  ok(/話9/.test((await fila(p)).resumen || ""), `${w}: al recargar, siguen ahí`);
   await cierraFicha(p); await espera(300);
 
   // Comparar con Kai: a los dos os encantó la historia (9 y 9,5); la música, a Kai 9 y a ti 10

@@ -357,20 +357,24 @@ function registro(e) {
           ? `<div class="reg-segs" data-segs style="--total:${total}" title="Pulsa un ${cosa} para marcar hasta ahí">${Array.from({ length: total }, (_, i) => `<span data-seg="${i + 1}" class="${i < hechos ? "on" : ""}"></span>`).join("")}</div>`
           : `<div class="reg-segs continua" data-segs title="Pulsa para marcar hasta ahí"><span class="reg-lleno" style="width:${Math.min(100, hechos / total * 100)}%"></span></div>`) : ""}
       </div>` : ""}
-      <div class="reg-cuando">${cuando(e)}</div>
-      <!-- 22-12 (Eric: «plegar lo que casi nadie cambia») -->
-      <details class="reg-mas"><summary>Más opciones</summary><div class="reg-mas-c">
+    </div>
+    <!-- 24-12 (Eric): lo demás, en pestañas; se ve una cada vez -->
+    <div class="rgp" role="tablist" aria-label="Tu registro">${[["com", "Comentario"], hayApartados() && ["ap", "Apartados"], ["cu", "Fecha"], ["mas", "Más"]].filter(Boolean).map(([k, n], i) =>
+      `<button role="tab" id="rgp-${k}" data-rgp="${k}" aria-controls="rgv-${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${n}</button>`).join("")}</div>
+    <div class="rgv" id="rgv-cu" role="tabpanel" aria-labelledby="rgp-cu" hidden><div class="reg-cuando">${cuando(e)}</div></div>
+    <div class="rgv" id="rgv-mas" role="tabpanel" aria-labelledby="rgp-mas" hidden><div class="reg-mas-c">
       <label class="campo reg-tipo"><span>Tipo</span><select id="fi-tipo">${Object.entries(TIPOS[e.tipo] ? TIPOS : { ...TIPOS, [e.tipo]: infoTipo(e.tipo) }).map(([k, v]) => `<option value="${k}" ${e.tipo === k ? "selected" : ""}>${v.nombre}</option>`).join("")}</select></label>
       <label class="campo reg-titulo"><span>Tu título</span><input id="fi-titulo" value="${esc(e.titulo)}" maxlength="120"></label>
       <button class="fi-borra" data-borra aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar del archivo</button>
-      </div></details>
-    </div>
+    </div></div>
     ${hayApartados() ? apartadosReg(e) : ""}
-    <label class="reg-log"><span class="reg-etq">› Comentario<i>_</i><small class="reg-cuenta" id="fi-com-n" ${(e.comentario || "").length < 500 ? "hidden" : ""}>${(e.comentario || "").length}/600</small></span><textarea id="fi-com" rows="5" maxlength="600" placeholder="Lo que te pareció, sin spoilers." ${social.baneado() ? "readonly" : ""}>${esc(e.comentario || "")}</textarea></label>
+    <div class="rgv" id="rgv-com" role="tabpanel" aria-labelledby="rgp-com">
+    <label class="reg-log"><span class="reg-etq"><span class="solo-lector">Comentario</span><small class="reg-cuenta" id="fi-com-n" ${(e.comentario || "").length < 500 ? "hidden" : ""}>${(e.comentario || "").length}/600</small></span><textarea id="fi-com" rows="5" maxlength="600" placeholder="Lo que te pareció, sin spoilers." ${social.baneado() ? "readonly" : ""}>${esc(e.comentario || "")}</textarea></label>
     <small class="fi-com-ok" id="fi-com-ok" aria-live="polite"></small>
     ${social.baneado() ? `<p class="fi-com-aviso">禁 Estás baneado ${esc(social.fechaBaneo(social.hastaBaneo()))}: no puedes escribir comentarios.</p>`
       : e.oculto ? `<p class="fi-com-aviso" id="fi-com-oculto">隠 Este comentario está <b>oculto por spoiler</b>: solo lo ves tú. Si lo reescribes sin destripar nada, vuelve a verse.</p>` : ""}
     <div class="fi-com-social" id="fi-com-social"></div>
+    </div>
     <div class="fi-acc">
       <button class="btn" data-vincula>${m ? `↺ <span class="largo">Cambiar vínculo de AniList</span><span class="corto">Vínculo</span>` : `⌁ <span class="largo">Vincular con AniList</span><span class="corto">Vincular</span>`}</button>
       ${m?.siteUrl ? `<a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener"><span class="largo">Abrir en AniList</span><span class="corto">AniList</span> ↗</a>` : ""}
@@ -379,13 +383,9 @@ function registro(e) {
   </section>`;
 }
 
-// 1.0 (H): nota por apartados. Plegado para que la ficha no crezca; arriba, en
-// pequeño, lo que ya tiene. Cada apartado de 0 a 10 en medios puntos; la nota
+// 1.0 (H): nota por apartados, en su pestaña del registro. Cada apartado de 0 a 10 en medios puntos; la nota
 // sigue a la media mientras no la cambies a mano.
 const fmtAp = (n) => n == null ? "—" : String(n).replace(".", ",");
-function resumenAp(a) {
-  return listaApartados(a).map(([k, n, jp]) => `<span title="${esc(n)}"><i>${jp}</i>${fmtAp(a[k])}</span>`).join("");
-}
 // Las filas: los cuatro de serie siempre; los demás, los que tiene puntuados y los
 // recién añadidos (aún sin nota: siguen mientras la ficha está abierta; no se guardan)
 function filasAp(a, nuevos = []) {
@@ -409,8 +409,7 @@ function ideasAp(a) {
 }
 function apartadosReg(e) {
   const media = mediaApartados(e.apartados);
-  return `<details class="reg-apart" data-apart>
-    <summary><span class="reg-etq">› Por apartados</span><span class="ap-resumen" data-ap-resumen>${resumenAp(e.apartados) || ""}</span></summary>
+  return `<div class="rgv reg-apart" id="rgv-ap" role="tabpanel" aria-labelledby="rgp-ap" data-apart hidden>
     <div class="ap-filas" data-ap-filas>${filasAp(e.apartados)}</div>
     <form class="ap-nuevo" data-ap-nuevo>
       <input type="text" maxlength="30" list="ap-ideas" placeholder="Otro apartado: Construcción de mundo…" aria-label="Nombre de un apartado tuyo" autocomplete="off">
@@ -420,7 +419,7 @@ function apartadosReg(e) {
     <p class="ap-pie"><span>Media <b data-ap-media>${fmtAp(media)}</b></span>
       <button class="enlace" data-ap-nota ${media == null || media === e.nota ? "hidden" : ""}>Ponerla como nota</button>
       <small>La nota sigue a la media mientras no la cambies a mano. Puedes añadir los tuyos (hasta ${MAX_APARTADOS}).</small></p>
-  </details>`;
+  </div>`;
 }
 function apartadosAjeno(a) {
   if (!a) return "";
@@ -532,6 +531,18 @@ function conectaRegistro(d, e0) {
   // 22-12: solo el punto (la palabra ya está en el pie); para los lectores, el texto escondido
   const marca = () => { guardado.innerHTML = `<span aria-hidden="true">●</span><span class="solo-lector">guardado</span>`; guardado.title = "Guardado"; clearTimeout(t); t = setTimeout(() => (guardado.textContent = ""), 1400); };
   const pon = (cambios, opc) => { actualiza(uid, cambios, opc); marca(); };
+
+  // Las pestañas del registro (24-12)
+  const rgp = [...d.querySelectorAll("[data-rgp]")];
+  const verRgp = (b) => rgp.forEach((x) => { const si = x === b; x.setAttribute("aria-selected", si); x.tabIndex = si ? 0 : -1; d.querySelector(`#rgv-${x.dataset.rgp}`).hidden = !si; });
+  rgp.forEach((b, i) => {
+    b.addEventListener("click", () => verRgp(b));
+    b.addEventListener("keydown", (ev) => {
+      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: rgp.length - 1 }[ev.key];
+      if (j == null) return;
+      ev.preventDefault(); const o = rgp[(j + rgp.length) % rgp.length]; verRgp(o); o.focus();
+    });
+  });
 
   // Estado: el botón elegido, la luz del raíl, el color de la consola y el
   // kanji grande de fondo
@@ -660,7 +671,6 @@ function conectaRegistro(d, e0) {
       caja.innerHTML = filasAp(a, nuevos);
       ap.querySelector("[data-ap-media]").textContent = fmtAp(media);
       ap.querySelector("[data-ap-nota]").hidden = media == null || media === e().nota;
-      ap.querySelector("[data-ap-resumen]").innerHTML = resumenAp(e().apartados) || "";
       ap.querySelector("#ap-ideas").innerHTML = ideasAp(a).map((n) => `<option value="${esc(n)}">`).join("");
     };
     const guardaAp = (k, v) => {

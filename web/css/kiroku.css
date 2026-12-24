@@ -1742,18 +1742,21 @@ html[data-anima="nunca"] .escaparate.con-fav::before { animation: none; }
 .reg-cuerpo {
   display: grid; gap: 16px 18px; margin-bottom: 16px; align-items: start;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "dial dial" "prog prog" "cuando cuando" "mas mas";
+  grid-template-areas: "dial dial" "prog prog";
 }
 /* Solo dentro de la consola: la barra de nota también va en el formulario de
    saga, y un nombre de área que su rejilla no tiene le crea columnas fantasma */
 .reg-cuerpo > .reg-dial { grid-area: dial; } .reg-prog { grid-area: prog; } .reg-tipo { grid-area: tipo; }
-.reg-titulo { grid-area: titulo; } .reg-cuando { grid-area: cuando; } .reg-mas { grid-area: mas; }
-.reg-mas > summary { cursor: pointer; width: fit-content; list-style: none; font: 700 11px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-2); }
-.reg-mas > summary::-webkit-details-marker { display: none; }
-.reg-mas > summary::before { content: "› "; color: var(--naranja); }
-.reg-mas[open] > summary::before { content: "⌄ "; }
-.reg-mas > summary small { margin-left: 6px; font: 11px var(--f-texto); letter-spacing: 0; text-transform: none; color: var(--texto-3); }
-.reg-mas-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; margin-top: 10px; grid-template-areas: "tipo titulo" "borra borra"; }
+.reg-titulo { grid-area: titulo; }
+/* Las pestañas del registro (24-12): comentario, apartados, fecha y lo demás */
+.rgp { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--linea-2); }
+.rgp button { position: relative; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 6px; font: 700 13px var(--f-hud); color: var(--texto-2); white-space: nowrap; transition: color .2s; }
+.rgp button:hover { color: var(--texto); }
+.rgp button[aria-selected="true"] { color: var(--naranja); }
+.rgp button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--naranja); }
+.rgv { margin-bottom: 16px; }
+.rgv .campo :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+.reg-mas-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; grid-template-areas: "tipo titulo" "borra borra"; }
 .reg-mas-c .fi-borra { grid-area: borra; justify-self: start; margin: 4px 0 0; }
 /* Los campos no encogen solos por debajo de su ancho por defecto */
 .reg-cuerpo > * { min-width: 0; }
@@ -1862,16 +1865,8 @@ html[data-anima="nunca"] .escaparate.con-fav::before { animation: none; }
   background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .02) 0 1px, transparent 1px 3px), rgba(3, 3, 6, .85);
   border: 1px solid var(--linea-2); border-left: 2px solid var(--naranja);
 }
-/* 1.0 (H): nota por apartados, plegada bajo el registro */
-.reg-apart { margin-bottom: 16px; border: 1px solid var(--linea-2); background: rgba(6, 6, 9, .55); }
-.reg-apart > summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; list-style: none; }
-.reg-apart > summary::-webkit-details-marker { display: none; }
-.reg-apart > summary::after { content: "▸"; margin-left: auto; color: var(--texto-3); transition: transform .2s; }
-.reg-apart[open] > summary::after { transform: rotate(90deg); }
-.reg-apart > summary .reg-etq { color: var(--naranja); white-space: nowrap; }
-.ap-resumen { display: flex; flex-wrap: wrap; gap: 4px 10px; min-width: 0; font: 600 12px var(--f-mono); color: var(--texto); }
-.ap-resumen i { font: 700 11px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); margin-right: 3px; }
-.ap-resumen em { font: 12px var(--f-texto); font-style: normal; color: var(--texto-3); }
+/* 1.0 (H): nota por apartados, en su pestaña */
+.reg-apart { padding-top: 8px; border: 1px solid var(--linea-2); background: rgba(6, 6, 9, .55); }
 .ap-filas { display: grid; gap: 4px; padding: 2px 14px 8px; }
 .ap-fila { display: grid; grid-template-columns: 18px 92px minmax(0, 1fr) 34px 24px; align-items: center; gap: 10px; min-height: 36px; }
 .ap-fila > i { font: 700 14px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja); }
@@ -1902,7 +1897,7 @@ html[data-anima="nunca"] .escaparate.con-fav::before { animation: none; }
 .fa-ap-barra { height: 6px; background: linear-gradient(90deg, var(--cian) calc(var(--v) * 10%), var(--linea-2) 0); }
 .fa-ap b { font: 700 13px var(--f-mono); text-align: right; color: var(--texto); }
 @media (max-width: 640px) {
-  .ap-fila { grid-template-columns: 16px 74px minmax(0, 1fr) 30px 24px; gap: 8px; min-height: 42px; }
+  .ap-fila { grid-template-columns: 16px 86px minmax(0, 1fr) 30px 24px; gap: 8px; min-height: 42px; }
   .ap-fila > span { font-size: 10.5px; }
   .fa-ap { grid-template-columns: 16px 74px minmax(0, 1fr) 28px; gap: 8px; }
 }
@@ -2971,7 +2966,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .reg-estados button + button { box-shadow: none; }
   .reg-estados button:not(:nth-child(3n + 2)) { border-left: 1px solid var(--linea); }
   .reg-estados button.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 22%), var(--c)); border-color: transparent; }
-  .reg-cuerpo { gap: 10px; margin-bottom: 12px; grid-template-areas: "dial dial" "prog prog" "cuando cuando" "mas mas"; }
+  .reg-cuerpo { gap: 10px; margin-bottom: 12px; grid-template-areas: "dial dial" "prog prog"; }
   .reg-dial { grid-template-columns: 1fr; gap: 6px; padding: 10px 12px 8px; }
   .dial-lectura { justify-content: space-between; }
   .dial-centro { min-width: 0; }

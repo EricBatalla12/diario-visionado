@@ -19,13 +19,9 @@ import * as A from "../almacen.js";
 import { perfilPorAlias } from "../nube.js";
 import { buscarZona } from "../anilist.js";
 
-// Su hoja y su letra (Cormorant Garamond, solo aquí), antes de pintar nada
+// Su hoja (su letra, Cormorant Garamond, está en fuentes.css), antes de pintar nada
 let hoja = null;
 const estilos = () => hoja ||= new Promise((ok) => {
-  const f = document.createElement("link");
-  f.rel = "stylesheet";
-  f.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap";
-  document.head.append(f);
   const l = document.createElement("link");
   l.rel = "stylesheet";
   l.href = "/css/zona.css";

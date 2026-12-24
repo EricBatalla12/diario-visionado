@@ -81,7 +81,7 @@ export function abre(cual = "privacidad") {
       <li><b>AniList</b>: tu navegador le pide directamente las fichas, portadas y búsquedas, así que AniList ve tu dirección IP. KIROKU no le manda nada tuyo.</li>
       <li><b>Calendario</b>: si lo creas, tu calendario (Google, Apple…) le pide a KIROKU el enlace cada pocas horas, y KIROKU le pregunta a AniList cuándo salen los episodios (sin mandarle nada tuyo, solo los números de los títulos).</li>
       <li><b>Noticias</b>: los titulares los lee KIROKU de Ramen Para Dos, AnmoSugoi, MyAnimeList y Anime News Network. Las fotos de las de MyAnimeList y AnmoSugoi se cargan desde sus webs (ven tu dirección IP, como AniList), y al pulsar una noticia se abre su web.</li>
-      <li><b>Discord o Google</b>, solo al iniciar sesión. <b>Google Fonts</b>, para la letra.</li>
+      <li><b>Discord o Google</b>, solo al iniciar sesión.</li>
       <li><b>YouTube</b> o <b>TikTok</b>, solo si pulsas un tráiler o un vídeo (antes no se carga nada). Los enlaces a Crunchyroll, Netflix, JustWatch… solo se abren si los pulsas.</li>
       <li><b>Ko-fi</b>, si apoyas a KIROKU: KIROKU solo apunta la cantidad, sin tu nombre ni tu correo.</li>
     </ul>

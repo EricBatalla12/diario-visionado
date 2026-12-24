@@ -14,7 +14,7 @@
 // Si algo no cuadra (un despliegue a medias, version.json sin rehacer) se
 // queda la que había. Y quien abre desde la copia recibe todo de la copia:
 // nunca se mezclan módulos de dos versiones.
-const META = "kiroku-meta", PRE = "kiroku-copia-", FUENTES = "kiroku-fuentes";
+const META = "kiroku-meta", PRE = "kiroku-copia-";
 const LOCAL = /^(localhost|127\.)/.test(location.hostname);
 const deCopia = new Map();   // pestañas que se abrieron desde la copia → su caché
 
@@ -22,6 +22,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (ev) => ev.waitUntil((async () => {
   // La petición de la página sale a la vez que despierta el service worker
   await self.registration.navigationPreload?.enable().catch(() => {});
+  await caches.delete("kiroku-fuentes");   // la hoja de Google Fonts, hasta la 1.0.2
   await self.clients.claim();
 })()));
 
@@ -87,24 +88,9 @@ async function navega(ev) {
     return r;
   }
 }
-// La hoja de las fuentes de Google: la guardada al momento (su dirección
-// cambia si cambian los caracteres). Los archivos de fuente y las portadas ya
-// los guarda el navegador por su cuenta.
-async function fuente(ev) {
-  const c = await caches.open(FUENTES), ya = await c.match(ev.request.url);
-  const red = fetch(ev.request.url, { mode: "cors", credentials: "omit" }).then(async (r) => {
-    if (r.ok) { await c.put(ev.request.url, r.clone()); const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - 8))) await c.delete(k); }
-    return r;
-  });
-  if (!ya) return red;
-  ev.waitUntil(red.catch(() => {}));
-  return ya;
-}
-
 self.addEventListener("fetch", (ev) => {
   const q = ev.request, u = new URL(q.url);
   if (q.method !== "GET") return;
-  if (u.origin === "https://fonts.googleapis.com") return ev.respondWith(fuente(ev));
   // La visita (/visita/, 1.0 AA) tampoco: va siempre de la red
   if (u.origin !== location.origin || u.pathname.startsWith("/_prueba/") || u.pathname.startsWith("/visita/")) return;
   if (q.mode === "navigate") return ev.respondWith(u.pathname === "/" || u.pathname === "/index.html" ? navega(ev) : fetch(q));

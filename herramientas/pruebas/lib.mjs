@@ -65,7 +65,6 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
         return r.respond({ status: d.__status || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(cuerpo) });
       }
       if (r.resourceType() === "image" && imagenes && /^https:\/\/s\d\.anilist\.co\//.test(u)) return r.continue();   // portadas de verdad, para las capturas
-      if (imagenes && /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)) return r.continue();   // y la letra de verdad
       if (r.resourceType() === "image") return r.respond({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: PIX });
       // `otras(r)`: la prueba contesta lo que quiera de fuera (p. ej. los reproductores de edit.mjs)
       const h = otras && await otras(r);

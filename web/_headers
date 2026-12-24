@@ -8,3 +8,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# El nombre lleva la huella: si cambia una fuente, cambia el nombre
+/fuentes/*.woff2
+  Cache-Control: public, max-age=31536000, immutable

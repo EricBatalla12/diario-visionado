@@ -796,9 +796,10 @@ async function inicio() {
   invitar.capturaEnlace();
   if (!configurado) return pantallaSinConfig();
   // Privacidad y aviso legal (1.0, P): sin cuenta, como el enlace público
-  if (/^#\/(privacidad|legal)$/.test(location.hash)) {
+  const leg = /^#\/(privacidad|legal|terminos)$/.exec(location.hash)?.[1];
+  if (leg) {
     addEventListener("hashchange", () => location.reload());
-    try { (await import("./vistas/legal.js")).abre(); } catch (err) { pantallaError(queFallo(err)); }
+    try { (await import("./vistas/legal.js")).abre(leg); } catch (err) { pantallaError(queFallo(err)); }
     return;
   }
   // Perfil por enlace público: no hace falta sesión

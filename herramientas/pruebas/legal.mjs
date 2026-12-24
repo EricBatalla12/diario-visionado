@@ -16,13 +16,19 @@ for (const [w, h, movil, ses] of [[1300, 900, false, null], [390, 844, true, nul
   await p.screenshot({ path: `${S}/legal-${w}.png`, fullPage: false });
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
 }
+{ // 24-12: los términos, también sin cuenta, y lo que falta por rellenar solo se ve en local
+  const t = await abre({ db: dbBase(10), w: 390, h: 844, movil: true, ses: null, ruta: "/_prueba/index.html#/terminos" }), { p } = t;
+  await p.waitForSelector(".lg", { timeout: 8000 }).catch(() => {});
+  ok(await p.evaluate(() => /Tu cuenta/.test(document.querySelector(".lg")?.textContent) && /Términos/.test(document.title) && !!document.querySelector('a[href="#/privacidad"]') && document.documentElement.scrollWidth <= innerWidth + 1), "términos de uso, sin cuenta");
+  await t.cierra();
+}
 { // Los enlaces: entrada (sin sesión), y pie y ⋮ con sesión
   let t = await abre({ db: dbBase(10), ses: null }), p = t.p;
   await p.waitForSelector(".ac-notas", { timeout: 8000 }).catch(() => {});
   ok(await p.evaluate(() => { const a = document.querySelector('.ac-notas a[href="#/privacidad"]'); return a && a.target === "_blank"; }), "en la pantalla de entrada, en otra pestaña");
   await t.cierra();
   t = await abre({ db: dbBase(10) }); p = t.p; await p.waitForSelector(".hoy");
-  ok(await p.evaluate(() => !!document.querySelector('.pie a[href="#/privacidad"][target="_blank"]') && !!document.querySelector('#menu a[href="#/privacidad"][target="_blank"]')), "en el pie y en el ⋮");
+  ok(await p.evaluate(() => ["privacidad", "terminos"].every((x) => document.querySelector(`.pie a[href="#/${x}"][target="_blank"]`) && document.querySelector(`#menu a[href="#/${x}"]`)) && !!document.querySelector('#menu a[href="#/privacidad"][target="_blank"]')), "en el pie y en el ⋮");
   await t.cierra();
 }
 fin();

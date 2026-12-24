@@ -67,7 +67,7 @@ export async function pantallaEntrada(error) {
     <ul class="ac-notas">
       <li>Tu archivo lo ve la gente con sesión iniciada; solo tú puedes cambiarlo.</li>
       <li>De tu cuenta de ${visibles.map((p) => p.nombre).join(" o ") || "Discord o Google"} solo se usan el nombre y la foto.</li>
-      <li><a href="#/privacidad" target="_blank" rel="noopener">Privacidad y aviso legal</a>: qué se guarda, quién lo ve y cómo borrarlo.</li>
+      <li><a href="#/privacidad" target="_blank" rel="noopener">Privacidad y aviso legal</a> · <a href="#/terminos" target="_blank" rel="noopener">Términos de uso</a></li>
     </ul>`);
   c.querySelectorAll("[data-prov]").forEach((b) => b.addEventListener("click", async () => {
     c.querySelectorAll("[data-prov]").forEach((x) => (x.disabled = true));
@@ -112,7 +112,7 @@ export function pantallaRegistro(user) {
         <label class="campo"><span>¿Te ha invitado alguien? · opcional</span>
           <div class="ac-alias"><b>@</b><input name="invita" maxlength="21" value="${esc(delEnlace() || "")}" autocomplete="off" spellcheck="false" placeholder="su alias"></div>
           <small class="ac-ayuda">Cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno</small></label>
-        <p class="ac-legal">Al crear tu expediente aceptas cómo se tratan tus datos: <a href="#/privacidad" target="_blank" rel="noopener">privacidad y aviso legal</a>. Hace falta tener al menos 14 años.</p>
+        <p class="ac-legal">Al crear tu expediente aceptas los <a href="#/terminos" target="_blank" rel="noopener">términos de uso</a> y cómo se tratan tus datos (<a href="#/privacidad" target="_blank" rel="noopener">privacidad</a>). Hace falta tener al menos 14 años.</p>
         <button class="btn primario ac-crear" type="submit">Crear expediente ▸</button>
         <p class="ac-error" id="ac-error" hidden></p>
       </form>`);

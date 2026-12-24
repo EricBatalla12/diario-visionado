@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { abre, dbBase, espera, ok, fin, WEB } from "./lib.mjs";
 const S = process.env.S || "/tmp";
 const cfg = readFileSync(WEB + "/js/config.js", "utf8");
-ok(/CONTACTO = \{ discord: "[^"]+" \}/.test(cfg), "config.js lleva el Discord del responsable (CONTACTO)", (cfg.match(/CONTACTO = .*/) || [""])[0]);
+ok(/CONTACTO = \{ discord: "[^"]+"/.test(cfg), "config.js lleva el Discord del responsable (CONTACTO)", (cfg.match(/CONTACTO = .*/) || [""])[0]);
 for (const [w, h, movil, ses] of [[1300, 900, false, null], [390, 844, true, null]]) {
   const t = await abre({ db: dbBase(10), w, h, movil, ses, ruta: "/_prueba/index.html#/privacidad" }), { p } = t;
   await p.waitForSelector(".lg", { timeout: 8000 }).catch(() => {});

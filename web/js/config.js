@@ -19,4 +19,6 @@ export const META_DONAR_2 = { que: "KIROKU en la Play Store", detalle: "Lo que c
 
 // Contacto del responsable de los datos (1.0, P: página #/privacidad). Eric eligió
 // su Discord el 18-12. Vacío = la página dice que falta (y legal.mjs falla).
-export const CONTACTO = { discord: "ratixx_batalla" };
+// `nombre` y `correo` son opcionales: mientras digan «[RELLENAR…», la web publicada no los enseña
+// (solo en local). Déjalos en "" si no quieres ponerlos.
+export const CONTACTO = { discord: "ratixx_batalla", nombre: "[RELLENAR: nombre y apellidos]", correo: "[RELLENAR: correo de contacto]" };

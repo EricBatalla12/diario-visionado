@@ -13,24 +13,38 @@ import { estilos } from "../estilos.js";
 
 await estilos();
 
-export const ACTUALIZADO = "18 de diciembre de 2026";
+export const ACTUALIZADO = "24 de diciembre de 2026";
 const contacto = () => CONTACTO?.discord
   ? `por Discord, a <b>${esc(CONTACTO.discord)}</b>`
   : `por Discord (falta poner el usuario en <code>config.js</code>)`;
 
-export function abre() {
+// Lo que falta por rellenar en config.js («[RELLENAR: …]») solo se ve en local
+const LOCAL = /^(localhost|127\.)/.test(location.hostname);
+const dato = (v, pon) => !v ? "" : v.startsWith("[RELLENAR") ? (LOCAL ? ` <mark>${esc(v)}</mark>` : "") : pon(esc(v));
+
+// `cual`: "privacidad" (con el aviso legal) o "terminos"
+export function abre(cual = "privacidad") {
   document.body.classList.add("en-publico");
-  document.title = "Privacidad y aviso legal · KIROKU 記録";
+  const term = cual === "terminos";
+  document.title = `${term ? "Términos de uso" : "Privacidad y aviso legal"} · KIROKU 記録`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", term ? "Las normas para usar KIROKU: tu cuenta, lo que escribes, el Gacha y qué pasa si algo falla." : "Qué guarda KIROKU de ti, para qué, cuánto tiempo, quién lo ve y cómo borrarlo.");
   let caja = document.getElementById("publico");
   if (!caja) { caja = document.createElement("div"); caja.id = "publico"; caja.className = "publico"; document.body.append(caja); }
   const s = (titulo, jp, cuerpo) => `<section class="panel lg-sec"><h2 class="p-tit"><span>${titulo}</span><i>${jp}</i></h2>${cuerpo}</section>`;
   caja.innerHTML = `<header class="pb-cab"><a class="logo" href="${location.pathname}" aria-label="KIROKU"><span class="logo-kanji">記録</span><span class="logo-t"><b>KIROKU</b></span></a>
     <a class="btn primario" href="${location.pathname}">${sesionGuardada() ? "Ir a mi archivo" : "Entrar"}</a></header>
-  <main class="pb-cuerpo lg">
+  <main class="pb-cuerpo lg">${term ? terminos(s) : `
     <h1 class="vista-tit"><span>Privacidad</span><i>個人情報</i></h1>
     <p class="lg-intro">KIROKU es un proyecto personal y no comercial: un archivo de lo que ves y lees, con datos de AniList. Aquí está, sin letra pequeña, qué guarda de ti, quién lo ve y cómo borrarlo. Última revisión: ${ACTUALIZADO}.</p>
 
-    ${s("Quién está detrás", "責任者", `<p>KIROKU lo hace y lo mantiene <b>Eric</b> (en KIROKU, @ratixx_batalla), que es el responsable de tus datos. Para cualquier cosa sobre ellos (verlos, corregirlos, borrarlos o preguntar), escríbele ${contacto()}.</p>`)}
+    ${s("Quién está detrás", "責任者", `<p>KIROKU lo hace y lo mantiene <b>Eric</b>${dato(CONTACTO.nombre, (v) => ` (${v})`)} (en KIROKU, @ratixx_batalla), que es el responsable de tus datos. Para cualquier cosa sobre ellos (verlos, corregirlos, borrarlos o preguntar), escríbele ${contacto()}${dato(CONTACTO.correo, (v) => ` o a <b>${v}</b>`)}. Contesta en un mes como mucho.</p>`)}
+
+    ${s("Para qué, y cuánto tiempo", "目的", `<ul class="lg-l">
+      <li><b>Para que KIROKU funcione</b>: guardar tu archivo, enseñárselo a quien tú dejes y todo lo que haces en la web. Es lo que pides al crear la cuenta (la base legal es ese acuerdo).</li>
+      <li><b>Para que no se abuse de ella</b>: reportes, avisos, bloqueos, baneos y registros técnicos (interés legítimo).</li>
+      <li><b>Mientras tengas la cuenta.</b> Al borrarla se borra todo al momento. En las copias de seguridad (cifradas, y solo por si algo se rompe) puede quedar hasta unos dos meses más. El uso de AniList se borra a los 90 días.</li>
+      <li>No se venden ni se ceden datos, no hay publicidad ni se toman decisiones automáticas sobre ti.</li>
+    </ul>`)}
 
     ${s("Qué se guarda", "記録", `<ul class="lg-l">
       <li><b>Tu cuenta</b>: al entrar con Discord (o Google), el identificador de esa cuenta, su nombre, su foto y el correo, si te lo da. De eso, KIROKU solo enseña el nombre y la foto que elijas.</li>
@@ -76,7 +90,7 @@ export function abre() {
       <li><b>Borrarlo</b>: menú ⋮ → <b>Borrar cuenta</b>. Antes de confirmar puedes descargar tu archivo. Se borran tu cuenta de acceso (el identificador de Discord o Google y su correo), tu perfil, tu archivo, tus fotos y todo lo tuyo de KIROKU, al momento y sin vuelta atrás. Los registros técnicos de Cloudflare se borran solos a los pocos días.</li>
       <li>Si crees que algo no se hace bien, puedes reclamar ante la <b>Agencia Española de Protección de Datos</b> (aepd.es).</li>
     </ul>
-    <p>Para tener cuenta hay que tener <b>al menos 14 años</b>. La zona +18 solo la abre el admin, a mayores de edad, y pide confirmarlo.</p>`)}
+    <p>Para tener cuenta hay que tener <b>al menos 14 años</b>; si tienes menos, no la crees. Si crees que hay una cuenta de alguien menor de esa edad, avisa y se borra. La zona +18 solo la abre el admin, a mayores de edad, y pide confirmarlo.</p>`)}
 
     <h1 class="vista-tit lg-h"><span>Aviso legal</span><i>法的</i></h1>
     ${s("Sobre KIROKU", "記録", `<ul class="lg-l">
@@ -84,7 +98,34 @@ export function abre() {
       <li>Los datos de anime y manga (títulos, portadas, sinopsis, notas) son de <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> y de sus autores. KIROKU no tiene relación con AniList, ni con los estudios, editoriales o plataformas que aparecen: sus nombres y marcas son de sus dueños.</li>
       <li>Cada uno es responsable de lo que escribe. Los comentarios con spoilers u ofensivos se pueden reportar, y el admin puede ocultarlos o banear a quien los escriba.</li>
       <li>KIROKU se ofrece tal cual, sin garantías: puede fallar o cambiar. Exporta tu copia de vez en cuando.</li>
-    </ul>`)}
+    </ul>`)}`}
   </main>
-  <p class="pb-pie">Datos de anime y manga: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>`;
+  <p class="pb-pie"><a href="#/${term ? "privacidad" : "terminos"}">${term ? "Privacidad y aviso legal" : "Términos de uso"}</a> · Datos de anime y manga: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>`;
+}
+
+// Términos de uso (24-12). Borrador propio, sin copiar de nadie: que lo revise alguien que sepa.
+function terminos(s) {
+  return `
+    <h1 class="vista-tit"><span>Términos de uso</span><i>利用規約</i></h1>
+    <p class="lg-intro">Lo que aceptas al usar KIROKU. Última revisión: ${ACTUALIZADO}.</p>
+    ${s("Qué es", "記録", `<p>Un proyecto personal y gratuito de <b>Eric</b>${dato(CONTACTO.nombre, (v) => ` (${v})`)} para apuntar el anime y el manga que ves. No es una empresa ni vende nada. Lo que se aporte por Ko-fi es voluntario, no se devuelve y no da ninguna ventaja dentro de KIROKU.</p>`)}
+    ${s("Tu cuenta", "登録", `<ul class="lg-l">
+      <li>Hace falta tener al menos 14 años.</li>
+      <li>Se entra con Discord o Google: cuídalas, porque quien entre en ellas entra en tu KIROKU.</li>
+      <li>La borras cuando quieras (menú ⋮ → Borrar cuenta), y antes puedes descargar tu archivo.</li>
+    </ul>`)}
+    ${s("Lo que escribes y subes", "投稿", `<ul class="lg-l">
+      <li>Es tuyo. Solo dejas que KIROKU lo guarde y se lo enseñe a quien tú elijas.</li>
+      <li>Marca los spoilers. Nada de insultos, acoso, contenido ilegal, publicidad ni fotos de otra persona sin su permiso.</li>
+      <li>Lo que incumpla esto se puede reportar. El admin puede ocultarlo, borrarlo, avisarte o banearte, y verás el motivo. Si no estás de acuerdo, escríbele ${contacto()}.</li>
+    </ul>`)}
+    ${s("Uso limpio", "規則", `<ul class="lg-l">
+      <li>No entres en lo de otros, no satures el servicio y no uses programas que jueguen o escriban por ti.</li>
+      <li>El Gacha es un juego: los tickets y las cartas no se compran, no valen dinero y no se pueden cambiar por nada de fuera. Lo que se consiga con trampas se puede quitar.</li>
+    </ul>`)}
+    ${s("Qué se puede esperar", "保証", `<ul class="lg-l">
+      <li>KIROKU se ofrece tal cual: puede fallar, cambiar o cerrar. Si cierra, se avisará en la web con tiempo para que descargues lo tuyo.</li>
+      <li>Las fichas, portadas y notas medias son de AniList: pueden tener errores.</li>
+      <li>Si cambian estos términos de forma que se note, se dirá en Novedades. Se rigen por la ley española, y nada de aquí te quita los derechos que esa ley te da.</li>
+    </ul>`)}`;
 }

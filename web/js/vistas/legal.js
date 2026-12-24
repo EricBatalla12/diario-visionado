@@ -18,6 +18,9 @@ const contacto = () => CONTACTO?.discord
   ? `por Discord, a <b>${esc(CONTACTO.discord)}</b>`
   : `por Discord (falta poner el usuario en <code>config.js</code>)`;
 
+// El nombre entero si está puesto en config.js; si no, solo «Eric»
+const quien = () => !CONTACTO.nombre || CONTACTO.nombre.startsWith("[RELLENAR") ? "Eric" : esc(CONTACTO.nombre);
+
 // Lo que falta por rellenar en config.js («[RELLENAR: …]») solo se ve en local
 const LOCAL = /^(localhost|127\.)/.test(location.hostname);
 const dato = (v, pon) => !v ? "" : v.startsWith("[RELLENAR") ? (LOCAL ? ` <mark>${esc(v)}</mark>` : "") : pon(esc(v));
@@ -37,7 +40,7 @@ export function abre(cual = "privacidad") {
     <h1 class="vista-tit"><span>Privacidad</span><i>個人情報</i></h1>
     <p class="lg-intro">KIROKU es un proyecto personal y no comercial: un archivo de lo que ves y lees, con datos de AniList. Aquí está, sin letra pequeña, qué guarda de ti, quién lo ve y cómo borrarlo. Última revisión: ${ACTUALIZADO}.</p>
 
-    ${s("Quién está detrás", "責任者", `<p>KIROKU lo hace y lo mantiene <b>Eric</b>${dato(CONTACTO.nombre, (v) => ` (${v})`)} (en KIROKU, @ratixx_batalla), que es el responsable de tus datos. Para cualquier cosa sobre ellos (verlos, corregirlos, borrarlos o preguntar), escríbele ${contacto()}${dato(CONTACTO.correo, (v) => ` o a <b>${v}</b>`)}. Contesta en un mes como mucho.</p>`)}
+    ${s("Quién está detrás", "責任者", `<p>KIROKU lo hace y lo mantiene <b>${quien()}</b> (en KIROKU, @ratixx_batalla), que es el responsable de tus datos. Para cualquier cosa sobre ellos (verlos, corregirlos, borrarlos o preguntar), escríbele ${contacto()}${dato(CONTACTO.correo, (v) => ` o a <a href="mailto:${v}">${v}</a>`)}. Contesta en un mes como mucho.</p>`)}
 
     ${s("Para qué, y cuánto tiempo", "目的", `<ul class="lg-l">
       <li><b>Para que KIROKU funcione</b>: guardar tu archivo, enseñárselo a quien tú dejes y todo lo que haces en la web. Es lo que pides al crear la cuenta (la base legal es ese acuerdo).</li>
@@ -108,7 +111,7 @@ function terminos(s) {
   return `
     <h1 class="vista-tit"><span>Términos de uso</span><i>利用規約</i></h1>
     <p class="lg-intro">Lo que aceptas al usar KIROKU. Última revisión: ${ACTUALIZADO}.</p>
-    ${s("Qué es", "記録", `<p>Un proyecto personal y gratuito de <b>Eric</b>${dato(CONTACTO.nombre, (v) => ` (${v})`)} para apuntar el anime y el manga que ves. No es una empresa ni vende nada. Lo que se aporte por Ko-fi es voluntario, no se devuelve y no da ninguna ventaja dentro de KIROKU.</p>`)}
+    ${s("Qué es", "記録", `<p>Un proyecto personal y gratuito de <b>${quien()}</b> para apuntar el anime y el manga que ves. No es una empresa ni vende nada. Lo que se aporte por Ko-fi es voluntario, no se devuelve y no da ninguna ventaja dentro de KIROKU.</p>`)}
     ${s("Tu cuenta", "登録", `<ul class="lg-l">
       <li>Hace falta tener al menos 14 años.</li>
       <li>Se entra con Discord o Google: cuídalas, porque quien entre en ellas entra en tu KIROKU.</li>

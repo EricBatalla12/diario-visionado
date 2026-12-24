@@ -21,4 +21,4 @@ export const META_DONAR_2 = { que: "KIROKU en la Play Store", detalle: "Lo que c
 // su Discord el 18-12. Vacío = la página dice que falta (y legal.mjs falla).
 // `nombre` y `correo` son opcionales: mientras digan «[RELLENAR…», la web publicada no los enseña
 // (solo en local). Déjalos en "" si no quieres ponerlos.
-export const CONTACTO = { discord: "ratixx_batalla", nombre: "[RELLENAR: nombre y apellidos]", correo: "[RELLENAR: correo de contacto]" };
+export const CONTACTO = { discord: "ratixx_batalla", nombre: "Eric Batalla", correo: "ericbatalla16@gmail.com" };

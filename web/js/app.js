@@ -7,7 +7,6 @@ import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA,
 import * as A from "./almacen.js";
 import { calcula } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
-import * as Reto from "./reto.js";
 import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraCuenta as borraCuentaNube, borraTodasFotos, sesionGuardada, esDeRed, guardaLogros, hayBloqueos } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
 import * as ficha from "./ficha.js";
@@ -24,7 +23,6 @@ import { claseMarco, insignia, insigniaNavidad, insigniaAnios, aniosDe, insignia
 import { recuerdoPendiente } from "./gacha.js";
 import * as adviento from "./adviento.js";
 import * as instalar from "./instalar.js";
-import * as traducir from "./traducir.js";
 import * as recos from "./recos.js";
 import * as amigos from "./amigos.js";
 import * as mensajes from "./mensajes.js";
@@ -65,6 +63,7 @@ const ICONOS = {
   perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   temporada: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   gacha: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/>',
+  comparar: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   operadores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.3 4.3 2.1 5 5.4"/>',
 };
 // Vistas que no van en la barra de pestañas (se abren desde la cabecera)
@@ -143,7 +142,6 @@ async function avisosEnSuMomento() {
     if (!salio && social.normasVistas() && Date.now() >= social.entraRanking().getTime()) salio = Boolean(await social.avisoRanking());
     // 1.0 (AC y AB): el aniversario de la cuenta y la votación del anime de la temporada
     if (!salio && social.normasVistas()) salio = Boolean(await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => false));
-    if (!salio && social.normasVistas()) salio = Boolean(await import("./reto.js").then((m) => m.revelaSiToca(A.propias())).catch(() => false));   // 1.0 (Y): cómo quedó el reto del año pasado
     if (!salio && social.normasVistas() && !enVisita()) import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
   } finally { avisando = false; }
 }
@@ -244,8 +242,8 @@ function pinta(anima = false) {
   if (vista === "zona") document.title = "KIROKU 記録";
   const foco = anima ? null : guardaFoco();
   Hitos.empieza(A.yoMismo().id);
-  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), reto: Reto.paraStats(A.yoMismo(), A.propias()), hitos: Hitos.de() });
-  stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()), logros: A.logrosSujeto(), reto: Reto.paraStats(A.sujetoActual(), A.entradas()) });
+  mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), hitos: Hitos.de() });
+  stats = A.esPropio() ? mias : calcula(A.entradas(), { aciertos: A.aciertosSujeto(), coleccion: col(A.coleccionSujeto()), logros: A.logrosSujeto() });
   pintaNav();
   pintaCabecera();
   pintaTeletipo();
@@ -470,7 +468,7 @@ async function refrescaEmision() {
 // Episodios nuevos de lo que ves y pendientes que han terminado
 function avisosDeEmision() {
   avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha);
-  terminados.avisaNuevos(A.propias(), A.yoMismo().id);
+  terminados.avisaNuevos(A.propias(), A.yoMismo().id, abreFicha);
 }
 
 // ── Sagas ────────────────────────────────────────────────────────────────
@@ -526,7 +524,6 @@ function conectaMenu() {
     menu.querySelector('[data-acc="animaciones"] .menu-valor').textContent = ANIMA[animaciones()];
     menu.querySelector('[data-acc="rayas"] .menu-valor').textContent = rayas() ? "Sí" : "No";
     const tg = menu.querySelector('[data-acc="texto"] .menu-valor'); if (tg) tg.textContent = textoGrande() ? "Sí" : "No";
-    const i = menu.querySelector('[data-acc="idioma"] .menu-valor'); if (i) i.textContent = traducir.IDIOMAS[traducir.idioma()];
   };
   pintaAnima();
   btn.addEventListener("click", (ev) => { ev.stopPropagation(); abreMenu(menu.hidden); });
@@ -546,8 +543,6 @@ function conectaMenu() {
     }
     if (acc === "rayas") { ponRayas(!rayas()); return pintaAnima(); }
     if (acc === "texto") { ponTextoGrande(!textoGrande()); return pintaAnima(); }
-    // 1.0 (W): las sinopsis en español (por defecto) o como vienen de AniList
-    if (acc === "idioma") { traducir.ponIdioma(traducir.idioma() === "es" ? "orig" : "es"); return pintaAnima(); }
     abreMenu(false);
     if (acc === "exporta") aviso(`Exportados ${A.exporta()} registros.`);
     if (acc === "importa") $("#fichero").click();
@@ -900,7 +895,7 @@ async function inicio() {
   // recalcular los logros sin repintar la vista (puedes estar escribiendo)
   addEventListener("kiroku:hitos", () => {
     if (!mias) return;
-    mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), reto: Reto.paraStats(A.yoMismo(), A.propias()), hitos: Hitos.de() });
+    mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), hitos: Hitos.de() });
     if (A.esPropio()) stats = mias;
     vigila();
   });

@@ -6,6 +6,7 @@
   <!-- Solo se ejecuta código de aquí, y solo se habla
        con Supabase y AniList. Si se añade otro servicio, hay que apuntarlo. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.anilist.co https://cdn.myanimelist.net https://img.anmosugoi.com https://cdn.discordapp.com https://*.googleusercontent.com https://ihxokfwwoxzrynhfoips.supabase.co; connect-src 'self' https://ihxokfwwoxzrynhfoips.supabase.co https://graphql.anilist.co; frame-src https://www.tiktok.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <script src="js/segura.js"></script>
   <title>KIROKU 記録</title>
   <meta name="description" content="Archivo personal de anime, manga, manhwa y manhua, con datos de AniList.">
   <meta name="theme-color" content="#060609">
@@ -79,7 +80,6 @@
   <link rel="modulepreload" href="js/version.js">
   <link rel="modulepreload" href="js/adviento.js">
   <link rel="modulepreload" href="js/instalar.js">
-  <link rel="modulepreload" href="js/traducir.js">
   <link rel="modulepreload" href="js/preferencias.js">
 </head>
 <body class="sin-sesion">
@@ -122,7 +122,6 @@
             <button data-acc="animaciones" title="Pulsa para cambiarlo"><i>◌</i>Animaciones<b class="menu-valor"></b></button>
             <button data-acc="rayas" title="Las líneas finas de fondo. Pulsa para cambiarlo"><i>≡</i>Rayitas de pantalla<b class="menu-valor"></b></button>
             <button data-acc="texto" title="Toda la web un poco más grande. Pulsa para cambiarlo"><i>Aa</i>Texto más grande<b class="menu-valor"></b></button>
-            <button data-acc="idioma" title="El idioma de las sinopsis de AniList. Pulsa para cambiarlo"><i>文</i>Sinopsis<b class="menu-valor"></b></button>
             <button data-acc="zona" hidden><i>♥</i>Zona +18</button>
           </details>
           <details class="menu-grupo">

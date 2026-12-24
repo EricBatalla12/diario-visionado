@@ -6,7 +6,7 @@ const S = process.env.S || "/tmp", ms = semilla.filter((e) => e.media).map((e) =
 const base = () => {
   const db = dbBase(121);
   db.cartas = ms.slice(0, 7).map((m, i) => ({ usuario: ERIC, media_id: m.id, pozo: "anime", rareza: ["ssr", "sr", "r", "n"][i % 4], media: m, numero: i + 1, veces: 1, brillante: false, creado: "2026-12-01T00:00:00Z" }));
-  db.perfiles[0].escaparate = { w: ["favoritos", "cartas", "viendo", "resena", "personajes", "fotos", "reto"], favoritos: ms.slice(0, 4).map((m) => m.id) };
+  db.perfiles[0].escaparate = { w: ["favoritos", "cartas", "viendo", "resena", "personajes", "fotos"], favoritos: ms.slice(0, 4).map((m) => m.id) };
   return db;
 };
 const ve = async (p, h, sel) => { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForSelector(sel, { timeout: 9000 }); await espera(600); };
@@ -38,7 +38,7 @@ for (const [w, h, movil] of [[1400, 1000, false], [390, 844, true]]) {
   await p.evaluate(() => document.querySelector('[data-pone="ultimos"]').click()); await espera(500);
   ok(await p.evaluate(() => !!document.querySelector('.escaparate [data-wg="ultimos"] .wg-lapiz')), "y ponerlo lo pone, con su lápiz");
   await espera(800);
-  ok(await p.evaluate(() => window.__fakeDb().perfiles[0].escaparate.w.join()) === "favoritos,cartas,resena,personajes,fotos,reto,ultimos", "y se guarda", await p.evaluate(() => window.__fakeDb().perfiles[0].escaparate.w.join()));
+  ok(await p.evaluate(() => window.__fakeDb().perfiles[0].escaparate.w.join()) === "favoritos,cartas,resena,personajes,fotos,ultimos", "y se guarda", await p.evaluate(() => window.__fakeDb().perfiles[0].escaparate.w.join()));
   // «elige abajo» baja a la lista
   await p.evaluate(() => scrollTo(0, 0)); await p.evaluate(() => document.querySelector("[data-ed-ir]").click()); await espera(900);
   ok(await p.evaluate(() => document.querySelector("#ajustes-escaparate").getBoundingClientRect().top < innerHeight / 2), "«elige abajo» baja a la lista");

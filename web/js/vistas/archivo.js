@@ -9,7 +9,7 @@ import { conectaDeslizar } from "../deslizar.js";
 import { sumable } from "../progreso.js";
 
 const CLAVE_F = "kiroku:filtros";
-const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true, grandes: false };
+const def = { estado: "todos", tipo: "todos", anio: "todos", genero: "todos", orden: "fecha", texto: "", modo: "cartas", agrupa: true };
 let f = { ...def };
 // Al visitar a otro: solo lo que tú no has terminado (Eric, 3-12). No se guarda:
 // es de cada visita
@@ -229,7 +229,6 @@ export function pinta(raiz, { stats, primera }) {
         <button class="${f.modo === "dossier" ? "on" : ""}" data-f="modo" data-v="dossier" title="Dossier" aria-label="Ver en lista">☰</button>
         <a href="${esPropio() ? "#/tier" : `#/@${esc(sujetoActual().alias)}/tier`}" title="Ranking" aria-label="Ver el ranking">格</a>
       </div>
-      ${f.modo === "cartas" ? `<button class="btn-sagas btn-grandes ${f.grandes ? "on" : ""}" data-grandes aria-pressed="${f.grandes}" title="Cartas más grandes: dos por fila" aria-label="Cartas grandes">⊞</button>` : ""}
       ${f.modo === "cartas" ? `<button class="btn-sagas ${f.agrupa ? "on" : ""}" data-agrupa aria-pressed="${f.agrupa}" title="Agrupar las temporadas de un mismo anime en una carta" aria-label="Sagas">⧉ <span class="bs-t">Sagas</span></button>` : ""}
       ${esPropio() && (soloOcultos || todas.some((e) => e.soloYo)) ? `<button class="btn-sagas btn-solo ${soloOcultos ? "on" : ""}" data-solo-yo aria-pressed="${soloOcultos}" title="Solo lo que tienes como «Solo yo» (nadie más lo ve)" aria-label="Solo yo">🔒 <span class="bs-t">Solo yo</span><small>${todas.filter((e) => e.soloYo).length}</small></button>` : ""}
       ${esPropio() ? "" : `<button class="btn-sagas btn-novisto ${noVisto ? "on" : ""}" data-novisto aria-pressed="${noVisto}" title="Solo lo que tú aún no has terminado" aria-label="No lo he visto">◌ <span class="bs-t">No lo he visto</span></button>`}
@@ -239,7 +238,7 @@ export function pinta(raiz, { stats, primera }) {
 
   <div class="resultado-cuenta" aria-live="polite">${resultado(lista.length, todas.length)}</div>
 
-  <section id="coleccion" class="${f.grandes ? "grandes" : ""} ${f.estado !== "todos" ? "un-estado" : ""}"></section>`;
+  <section id="coleccion" class="${f.estado !== "todos" ? "un-estado" : ""}"></section>`;
   const monta = (l) => {
     const c = raiz.querySelector("#coleccion");
     c.innerHTML = l.length ? cuerpo(l) : vacio(todas.length);
@@ -290,7 +289,6 @@ export function pinta(raiz, { stats, primera }) {
   });
   raiz.querySelector("[data-agrupa]")?.addEventListener("click", () => { f.agrupa = !f.agrupa; guardaF(); repinta(); });
   // 22-12: en el móvil, cartas de dos en dos (de serie, tres)
-  raiz.querySelector("[data-grandes]")?.addEventListener("click", () => { f.grandes = !f.grandes; guardaF(); repinta(); });
   raiz.querySelector("[data-novisto]")?.addEventListener("click", () => { noVisto = !noVisto; repinta(); });
   raiz.querySelector("[data-solo-yo]")?.addEventListener("click", () => { soloOcultos = !soloOcultos; repinta(); });
   // Desplegar o plegar una saga: sus temporadas salen detrás de la carta

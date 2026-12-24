@@ -71,10 +71,10 @@ export function pinta(raiz, { abreFicha }) {
   raiz.innerHTML = `
   <header class="vista-cab"><h1 class="vista-tit"><span>Comparar</span><i>比較</i></h1></header>
   <section class="panel esquinas cp-cab">
-    <div class="cp-op">${quien(yo)}<small>${mias.length} registros</small></div>
+    <div class="cp-op">${quien(yo)}<small>${mias.length} <span>registros</span></small></div>
     <div class="cp-centro"><b>${af.pct == null ? "—" : af.pct}${af.pct == null ? "" : "<small>%</small>"}</b><span>afinidad</span>
       <em title="Si os gustan más las mismas cosas, aunque uno puntúe todo más alto. 50 % = ni fu ni fa; con pocas notas en común se queda cerca del 50 %.">${af.pct == null ? `faltan notas en común (${af.n} de 3)` : `${af.n} notas en común · ${af.pct >= 75 ? "mismos gustos" : af.pct >= 58 ? "gustos parecidos" : af.pct > 42 ? "ni fu ni fa" : af.pct > 25 ? "gustos distintos" : "gustos opuestos"}`}</em></div>
-    <div class="cp-op">${quien(el)}<small>${suyas.length} registros</small></div>
+    <div class="cp-op">${quien(el)}<small>${suyas.length} <span>registros</span></small></div>
     <dl class="cp-cifras">
       <div><dt>En común</dt><dd>${pares.length}</dd></div>
       <div><dt>Tu media en lo común</dt><dd>${n2(mMia)}</dd></div>

@@ -7,7 +7,6 @@ import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, titulo
 import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube, propias } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
-import * as traducir from "./traducir.js";
 import * as AM from "./amigos.js";
 import { otrosDe, perfilCorto, haySoloYo, hayApartados } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
@@ -298,8 +297,8 @@ function plantilla(e, m) {
   ${m?.id ? `<div id="fi-saga-aviso"></div>` : ""}
   ${e && esMia(e.uid) ? registro(e) : e ? ajeno(e) + alta(m, e) : alta(m)}
   ${e && (e.estado === "visto" || e.estado === "revisto") ? `<div id="fi-reac"></div>` : ""}
-  ${m?.id ? `<div id="fi-notas"></div>` : ""}
-  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-recomienda"></div><div id="fi-listas"></div><div id="fi-trailer"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
+  ${m?.id ? `<div id="fi-recomienda"></div><div id="fi-notas"></div>` : ""}
+  ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-listas"></div><div id="fi-trailer"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
   <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
 }
 
@@ -874,7 +873,7 @@ async function cargaDetalle(d, id) {
     .sort((a, b) => ordenRel(a) - ordenRel(b)).slice(0, 12);
   const pers = x.characters?.edges || [];
   caja.innerHTML = `
-    ${x.description ? `<section class="fi-sec"><h3 class="p-tit"><span>Sinopsis</span><i>あらすじ</i>${traducir.boton(x.id, traducir.llano(x.description))}</h3>
+    ${x.description ? `<section class="fi-sec"><h3 class="p-tit"><span>Sinopsis</span><i>あらすじ</i></h3>
       <div class="fi-sinopsis corta">${htmlSeguro(x.description)}</div><button class="enlace fi-sin-mas" type="button" hidden>Ver más</button></section>` : ""}
     ${ranks.length || tags.length ? `<section class="fi-sec"><div class="fi-ranks">${ranks.map((r) => `<span class="rk">#${r.rank}<small>${esc(r.context)}${r.year && !r.allTime ? " " + r.year : ""}</small></span>`).join("")}</div>
       <div class="fi-tags">${tags.map((t) => `<span title="${t.rank}%">${esc(t.name)}</span>`).join("")}</div></section>` : ""}
@@ -885,8 +884,6 @@ async function cargaDetalle(d, id) {
         return `<button class="rel ${ya ? "ya" : ""}" data-rel="${n.id}"><div class="rel-img">${n.coverImage ? `<img src="${esc(n.coverImage.large)}" alt="" loading="lazy">` : ""}</div>
           <span class="rel-t"><small>${RELACION[r.relationType] || r.relationType} · ${esc(formato(n) || "")}${n.seasonYear ? " · " + n.seasonYear : ""}</small>${esc(tituloApi(n))}</span>
           <em>${ya ? "✓" : "＋"}</em></button>`; }).join("")}</div></section>` : ""}`;
-  // 1.0 (W): «Traducir» la sinopsis
-  if (x.description) traducir.conecta(caja, caja.querySelector(".fi-sinopsis"), x.id, traducir.llano(x.description));
   // 22-12: la sinopsis, en cuatro líneas; «Ver más» solo si hay más
   const sin = caja.querySelector(".fi-sinopsis"), mas = caja.querySelector(".fi-sin-mas");
   if (sin && mas) {

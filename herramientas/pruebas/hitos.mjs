@@ -10,7 +10,7 @@ const t = await abre({ db }), { p } = t;
 await p.waitForSelector(".hoy"); await espera(800);
 const L = () => p.evaluate(async () => { const S = await import("/js/stats.js"); return { n: S.LOGROS.length, ids: S.LOGROS.map((l) => l.id) }; });
 const l = await L();
-ok(l.n === 68 && ["notaep", "reacc", "constan"].every((x) => l.ids.includes(x)) && new Set(l.ids).size === l.n, "68 logros, con los tres nuevos y sin ids repetidos", JSON.stringify(l.n));
+ok(l.n === 67 && ["notaep", "reacc", "constan"].every((x) => l.ids.includes(x)) && new Set(l.ids).size === l.n, "68 logros, con los tres nuevos y sin ids repetidos", JSON.stringify(l.n));
 ok(await p.evaluate(async () => { const S = await import("/js/stats.js"); return S.LOGROS.every((x) => /^[a-z]{2,20}$/.test(x.id)); }), "los ids valen para la tabla de logros");
 const avisos = () => p.evaluate(() => document.querySelector("#avisos").textContent);
 // Primera nota por episodio y primera reacción

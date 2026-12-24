@@ -55,13 +55,14 @@ export const insignia = (g) => (g?.adviento?.length || 0) >= INSIGNIA;
 export const disponible = (g = coleccionPropia().gacha) => hayNavidad() && activo() && Boolean(g) && "adviento" in g;
 
 // La tira de casillas. `donde`: "hoy" (panel propio, arriba de Hoy) o "gacha" (en el lado del Gacha)
+// Lo que se puede abrir ahora mismo (para la tira de arriba del Gacha)
+export const siguiente = (g) => { if (!disponible(g)) return null; const p = estado(g).puede; return p.find((d) => !d.esp) || p[0] || null; };
 export function html(g, { donde = "hoy" } = {}) {
   if (!disponible(g)) return "";
   const e = estado(g), sig = e.puede.find((d) => !d.esp) || e.puede[0];
   const boton = !sig ? `<p class="adv-hecho">${e.dias.some((d) => d.futura) ? `Vuelve mañana: otra casilla.` : "Has llegado al final del adviento."}</p>`
-    : sig.esp ? (donde === "gacha"
-      ? `<button class="btn primario adv-abre adv-abre-esp" data-adviento-esp="${sig.dia}">✦ Abrir el regalo del ${largo(sig.dia)}: carta brillante</button>`
-      : `<a class="btn primario adv-abre adv-abre-esp" href="#/gacha" data-adviento-ir="${sig.dia}">✦ Abrir el regalo del ${largo(sig.dia)} en el Gacha</a>`)
+    : donde === "gacha" ? ""   // en el Gacha se abre desde la tira de arriba
+    : sig.esp ? `<a class="btn primario adv-abre adv-abre-esp" href="#/gacha" data-adviento-ir="${sig.dia}">✦ Abrir el regalo del ${largo(sig.dia)} en el Gacha</a>`
     : `<button class="btn primario adv-abre" data-adviento="${sig.dia}">Abrir la casilla de hoy: +${TICKETS} tickets</button>`;
   // Otro regalo que también se puede abrir (el del 25, si aún no lo has abierto el 6)
   const otraEsp = sig && e.puede.find((d) => d.esp && d !== sig);

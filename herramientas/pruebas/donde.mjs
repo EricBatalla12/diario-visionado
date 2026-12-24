@@ -30,8 +30,8 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await espera(900);
   const luego = await caja("#fi-donde"), rec = await caja("[data-abre-reco]"), lis = await caja("[data-ls-abre]"), don = await caja("#fi-donde");
   ok(antes.y === luego.y && hueco.h === don.h, "al llegar no se mueve nada", `${antes.y} → ${luego.y}, alto ${hueco.h} → ${don.h}`);
-  ok(rec.y === lis.y && rec.h === lis.h && lis.x > rec.d, "Recomendar y Listas en la misma fila", `${JSON.stringify(rec)} ${JSON.stringify(lis)}`);
-  if (!movil) ok(Math.abs((don.y + don.b) / 2 - (rec.y + rec.b) / 2) <= 2, "y dónde verlo a su lado"); else ok(don.y >= rec.b && don.y - rec.b <= 12, "y dónde verlo debajo", don.y - rec.b);
+  ok(rec.b <= lis.y && rec.d - rec.x > lis.d - lis.x, "Recomendar, a lo ancho y por encima de Listas (24-12)", `${JSON.stringify(rec)} ${JSON.stringify(lis)}`);
+  if (!movil) ok(Math.abs((don.y + don.b) / 2 - (lis.y + lis.b) / 2) <= 2, "y dónde verlo a su lado"); else ok(don.y >= lis.b && don.y - lis.b <= 12, "y dónde verlo debajo", don.y - lis.b);
   const jw = await p.evaluate(() => { const a = document.querySelector(".fd-jw"); return a && [a.href, a.rel, a.target]; });
   ok(jw && /^https:\/\/www\.justwatch\.com\/es\/buscar\?q=/.test(jw[0]) && /noopener/.test(jw[1]) && jw[2] === "_blank", "JustWatch, con el título y en pestaña nueva", jw?.[0]);
   const r = await p.evaluate(() => [...document.querySelectorAll(".fd-p:not(.fd-jw)")].map((a) => ({ t: a.textContent, u: a.href, o: a.hidden, r: a.rel, b: a.target })));
@@ -48,7 +48,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => document.querySelector("[data-ls-abre]").click()); await espera(400);
   const l2 = await caja("[data-ls-abre]"), ops = await caja(".ls-ops"); ok(l2.y === lis.y && l2.x === lis.x && ops.y >= l2.b, "Listas se abre debajo, sin moverse", JSON.stringify([lis, l2, ops])); await p.evaluate(() => document.querySelector("[data-ls]").click()); await espera(400); ok(/✓ Top/.test(await p.evaluate(() => document.querySelector("[data-ls]").textContent)), "y sigue añadiendo");
   await p.evaluate(() => document.querySelector("[data-ls-abre]").click()); await p.evaluate(() => document.querySelector("[data-abre-reco]").click()); await espera(700);
-  const pan = await caja(".fi-reco.panel"), l3 = await caja("[data-ls-abre]"); ok(pan && pan.y >= l3.b && pan.d <= w, "Recomendar se abre debajo, a lo ancho", JSON.stringify(pan)); await p.screenshot({ path: `${S}/donde-reco-${w}.png` }); await p.evaluate(() => document.querySelector("[data-cancela]").click()); await espera(100); ok(await p.evaluate(() => !!document.querySelector("[data-abre-reco]")), "y Cancelar vuelve al botón");
+  const pan = await caja(".fi-reco.panel"), l3 = await caja("[data-ls-abre]"); ok(pan && Math.abs(pan.y - rec.y) <= 60 && pan.d <= w, "Recomendar se abre en su sitio, a lo ancho", JSON.stringify(pan)); await p.screenshot({ path: `${S}/donde-reco-${w}.png` }); await p.evaluate(() => document.querySelector("[data-cancela]").click()); await espera(100); ok(await p.evaluate(() => !!document.querySelector("[data-abre-reco]")), "y Cancelar vuelve al botón");
   ok(await p.evaluate(() => document.querySelector("#ficha").scrollWidth <= document.querySelector("#ficha").clientWidth), "nada se sale a lo ancho");
   const van = pedidas.length; await ficha(ms[0], 300); ok(pedidas.length === van && await p.evaluate(() => document.querySelectorAll(".fd-p:not(.fd-jw)").length === 6), "al volver a abrirla, ninguna y al momento");
   await ficha(ms[1], 1300); ok(/no tiene dónde/.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)) && await p.evaluate(() => !!document.querySelector("#fi-donde .fd-jw")), "sin enlaces: lo dice, y queda JustWatch");

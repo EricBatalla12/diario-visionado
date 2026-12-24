@@ -148,11 +148,11 @@ export function nivelDe(xp) {
 // puntuó con 9 o más (sale de otros archivos, así que se pasa desde fuera).
 // `coleccion`: sus cartas del Gacha (ids de AniList) y los sets premiados.
 // `logros`: los que ya consiguió (Set de ids): esos no se pierden.
-export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, reto = null, hitos = {} } = {}) {
+export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, hitos = {} } = {}) {
   const s = {
     aciertos,
     total: lista.length, porEstado: {}, porTipo: {}, eps: 0, caps: 0, minutos: 0, notas: [], largos: 0,
-    generos: new Map(), estudios: new Map(), pares: [], porMes: new Map(), porAnio: new Map(),
+    generos: new Map(), estudios: new Map(), pares: [], porMes: new Map(), porAnio: new Map(), finMes: new Map(), finAnio: new Map(),
     retro: null, enEmision: [], comentarios: 0, terminados: 0,
   };
   // Los contemplativos se quedan en las cuentas del archivo y fuera de todo lo demás
@@ -193,6 +193,12 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, 
     if (e.anio) {
       s.porAnio.set(e.anio, (s.porAnio.get(e.anio) || 0) + 1);
       if (e.mes) { const k = `${e.anio}-${String(e.mes).padStart(2, "0")}`; s.porMes.set(k, (s.porMes.get(k) || 0) + 1); }
+      // «Tus meses» enseña solo lo terminado (Eric, 24-12: había terminado 7 y ponía
+      // 9, con lo que está en Viendo, en pausa o abandonado). Los logros siguen con todo
+      if (e.estado === "visto" || e.estado === "revisto") {
+        s.finAnio.set(e.anio, (s.finAnio.get(e.anio) || 0) + 1);
+        if (e.mes) { const k = `${e.anio}-${String(e.mes).padStart(2, "0")}`; s.finMes.set(k, (s.finMes.get(k) || 0) + 1); }
+      }
     }
   }
   s.horas = s.minutos / 60;
@@ -235,8 +241,6 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, 
   s.setsCompletos = (coleccion?.premios || []).length;
   s.despertadas = lista.filter((e) => e.mediaId && ids.has(e.mediaId) && (e.estado === "visto" || e.estado === "revisto")).length;
 
-  // 1.0 (Y): el reto del año en curso ({ anio, meta, tipo, hecho } de reto.js)
-  s.reto = reto;
   // 1.0 (Z): lo de fuera del archivo (hitos.js)
   s.hitos = hitos || {};
   s.xp = Math.round(s.eps * 10 + s.terminados * 40 + s.notas.length * 5 + s.comentarios * 5);
@@ -323,8 +327,6 @@ export const LOGROS = [
   { id: "soltar",  jp: "捨", nombre: "Sin miedo a soltar",   desc: "Abandona 5 títulos",                  mide: (s) => [s.porEstado.abandonado || 0, 5] },
   { id: "dejavu",  jp: "再", nombre: "Déjà vu",              desc: "Vuelve a ver 3 títulos",              mide: (s) => [s.porEstado.revisto || 0, 3] },
   { id: "monte",   jp: "山", nombre: "Montaña de pendientes",desc: "20 pendientes a la vez",              mide: (s) => [s.porEstado.pendiente || 0, 20] },
-  // 1.0 (Y): el reto del año (12 títulos o 50 horas como poco; sin reto, 0 de 1)
-  { id: "reto",    jp: "誓", nombre: "Palabra cumplida",     desc: "Cumple tu reto del año",              mide: (s) => s.reto ? [s.reto.hecho, s.reto.meta] : [0, 1] },
   // 1.0 (Z): lo nuevo de la 1.0 (hitos.js)
   { id: "notaep",  jp: "話", nombre: "Diario de a bordo",    desc: "Deja una nota en un episodio",        mide: (s) => [s.hitos.notas || 0, 1] },
   { id: "reacc",   jp: "響", nombre: "Eco",                  desc: "Reacciona a lo que ha terminado otro", mide: (s) => [s.hitos.reacciones || 0, 1] },

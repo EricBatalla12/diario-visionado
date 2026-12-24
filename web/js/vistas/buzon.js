@@ -195,7 +195,7 @@ function intercambios() {
       <p class="bz-de"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a><span>${mio ? `Le propones a <b>${nombre}</b>` : `<b>${nombre}</b> te propone un cambio`} <small>${cuando(t.creado)}</small></span><em class="cm-rz r-${t.rareza}">${RAREZA[t.rareza].nombre}</em></p>
       <p class="cm-res">${mio ? "Le das" : "Te pide"} <b>«${esc(tituloApi(das))}»</b> y ${mio ? "te daría" : "te da"} <b>«${esc(tituloApi(recibes))}»</b>${nueva ? ", que no tienes" : ""}.</p>
       ${bl ? `<p class="cm-espera">⏳ ${esc(C.textoBloqueo(bl, t.otro?.nombre))}${mio ? "" : " Hasta entonces no se puede aceptar."}</p>` : ""}
-      <div class="fi-acc cm-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}" ${bl ? "disabled" : ""}>Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}<a class="enlace" href="#/@${esc(t.otro?.alias || "")}/gacha">Su álbum ▸</a></div>
+      <div class="fi-acc cm-acc">${mio ? `<button class="btn" data-retira="${esc(t.id)}">Retirar</button>` : `<button class="btn primario" data-acepta-trato="${esc(t.id)}" ${bl ? "disabled" : ""}>Aceptar</button><button class="btn" data-retira="${esc(t.id)}">Rechazar</button>`}${M.hay() && AM.esAmigo(t.otro?.id) ? `<button class="btn" data-responde-trato="${esc(t.id)}">Responder</button>` : ""}<a class="enlace" href="#/@${esc(t.otro?.alias || "")}/gacha">Su álbum ▸</a></div>
     </div></article>`; };
   const a = C.recibidos(), b = C.enviados(), cupo = C.cupo();
   // 0.9.5: cuántos llevas en 7 días y cuándo se libera el siguiente
@@ -238,6 +238,7 @@ function conectaCambios(raiz, abreFicha) {
   }));
   haz("data-acepta-trato", async (t) => { await C.acepta(t); aviso(`Hecho: «${tituloApi(t.da_media)}» está en tu álbum.`, { tipo: "logro" }); });
   haz("data-retira", (t) => C.retira(t));
+  raiz.querySelectorAll("[data-responde-trato]").forEach((b) => b.addEventListener("click", () => { const t = de(b.dataset.respondeTrato); if (t?.otro) M.abre(t.otro, { cambio: t.id }); }));
   raiz.querySelectorAll("[data-carta]").forEach((b) => b.addEventListener("click", () => {
     const id = +b.dataset.carta, ya = porMedia(id), t = [...C.recibidos(), ...C.enviados()].flatMap((x) => [x.da_media, x.pide_media]).find((m) => m.id === id);
     if (ya) abreFicha(ya.uid); else if (t) abreFicha(null, previa(t));

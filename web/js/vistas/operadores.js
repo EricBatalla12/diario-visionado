@@ -1,6 +1,5 @@
 // 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
-import { paraStats } from "../reto.js";
 import { esc, aviso, fmtNota, fmtMedia, ESTADOS, rango, reducido, queFallo } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
@@ -109,7 +108,7 @@ function pintaGente(caja) {
 
   const ops = cache.perfiles.map((p) => {
     const lista = porUsuario.get(p.id) || [];
-    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id), reto: paraStats(p.id === yo.id ? yoMismo() : p, lista) });
+    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id) });
     const ultima = lista.reduce((a, e) => Math.max(a, e.editado || 0), 0);
     const viendo = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
     // Privado y sin permiso: la base de datos no ha mandado sus entradas

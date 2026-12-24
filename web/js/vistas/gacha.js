@@ -14,7 +14,6 @@ import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, prop
 import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
 import { detalle, refrescar } from "../anilist.js";
-import * as traducir from "../traducir.js";
 import { abrePrevia } from "../ficha.js";
 import * as G from "../gacha.js";
 import * as cambios from "../cambios.js";
@@ -96,6 +95,7 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
     return;
   }
   const t = propio ? G.tickets(stats, col.gacha) : null;
+  const inv = modo === "invocar" ? invocar(pozo, col, t, stats) : null;
   raiz.innerHTML = cab + `
   ${propio ? `<div class="gch-barra">
     <div class="gch-modos" role="tablist" aria-label="Sección del Gacha">
@@ -111,8 +111,9 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
       ${Object.values(G.POZOS).map((p) => `<button role="tab" class="gch-pozo ${p.id === pozo ? "on" : ""}" aria-selected="${p.id === pozo}" data-pozo="${p.id}"><i>${p.jp}</i>${p.nombre}
         <small>${col.cartas.filter((c) => c.pozo === p.id).length}</small></button>`).join("")}
     </div>
+    ${inv?.hoy || ""}
   </div>
-  ${modo === "invocar" ? invocar(pozo, col, t, stats) : album(pozo, dePozo, col, propio)}`;
+  ${inv ? inv.html : album(pozo, dePozo, col, propio)}`;
   // La animación de una invocación recién hecha sale una vez: si algo repinta
   // la vista después (apuntar a pendientes, un premio…), las cartas ya están
   // boca arriba
@@ -161,7 +162,7 @@ function cuenta(t, est) {
     <div class="gch-frag" title="Fragmentos: uno por cada carta repetida">
       <i>欠片</i><b>${frag}</b>${frag >= G.FRAG_TICKET ? "" : `<small>/${G.FRAG_TICKET}</small>`}
       ${frag >= G.FRAG_TICKET ? `<button class="btn" data-canjea title="Cambiar ${Math.floor(frag / G.FRAG_TICKET) * G.FRAG_TICKET} fragmentos por tickets">Canjear ${Math.floor(frag / G.FRAG_TICKET)}<span class="gch-tk-i">券</span></button>` : ""}
-      ${hayRecuerdos() ? `<button class="btn gch-pule ${frag >= G.PULIR ? "listo" : ""}" data-pule style="--k:${Math.min(100, frag / G.PULIR * 100).toFixed(0)}%" title="Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante">✦ ${frag >= G.PULIR ? "Hacer brillante" : `Brillante ${frag}/${G.PULIR}`}</button>` : ""}
+      ${hayRecuerdos() ? `<button class="btn gch-pule ${frag >= G.PULIR ? "listo" : ""}" data-pule style="--k:${Math.min(100, frag / G.PULIR * 100).toFixed(0)}%" title="Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante">✦ ${frag >= G.PULIR ? "Hacer brillante" : `<span class="gch-pule-t">Brillante </span>${frag}/${G.PULIR}`}</button>` : ""}
     </div>
   </div>`;
 }
@@ -190,7 +191,21 @@ function invocar(pozo, col, t, stats) {
   const conSSR = !banner || !lb || lb.some((m) => G.rarezaDe(m.averageScore).id === "ssr");
   const rev = revelado?.pozo === pozo ? revelado : null;
   const enfocada = rev && rev.i != null ? rev.cartas[rev.i] : null;
-  return `<div class="gacha">
+  const botonRec = `<button class="btn diaria ${diariaHecha ? "hecha" : ""}" data-diaria ${diariaHecha || girando ? "disabled" : ""}>
+        <i>憶</i><span><b>${diariaHecha ? "Recuerdo de hoy hecho" : "Recuerdo<span class=\"gch-largo\"> del día</span>"}</b>
+        <small title="${esc(String(diariaHecha ? `Vuelve en ${hastaManana()}` : premioRacha ? `Día ${rachaSig} seguido: SR o más segura` : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta" : rec.length ? "Gratis: ya tienes todas las tuyas, sale del pozo con más SSR" : "Gratis, con más suerte de SSR y brillante"))}">${diariaHecha ? `Vuelve en ${hastaManana()}` : "Gratis"}</small></span>
+        <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
+        ${diariaHecha ? "" : EXCLAMA}
+      </button>`;
+  // Lo del día que se puede coger, arriba mientras haya algo (Eric, 22-12 y 24-12)
+  const adv = Adv.siguiente(est), cal = calendarioDe(est);
+  const delDia = [
+    diariaHecha ? "" : botonRec,
+    cal && !cal.hecho ? `<button class="btn gch-coge" data-calendario title="Calendario, día ${cal.dia + 1} de 7"><i>暦</i><b>Calendario</b><small>+${cal.premio} 券${cal.premio === 1 ? "" : " +10 欠片"}</small></button>` : "",
+    adv ? `<button class="btn gch-coge" ${adv.esp ? "data-adviento-esp" : "data-adviento"}="${adv.dia}"><i>冬</i><b>${adv.esp ? "Regalo" : "Adviento"}</b><small>${adv.esp ? "✦ brillante" : `+${Adv.TICKETS} 券`}</small></button>` : "",
+  ].filter(Boolean).join("");
+  const hoy = delDia ? `<div class="gch-hoy" aria-label="Lo de hoy">${delDia}</div>` : "";
+  return { hoy, html: `<div class="gacha">
     <section class="altar ${rev ? "con-carta r-" + (enfocada || mejorDe(rev.cartas)).rareza : ""}" id="altar">
       <div class="portal" aria-hidden="true">
         <div class="pt-anillo a1"></div><div class="pt-anillo a2"></div><div class="pt-anillo a3"></div>
@@ -205,11 +220,11 @@ function invocar(pozo, col, t, stats) {
     <aside class="panel gacha-lado">
       <div class="banners" role="tablist" aria-label="Banner">
         <button role="tab" class="banner ${!banner ? "on" : ""}" aria-selected="${!banner}" data-banner="todo" title="Todo el pozo de ${G.POZOS[pozo].nombre.toLowerCase()} de AniList">
-          <i>全部</i><b>Pozo completo</b><small>${G.POZOS[pozo].nombre}</small></button>
+          <i>全部</i><b>Todo</b><small>${G.POZOS[pozo].nombre}</small></button>
         ${sets.map((s) => `<button role="tab" class="banner ${banner === s ? "on" : ""}" aria-selected="${banner === s}" data-banner="${s.id}" title="${esc(s.desc)}">
           <i>${s.jp}</i><b>${esc(s.nombre)}</b><small>${progreso(s)}</small></button>`).join("")}
       </div>
-      <p class="banner-pie">${banner ? `Set: ${esc(banner.desc)}. Las cartas que te faltan salen más.` : `${G.POZOS[pozo].nombre} con más de ${G.POZOS[pozo].pop.toLocaleString("es-ES")} usuarios en AniList.`} Los sets del banner cambian en ${plural(G.diasACambio(), "día", "días")}.</p>
+      <p class="banner-pie ${banner ? "" : "de-todo"}">${banner ? `Set: ${esc(banner.desc)}. Las cartas que te faltan salen más.` : `${G.POZOS[pozo].nombre} con más de ${G.POZOS[pozo].pop.toLocaleString("es-ES")} usuarios en AniList.`} Los sets del banner cambian en ${plural(G.diasACambio(), "día", "días")}.</p>
       <div class="invocar-x">
         <button class="btn-invocar" data-invoca="1" ${t.quedan >= 1 && !girando ? "" : "disabled"}>
           <span class="bi-jp">召喚</span><span class="bi-t">Invocar ×1</span><small>1 ticket</small></button>
@@ -220,12 +235,7 @@ function invocar(pozo, col, t, stats) {
         ${conSSR ? `<span>SSR segura en <b>${faltan}</b> ${faltan === 1 ? "invocación" : "invocaciones"}</span>
           <span class="piedad-barra"><i style="width:${Math.min(piedad, G.PIEDAD - 1) / (G.PIEDAD - 1) * 100}%"></i></span>` : `<span>Este set no tiene SSR</span>`}
       </div>
-      <button class="btn diaria ${diariaHecha ? "hecha" : ""}" data-diaria ${diariaHecha || girando ? "disabled" : ""}>
-        <i>憶</i><span><b>${diariaHecha ? "Recuerdo de hoy hecho" : "Recuerdo del día"}</b>
-        <small title="${esc(String(diariaHecha ? `Vuelve en ${hastaManana()}` : premioRacha ? `Día ${rachaSig} seguido: SR o más segura` : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta" : rec.length ? "Gratis: ya tienes todas las tuyas, sale del pozo con más SSR" : "Gratis, con más suerte de SSR y brillante"))}">${diariaHecha ? `Vuelve en ${hastaManana()}` : "Gratis"}</small></span>
-        <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
-        ${diariaHecha ? "" : EXCLAMA}
-      </button>
+      ${diariaHecha ? botonRec : ""}
       ${Adv.html(est, { donde: "gacha" })}
       ${calendarioHTML(est)}
       ${banner ? "" : `<h2 class="p-tit"><span>Tasas</span><i>確率</i></h2>
@@ -234,21 +244,21 @@ function invocar(pozo, col, t, stats) {
       ${historial.length ? `<h2 class="p-tit"><span>Últimas</span><i>履歴</i></h2>
         <ol class="historial">${historial.slice(0, 10).map((c) => `<li class="r-${c.rareza}"><button data-hist="${c.media_id}">${esc(tituloApi(c.media))}</button>${c.nueva ? `<em>NUEVA</em>` : ""}<b>${G.RAREZA[c.rareza].nombre}</b></li>`).join("")}</ol>` : ""}
     </aside>
-  </div>`;
+  </div>` };
 }
 
 // ── Calendario (0.9.2) ───────────────────────────────────────────────────
 // Sin la migración, la fila del Gacha no trae `calendario`: no se enseña
+const calendarioDe = (est) => est && Object.keys(est).length && !("calendario" in est) ? null : G.calendario(est);
 function calendarioHTML(est) {
-  if (est && Object.keys(est).length && !("calendario" in est)) return "";
-  const cal = G.calendario(est);
+  const cal = calendarioDe(est);
+  if (!cal) return "";
   return `<div class="calendario ${cal.hecho ? "hecho" : ""}">
     <div class="cal-cab"><b>Calendario <i>暦</i></b><small>${cal.hecho ? `Vuelve en ${hastaManana()}` : `Día ${cal.dia + 1} de 7`}</small></div>
     <ol class="cal-dias">${G.CALENDARIO.map((t, i) => {
       const cogido = i < cal.dia || (cal.hecho && i === cal.dia);
       return `<li class="${cogido ? "cogido" : ""} ${i === cal.dia ? "hoy" : ""} ${i === 6 ? "gordo" : ""}" title="Día ${i + 1}: ${t} ${t === 1 ? "ticket" : "tickets"}${i === 6 ? " y 10 fragmentos" : ""}">
         <small>${cogido ? "✓" : i + 1}</small><b>${t}<i>券</i></b>${i === 6 ? `<em>+10欠片</em>` : ""}</li>`; }).join("")}</ol>
-    ${cal.hecho ? "" : `<button class="btn primario cal-recoge" data-calendario>Recoger ${cal.premio === 1 ? "1 ticket" : `${cal.premio} tickets y 10 fragmentos`}</button>`}
   </div>`;
 }
 async function recogeCalendario(b) {
@@ -459,10 +469,8 @@ function rellenaSinopsis(raiz) {
     const tmp = document.createElement("div");
     tmp.innerHTML = (d?.description || "").replace(/<br\s*\/?>/gi, " ");
     const texto = tmp.textContent.replace(/\s+/g, " ").trim();
-    const corto = texto.length > 320 ? texto.slice(0, 320).replace(/\s+\S*$/, "") + "…" : texto;
+    const corto = texto.length > 170 ? texto.slice(0, 170).replace(/\s+\S*$/, "") + "…" : texto;
     p.textContent = texto ? corto : "Sin sinopsis en AniList.";
-    // 1.0 (W): «Traducir» (lo que se ve en la carta)
-    if (texto && !p.nextElementSibling?.matches(".tr-boton")) { p.insertAdjacentHTML("afterend", traducir.boton(id, corto)); traducir.conecta(p.parentNode, p, id, corto); }
   }).catch(() => { if (p.isConnected) p.textContent = "No se pudo leer la sinopsis."; });
 }
 
@@ -474,14 +482,15 @@ function alAltar(suave = false) {
   if (!altar) return;
   // Lo que tapan la cabecera (móvil) o las pestañas (escritorio), y la barra de abajo
   let techo = 0, suelo = innerHeight;
-  for (const el of document.querySelectorAll(".cab, .nav, .pie")) {
+  for (const el of document.querySelectorAll(".cab, .nav, .pie, .invocar-x")) {
     if (!/sticky|fixed/.test(getComputedStyle(el).position)) continue;
     const r = el.getBoundingClientRect();
+    if (el.matches(".invocar-x")) { suelo = Math.min(suelo, r.top); continue; }
     if (r.height && r.top <= 1) techo = Math.max(techo, r.bottom); else if (r.bottom >= innerHeight - 1) suelo = Math.min(suelo, r.top);
   }
   const r = altar.getBoundingClientRect(), hueco = suelo - techo;
   const visto = (Math.min(r.bottom, suelo) - Math.max(r.top, techo)) / Math.min(r.height, hueco);
-  if (r.top >= techo - 1 && visto > 0.6) return;
+  if (r.top >= techo - 1 && visto > 0.9) return;
   scrollTo({ top: Math.max(0, scrollY + r.top - techo - 6), behavior: suave && !reducido() ? "smooth" : "instant" });
 }
 

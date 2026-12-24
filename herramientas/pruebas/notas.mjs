@@ -34,6 +34,16 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => { const f = document.querySelector("[data-nt-form]"); f.ep.value = "4"; f.texto.value = "El 4, qué bonito"; f.requestSubmit(); }); await espera(700);
   r = await lee();
   ok(r?.textos.includes("El 4, qué bonito") && (await D(p)).notas_ep.some((n) => n.autor === ERIC && n.episodio === 4), `${w}: dejas una nota en el 4`, JSON.stringify(r?.textos));
+  // 24-12: editarla y puntuarla (opcional, con coma); solo la tuya
+  ok(await p.evaluate(() => document.querySelectorAll("[data-edita-nota]").length === 1 && document.querySelector(".nt-form .nt-cuenta").hidden), `${w}: «Editar» solo en la tuya, y sin «0/500»`);
+  await p.evaluate(() => document.querySelector("[data-edita-nota]").click()); await espera(150);
+  await p.evaluate(() => { const f = document.querySelector(".nt-edita"); f.nota.value = "12"; f.requestSubmit(); }); await espera(300);
+  ok(await p.evaluate(() => !!document.querySelector(".nt-edita")), `${w}: un 12 no vale`);
+  await p.evaluate(() => { const f = document.querySelector(".nt-edita"); f.nota.value = "8,5"; f.querySelector("textarea").value = "El 4, precioso"; f.requestSubmit(); }); await espera(600);
+  const mi4 = (await D(p)).notas_ep.find((n) => n.autor === ERIC && n.episodio === 4);
+  ok(mi4.nota === 8.5 && mi4.texto === "El 4, precioso" && await p.evaluate(() => document.querySelector(".nt-mia .nt-pts")?.textContent === "8,5" && /editada/.test(document.querySelector(".nt-mia .nt-cab").textContent)), `${w}: la editas y le pones un 8,5`, JSON.stringify(mi4));
+  await p.evaluate(() => { const f = document.querySelector("[data-nt-form]"); f.ep.value = "2"; f.nota.value = "7"; f.requestSubmit(); }); await espera(600);
+  ok((await D(p)).notas_ep.some((n) => n.autor === ERIC && n.episodio === 2 && n.nota === 7 && n.texto === ""), `${w}: puntuar el 2 sin escribir nada`);
   // La base de datos no deja escribir más adelante
   const err = await p.evaluate(async (m) => { try { await (await import("/js/nube.js")).escribeNota(m, 9, "trampa"); return "entró"; } catch (e) { return e.message; } }, v.media_id);
   ok(/ya has llegado/.test(err), `${w}: en el 9, no`, err);
@@ -50,7 +60,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate((id) => document.querySelector(`[data-borra-nota="${id}"]`).click(), mia); await espera(200);
   ok((await D(p)).notas_ep.some((n) => n.id === mia), `${w}: el primer toque solo pregunta`);
   await p.evaluate((id) => document.querySelector(`[data-borra-nota="${id}"]`).click(), mia); await espera(700);
-  ok(!(await D(p)).notas_ep.some((n) => n.id === mia) && !(await lee()).textos.includes("El 4, qué bonito"), `${w}: el segundo la borra`);
+  ok(!(await D(p)).notas_ep.some((n) => n.id === mia) && !(await lee()).textos.includes("El 4, precioso"), `${w}: el segundo la borra`);
   ok(!(await p.evaluate(() => !!document.querySelector('[data-borra-nota="n-3"]'))), `${w}: la de Kai no la puedes borrar`);
   await p.evaluate(async () => (await import("/js/ficha.js")).cierra()); await espera(400);
   // Hoy: sumar hasta el 7 avisa de la nota de Kai
@@ -64,6 +74,16 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => /SPOILER del 7/.test(document.querySelector("#fi-notas")?.textContent || "") && !document.querySelector("#fi-notas .nt-bloq")), `${w}: «Leer» abre la ficha con la del 7 ya abierta`);
   await p.evaluate(async () => (await import("/js/ficha.js")).cierra()); await espera(400);
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
+}
+
+// Sin la migración del 24-12: como antes, sin puntuar ni editar
+{
+  const { db, v } = prepara();
+  const t = await abre({ db, ls: { "fake-sinpuntua": "1" } }), { p } = t; await p.waitForSelector(".hoy");
+  await p.evaluate(async (u) => (await import("/js/ficha.js")).abre(u), v.id); await p.waitForSelector("#fi-notas .nt"); await espera(200);
+  await p.evaluate(() => { const f = document.querySelector("[data-nt-form]"); f.ep.value = "4"; f.texto.value = "de antes"; f.requestSubmit(); }); await espera(600);
+  ok(await p.evaluate(() => !document.querySelector(".nt [name=nota], [data-edita-nota]") && /de antes/.test(document.querySelector(".nt-lista").textContent)), "sin la migración nueva: se escribe, sin puntuar ni editar");
+  ok(!t.errores.length, "sin errores (sin la migración nueva)", t.errores.join("|")); await t.cierra();
 }
 
 // Sin la migración: ni sección ni avisos, y la ficha sigue

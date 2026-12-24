@@ -32,13 +32,13 @@ const marco = (cuerpo) => `
 // KIROKU añadida a la pantalla de inicio, Discord puede abrirse en otra
 // ventana (o en su app) y la vuelta llega dos veces o a otro navegador.
 const ERRORES = {
-  flow_state_already_used: "Esa vuelta de Discord ya se había usado. Pulsa otra vez «Entrar con Discord».",
-  flow_state_expired: "Has tardado demasiado en autorizar. Pulsa otra vez «Entrar con Discord».",
-  flow_state_not_found: "La vuelta de Discord ha llegado a otra ventana. Pulsa otra vez «Entrar con Discord» en esta.",
-  bad_oauth_state: "La vuelta de Discord ha llegado tarde o a otra ventana. Vuelve a intentarlo.",
-  bad_oauth_callback: "Discord no ha terminado de autorizar. Vuelve a intentarlo.",
-  access_denied: "Has cancelado el permiso en Discord.",
-  sin_verificador: "Discord ha vuelto a una ventana distinta de la que empezó. Vuelve a entrar desde esta; si usas KIROKU desde la pantalla de inicio y se repite, entra desde el navegador.",
+  flow_state_already_used: "Esa autorización ya se había usado. Pulsa otra vez para entrar.",
+  flow_state_expired: "Has tardado demasiado en autorizar. Pulsa otra vez para entrar.",
+  flow_state_not_found: "La autorización ha llegado a otra ventana. Pulsa otra vez para entrar desde esta.",
+  bad_oauth_state: "La autorización ha llegado tarde o a otra ventana. Vuelve a intentarlo.",
+  bad_oauth_callback: "No se ha terminado de autorizar. Vuelve a intentarlo.",
+  access_denied: "Has cancelado el permiso.",
+  sin_verificador: "La autorización ha vuelto a una ventana distinta de la que empezó. Vuelve a entrar desde esta; si usas KIROKU desde la pantalla de inicio y se repite, entra desde el navegador.",
 };
 export const explicaError = (codigo, texto = "") => ERRORES[codigo] || (/denied/i.test(texto) ? ERRORES.access_denied : texto || null);
 

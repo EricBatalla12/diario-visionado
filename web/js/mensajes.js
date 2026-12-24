@@ -11,6 +11,7 @@
 import { esc, aviso, pregunta, queFallo } from "./ui.js";
 import * as nube from "./nube.js";
 import * as amigos from "./amigos.js";
+import * as C from "./cambios.js";
 
 const SONDEO_MS = 6000;
 const MAX = 1000;
@@ -27,6 +28,7 @@ export const lista = () => convs || [];
 // Con quién está abierta la conversación (id) mientras se mira el Buzón
 let abierta = null;
 let pendiente = null;        // abrir esta al llegar al Buzón (desde un perfil)
+let citado = null;           // y contestando a este intercambio
 let esperado = null, esperaHecha = false;   // la dirección que se espera a leer
 
 // ── Lectura ──────────────────────────────────────────────────────────────
@@ -55,7 +57,8 @@ export function lee() {
 export const abiertaCon = () => abierta;
 
 // Abrir la conversación con `p` ({ id, alias, nombre }) desde donde sea
-export function abre(p) {
+export function abre(p, { cambio = null } = {}) {
+  citado = cambio;
   pendiente = p?.id ? p : null;
   const h = `#/buzon/mensajes/${encodeURIComponent(p.alias || "")}`;
   location.hash = h;
@@ -138,12 +141,15 @@ function listaConvs(caja) {
 
 function conversacion(caja, otro, volver) {
   abierta = otro.id;
-  let datos = null, viejos = [], vivo = true, tSondeo = 0, enviando = false;
+  let datos = null, viejos = [], vivo = true, tSondeo = 0, enviando = false, cita = citado;
+  citado = null;
   caja.innerHTML = `<div class="msj-chat">
     <header class="msj-cab"><button class="btn msj-atras" data-atras aria-label="Volver a las conversaciones">‹</button>
       <a class="msj-quien" href="#/@${esc(otro.alias)}"><span class="bz-av">${avatar(otro)}</span><span><b>${esc(otro.nombre)}</b><small>@${esc(otro.alias)}</small></span></a></header>
+    <div class="msj-tratos" hidden></div>
     <div class="msj-hilo" role="log" aria-live="polite" aria-label="Conversación con ${esc(otro.nombre)}"><div class="cargando"><span></span>Leyendo la conversación…</div></div>
     <form class="msj-form" autocomplete="off">
+      <div class="msj-cita" hidden></div>
       <textarea name="t" rows="1" maxlength="${MAX}" placeholder="Escribe a ${esc(otro.nombre)}…" aria-label="Mensaje"></textarea>
       <button class="btn primario" type="submit">Enviar</button>
       <small class="msj-quedan" hidden></small>
@@ -152,6 +158,33 @@ function conversacion(caja, otro, volver) {
     ${AVISO}</div>`;
   const hilo = caja.querySelector(".msj-hilo"), form = caja.querySelector(".msj-form"), ta = form.t, quedan = form.querySelector(".msj-quedan");
   caja.querySelector("[data-atras]").addEventListener("click", () => { abierta = null; history.replaceState(null, "", "#/buzon/mensajes"); volver?.(); });
+
+  // Los intercambios que tenéis pendientes, arriba: contestar, aceptar o rechazar sin salir (Eric, 24-12)
+  const cajaT = caja.querySelector(".msj-tratos"), cajaC = caja.querySelector(".msj-cita");
+  function pintaTratos() {
+    const l = C.conQuien(otro.id);
+    cajaT.hidden = !l.length;
+    cajaT.innerHTML = l.map(({ t, mio }) => { const bl = C.bloqueo(t); return `<div class="msj-trato">${C.miniCambio(t.da_media, t.pide_media, mio, t.rareza)}
+      <span class="msj-trato-acc"><button class="btn" data-cita="${esc(t.id)}">Responder</button>${mio ? "" : `<button class="btn primario" data-si="${esc(t.id)}" ${bl ? `disabled title="${esc(C.textoBloqueo(bl, otro.nombre))}"` : ""}>Aceptar</button>`}<button class="btn" data-no="${esc(t.id)}">${mio ? "Retirar" : "Rechazar"}</button></span></div>`; }).join("");
+    if (cita && !l.some((x) => x.t.id === cita)) cita = null;
+    pintaCita();
+  }
+  function pintaCita() {
+    const x = cita && C.conQuien(otro.id).find((y) => y.t.id === cita);
+    cajaC.hidden = !x;
+    cajaC.innerHTML = x ? `${C.miniCambio(x.t.da_media, x.t.pide_media, x.mio, x.t.rareza)}<button type="button" data-sin-cita aria-label="No citar el intercambio">✕</button>` : "";
+  }
+  cajaC.addEventListener("click", (ev) => { if (ev.target.closest("[data-sin-cita]")) { cita = null; pintaCita(); } });
+  cajaT.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button"), id = b && (b.dataset.cita || b.dataset.si || b.dataset.no), t = id && C.conQuien(otro.id).find((x) => x.t.id === id)?.t;
+    if (!t) return;
+    if (b.dataset.cita) { cita = id; pintaCita(); ta.focus(); return; }
+    b.disabled = true;
+    try { if (b.dataset.si) { await C.acepta(t); aviso("Intercambio hecho: ya está en tu álbum.", { tipo: "logro" }); } else await C.retira(t); }
+    catch (err) { aviso(queFallo(err)); C.lee(); pintaTratos(); }
+  });
+  const sinTratos = C.escucha(() => { if (vivo && caja.isConnected) pintaTratos(); });
+  pintaTratos();
 
   const abajo = () => hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 60;
   function dibuja({ bajar = false, mantener = null } = {}) {
@@ -163,7 +196,7 @@ function conversacion(caja, otro, volver) {
         const d = diaDe(m.creado), sep = d !== dia ? `<p class="msj-dia"><span>${esc(d)}</span></p>` : "";
         dia = d;
         return `${sep}<div class="msj-m ${m.de_mi ? "mio" : "suyo"}" data-id="${esc(m.id)}">
-          <p class="msj-t">${conEnlaces(m.texto)}</p>
+          ${m.cambio ? `<div class="msj-cambio">${C.miniCambio(m.cambio.da, m.cambio.pide, m.cambio_mio, m.cambio.rareza)}</div>` : ""}<p class="msj-t">${conEnlaces(m.texto)}</p>
           <span class="msj-pie"><time datetime="${esc(m.creado)}">${esc(hora(m.creado))}</time>${m.de_mi && m.leido ? `<i title="Leído">✓✓</i>` : ""}
             ${m.de_mi ? `<button class="msj-acc" data-borra="${esc(m.id)}" aria-label="Borrar el mensaje">Borrar</button>` : `<button class="msj-acc" data-reporta="${esc(m.id)}" aria-label="Reportar el mensaje al admin">⚑</button>`}</span></div>`;
       }).join("") : `<p class="msj-vacio tenue">Aún no os habéis escrito. Saluda.</p>`);
@@ -243,7 +276,8 @@ function conversacion(caja, otro, volver) {
     enviando = true;
     form.querySelector("[type=submit]").disabled = true;
     try {
-      const m = await nube.escribe(otro.id, t);
+      const m = await nube.escribe(otro.id, t, cita);
+      cita = null; pintaCita();
       if (m && datos) datos.mensajes = [...datos.mensajes, m].slice(-200);
       ta.value = ""; ajusta();
       dibuja({ bajar: true });
@@ -258,7 +292,7 @@ function conversacion(caja, otro, volver) {
     if (!caja.isConnected) { para(); return; }
     if (document.visibilityState === "visible" && vivo) carga();
   };
-  const para = () => { vivo = false; if (abierta === otro.id) abierta = null; clearInterval(tSondeo); document.removeEventListener("visibilitychange", sondeo); };
+  const para = () => { vivo = false; sinTratos(); if (abierta === otro.id) abierta = null; clearInterval(tSondeo); document.removeEventListener("visibilitychange", sondeo); };
   tSondeo = setInterval(sondeo, SONDEO_MS);
   document.addEventListener("visibilitychange", sondeo);
   carga({ bajar: true });

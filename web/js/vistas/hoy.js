@@ -11,7 +11,6 @@ import { horario, deFichas, lunes, sigo } from "../episodios.js";
 import * as E from "../elegir.js";
 import * as misiones from "../misiones.js";
 import * as noticias from "../noticias.js";
-import * as R from "../reto.js";
 import { diasACambio } from "../gacha.js";
 import { vacio, conectaVacio } from "./archivo.js";
 
@@ -33,11 +32,6 @@ let que = "todo";
 try { const v = localStorage.getItem(CLAVE_QUE); if (QUE[v]) que = v; } catch {}
 const deEse = (e) => que === "todo" || (e.tipo === "manga") === (que === "manga");
 
-// 1.0 (Y): el reto del año
-function pintaReto(lista) {
-  const h = R.panel(lista);
-  return h ? `<section class="panel hoy-reto" id="hoy-reto">${h}</section>` : "";
-}
 
 export function pinta(raiz, { abreFicha, stats }) {
   const lista = propias();
@@ -66,7 +60,6 @@ export function pinta(raiz, { abreFicha, stats }) {
     </div>
     <aside class="hoy-col">
       <section class="panel hoy-que" id="hoy-que">${queVeo(lista)}</section>
-      ${pintaReto(lista)}
       <section class="panel hoy-misiones" id="hoy-misiones" hidden></section>
       <section class="panel hoy-noticias" id="hoy-noticias" hidden></section>
     </aside>
@@ -128,7 +121,6 @@ export function pinta(raiz, { abreFicha, stats }) {
   aHoy();
   pintaMisiones();
   pintaNoticias();
-  R.conecta(raiz.querySelector("#hoy-reto"), () => { const c = raiz.querySelector("#hoy-reto"); if (!c) return; const h = R.panel(propias()); if (h) c.innerHTML = h; else c.remove(); });
   conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
   conectaCal(raiz.querySelector("#hoy-cal"), abreFicha);
 

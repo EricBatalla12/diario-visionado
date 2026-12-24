@@ -158,7 +158,7 @@ const avatar = (p) => p.avatar_url
 // Pinta el botón en `caja` y, al pulsarlo, despliega el formulario
 export function boton(caja, m) {
   if (!caja || !m?.id) return;
-  caja.innerHTML = `<section class="fi-sec fi-reco"><button class="btn" data-abre-reco><i class="rc-ico">推</i> Recomendar a…</button></section>`;
+  caja.innerHTML = `<section class="fi-sec fi-reco"><button class="rc-banda" data-abre-reco><i class="rc-ico" aria-hidden="true">推</i><b>Recomendar a…</b><span aria-hidden="true">▸</span></button></section>`;
   caja.querySelector("[data-abre-reco]").addEventListener("click", () => formulario(caja, m));
 }
 

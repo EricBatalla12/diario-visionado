@@ -1251,21 +1251,28 @@ Object.assign(RPC, {
 
 // Lo de 2026-12-23-notas.sql: notas por episodio ("fake-sinnotas" = sin la migración)
 const sinNotas = () => localStorage.getItem("fake-sinnotas") === "1";
+// Lo de 2027-01-03-notas-y-cambios.sql: puntuar y editar notas, y citar un intercambio en el chat ("fake-sinpuntua")
+const sinPuntua = () => localStorage.getItem("fake-sinpuntua") === "1";
+const miraNota = (t, n) => {
+  if (n != null && !(n >= 0 && n <= 10 && Number.isInteger(n * 2))) throw "kiroku_nota_puntos: de 0 a 10, en medios puntos";
+  if (t.length > 500 || (!t && n == null)) throw "kiroku_nota_texto: de 1 a 500 caracteres";
+};
 const llegoF = (uid, media, ep) => db.entradas.some((e) => e.usuario === uid && e.media_id === media && ((e.progreso || 0) >= ep || ["visto", "revisto"].includes(e.estado)));
-const notaJson = (n, uid) => { const p = perfilDe(n.autor); return { id: n.id, episodio: n.episodio, texto: n.texto, responde_a: n.responde_a, creado: n.creado, mia: n.autor === uid, autor: { id: p.id, alias: p.alias, nombre: p.nombre, avatar_url: p.avatar_url || null } }; };
+const notaJson = (n, uid) => { const p = perfilDe(n.autor); return { id: n.id, episodio: n.episodio, texto: n.texto, responde_a: n.responde_a, creado: n.creado, ...(sinPuntua() ? {} : { nota: n.nota ?? null, editado: n.editado || null }), mia: n.autor === uid, autor: { id: p.id, alias: p.alias, nombre: p.nombre, avatar_url: p.avatar_url || null } }; };
 Object.assign(RPC, {
-  kiroku_nota_escribe(uid, { p_media, p_episodio, p_texto, p_responde = null }) {
+  kiroku_nota_escribe(uid, { p_media, p_episodio, p_texto, p_responde = null, p_nota = null }) {
     if (!perfilDe(uid)) throw "kiroku_nota_sesion: hace falta un perfil";
     if (baneadoF(uid)) throw "kiroku_baneado: estás baneado";
     const t = String(p_texto || "").trim();
-    if (t.length < 1 || t.length > 500) throw "kiroku_nota_texto: de 1 a 500 caracteres";
+    if (p_responde) p_nota = null;
+    miraNota(t, p_nota);
     if (p_responde) {
       const r = db.notas_ep.find((n) => n.id === p_responde && !n.responde_a);
       if (!r || !(r.autor === uid || (comentariosF(r.autor, uid) && llegoF(uid, r.media_id, r.episodio)))) throw "kiroku_nota_falta: esa nota ya no está";
       p_media = r.media_id; p_episodio = r.episodio;
     } else if (p_media == null || !(p_episodio >= 1) || !llegoF(uid, p_media, p_episodio)) throw "kiroku_nota_llega: solo en un episodio al que ya has llegado";
     if (db.notas_ep.filter((n) => n.autor === uid).length >= 2000) throw "kiroku_nota_tope: como mucho 2000 notas";
-    const n = { id: crypto.randomUUID(), autor: uid, media_id: p_media, episodio: p_episodio, texto: t, responde_a: p_responde, creado: new Date().toISOString() };
+    const n = { id: crypto.randomUUID(), autor: uid, media_id: p_media, episodio: p_episodio, texto: t, responde_a: p_responde, nota: p_nota, creado: new Date().toISOString() };
     db.notas_ep.push(n); guarda();
     return { id: n.id, media_id: n.media_id, episodio: n.episodio, texto: n.texto, responde_a: n.responde_a, creado: n.creado, mia: true };
   },
@@ -1277,7 +1284,16 @@ Object.assign(RPC, {
       .sort((a, b) => a.episodio - b.episodio || a.creado.localeCompare(b.creado));
     const bloq = new Map();
     for (const n of raices) if (n.autor !== uid && !llegoF(uid, p_media, n.episodio)) bloq.set(n.episodio, (bloq.get(n.episodio) || 0) + 1);
-    return copia({ notas: todas.map((n) => notaJson(n, uid)), bloqueadas: [...bloq].sort((a, b) => a[0] - b[0]).map(([episodio, n]) => ({ episodio, n })) });
+    return copia({ ...(sinPuntua() ? {} : { puntua: true }), notas: todas.map((n) => notaJson(n, uid)), bloqueadas: [...bloq].sort((a, b) => a[0] - b[0]).map(([episodio, n]) => ({ episodio, n })) });
+  },
+  kiroku_nota_edita(uid, { p_id, p_texto, p_nota = null }) {
+    if (baneadoF(uid)) throw "kiroku_baneado: estás baneado";
+    const n = db.notas_ep.find((x) => x.id === p_id && x.autor === uid), t = String(p_texto || "").trim();
+    if (!n) throw "kiroku_nota_falta: esa nota ya no está";
+    if (n.responde_a) p_nota = null;
+    miraNota(t, p_nota);
+    Object.assign(n, { texto: t, nota: p_nota, editado: new Date().toISOString() }); guarda();
+    return { id: n.id, texto: n.texto, nota: n.nota, editado: n.editado };
   },
   kiroku_nota_borra(uid, { p_id }) {
     const n = db.notas_ep.find((x) => x.id === p_id);
@@ -1360,10 +1376,10 @@ Object.assign(RPC, {
 const sinMensajes = () => localStorage.getItem("fake-sinmensajes") === "1";
 const RPC_MSJ = ["kiroku_escribe", "kiroku_conversaciones", "kiroku_mensajes", "kiroku_sin_leer", "kiroku_mensaje_borra", "kiroku_reporta_mensaje", "kiroku_reportes_mensajes", "kiroku_modera_mensaje"];
 const motivoChat = (a, b) => bloqueoF(a, b) ? "bloqueo" : !sonAmigos(a, b) ? "amigos" : baneadoF(a) ? "baneado" : baneadoF(b) ? "otro_baneado" : null;
-const msjDe = (m, uid) => ({ id: m.id, de_mi: m.de === uid, texto: m.texto, creado: m.creado, leido: m.leido || null });
+const msjDe = (m, uid) => ({ id: m.id, de_mi: m.de === uid, texto: m.texto, creado: m.creado, leido: m.leido || null, cambio: m.cambio ? { ...m.cambio, de: undefined } : null, cambio_mio: m.cambio ? m.cambio.de === uid : null });
 const entre = (a, b) => (m) => (m.de === a && m.para === b) || (m.de === b && m.para === a);
 Object.assign(RPC, {
-  kiroku_escribe(uid, { p_para, p_texto }) {
+  kiroku_escribe(uid, { p_para, p_texto, p_cambio = null }) {
     if (!perfilDe(uid)) throw "kiroku_chat_sesion: hace falta un perfil";
     if (!p_para || p_para === uid || !perfilDe(p_para)) throw "kiroku_chat_quien: ese operador no existe";
     const mot = motivoChat(uid, p_para);
@@ -1376,7 +1392,10 @@ Object.assign(RPC, {
     const mios = db.mensajes.filter((m) => m.de === uid), ahora = Date.now();
     if (mios.filter((m) => ahora - Date.parse(m.creado) < 60e3).length >= 20) throw "kiroku_chat_prisa: espera un momento antes de seguir";
     if (mios.filter((m) => ahora - Date.parse(m.creado) < 864e5).length >= 300) throw "kiroku_chat_tope: 300 mensajes al día como mucho";
-    const m = { id: crypto.randomUUID(), de: uid, para: p_para, texto: t, creado: new Date().toISOString(), leido: null };
+    const tr = p_cambio && db.intercambios.find((i) => i.id === p_cambio && ((i.de === uid && i.para === p_para) || (i.de === p_para && i.para === uid)));
+    if (p_cambio && !tr) throw "kiroku_chat_cambio: ese intercambio ya no está";
+    const lo = (id, x) => ({ id, title: x?.title, coverImage: x?.coverImage });
+    const m = { id: crypto.randomUUID(), de: uid, para: p_para, texto: t, creado: new Date().toISOString(), leido: null, cambio: tr ? { id: tr.id, de: tr.de, rareza: tr.rareza, da: lo(tr.da, tr.da_media), pide: lo(tr.pide, tr.pide_media) } : null };
     db.mensajes.push(m); guarda();
     return msjDe(m, uid);
   },
@@ -1443,7 +1462,8 @@ Object.assign(RPC, {
 async function rpc(nombre, args = {}) {
   if (sinMensajes() && RPC_MSJ.includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinBloqueos() && RPC_BLOQ.includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
-  if (sinNotas() && ["kiroku_notas", "kiroku_nota_escribe", "kiroku_nota_borra"].includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
+  if (sinNotas() && ["kiroku_notas", "kiroku_nota_escribe", "kiroku_nota_edita", "kiroku_nota_borra"].includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
+  if (sinPuntua() && (nombre === "kiroku_nota_edita" || (nombre === "kiroku_nota_escribe" && "p_nota" in args) || (nombre === "kiroku_escribe" && "p_cambio" in args))) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinDiario() && nombre === "kiroku_diario") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (localStorage.getItem("fake-sin092") === "1" && nombre === "kiroku_calendario") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (localStorage.getItem("fake-sinapoyo") === "1" && nombre === "kiroku_apoyo") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };

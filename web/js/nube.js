@@ -1003,7 +1003,7 @@ export async function diario(usuario, desde) {
 // Sin la migración, null (la ficha no enseña las notas).
 let conNotas = true;
 export const hayNotas = () => conNotas;
-const ERR_NOTA = { kiroku_nota_llega: "Solo puedes dejar notas en episodios a los que ya has llegado.", kiroku_nota_texto: "La nota va de 1 a 500 caracteres.",
+const ERR_NOTA = { kiroku_nota_puntos: "La puntuación va de 0 a 10, de medio en medio.", kiroku_nota_llega: "Solo puedes dejar notas en episodios a los que ya has llegado.", kiroku_nota_texto: "La nota va de 1 a 500 caracteres.",
   kiroku_nota_tope: "Ya tienes 2000 notas: borra alguna para dejar más.", kiroku_nota_falta: "Esa nota ya no está.", kiroku_nota_sesion: "Hace falta una sesión." };
 const traduceNota = (error) => {
   const m = (error?.message || String(error));
@@ -1014,10 +1014,16 @@ export async function notas(media) {
   if (!conNotas) return null;
   const { data, error } = await sb.rpc("kiroku_notas", { p_media: media });
   if (error) { if (sinFuncion(error)) { conNotas = false; return null; } throw traduceNota(error); }
-  return { notas: data?.notas || [], bloqueadas: data?.bloqueadas || [] };
+  return { notas: data?.notas || [], bloqueadas: data?.bloqueadas || [], puntua: Boolean(data?.puntua) };
 }
-export async function escribeNota(media, episodio, texto, responde = null) {
-  const { data, error } = await sb.rpc("kiroku_nota_escribe", { p_media: media, p_episodio: episodio, p_texto: texto, p_responde: responde });
+// `nota` (0-10, opcional) y editar: 2027-01-03-notas-y-cambios.sql; `notas()` dice en `puntua` si está
+export async function escribeNota(media, episodio, texto, responde = null, nota = null) {
+  const { data, error } = await sb.rpc("kiroku_nota_escribe", { p_media: media, p_episodio: episodio, p_texto: texto, p_responde: responde, ...(nota == null ? {} : { p_nota: nota }) });
+  if (error) throw traduceNota(error);
+  return data;
+}
+export async function editaNota(id, texto, nota = null) {
+  const { data, error } = await sb.rpc("kiroku_nota_edita", { p_id: id, p_texto: texto, p_nota: nota });
   if (error) throw traduceNota(error);
   return data;
 }
@@ -1111,7 +1117,7 @@ const ERR_MSJ = {
   kiroku_chat_amigos: "Solo puedes escribir a tus amigos.", kiroku_chat_baneado: "Ahora no puede recibir mensajes.",
   kiroku_chat_texto: "El mensaje tiene que tener de 1 a 1000 caracteres.", kiroku_chat_prisa: "Vas muy rápido: espera un momento antes de seguir.",
   kiroku_chat_tope: "Ya has mandado 300 mensajes hoy. Mañana más.", kiroku_chat_quien: "Esa conversación ya no está.",
-  kiroku_chat_falta: "Ese mensaje ya no está.", kiroku_baneado: "Estás baneado: no puedes escribir mensajes.",
+  kiroku_chat_cambio: "Ese intercambio ya no está.", kiroku_chat_falta: "Ese mensaje ya no está.", kiroku_baneado: "Estás baneado: no puedes escribir mensajes.",
   kiroku_reporte_tope: "Tienes 30 reportes sin resolver: espera a que el admin los mire.",
 };
 async function rpcMsj(nombre, args = {}) {
@@ -1126,7 +1132,18 @@ async function rpcMsj(nombre, args = {}) {
 }
 export const conversaciones = () => rpcMsj("kiroku_conversaciones");
 export const mensajes = (con, antes = null) => rpcMsj("kiroku_mensajes", { p_con: con, p_antes: antes });
-export const escribe = (para, texto) => rpcMsj("kiroku_escribe", { p_para: para, p_texto: texto });
+// `cambio`: el intercambio al que contesta. Sin la migración del 2027-01-03, el mensaje va sin él
+export async function escribe(para, texto, cambio = null) {
+  if (cambio) {
+    const { data, error } = await sb.rpc("kiroku_escribe", { p_para: para, p_texto: texto, p_cambio: cambio });
+    if (!error) return data;
+    if (!sinFuncion(error)) {
+      const k = Object.keys(ERR_MSJ).find((x) => String(error.message || "").includes(x));
+      throw k ? new Error(ERR_MSJ[k]) : traduce(error);
+    }
+  }
+  return rpcMsj("kiroku_escribe", { p_para: para, p_texto: texto });
+}
 export const sinLeer = () => rpcMsj("kiroku_sin_leer");
 export const borraMensaje = (id) => rpcMsj("kiroku_mensaje_borra", { p_id: id });
 export const reportaMensaje = (id) => rpcMsj("kiroku_reporta_mensaje", { p_id: id });

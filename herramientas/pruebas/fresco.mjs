@@ -89,12 +89,9 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   ok(await p.evaluate(() => scrollY < 50), "y lleva arriba", String(await p.evaluate(() => scrollY)));
   if (movil) {
     const col = async () => p.evaluate(() => getComputedStyle(document.querySelector("#coleccion .rejilla")).gridTemplateColumns.split(" ").length);
-    const antes = await col();
-    await p.evaluate(() => document.querySelector("[data-grandes]").click()); await espera(500);
-    ok(antes === 3 && await col() === 2, "⊞: cartas de dos en dos", `${antes} → ${await col()}`);
+    ok(await col() === 2 && await p.evaluate(() => !document.querySelector("[data-grandes]")), "Archivo en el móvil: dos cartas por fila, sin botón", String(await col()));
     await p.screenshot({ path: `${S}/fresco-archivo-${w}.png` });
-    await p.evaluate(() => document.querySelector("[data-grandes]").click()); await espera(300);
-  } else ok(await p.evaluate(() => !document.querySelector("[data-grandes]")?.getClientRects().length), "en el ordenador no sale ⊞");
+  }
 
   // «Texto más grande»: en ⋮ → Ajustes; sin salirse de la pantalla
   await p.evaluate(() => document.querySelector('#menu [data-acc="texto"]').click()); await espera(400);

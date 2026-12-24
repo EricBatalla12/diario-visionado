@@ -55,10 +55,7 @@ export function pinta(raiz, { abreFicha }) {
       <span><b>${modo === "temporada" && !esHoy ? `${t.nombre} ${sel.anio}` : "Esta temporada"}</b>
         <small>${modo === "temporada" ? "Pulsa para volver a todo AniList" : `${TEMPORADAS[hoy.i].nombre} ${hoy.anio}: lo que se emite ahora`}</small></span>
     </button>
-    <button class="ex-esta ex-mezcla ${modo === "mezcla" ? "on" : ""}" data-mezcla aria-pressed="${modo === "mezcla"}">
-      <i aria-hidden="true">混</i>
-      <span><b>Haz una mezcla</b><small>${modo === "mezcla" ? "Pulsa para volver a todo AniList" : "Elige 2 o 3 de tu archivo y te recomienda"}</small></span>
-    </button>
+    <button class="btn ex-mezcla ${modo === "mezcla" ? "on" : ""}" data-mezcla aria-pressed="${modo === "mezcla"}" title="Elige 2 o 3 de tu archivo y te recomienda"><i aria-hidden="true">混</i>Haz una mezcla</button>
     ${modo === "temporada" ? `<div class="selector-temp">
       <button class="btn-icono" data-mueve="-1" aria-label="Temporada anterior">◀</button>
       <div class="st-actual"><b>${t.nombre}</b><span>${sel.anio}</span></div>

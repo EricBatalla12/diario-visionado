@@ -62,6 +62,7 @@ fi
 if [ $SECO = 1 ]; then git reset -q; echo "(en seco: no se ha hecho nada; huellas $ID)"; exit 0; fi
 
 echo "── Commit y push"
+case "$COAUTOR" in ""|Co-Authored-By:*) ;; *) COAUTOR="Co-Authored-By: $COAUTOR" ;; esac
 if [ -n "$COAUTOR" ]; then git commit -q -m "$MSG" -m "$COAUTOR"; else git commit -q -m "$MSG"; fi || para "No se pudo hacer el commit."
 git push -q origin HEAD:main || { echo "✗ El push a main falló. El commit está en «$RAMA», sin publicar."; exit 1; }
 git fetch -q . HEAD:main 2>/dev/null || git branch -f main HEAD
@@ -83,7 +84,9 @@ else:
     print("✗ A los 4 minutos version.json sigue sin el id nuevo. Mira el deploy en Cloudflare."); sys.exit(1)
 time.sleep(8)
 v = json.load(open("web/version.json"))["archivos"]
-mira = lambda r: hashlib.sha256(baja(r)).hexdigest()[:32] == v[r]
+def mira(r):   # recién publicado, un archivo nuevo puede dar 404 unos segundos (22-12)
+    try: return hashlib.sha256(baja(r)).hexdigest()[:32] == v[r]
+    except Exception: return False
 malos = [r for r in v if not mira(r)]
 if malos: time.sleep(15); malos = [r for r in malos if not mira(r)]
 print(f"{len(v) - len(malos)} de {len(v)} archivos con la huella buena" + (f"; mal: {', '.join(malos)}" if malos else ""))

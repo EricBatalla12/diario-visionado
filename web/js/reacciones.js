@@ -20,7 +20,7 @@ function fila(r, abierta) {
   const cuenta = r?.cuenta || {}, mia = r?.mia || null;
   const visibles = abierta ? EMOJIS : EMOJIS.filter(([k]) => cuenta[k]);
   return `${visibles.map(([k, g, t]) => `<button type="button" class="rx-e${mia === k ? " on" : ""}" data-emoji="${k}" aria-pressed="${mia === k}" title="${esc(t)}"><span aria-hidden="true">${g}</span>${cuenta[k] ? `<b>${cuenta[k]}</b>` : ""}<span class="solo-lector">${esc(t)}</span></button>`).join("")}
-    ${abierta ? "" : `<button type="button" class="rx-mas" data-rx-abre title="Reaccionar" aria-label="Reaccionar">${visibles.length ? "＋" : "＋ Reaccionar"}</button>`}`;
+    ${abierta ? "" : `<button type="button" class="rx-mas" data-rx-abre title="Reaccionar" aria-label="Reaccionar">${visibles.length ? "＋" : "🙂"}</button>`}`;
 }
 
 // Pinta y conecta todos los huecos [data-rx] de `raiz` (una sola petición)

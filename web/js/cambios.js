@@ -77,6 +77,14 @@ export function lee() {
   return enCurso;
 }
 
+// Las dos cartas en pequeño, vistas desde tu lado (chat): `mio` = lo propusiste tú
+export const conQuien = (id) => [...datos.recibidos.map((t) => ({ t, mio: false })), ...datos.enviados.map((t) => ({ t, mio: true }))].filter((x) => x.t.otro?.id === id);
+export function miniCambio(da, pide, mio, rareza) {
+  const r = RAREZA[rareza] ? rareza : "n", das = saneaMedia(mio ? da : pide) || { title: {} }, recibes = saneaMedia(mio ? pide : da) || { title: {} };
+  const lado = (m, et) => { const img = imagenFiable(m.coverImage?.large); return `<span class="cm-mini-l">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<i>？</i>`}<span><small>${et}</small><b>${esc(tituloApi(m) || "Carta")}</b></span></span>`; };
+  return `<span class="cm-mini r-${r}">${lado(das, "Das")}<em aria-hidden="true">⇄</em>${lado(recibes, "Recibes")}</span>`;
+}
+
 // Los hechos en estos 7 días (para el buzón)
 export async function hechosSemana() {
   return (await cambiosHechos(yoMismo().id)).map(limpia);

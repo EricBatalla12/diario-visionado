@@ -42,7 +42,7 @@ function identidad(s, { previa = false, corta = false } = {}) {
     </div>
     <div class="id-datos">
       <div class="id-cab">
-      <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">友 AMIGOS</b>` : ""}</span>
+      <span class="etq">@${esc(quien?.alias || "")}${quien?.privado ? (quien.ve_archivo === "amigos" ? " · 友達 SOLO AMIGOS" : quien.ve_archivo === "nadie" ? " · 非公開 SOLO YO" : " · 非公開 PRIVADO") : ""}${!propio && amigos.esAmigo(quien?.id) ? ` <b class="id-amigo">AMIGOS</b>` : ""}</span>
       <h2 class="id-nombre" ${previa ? "" : `id="op-nombre"`}>${esc(operador())}</h2>${insignia(conEclipse())}${insigniaNavidad(conNavidad())}${insigniaFundador(esFundador((esPropio() ? yoMismo() : sujetoActual())?.creado))}${insigniaAnios(aniosDe((esPropio() ? yoMismo() : sujetoActual())?.creado))}
       ${tituloPropio(quien) ? `<div class="id-titulo">«${esc(tituloPropio(quien))}»</div>` : ""}
       <div class="id-rango">${esc(op.rango.nombre)} <i>${op.rango.jp}</i><b class="id-nv-t">NV ${op.nivel}</b></div>
@@ -58,7 +58,7 @@ function identidad(s, { previa = false, corta = false } = {}) {
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
         <div><dt>Nota media</dt><dd>${fmtMedia(s.media)}</dd></div>
       </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}">Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha">Cartas</a>`}</div>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}">Listas</a>${propio ? "" : `<a class="btn" href="#/@${esc(quien.alias)}/tier">Ranking</a>`}${propio && anioResumen() ? `<button class="btn" data-resumen>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha">Cartas</a>`}</div>`}
     </div>
   </section>`;
 }
@@ -242,9 +242,9 @@ function meses(s) {
   const hoy = new Date();
   const cols = Array.from({ length: 12 }, (_, i) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() - 11 + i, 1);
     return { k: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, m: d.getMonth(), y: d.getFullYear() }; });
-  const max = Math.max(1, ...cols.map((c) => s.porMes.get(c.k) || 0));
-  return `<div class="meses">${cols.map((c) => { const n = s.porMes.get(c.k) || 0;
+  const max = Math.max(1, ...cols.map((c) => s.finMes.get(c.k) || 0));
+  return `<div class="meses">${cols.map((c) => { const n = s.finMes.get(c.k) || 0;
       return `<div class="mes-c" title="${MESES[c.m]} ${c.y}: ${n}"><span style="height:${n / max * 100}%"><em>${n || ""}</em></span><small>${MESES[c.m].slice(0, 3)}</small></div>`; }).join("")}</div>
-    <p class="histo-pie">Últimos 12 meses · ${[...s.porAnio.entries()].sort((a, b) => b[0] - a[0]).map(([a, n]) => `${a}: <b>${n}</b>`).join(" · ")}</p>`;
+    <p class="histo-pie">Terminados, últimos 12 meses · ${[...s.finAnio.entries()].sort((a, b) => b[0] - a[0]).map(([a, n]) => `${a}: <b>${n}</b>`).join(" · ")}</p>`;
 }
 

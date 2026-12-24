@@ -32,12 +32,12 @@ export function pantallas(alias, tickets) {
   P.push({ id: "archivo", dura: 7000, color: "#ff6b1a", html: `${jp("記録")}
     <div class="wr-centro">
       <p class="wr-pre wr-in">Tu archivo</p>
-      ${lista([["休", "En pausa", "para lo que dejas a medias"], ["日", "Tu diario", "qué viste cada día, en el Perfil"], ["誓", "Reto del año", "en Hoy, con su logro"], ["楽", "Nota por apartados", "historia, animación, música…"], ["🔒", "Solo yo", "títulos que solo ves tú"]])}
+      ${lista([["休", "En pausa", "para lo que dejas a medias"], ["日", "Tu diario", "qué viste cada día, en el Perfil"], ["楽", "Nota por apartados", "historia, animación, música…"], ["🔒", "Solo yo", "títulos que solo ves tú"]])}
     </div>` });
   P.push({ id: "fichas", dura: 7000, color: "#7cc8ff", html: `${jp("頁")}
     <div class="wr-centro">
       <p class="wr-pre wr-in">Las fichas</p>
-      ${lista([["話", "Notas por episodio", "sin spoilers: solo hasta donde vas"], ["▶", "Tráiler", "dentro de la ficha"], ["訳", "Sinopsis en español", "si tu navegador traduce"], ["好", "Si te gustó esto", "al final de cada ficha"], ["系", "Sagas claras", "qué es canon y qué es especial"]])}
+      ${lista([["話", "Notas por episodio", "sin spoilers: solo hasta donde vas"], ["▶", "Tráiler", "dentro de la ficha"], ["好", "Si te gustó esto", "al final de cada ficha"], ["系", "Sagas claras", "qué es canon y qué es especial"]])}
     </div>` });
   P.push({ id: "gente", dura: 7000, color: "#c79bff", html: `${jp("仲間")}
     <div class="wr-centro">

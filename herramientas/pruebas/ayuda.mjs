@@ -10,7 +10,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(n >= 25 && await p.evaluate(() => location.hash) === "#/ayuda", `${w}: se abre desde el menú`, n + " preguntas");
   const txt = await p.evaluate(() => document.querySelector(".ay-temas").textContent);
   ok(!/undefined|NaN|\$\{|\*\*/.test(txt), `${w}: sin huecos en el texto`);
-  ok(/1 de cada 1000/.test(txt) && /68/.test(txt) && /SSR 3 %/.test(txt), `${w}: con las cifras del código`);
+  ok(/1 de cada 1000/.test(txt) && /67/.test(txt) && /SSR 3 %/.test(txt), `${w}: con las cifras del código`);
   await p.type(".ay-busca input", "eclipse"); await espera(200);
   const vis = await p.evaluate(() => [...document.querySelectorAll(".ay-p")].filter((d) => !d.hidden).map((d) => [d.querySelector("summary").textContent, d.open]));
   ok(vis.length >= 1 && vis.length < 5 && vis.every(([, o]) => o), `${w}: buscar filtra y abre`, vis.map((x) => x[0]).join(" | "));

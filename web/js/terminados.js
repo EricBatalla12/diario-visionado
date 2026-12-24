@@ -4,6 +4,7 @@
 // de fin), así que se ve igual en todos los dispositivos y caduca solo a los
 // 30 días o en cuanto lo empiezas.
 import { aviso } from "./ui.js";
+import { imagenFiable } from "./sanea.js";
 
 const DIAS = 30;
 const DIA_MS = 864e5;
@@ -40,18 +41,16 @@ export function haceDias(e) {
 }
 
 // Aviso al entrar, una vez por título en este navegador
-export function avisaNuevos(lista, usuario) {
+export function avisaNuevos(lista, usuario, abre) {
   const clave = `kiroku:terminados-avisados:${usuario}`;
   let ya = [];
   try { ya = JSON.parse(localStorage.getItem(clave) || "[]"); } catch {}
   const nuevos = recientes(lista).filter((e) => !ya.includes(e.mediaId));
   if (!nuevos.length) return;
-  if (nuevos.length <= 2) {
-    for (const e of nuevos) {
-      const ep = e.media.episodes;
-      aviso(`«${e.titulo}» ha terminado${ep ? `: ${ep} episodios para verlo de tirón` : ""}.`, { tipo: "logro" });
-    }
-  } else aviso(`${nuevos.length} pendientes ya han terminado de emitirse.`, { tipo: "logro" });
+  // Con portada, dorado y más rato en pantalla (Eric, 24-12: más vistoso)
+  const pone = (e, titulo, cabecera, accion, alPulsar) => aviso(titulo, { tipo: "fin-emision", cabecera, accion, alPulsar, img: imagenFiable(e.media?.coverImage?.large), dura: 12000 });
+  if (nuevos.length <= 2) for (const e of nuevos) pone(e, e.titulo, `¡Ya ha terminado!${e.media.episodes ? ` ${e.media.episodes} episodios` : ""}`, "Ver", () => abre?.(e.uid));
+  else pone(nuevos[0], `${nuevos[0].titulo} y ${nuevos.length - 1} más`, "¡Ya han terminado!", "Ver", () => { location.hash = "#/hoy"; });
   // Solo se recuerdan los de los últimos 30 días: la lista no crece sin fin
   const vigentes = new Set(recientes(lista).map((e) => e.mediaId));
   try { localStorage.setItem(clave, JSON.stringify([...ya.filter((id) => vigentes.has(id)), ...nuevos.map((e) => e.mediaId)])); } catch {}

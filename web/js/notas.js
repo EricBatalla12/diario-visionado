@@ -4,7 +4,7 @@
 // En la ficha, la sección «Notas por episodio» (escribir, leer, contestar,
 // borrar); en Hoy, al sumar un episodio que tiene notas de otros, un aviso.
 import * as Hitos from "./hitos.js";
-import { esc, aviso, seLee, totalDe, reducido, queFallo } from "./ui.js";
+import { esc, aviso, seLee, totalDe, reducido, queFallo, fmtNota, rango } from "./ui.js";
 import { porMedia, pendientes, escuchaCola } from "./almacen.js";
 import * as nube from "./nube.js";
 import * as social from "./social.js";
@@ -27,13 +27,25 @@ const cuando = (iso) => {
 };
 const avatar = (p) => p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((p.nombre || "?")[0])}</span>`;
 
-function nota(n, e, { respuesta = false } = {}) {
+// Puntuación opcional del episodio: 0 a 10, de medio en medio; vacía, sin puntuar
+const leePuntos = (v) => { const t = String(v || "").trim().replace(",", "."); if (!t) return null; const n = Math.round(+t * 2) / 2; return n >= 0 && n <= 10 ? n : NaN; };
+const casillaPuntos = (n) => `<label class="nt-ep-in"><span>Tu nota</span><input type="text" name="nota" inputmode="decimal" maxlength="4" placeholder="–" value="${n == null ? "" : fmtNota(+n)}" title="De 0 a 10, si quieres"></label>`;
+// Lo escrito en un formulario: { texto, puntos } o null (ya avisado)
+function lo(f) {
+  const texto = f.querySelector("textarea").value.trim(), puntos = f.nota ? leePuntos(f.nota.value) : null;
+  if (Number.isNaN(puntos)) { aviso("La puntuación va de 0 a 10, de medio en medio."); return null; }
+  return texto || puntos != null ? { texto, puntos } : null;
+}
+// Las letras, solo cerca del límite
+const cuentaLetras = (f) => { const t = f.querySelector("textarea"), n = f.querySelector(".nt-cuenta"); const pon = () => { n.hidden = t.value.length < 420; n.textContent = `${t.value.length}/500`; }; t.addEventListener("input", pon); pon(); };
+
+function nota(n, e, { respuesta = false, puntua = false } = {}) {
   const p = n.autor, puedeBorrar = n.mia || social.esAdmin();
   return `<article class="nt-n${respuesta ? " nt-r" : ""}${n.mia ? " nt-mia" : ""}" data-nota="${esc(n.id)}">
     <a class="nt-av" href="#/@${esc(p.alias)}" data-cierra-ficha>${avatar(p)}</a>
-    <div class="nt-c"><div class="nt-cab"><a href="#/@${esc(p.alias)}" data-cierra-ficha><b>${esc(p.nombre)}</b></a><small>${cuando(n.creado)}</small></div>
-      <p class="nt-t">${esc(n.texto)}</p>
-      <div class="nt-acc">${!respuesta && !social.baneado() ? `<button type="button" data-contesta="${esc(n.id)}">Contestar</button>` : ""}${puedeBorrar ? `<button type="button" class="nt-borra" data-borra-nota="${esc(n.id)}">${n.mia ? "Borrar" : "Borrar (admin)"}</button>` : ""}</div>
+    <div class="nt-c"><div class="nt-cab"><a href="#/@${esc(p.alias)}" data-cierra-ficha><b>${esc(p.nombre)}</b></a><small>${cuando(n.creado)}${n.editado ? " · editada" : ""}</small>${n.nota == null ? "" : `<em class="nt-pts ${rango(+n.nota).clase}" title="Su nota al ${larga(e)}">${fmtNota(+n.nota)}</em>`}</div>
+      ${n.texto ? `<p class="nt-t">${esc(n.texto)}</p>` : ""}
+      <div class="nt-acc">${!respuesta && !social.baneado() ? `<button type="button" data-contesta="${esc(n.id)}">Contestar</button>` : ""}${n.mia && puntua && !social.baneado() ? `<button type="button" data-edita-nota="${esc(n.id)}">Editar</button>` : ""}${puedeBorrar ? `<button type="button" class="nt-borra" data-borra-nota="${esc(n.id)}">${n.mia ? "Borrar" : "Borrar (admin)"}</button>` : ""}</div>
     </div></article>`;
 }
 
@@ -48,14 +60,14 @@ function html(datos, e) {
     ? `<p class="nt-aviso">禁 Estás baneado: mientras dure, no puedes dejar notas.</p>`
     : hasta < 1 ? `<p class="nt-aviso">Cuando veas el primer ${larga(e)}, podrás dejarle una nota.</p>`
     : `<form class="nt-form" data-nt-form>
-        <label class="nt-ep-in"><span>Nota en el ${larga(e)}</span><input type="number" name="ep" min="1" max="${max}" value="${Math.min(Math.max(e.progreso || 1, 1), max)}" inputmode="numeric" required></label>
-        <textarea name="texto" rows="2" maxlength="500" required placeholder="Lo que te pareció este ${larga(e)}. Solo la leerá quien llegue hasta aquí."></textarea>
-        <div class="nt-form-pie"><small class="nt-cuenta">0/500</small><button class="btn primario" type="submit">Dejar nota</button></div>
+        <div class="nt-datos"><label class="nt-ep-in"><span>${seLee(e) ? "Capítulo" : "Episodio"}</span><input type="number" name="ep" min="1" max="${max}" value="${Math.min(Math.max(e.progreso || 1, 1), max)}" inputmode="numeric" required></label>${datos.puntua ? casillaPuntos(null) : ""}</div>
+        <textarea name="texto" rows="2" maxlength="500" ${datos.puntua ? "" : "required"} placeholder="Lo que te pareció" title="Solo la lee quien haya llegado a ese ${larga(e)}"></textarea>
+        <div class="nt-form-pie"><small class="nt-cuenta" hidden></small><button class="btn primario" type="submit">Dejar nota</button></div>
       </form>`;
   return `<section class="fi-sec nt"><h3 class="p-tit"><span>Notas por ${larga(e)}</span><i>話</i>${pie ? `<small>${pie}</small>` : ""}</h3>
     ${form}
-    ${raices.length ? `<div class="nt-lista">${[...porEp].map(([ep, l]) => `<div class="nt-ep"><h4>${corta(e)} ${ep}</h4>${l.map((n) => `${nota(n, e)}${resp.filter((r) => r.responde_a === n.id).map((r) => nota(r, e, { respuesta: true })).join("")}`).join("")}</div>`).join("")}</div>`
-      : `<p class="tenue nt-nada">${nBloq ? "Aún no has llegado a ninguna." : `Nadie ha dejado notas todavía. Deja la primera: la leerá quien llegue a ese ${larga(e)}.`}</p>`}
+    ${raices.length ? `<div class="nt-lista">${[...porEp].map(([ep, l]) => `<div class="nt-ep"><h4>${corta(e)} ${ep}</h4>${l.map((n) => `${nota(n, e, datos)}${resp.filter((r) => r.responde_a === n.id).map((r) => nota(r, e, { ...datos, respuesta: true })).join("")}`).join("")}</div>`).join("")}</div>`
+      : `<p class="tenue nt-nada">${nBloq ? "Aún no has llegado a ninguna." : "Nadie ha dejado notas todavía."}</p>`}
     ${nBloq ? `<p class="nt-bloq"><span aria-hidden="true">鍵</span> ${nBloq === 1 ? "Hay 1 nota" : `Hay ${nBloq} notas`} más adelante (${datos.bloqueadas.map((b) => `${corta(e)} ${b.episodio}`).join(", ")}): se abren al llegar.</p>` : ""}
   </section>`;
 }
@@ -100,21 +112,21 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
   };
   const f = caja.querySelector("[data-nt-form]");
   if (f) {
-    const t = f.texto, n = f.querySelector(".nt-cuenta");
-    t.addEventListener("input", () => { n.textContent = `${t.value.length}/500`; });
+    cuentaLetras(f);
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const ep = Math.trunc(+f.ep.value), b = f.querySelector("button[type=submit]");
-      if (!t.value.trim()) return;
+      const x = lo(f);
+      if (!x) return;
       if (!(ep >= 1) || ep > +f.ep.max) { aviso(`Solo en un ${larga(e)} al que ya has llegado (hasta el ${llegado(e)}).`); return; }
       b.disabled = true;
-      try { await nube.escribeNota(mediaId, ep, t.value); Hitos.marca("notas"); await recarga(`Nota guardada en el ${larga(e)} ${ep}.`); }
+      try { await nube.escribeNota(mediaId, ep, x.texto, null, x.puntos); Hitos.marca("notas"); await recarga(`Nota guardada en el ${larga(e)} ${ep}.`); }
       catch (err) { aviso(queFallo(err)); b.disabled = false; }
     });
   }
   // Uno solo para la caja (se repinta dentro): onclick, no addEventListener
   caja.onclick = async (ev) => {
-    const c = ev.target.closest("[data-contesta]"), bo = ev.target.closest("[data-borra-nota]"), a = ev.target.closest("[data-cierra-ficha]");
+    const c = ev.target.closest("[data-contesta]"), bo = ev.target.closest("[data-borra-nota]"), ed = ev.target.closest("[data-edita-nota]"), a = ev.target.closest("[data-cierra-ficha]");
     if (a) { alCerrar?.(); return; }
     if (c) {
       const art = c.closest(".nt-n");
@@ -129,6 +141,24 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
         if (!tx.trim()) return;
         b.disabled = true;
         try { await nube.escribeNota(null, null, tx, c.dataset.contesta); await recarga("Respuesta guardada."); }
+        catch (err) { aviso(queFallo(err)); b.disabled = false; }
+      });
+      return;
+    }
+    if (ed) {
+      const n = datos.notas.find((x) => x.id === ed.dataset.editaNota), cuerpo = ed.closest(".nt-c");
+      cuerpo.innerHTML = `<form class="nt-form nt-edita">${n.responde_a ? "" : `<div class="nt-datos">${casillaPuntos(n.nota)}</div>`}<textarea rows="3" maxlength="500" aria-label="Tu nota">${esc(n.texto)}</textarea>
+        <div class="nt-form-pie"><small class="nt-cuenta" hidden></small><button type="button" class="enlace" data-cancela>Cancelar</button><button class="btn primario" type="submit">Guardar</button></div></form>`;
+      const f2 = cuerpo.querySelector("form");
+      cuentaLetras(f2);
+      f2.querySelector("textarea").focus();
+      f2.querySelector("[data-cancela]").addEventListener("click", () => pinta(caja, mediaId, datos, { alCerrar }));
+      f2.addEventListener("submit", async (e2) => {
+        e2.preventDefault();
+        const x = lo(f2), b = f2.querySelector("button[type=submit]");
+        if (!x) return;
+        b.disabled = true;
+        try { await nube.editaNota(n.id, x.texto, x.puntos); await recarga(); }
         catch (err) { aviso(queFallo(err)); b.disabled = false; }
       });
       return;

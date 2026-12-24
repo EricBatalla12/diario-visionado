@@ -53,9 +53,12 @@ git add -u
 git reset -q -- .gitignore
 git status --porcelain --untracked-files=all -- web herramientas supabase worker | awk '/^\?\? / {print substr($0, 4)}' | grep -v '\.~lock' | while read -r f; do git add -- "$f"; done
 git diff --cached --name-status | sed 's/^/   /'
-[ -n "$(git diff --cached --name-only)" ] || para "No hay nada que publicar."
+# Lo de la rama puede estar ya en commits (uno por punto, 24-12): entonces solo hay que subirlos
+HECHOS=$(git rev-list --count main..HEAD)
+[ "$HECHOS" = 0 ] || { echo "   y $HECHOS commits ya hechos:"; git log --oneline main..HEAD | sed 's/^/   /'; }
+[ -n "$(git diff --cached --name-only)" ] || [ "$HECHOS" != 0 ] || para "No hay nada que publicar."
 
-if git diff --cached -U0 | grep -E '^\+' | grep -qE 'sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'; then
+if { git diff --cached -U0; git diff -U0 main HEAD; } | grep -E '^\+' | grep -qE 'sb_secret_[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'; then
   para "Hay algo que parece una clave secreta en lo que entra. Revísalo antes de publicar."
 fi
 
@@ -63,7 +66,8 @@ if [ $SECO = 1 ]; then git reset -q; echo "(en seco: no se ha hecho nada; huella
 
 echo "── Commit y push"
 case "$COAUTOR" in ""|Co-Authored-By:*) ;; *) COAUTOR="Co-Authored-By: $COAUTOR" ;; esac
-if [ -n "$COAUTOR" ]; then git commit -q -m "$MSG" -m "$COAUTOR"; else git commit -q -m "$MSG"; fi || para "No se pudo hacer el commit."
+if [ -z "$(git diff --cached --name-only)" ]; then echo "(nada suelto: se suben los commits que hay)"
+elif [ -n "$COAUTOR" ]; then git commit -q -m "$MSG" -m "$COAUTOR"; else git commit -q -m "$MSG"; fi || para "No se pudo hacer el commit."
 git push -q origin HEAD:main || { echo "✗ El push a main falló. El commit está en «$RAMA», sin publicar."; exit 1; }
 git fetch -q . HEAD:main 2>/dev/null || git branch -f main HEAD
 git log --oneline -1

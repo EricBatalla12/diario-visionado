@@ -1,0 +1,10 @@
+[Unit]
+Description=Copia de KIROKU cada domingo (o al encender, si estaba apagado)
+
+[Timer]
+OnCalendar=Sun 12:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

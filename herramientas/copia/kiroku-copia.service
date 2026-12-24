@@ -1,0 +1,7 @@
+[Unit]
+Description=Copia cifrada de la base de datos de KIROKU
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/Proyectos/diario-visionado/herramientas/copia/copia.sh

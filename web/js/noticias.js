@@ -9,7 +9,6 @@ const CLAVE = "kiroku:noticias", CLAVE_IDIOMA = "kiroku:noticias-idioma", CLAVE_
 let memoria = null, enCamino = null;
 
 export const conIngles = () => localStorage.getItem(CLAVE_IDIOMA) === "todas";
-export const ponIngles = (si) => { try { localStorage.setItem(CLAVE_IDIOMA, si ? "todas" : "es"); } catch {} };
 // 21-12 (Eric: «que puedas seguir a ciertos periódicos»): qué fuentes sigues, en
 // este navegador. Sin elegir, las de español (y las de inglés si antes marcaste
 // «También en inglés»).

@@ -428,7 +428,6 @@ export function borra(uid) {
   avisa("borra");
 }
 
-export const puedeDeshacer = () => historial.length > 0;
 // Sin `op`, la última; con ella, esa (si aún está en el historial)
 export function deshaz(op = null) {
   const i = op ? historial.indexOf(op) : historial.length - 1;
@@ -480,12 +479,6 @@ export async function ponPerfil(cambios) {
   return yo;
 }
 export function ponLocal(cambios) { yo = { ...yo, ...cambios }; avisa("operador"); }
-
-export async function ponAlias(alias) {
-  yo = await cambiaPerfil(yo.id, { alias });
-  avisa("operador");
-  return yo;
-}
 
 // ── Fichas de AniList ────────────────────────────────────────────────────
 const CLAVE_SINC = () => `kiroku:sinc:${yo?.id}`;

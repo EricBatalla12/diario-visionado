@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /visita/
+
+Sitemap: https://kiroku.el-grimorio.workers.dev/sitemap.xml

@@ -14,6 +14,33 @@ export { VERSION, esBeta, visto, marcaVisto, hayNuevo } from "./novedad.js";
 
 export const PARCHES = [
   {
+    id: "1.0.3",
+    version: "1.0.3",
+    fecha: "diciembre de 2026",
+    titulo: "Más a mano",
+    jp: "手",
+    secciones: [
+      { titulo: "Nuevo", ico: "新", items: [
+        "**Notas por episodio**: puedes **editarlas** y, si quieres, **puntuar el episodio** de 0 a 10. Vale también solo la puntuación, y no cambia la nota del título.",
+        "**Contesta a un intercambio por mensaje**: en **Buzón → Intercambios**, **Responder** abre el chat con las dos cartas a la vista, y ahí mismo aceptas o rechazas (si sois amigos).",
+        "En el **perfil de otra persona**, botón **Ranking** para ver el suyo.",
+        "**Términos de uso**, y **Privacidad** explica para qué se usa cada dato y cuánto tiempo.",
+      ] },
+      { titulo: "Cambios", ico: "調", items: [
+        "**Gacha** en el móvil: la carta, mucho más grande, y los botones de **Invocar** siempre a la vista. Lo que puedes recoger hoy, arriba.",
+        "**La ficha**: cada sección en su caja, y **Recomendar** a lo ancho, encima de las notas por episodio.",
+        "**Archivo** en el móvil: las cartas van siempre de dos en dos.",
+        "Cuando termina un anime que sigues, el aviso lleva su portada y dura más.",
+        "Fuera el botón de **Traducir** y el **reto del año**.",
+      ] },
+      { titulo: "Arreglado", ico: "直", items: [
+        "Al entrar con Discord o Google desde una dirección sin https, a veces daba error a la primera.",
+        "**Tus meses** solo cuenta lo que tienes en Visto y Revisto.",
+        "Si AniList está caído, te lo dice claro.",
+      ] },
+    ],
+  },
+  {
     id: "1.0.2",
     version: "1.0.2",
     fecha: "diciembre de 2026",

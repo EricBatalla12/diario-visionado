@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 22-12-2026: publicada la 1.0.2, segunda tanda** (huellas `eed1e8b9ccef013b`, 100 archivos; batería de 84).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: la 1.0.3, hecha en la rama `seguridad-y-pulido`, sin publicar.** Publicada: la 1.0.2, segunda tanda (commit `e046898`, huellas `eed1e8b9ccef013b`, 100 archivos; batería de 84).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -8,6 +8,26 @@ decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar a
 se prueba y se publica, y la arquitectura.
 
 ## Empezar aquí (21-12-2026)
+
+- **1.0.3, SIN PUBLICAR (24-12), en `seguridad-y-pulido`** (sale de `pruebas`; un commit por punto; `publica.sh` sube los
+  commits que haya). **Antes: Eric ejecuta `2027-01-03-notas-y-cambios.sql`** (`listo` true). Lleva:
+  - De la lista de Eric (24-12): Gacha del móvil con el altar grande e Invocar pegado abajo (`.invocar-x`; lo del día, en la tira
+    `.gch-hoy`); ficha por cajas y Recomendar (`.rc-banda`) encima de las notas; **quitados Traducir y el reto del año** (67
+    logros; `reto.js` y `traducir.js` ya no existen: lo de abajo que hable de ellos es historia); Archivo del móvil siempre a
+    dos por fila (sin ⊞); mezcla discreta; aviso de terminado con portada; «Tus meses», solo Visto y Revisto. Prueba `arreglos.mjs`.
+  - `segura.js`: siempre https y sin punto final, antes que nada (el login volvía a otro origen y fallaba a la primera; deducido,
+    sin confirmar con quien le pasaba).
+  - Notas por episodio: editar (`kiroku_nota_edita`) y puntuar (`notas_ep.nota`, 0-10 en medios, opcional; con ella el texto puede
+    ir vacío); la web lo enseña si `kiroku_notas` trae `puntua`. Intercambios en el chat: `mensajes.cambio` (copia de las dos
+    cartas), `kiroku_escribe(…, p_cambio)`, «Responder» en Buzón → Intercambios (solo amigos), `.msj-tratos` arriba del chat.
+    `fake-sinpuntua` imita la base sin la migración. Pruebas `pg_notas_cambios.sql`, `notas.mjs`, `cambio-chat.mjs`.
+  - Seguridad (`docs/seguridad.md`): `secretos.sh`, `pg_permisos.sql` (todas las tablas con dos usuarios: una tabla nueva entra
+    sola), `pg_carrera.sh`, copia semanal cifrada (`herramientas/copia/`, `docs/copias.md`, `copia_bd.sh`; la monta Eric).
+  - Repaso: `#/terminos` (en `legal.js`), título y descripción por vista (`DESCRIPCION` en `app.js`: **vista nueva → la suya**),
+    `img/og.png`, favicon, `robots.txt`, `sitemap.xml`, 404 propia (`worker/no-encontrada.js`), `repaso.mjs` (13 pantallas).
+    `CONTACTO.nombre` y `.correo` de `config.js` están en «[RELLENAR…»: publicada, la web no los enseña.
+  - **Falta que Eric decida**: modelo de «Tu registro» (3, en `web/_prueba/modelos.html`; Claude recomienda el 1) y el Gacha en
+    el servidor (`docs/ideas/gacha-servidor.md`). El repo de GitHub es público: recomendado ponerlo privado.
 
 - **Publicada la 1.0** el 21-12 (Eric: «prefiero que salga ya la 1.0, y así la gente va probando, pon un disclaimer de
   que pueden haber bugs»): commit `879152a`, huellas `1756278db0381b22`, 96 de 96. Batería entera antes: 72 de 72 (dos

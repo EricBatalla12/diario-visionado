@@ -287,7 +287,7 @@ function tarjeta(m, por = null) {
         <p title="${esc([m.studio, ...(m.genres || []).slice(0, 3).map((g) => genero(g))].filter(Boolean).join(" · "))}">${esc([FORMATOS[m.format] || m.format, m.seasonYear].filter(Boolean).join(" · "))}</p>
         ${por ? `<p class="mz-por" title="${esc(por)}">${esc(por)}</p>` : ""}</div>
     </div>
-    ${ya ? botonYa(m.id, ya) : `<button class="t-anade" data-anade="${m.id}">＋ Pendiente</button>`}
+    ${ya ? botonYa(m.id, ya) : `<button class="t-anade" data-anade="${m.id}" title="Añadir a pendientes" aria-label="Añadir «${esc(falso.titulo)}» a pendientes">＋</button>`}
   </article>`;
 }
 
@@ -345,8 +345,8 @@ function pintaExplorar(raiz, { abreFicha }) {
     ${opciones("estado", ESTADOS_AL, "Estado", filtros.estado)}
     ${tipo === "MANGA" ? opciones("pais", PAISES, "País", filtros.pais) : ""}
     ${opciones("orden", ORDENES, "Orden", filtros.orden)}
-    <label class="ex-ocultar"><input type="checkbox" data-ocultar ${filtros.ocultar ? "checked" : ""}> Ocultar lo que ya tengo</label>
-    ${tipo === "ANIME" ? Verlo.casilla(filtros.plat) : ""}
+    <div class="ex-casillas"><label class="ex-ocultar"><input type="checkbox" data-ocultar ${filtros.ocultar ? "checked" : ""}> Ocultar lo que ya tengo</label>
+      ${tipo === "ANIME" ? Verlo.casilla(filtros.plat) : ""}</div>
     ${botonFuera()}
     ${Object.keys(filtros).some((k) => k !== "tipo" && filtros[k]) ? `<button class="btn ex-limpia" data-limpia>✕ Quitar filtros</button>` : ""}
   </section>
@@ -558,7 +558,7 @@ async function resultadosMezcla(caja, elegidas, abreFicha) {
       mzRecien.add(m.id);
       const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
       aviso(`«${e.titulo}» a pendientes.`);
-      if (b.isConnected) b.outerHTML = `<button class="t-ya" data-anade="${m.id}">✓ En el archivo</button>`;
+      if (b.isConnected) b.outerHTML = botonYa(m.id, e);
       return;
     }
     ya ? abreFicha(ya.uid) : abreFicha(null, m);

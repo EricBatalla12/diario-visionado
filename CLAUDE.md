@@ -74,6 +74,11 @@ se prueba y se publica, y la arquitectura.
     `.id-amigo`; el kanji del rango junto al nombre, solo con foto) y la minifoto (`.id-avatar .emblema`) arriba, que tapaba el
     nivel. En Comparar, «Pendiente de los dos» es ahora **«Para ver juntos»** (`#cp-juntos`, el primero; sorteo con `elige()` y las
     notas de ambos, sin lo no estrenado y sin manga si hay otra cosa). `comparar.mjs`. Va también `gacha.mjs` (altar al 90 %).
+  - **Ocho de interfaz (25-12, sin publicar; Eric: «haz las ocho»)**, prueba `interfaz.mjs`: radar con el número debajo del género y
+    el ancho según el más largo; Ranking del móvil en rejilla (cinco por fila); `.ex-casillas` y los filtros de Explorar en una
+    fila desde 1280; **lo elegido, siempre naranja** (`--c` de `.chip`; los estados ponen el suyo); en Explorar, «＋» sobre la
+    portada (`.t-anade`) y, ya apuntado, su estado arriba a la izquierda (`.t-ya`); perfil desde 1000 px con cifras y botones a la
+    derecha; Gente del móvil con filtro y buscador en una fila; «Tasas» despegado.
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

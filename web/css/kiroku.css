@@ -413,7 +413,7 @@ kbd {
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip {
-  --c: var(--texto);
+  --c: var(--naranja);   /* 24-12: lo elegido, siempre naranja; los estados ponen el suyo */
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 12px; font: 600 13px var(--f-hud); letter-spacing: .01em;
   color: var(--texto-2); border: 1px solid var(--linea-2); background: var(--panel);
@@ -426,6 +426,7 @@ kbd {
 .chip small { font: 600 12px var(--f-hud); font-variant-numeric: tabular-nums; color: var(--texto-3); }
 .chip:hover { color: var(--texto); border-color: var(--c); }
 .chip.on { background: var(--c); border-color: var(--c); color: var(--negro); }
+.filtros > .chips .chip[data-v="todos"]:not(.on)::before { background: var(--texto); }
 .filtros > .chips .chip.on::before { background: var(--negro); }
 .chip.on small { color: rgba(6, 6, 9, .65); }
 .sep { width: 1px; height: 22px; background: var(--linea-2); margin: 0 6px; }
@@ -737,7 +738,7 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
 .radar { max-width: 360px; margin: 0 auto; }
 .r-forma { fill: rgba(255, 107, 26, .22); stroke: var(--naranja); stroke-width: 2; filter: drop-shadow(0 0 8px rgba(255, 107, 26, .5)); }
 .r-pt { fill: var(--naranja-2); }
-.r-et { fill: var(--texto-2); font: 600 10px var(--f-hud); dominant-baseline: middle; }
+.r-et { fill: var(--texto-2); font: 600 11px var(--f-hud); dominant-baseline: middle; }
 .r-et tspan { fill: var(--naranja); font-family: var(--f-mono); }
 
 .histo, .meses { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 18px; }
@@ -1105,12 +1106,15 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
 .em-t b { display: block; font: 700 13.5px/1.2 var(--f-hud); }
 .em-t small { font: 11px var(--f-mono); color: var(--texto-3); }
 .em-reloj { font: 800 17px var(--f-mono); color: var(--cian); text-shadow: 0 0 12px rgba(57, 216, 255, .5); }
-.t-carta { display: grid; gap: 6px; }
+.t-carta { position: relative; display: grid; }
 .t-carta .carta-marco { cursor: pointer; }
 .t-gen { color: var(--naranja-2) !important; }
-.t-anade, .t-ya { height: 34px; font: 700 11.5px var(--f-hud); letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--linea-2); background: var(--panel); transition: all .15s; }
-.t-anade:hover { background: var(--naranja); border-color: var(--naranja); color: var(--negro); }
-.t-ya { color: var(--c, var(--verde)); border-color: color-mix(in srgb, var(--c, var(--verde)) 35%, transparent); }
+/* 24-12: «＋» en la esquina de la portada y, ya apuntado, su estado arriba a la
+   izquierda, como en el Archivo (antes, un botón a lo ancho debajo de cada una) */
+.t-anade { position: absolute; z-index: 4; right: 8px; bottom: 8px; display: grid; place-items: center; width: 36px; height: 36px; font: 700 18px/1 var(--f-hud); color: var(--texto); border: 1px solid var(--naranja); background: rgba(6, 6, 9, .82); transition: background .15s, color .15s; }
+.t-anade:hover, .t-anade:focus-visible { background: var(--naranja); color: var(--negro); }
+.t-ya { position: absolute; z-index: 4; left: 8px; top: 8px; max-width: calc(100% - 60px); padding: 3px 7px; font: 700 10.5px var(--f-hud); color: var(--negro); border: 0; background: var(--c, var(--verde)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-carta:has(.t-anade) .carta-pie { padding-right: 50px; }
 .t-tuyo .carta-marco { outline: 2px solid var(--c); outline-offset: -2px; }
 .cargar-mas { display: grid; place-items: center; margin-top: 26px; }
 
@@ -3259,7 +3263,7 @@ dialog.aviso-modal[open] { animation: abreFicha .25s cubic-bezier(.2, .9, .2, 1)
 /* ── 0.9.7 «Pulido»: botones en letra normal ──────────────────────────────
    Las mayúsculas espaciadas se quedan en las etiquetas pequeñas (rótulos,
    cifras, sellos); en lo que se pulsa, letra normal, como .btn y .chip. */
-:is(.tm-modos button, .cn-anade, .t-anade, .t-ya, .gch-modo, .fi-borra, .pa-btns button, .aviso button, .wg-mas, .sg-aviso-btn, .btn-sagas) { text-transform: none; letter-spacing: .01em; }
+:is(.tm-modos button, .cn-anade, .gch-modo, .fi-borra, .pa-btns button, .aviso button, .wg-mas, .sg-aviso-btn, .btn-sagas) { text-transform: none; letter-spacing: .01em; }
 
 /* ── 0.9.7 «Pulido»: movimiento ───────────────────────────────────────────
    Pulsar: botones y chips se hunden un poco y vuelven con muelle */

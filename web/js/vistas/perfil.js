@@ -208,13 +208,15 @@ const mini = (p) => `<button class="mini" data-uid="${esc(p.e.uid)}"><span>${esc
 function radar(s) {
   const top = [...s.generos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   if (top.length < 3) return `<p class="tenue">Faltan datos de género.</p>`;
-  const R = 92, C = 120, max = top[0][1];
+  const R = 80, C = 120, max = top[0][1];
   const p = (i, v) => { const a = -Math.PI / 2 + i / top.length * Math.PI * 2; return [C + Math.cos(a) * R * v, C + Math.sin(a) * R * v]; };
   const anillos = [0.25, 0.5, 0.75, 1].map((k) => `<polygon class="rej" points="${top.map((_, i) => p(i, k).join(",")).join(" ")}"/>`).join("");
   const radios = top.map((_, i) => `<line class="rej" x1="${C}" y1="${C}" x2="${p(i, 1)[0]}" y2="${p(i, 1)[1]}"/>`).join("");
   const forma = top.map(([, n], i) => p(i, n / max).join(",")).join(" ");
-  const etiquetas = top.map(([g, n], i) => { const [x, y] = p(i, 1.2); return `<text x="${x}" y="${y}" class="r-et" text-anchor="${x < C - 5 ? "end" : x > C + 5 ? "start" : "middle"}">${esc(genero(g))} <tspan>${n}</tspan></text>`; }).join("");
-  return `<svg viewBox="-40 0 320 240" class="graf radar" role="img" aria-label="Géneros más vistos">${anillos}${radios}
+  // El número, debajo del género: en una línea, los largos se salían por los lados en el móvil (24-12)
+  const etiquetas = top.map(([g, n], i) => { const [x, y] = p(i, 1.2); return `<text x="${x}" y="${y - 5}" class="r-et" text-anchor="${x < C - 5 ? "end" : x > C + 5 ? "start" : "middle"}">${esc(genero(g))}<tspan x="${x}" dy="12">${n}</tspan></text>`; }).join("");
+  const lado = Math.max(40, ...top.map(([g], i) => Math.abs(p(i, 1.2)[0] - C) + genero(g).length * 6.1 * (Math.abs(p(i, 1.2)[0] - C) > 5 ? 1 : .5) + 4 - C));
+  return `<svg viewBox="${-lado} 4 ${240 + lado * 2} 232" class="graf radar" role="img" aria-label="Géneros más vistos">${anillos}${radios}
     <polygon class="r-forma" points="${forma}"/>${top.map(([, n], i) => `<circle class="r-pt" cx="${p(i, n / max)[0]}" cy="${p(i, n / max)[1]}" r="3"/>`).join("")}${etiquetas}</svg>`;
 }
 

@@ -134,7 +134,7 @@ function pintaGente(caja) {
   </nav>
   <div class="ops-filtros" data-zona="${zona.slice(5)}">
     ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
-    <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Buscar por @alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
+    <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
   </div>
   <div class="ops" data-zona="${zona.slice(5)}">
     <section class="ops-lista"></section>

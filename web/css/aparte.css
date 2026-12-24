@@ -1245,7 +1245,6 @@ html[data-rayas="no"] .wr-pant::before, html[data-rayas="no"] .wr-pant::after { 
 .ops-indice { display: none; }
 @media (max-width: 1320px) {
   .ops-indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-  .ops-indice .chip i { font-style: normal; color: var(--naranja); margin-right: 4px; }
   .ops-sem, .ops-inv, .ops-feed { scroll-margin-top: 80px; }
   /* 22-12: pestañas. Con la gente, también «Invitar» (debajo) */
   .ops:not([data-zona="lista"]) > .ops-lista, .ops:not([data-zona="lista"]) .ops-inv,
@@ -1255,7 +1254,8 @@ html[data-rayas="no"] .wr-pant::before, html[data-rayas="no"] .wr-pant::after { 
 @media (max-width: 720px) {
   .ops-indice { flex-wrap: nowrap; gap: 6px; }
   .ops-indice .chip { flex: 1 1 auto; min-width: 0; justify-content: center; padding-inline: 6px; }
-  .ops-busca { flex: 1 1 100%; }
+  .ops-filtros { gap: 8px; }
+  .ops-busca { flex: 1 1 150px; min-width: 0; }
   .opt-af.sin-pct { display: none; }   /* sin el texto de al lado, «Afinidad» se quedaba sola */
 }
 /* Apoyar: el segundo objetivo, más pequeño (0.9.9) */
@@ -1662,3 +1662,31 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .err-lista small b { color: var(--naranja); }
 .adm-que { max-width: 60ch; } .adm-que > p { margin-bottom: 0; color: var(--texto-2); font-size: 13.5px; }
 @media (max-width: 340px) { .id-acc { flex-wrap: wrap; } }   /* con la letra grande, cinco botones no caben en una fila */
+
+/* ── 24-12: interfaz, ocho cosas (interfaz.mjs) ─────────────────────────── */
+/* Ranking en el móvil: cinco por fila, sin hueco a la derecha, y los botones de
+   la vista a la altura del título */
+@media (max-width: 720px) {
+  .tier-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(47px, 1fr)); gap: 5px; }
+  .tier-c { width: auto; height: auto; aspect-ratio: 52 / 74; }
+  .tier-vacio { grid-column: 1 / -1; }
+  .vista-cab:has(> .tier-conmuta) { align-items: center; }
+  .vista-cab > .tier-conmuta { margin: 0 0 0 auto; }
+  .t-anade { width: 40px; height: 40px; }
+}
+/* Gacha: «Tasas» estaba pegado al calendario */
+.gacha-lado .calendario + .p-tit { margin-top: 22px; }
+/* Explorar en el ordenador: los filtros, en una fila */
+.ex-casillas { display: grid; align-content: center; }
+@media (min-width: 721px) {
+  .ex-filtros .sel { flex: 1 1 104px; min-width: 0; max-width: 190px; }
+  .ex-casillas { align-self: center; }
+  .ex-casillas .ex-ocultar { min-height: 24px; }
+}
+/* Tu perfil en el ordenador: las cifras y los botones, a la derecha */
+@media (min-width: 1000px) {
+  .id-op:has(.id-acc) .id-datos { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; align-items: center; }
+  .id-op:has(.id-acc) .id-datos > * { grid-column: 1; }
+  .id-op:has(.id-acc) .id-cifras { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+  .id-op:has(.id-acc) .id-acc { grid-column: 2; grid-row: 2 / span 2; align-self: start; margin-top: 14px; }
+}

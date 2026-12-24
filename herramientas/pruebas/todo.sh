@@ -7,7 +7,7 @@
 # (GitHub va a tirones). Acaba en error si alguna no dice «Todo bien».
 cd "$(dirname "$0")"
 export S="${S:-$(mktemp -d)}"; mkdir -p "$S"
-TODAS="hoy cuentas gacha092 episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha gacha-servidor recuerdos cambios ajustes tutorial parche perfil escaparate demo buscador explorar ayuda fotos amigos v095 v096 album vuelo invitar zona anchura v099 foto kofi version edit navidad trailer ir comentarios ak instalar legal borrar orden pausa diario notas reacciones barra canon privtitulo mezcla gusto presentacion generos apartados compartir calendario noticias votacion mensajes visita rapido menu otros terminados estrecho hitos editar limpia pulido fresco arreglos cambio-chat noencontrada historial fallos enlace plataformas repaso misiones offline copia varios"
+TODAS="hoy cuentas gacha092 episodios comparar interfaz importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha gacha-servidor recuerdos cambios ajustes tutorial parche perfil escaparate demo buscador explorar ayuda fotos amigos v095 v096 album vuelo invitar zona anchura v099 foto kofi version edit navidad trailer ir comentarios ak instalar legal borrar orden pausa diario notas reacciones barra canon privtitulo mezcla gusto presentacion generos apartados compartir calendario noticias votacion mensajes visita rapido menu otros terminados estrecho hitos editar limpia pulido fresco arreglos cambio-chat noencontrada historial fallos enlace plataformas repaso misiones offline copia varios"
 LISTA=(${@:-$TODAS}); n=${PARTE%/*}; de=${PARTE#*/}; mal=()
 una() { timeout 300 node "$1.mjs" > "$S/$1.log" 2>&1; grep -q 'Todo bien' "$S/$1.log"; }
 for i in "${!LISTA[@]}"; do

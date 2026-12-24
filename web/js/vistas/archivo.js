@@ -217,7 +217,7 @@ export function pinta(raiz, { stats, primera }) {
   <section class="filtros panel ${filtrosAbiertos ? "abiertos" : ""}">
     <div class="chips" role="group" aria-label="Estado">
       ${["todos", ...Object.keys(ESTADOS)].map((k) => `<button class="chip ${f.estado === k ? "on" : ""}" data-f="estado" data-v="${k}"
-        style="--c:${k === "todos" ? "var(--texto)" : ESTADOS[k].color}">${k === "todos" ? "Todos" : ESTADOS[k].nombre}<small>${cuentaEst(k)}</small></button>`).join("")}
+        style="--c:${k === "todos" ? "var(--naranja)" : ESTADOS[k].color}">${k === "todos" ? "Todos" : ESTADOS[k].nombre}<small>${cuentaEst(k)}</small></button>`).join("")}
     </div>
     <div class="filtros-fila">
       <label class="campo-busca"><span>⌕</span><input id="f-texto" type="search" placeholder="Filtrar…" value="${esc(f.texto)}" autocomplete="off"></label>

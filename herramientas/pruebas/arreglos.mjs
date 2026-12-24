@@ -68,4 +68,14 @@ ok(va("http://kiroku.el-grimorio.workers.dev/?a=1#/hoy") === "https://kiroku.el-
 ok(va("https://kiroku.el-grimorio.workers.dev./") === "https://kiroku.el-grimorio.workers.dev/", "el punto final se quita");
 ok(["https://kiroku.el-grimorio.workers.dev/", "http://localhost:8640/", "http://127.0.0.1:8640/", "http://192.168.1.5:8640/"].every((x) => va(x) === null), "la dirección buena y en local, sin tocar");
 ok(/<script src="js\/segura\.js"><\/script>[\s\S]*<script type="module"/.test(readFileSync(`${WEB}/index.html`, "utf8")), "va antes que la web");
+// 24-12 (Eric): en el perfil de un amigo, «Amigos» y no «Sois amigos»: los cinco botones, sin texto cortado
+for (const w of [411, 360, 300]) {
+  const db = dbBase(121); db.amistades = [{ de: db.perfiles[1].id, para: db.perfiles[0].id, creado: "2026-12-01T00:00:00Z", aceptada: "2026-12-02T00:00:00Z" }];
+  const t = await abre({ db, w, h: 850, movil: true }), { p } = t; await p.waitForSelector(".hoy");
+  await p.evaluate((a) => { location.hash = `#/@${a}/perfil`; }, db.perfiles[1].alias); await p.waitForSelector(".id-acc .am-si"); await espera(900);
+  const r = await p.evaluate(() => [...document.querySelectorAll(".id-acc .btn")].map((b) => { const g = document.createRange(); g.selectNodeContents(b); const a = b.getBoundingClientRect(), x = g.getBoundingClientRect(); return [b.textContent.trim(), Math.round(Math.min(x.left - a.left, a.right - x.right))]; }));
+  ok(r.length === 5 && r.some(([x]) => /^友?Amigos$/.test(x)) && r.every(([, m]) => m >= 4), `${w}: los cinco botones del perfil de un amigo caben`, JSON.stringify(r));
+  ok(await p.evaluate(() => { const v = document.querySelector(".visita-movil .visita"); return Math.abs(v.querySelector("em").getBoundingClientRect().left - v.querySelector("b").getBoundingClientRect().left) < 1; }), `${w}: la @ de «Estás viendo a», alineada con el nombre`);
+  await p.screenshot({ path: `${process.env.S || "/tmp"}/amigos-${w}.png` }); await t.cierra();
+}
 fin();

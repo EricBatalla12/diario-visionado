@@ -2832,7 +2832,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .nav .visita { display: none; }
   .visita-movil:not(:empty) { display: block; padding: 10px 16px 0; }
   .visita-movil .visita { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(57, 216, 255, .35); background: rgba(57, 216, 255, .06); }
-  .visita-movil .visita em { display: inline; margin-left: 6px; }
+  .visita-movil .visita em { display: inline; }
 
   /* Sin teletipo ni pie: el estado del guardado ya sale en la ficha */
   .pie { display: none; }

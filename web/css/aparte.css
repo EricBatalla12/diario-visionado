@@ -1655,3 +1655,4 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .err-lista small { display: block; margin-top: 5px; color: var(--texto-3); overflow-wrap: anywhere; }
 .err-lista small b { color: var(--naranja); }
 .adm-que { max-width: 60ch; } .adm-que > p { margin-bottom: 0; color: var(--texto-2); font-size: 13.5px; }
+@media (max-width: 340px) { .id-acc { flex-wrap: wrap; } }   /* con la letra grande, cinco botones no caben en una fila */

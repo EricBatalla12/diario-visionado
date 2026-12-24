@@ -80,7 +80,7 @@ export const quita = (p, que) => haz(async () => {
 export function boton(p, { corto = false } = {}) {
   if (!hayAmigos() || !p || p.id === yoMismo().id) return "";
   const r = relacion(p.id), d = `data-amistad="${esc(p.id)}" data-nombre="${esc(p.nombre)}"`;
-  if (r === "amigos") return `<button class="btn am-boton am-si" ${d} data-que="amigos" title="Pulsa para dejar de ser amigos"><i>友</i>${corto ? "Amigos" : "Sois amigos"}</button>`;
+  if (r === "amigos") return `<button class="btn am-boton am-si" ${d} data-que="amigos" title="Pulsa para dejar de ser amigos"><i>友</i>Amigos</button>`;
   if (r === "enviada") return `<button class="btn am-boton am-espera" ${d} data-que="enviada" title="Pulsa para cancelarla"><i>待</i>${corto ? "Enviada" : "Solicitud enviada"}</button>`;
   if (r === "recibida") return `<span class="am-par"><button class="btn primario am-boton" ${d} data-que="acepta"><i>友</i>Aceptar amistad</button><button class="btn" ${d} data-que="recibida">Rechazar</button></span>`;
   return `<button class="btn am-boton" ${d} data-que="pide"><i>＋</i>${corto ? "Amistad" : "Pedir amistad"}</button>`;

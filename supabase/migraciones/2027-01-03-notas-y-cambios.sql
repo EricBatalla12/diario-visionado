@@ -188,6 +188,13 @@ end $$;
 revoke all on function public.kiroku_mensajes(uuid, timestamptz) from public, anon;
 grant execute on function public.kiroku_mensajes(uuid, timestamptz) to authenticated;
 
+-- 3. Repaso de seguridad: cuántas fotos tiene cada uno solo se lo dice a él
+create or replace function public.kiroku_fotos_ficheros(dueno uuid)
+returns integer
+language sql stable security definer set search_path = public
+as $$ select count(*)::integer from storage.objects where bucket_id = 'fotos' and name like dueno::text || '/%'
+     and dueno = auth.uid()   -- cuántas tiene otro no es cosa tuya $$;
+
 select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'notas_ep' and column_name = 'nota')
    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'mensajes' and column_name = 'cambio')
    and to_regprocedure('public.kiroku_nota_edita(uuid, text, numeric)') is not null
@@ -196,6 +203,7 @@ select exists (select 1 from information_schema.columns where table_schema = 'pu
    and to_regprocedure('public.kiroku_escribe(uuid, text, uuid)') is not null
    and to_regprocedure('public.kiroku_escribe(uuid, text)') is null
    and position('puntua' in pg_get_functiondef('public.kiroku_notas(integer)'::regprocedure)) > 0
-   and position('cambio_mio' in pg_get_functiondef('public.kiroku_mensajes(uuid, timestamptz)'::regprocedure)) > 0 as listo;
+   and position('cambio_mio' in pg_get_functiondef('public.kiroku_mensajes(uuid, timestamptz)'::regprocedure)) > 0
+   and position('auth.uid()' in pg_get_functiondef('public.kiroku_fotos_ficheros(uuid)'::regprocedure)) > 0 as listo;
 
 commit;

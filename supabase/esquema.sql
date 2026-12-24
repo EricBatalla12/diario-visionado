@@ -1725,7 +1725,8 @@ create trigger kiroku_tope_fotos before insert on public.fotos for each row exec
 create or replace function public.kiroku_fotos_ficheros(dueno uuid)
 returns integer
 language sql stable security definer set search_path = public
-as $$ select count(*)::integer from storage.objects where bucket_id = 'fotos' and name like dueno::text || '/%' $$;
+as $$ select count(*)::integer from storage.objects where bucket_id = 'fotos' and name like dueno::text || '/%'
+     and dueno = auth.uid()   -- cuántas tiene otro no es cosa tuya $$;
 revoke all on function public.kiroku_fotos_ficheros(uuid) from public, anon;
 grant execute on function public.kiroku_fotos_ficheros(uuid) to authenticated;
 

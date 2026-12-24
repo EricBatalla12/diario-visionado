@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: publicada la 1.0.3** (commit `82bd16c`, huellas `af107ceefd5eda12`, 128 archivos; batería de 91 en verde).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: publicada la 1.0.3** (commit `82bd16c`; lo último, `9845e15`, huellas `d4c11110c33a21fd`, 128 archivos; batería de 91 en verde).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -70,7 +70,7 @@ se prueba y se publica, y la arquitectura.
     - **Admin**: el texto de cada pestaña, plegado («¿Qué es esto?», `.adm-que`).
     - Con las letras de verdad en las pruebas salieron dos desbordes, arreglados: las pestañas del perfil en el móvil y, en Gente,
       un nombre largo se comía las insignias (`.opt-nom`).
-  - **Hechas después de publicar (24-12, sin publicar)**: cabecera del perfil sin nada repetido (fuera `.id-kanji-mini` y
+  - **Publicado el 24-12 por la noche** (`9845e15`, huellas `d4c11110c33a21fd`, 91 de 91): cabecera del perfil sin nada repetido (fuera `.id-kanji-mini` y
     `.id-amigo`; el kanji del rango junto al nombre, solo con foto) y la minifoto (`.id-avatar .emblema`) arriba, que tapaba el
     nivel. En Comparar, «Pendiente de los dos» es ahora **«Para ver juntos»** (`#cp-juntos`, el primero; sorteo con `elige()` y las
     notas de ambos, sin lo no estrenado y sin manga si hay otra cosa). `comparar.mjs`. Va también `gacha.mjs` (altar al 90 %).

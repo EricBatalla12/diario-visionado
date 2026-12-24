@@ -10,6 +10,7 @@
 //
 // Ko-fi espera un 200; si no, reintenta con el mismo message_id. Un token
 // malo da 403 (reintentarlo no sirve de nada, pero tampoco hace daño).
+import { noEncontrada } from "./no-encontrada.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../web/js/config.js";
 
 // Lo que se pasa a Supabase: lo justo para apuntar el pago. Ni nombre, ni
@@ -242,6 +243,6 @@ export default {
     if (pathname === "/api/kofi") return kofi(req);
     if (pathname === "/api/tiktok") return tiktok(req);
     if (pathname.startsWith("/api/cal/")) return calendario(req);
-    return new Response("No encontrado", { status: 404 });
+    return noEncontrada(req);
   },
 };

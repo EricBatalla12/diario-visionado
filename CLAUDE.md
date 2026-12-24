@@ -79,6 +79,11 @@ se prueba y se publica, y la arquitectura.
     fila desde 1280; **lo elegido, siempre naranja** (`--c` de `.chip`; los estados ponen el suyo); en Explorar, «＋» sobre la
     portada (`.t-anade`) y, ya apuntado, su estado arriba a la izquierda (`.t-ya`); perfil desde 1000 px con cifras y botones a la
     derecha; Gente del móvil con filtro y buscador en una fila; «Tasas» despegado.
+  - **Ficha sin cajas (25-12, sin publicar; Eric eligió «las líneas» entre tres modelos)**: título y línea hasta el borde
+    (`.ficha .fi-sec .p-tit::before`). «Añadir la saga» una sola vez: la línea de arriba (`.sg-aviso`) y, si no falta ninguna
+    canon, el botón de Temporadas. Notas por episodio plegadas (`data-nt-abre`/`data-nt-cierra`; sin empezar y sin notas, no sale).
+    «＋» sobre la portada en «Si te gustó esto»; el Ranking, con un podio (`.ic-rank`) en vez de 格. Eric no quiso traducir
+    las etiquetas de AniList. **Pide ideas que quiten, no que añadan** (carga visual y mecánica).
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

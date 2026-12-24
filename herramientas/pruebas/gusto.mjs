@@ -51,7 +51,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await p.evaluate(() => document.querySelector(".gu-c [data-gu-anade]").click()); await espera(900);
   let e = await p.evaluate((id) => window.__fakeDb().entradas.find((x) => x.usuario === id && x.media_id === 600000), ERIC);
   const b = await p.evaluate(() => { const x = document.querySelector(".gu-c [data-gu-anade]"); return [x.disabled, x.textContent]; });
-  ok(e?.estado === "pendiente" && b[0] && /✓ Pendiente/.test(b[1]), `${w}: «＋ Pendiente» lo apunta`, JSON.stringify([e?.estado, b]));
+  ok(e?.estado === "pendiente" && b[0] && b[1] === "✓", `${w}: el «＋» de la portada lo apunta`, JSON.stringify([e?.estado, b]));
   await p.evaluate(() => [...document.querySelectorAll(".avisos button, .aviso button")].find((x) => /Deshacer/.test(x.textContent))?.click()); await espera(900);
   e = await p.evaluate((id) => window.__fakeDb().entradas.find((x) => x.usuario === id && x.media_id === 600000), ERIC);
   ok(!e && await p.evaluate(() => !document.querySelector(".gu-c [data-gu-anade]").disabled), `${w}: Deshacer lo quita y el botón vuelve`);

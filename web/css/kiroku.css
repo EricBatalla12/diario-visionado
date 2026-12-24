@@ -472,7 +472,8 @@ kbd {
 .conmuta { display: flex; border: 1px solid var(--linea-2); height: 40px; }
 .conmuta button { width: 40px; font-size: 16px; color: var(--texto-3); }
 .conmuta button.on { background: var(--naranja); color: var(--negro); }
-/* 22-12: el tercer botón (格, el Ranking) es un enlace */
+/* 22-12: el tercer botón (el Ranking, un podio) es un enlace */
+.ic-rank { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .conmuta > a { display: grid; place-items: center; width: 40px; font: 700 15px "Zen Kaku Gothic New", sans-serif; color: var(--texto-3); text-decoration: none; }
 .conmuta > a:hover, .conmuta button:hover { color: var(--texto); }
 .tier-conmuta { width: fit-content; margin-top: 10px; }
@@ -2085,44 +2086,19 @@ body.arrastrando .avisos { transform: translateY(calc(-1 * var(--alto-soltar, 0p
 .soltar-caja.ya.encima { background: none; transform: none; box-shadow: none; border-color: var(--linea-2); }
 .soltar-caja.ya.encima i, .soltar-caja.ya.encima b { color: var(--texto-3); }
 
-/* Aviso de saga arriba de la ficha: portadas en abanico, texto y botón,
-   con un brillo que lo recorre para que no pase desapercibido */
+/* Aviso de saga arriba de la ficha: una línea (25-12) */
 #fi-saga-aviso:empty { display: none; }
 #fi-saga-aviso { margin: 22px 30px 0; }
-.sg-aviso {
-  position: relative; overflow: hidden; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
-  padding: 12px 16px 12px 14px; text-align: left; color: var(--texto);
-  background: linear-gradient(100deg, rgba(255, 107, 26, .2), rgba(255, 107, 26, .05) 60%, transparent), var(--negro);
-  border: 1px solid rgba(255, 107, 26, .55); box-shadow: 0 0 24px -8px rgba(255, 107, 26, .6), inset 0 1px 0 rgba(255, 255, 255, .06);
-  transition: border-color .2s, box-shadow .2s, transform .15s;
-}
-.sg-aviso::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .12) 50%, transparent 65%);
-  transform: translateX(-100%); animation: sgBrillo 3.2s ease-in-out 1s infinite;
-}
-@keyframes sgBrillo { 40%, 100% { transform: translateX(100%); } }
-.sg-buscando { cursor: default; grid-template-columns: minmax(0, 1fr); }
-.sg-aviso:hover { border-color: var(--naranja); box-shadow: 0 0 30px -6px rgba(255, 107, 26, .8), inset 0 1px 0 rgba(255, 255, 255, .08); }
-.sg-aviso:active { transform: translateY(1px); }
-.sg-aviso-pila { position: relative; width: calc(44px + (var(--n) - 1) * 16px); height: 64px; }
-.sg-aviso-pila img {
-  position: absolute; top: 0; left: calc(var(--i) * 16px); width: 44px; height: 64px; object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, .25); box-shadow: 0 4px 12px rgba(0, 0, 0, .7);
-  transform: rotate(calc((var(--i) - 1.5) * 5deg)); transform-origin: bottom center; z-index: calc(10 - var(--i));
-  transition: transform .25s;
-}
-.sg-aviso:hover .sg-aviso-pila img { transform: rotate(calc((var(--i) - 1.5) * 9deg)) translateY(-2px); }
-.sg-aviso-t { display: grid; gap: 3px; min-width: 0; }
-.sg-aviso-t b { font: 700 14px var(--f-hud); letter-spacing: .1em; text-transform: uppercase; }
+.sg-aviso { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 0; text-align: left; color: var(--texto-2); border-block: 1px solid var(--linea); }
+.sg-buscando { cursor: default; }
+.sg-aviso-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.sg-aviso-t b { font: 600 13.5px var(--f-hud); }
 .sg-aviso-t b i { font-style: normal; color: var(--naranja); }
-.sg-aviso-t small { font: 12.5px/1.4 var(--f-texto); color: var(--texto-2); }
-.sg-aviso-btn {
-  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; white-space: nowrap;
-  font: 700 12px var(--f-hud); letter-spacing: .1em; text-transform: uppercase; color: var(--negro); background: var(--naranja);
-}
-.sg-aviso-btn i { font-style: normal; transition: transform .2s; }
-.sg-aviso:hover .sg-aviso-btn i { transform: translateX(3px); }
+.sg-aviso-t small { font: 11.5px var(--f-mono); color: var(--texto-3); }
+.sg-aviso-btn { flex: none; font: 700 13px var(--f-hud); color: var(--naranja); }
+.sg-aviso-btn i { font-style: normal; }
+.sg-aviso:hover .sg-aviso-btn { color: var(--naranja-2); }
+.sg-todo[hidden] { display: none; }
 
 /* Añadir la saga entera: el botón va en la cabecera de Temporadas y el
    formulario se despliega debajo de la fila de portadas */
@@ -2961,13 +2937,7 @@ body.visitando .vista { --naranja: var(--cian); }
   .carta-flotante { --escala-flotante: .6; }
   .soltar-caja i { font-size: 18px; }
   .soltar-caja b { font-size: 9.5px; letter-spacing: .06em; }
-  #fi-saga-aviso { margin: 14px 10px 0; }
-  .sg-aviso { grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 10px; }
-  .sg-aviso-pila { height: 52px; width: calc(36px + (var(--n) - 1) * 12px); }
-  .sg-aviso-pila img { width: 36px; height: 52px; left: calc(var(--i) * 12px); }
-  .sg-aviso-t b { font-size: 12px; }
-  .sg-aviso-t small { font-size: 11.5px; }
-  .sg-aviso-btn { grid-column: 1 / -1; justify-content: center; padding: 9px; }
+  #fi-saga-aviso { margin: 14px 14px 0; }
   /* Consola en móvil: el dial a la izquierda, episodios y tipo a su lado */
   .reg { padding: 12px 10px; }
   .reg::before { font-size: 84px; top: 52px; }
@@ -3263,7 +3233,7 @@ dialog.aviso-modal[open] { animation: abreFicha .25s cubic-bezier(.2, .9, .2, 1)
 /* ── 0.9.7 «Pulido»: botones en letra normal ──────────────────────────────
    Las mayúsculas espaciadas se quedan en las etiquetas pequeñas (rótulos,
    cifras, sellos); en lo que se pulsa, letra normal, como .btn y .chip. */
-:is(.tm-modos button, .cn-anade, .gch-modo, .fi-borra, .pa-btns button, .aviso button, .wg-mas, .sg-aviso-btn, .btn-sagas) { text-transform: none; letter-spacing: .01em; }
+:is(.tm-modos button, .cn-anade, .gch-modo, .fi-borra, .pa-btns button, .aviso button, .wg-mas, .btn-sagas) { text-transform: none; letter-spacing: .01em; }
 
 /* ── 0.9.7 «Pulido»: movimiento ───────────────────────────────────────────
    Pulsar: botones y chips se hunden un poco y vuelven con muelle */
@@ -3461,17 +3431,6 @@ html[data-navidad] .logo::before {
 /* ── 1.0 (AK): retoques del test de usabilidad ───────────────────────── */
 .fi-com-ok { display: block; min-height: 18px; margin-top: 4px; font: 600 11.5px var(--f-mono); color: var(--texto-3); }
 .fi-com-ok.si { color: var(--verde); }
-/* AK-2: «Añadir la saga» salía arriba, en naranja y más llamativo que tu registro,
-   y se pulsaba sin querer. Ahora discreto: sin fondo naranja, sin brillo que pasa
-   ni resplandor; el botón, con borde */
-.sg-aviso { gap: 14px; padding: 8px 12px; background: var(--negro); border-color: var(--linea-2); box-shadow: none; }
-.sg-aviso::after { content: none; }
-.sg-aviso:hover { border-color: var(--naranja); box-shadow: none; }
-.sg-aviso-pila { height: 48px; width: calc(33px + (var(--n) - 1) * 12px); }
-.sg-aviso-pila img { width: 33px; height: 48px; left: calc(var(--i) * 12px); }
-.sg-aviso-t b { font-size: 12.5px; }
-.sg-aviso-t small { font-size: 12px; color: var(--texto-3); }
-.sg-aviso-btn { padding: 7px 12px; color: var(--naranja); background: none; border: 1px solid var(--naranja); }
 /* AK-4: visitando a otro, se ve claro y se sale fácil */
 .visita-sal { display: grid; place-items: center; width: 30px; height: 30px; margin-left: 4px; color: var(--cian); text-decoration: none; font: 700 15px var(--f-mono); border: 1px solid rgba(57, 216, 255, .5); }
 .visita-sal:hover, .visita-sal:focus-visible { background: var(--cian); color: var(--negro); }
@@ -3610,7 +3569,9 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 @media (max-width: 720px) { .p-diario { padding: 16px 14px; } .dr-cifras dd { font-size: 18px; } .dr-cifras > div { min-width: 0; flex: 1 1 30%; } }
 
 /* ── Notas por episodio (1.0, A) ──────────────────────────────────────── */
-.nt-form, .nt-resp-form { display: grid; gap: 8px; margin-bottom: 14px; }
+.nt-form[hidden], .nt-abre[hidden] { display: none; }
+.nt-abre { min-height: 34px; padding: 5px 12px; font-size: 12px; }
+.nt-form:not([hidden]), .nt-resp-form { display: grid; gap: 8px; margin-bottom: 14px; }
 .nt-ep-in { display: flex; align-items: center; gap: 10px; font: 600 10.5px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--texto-3); }
 .nt-ep-in input { width: 80px; min-height: 34px; padding: 4px 8px; background: var(--negro); border: 1px solid var(--linea-2); color: var(--texto); font: 700 15px var(--f-mono); }
 .nt-form textarea, .nt-resp-form textarea { width: 100%; min-height: 64px; resize: vertical; padding: 9px 12px; outline: none; font: 13px/1.55 var(--f-mono); color: var(--texto); caret-color: var(--naranja);
@@ -3925,19 +3886,21 @@ button.dr-c:hover, button.dr-c:focus-visible { outline: 1px solid var(--naranja-
 .vista.entra { animation: vistaEntra .16s ease-out; }
 @keyframes vistaEntra { from { opacity: .35; } }
 
-/* ── Ficha: cada sección en su caja (Eric, 24-12: «destacar más la separación») ── */
-.ficha :is(#fi-det, #fi-saga, #fi-notas, #fi-otros, #fi-reac, #fi-gusto) > .fi-sec, .ficha > .fi-fila {
-  margin-top: 14px; padding: 18px 20px 20px; border: 1px solid var(--linea-2); border-top: 2px solid color-mix(in srgb, var(--naranja) 55%, var(--linea-2)); background: rgba(6, 6, 9, .5);
-}
-.ficha .fi-sec > .p-tit, .ficha .fi-sec > summary > .p-tit { font-size: 19px; }
+/* ── Ficha: secciones sin caja, con el título y una línea hasta el borde (Eric, 25-12) ── */
+.ficha :is(#fi-det, #fi-saga, #fi-notas, #fi-otros, #fi-reac, #fi-gusto) > .fi-sec, .ficha > .fi-fila { margin: 34px 30px 0; padding: 0; border: 0; background: none; }
+.ficha #fi-det > .fi-sec.fi-datos { margin-top: 16px; }
+.ficha .fi-sec > .p-tit, .ficha .fi-sec > summary > .p-tit { align-items: center; font-size: 19px; }
+.ficha .fi-sec .p-tit::before { content: ""; order: 1; flex: 1 1 40px; height: 1px; background: linear-gradient(90deg, var(--naranja), var(--linea-2) 45%); }
+.ficha .fi-sec .p-tit > :not(span:first-child) { order: 2; margin-left: 0; }
+.ficha .fi-sec .p-tit > small { order: 0; }
 .ficha .fi-reco { margin-top: 14px; }
 .ficha #fi-det > .cargando { margin: 14px 30px 30px; }
 .ficha > #fi-det > .fi-sec:last-child { margin-bottom: 30px; }
+.ficha .fi-reco:not(.panel) { padding-bottom: 0; }
 @media (max-width: 720px) {
-  .ficha :is(#fi-det, #fi-saga, #fi-notas, #fi-otros, #fi-reac, #fi-gusto) > .fi-sec, .ficha > .fi-fila { margin-top: 12px; padding: 14px 12px 16px; }
+  .ficha :is(#fi-det, #fi-saga, #fi-notas, #fi-otros, #fi-reac, #fi-gusto) > .fi-sec, .ficha > .fi-fila { margin: 28px 14px 0; }
   .ficha .fi-reco { margin-top: 12px; }
 }
-.ficha .fi-reco:not(.panel) { padding-bottom: 0; }
 
 /* ── Gacha (Eric, 24-12): lo del día arriba, y en el móvil el altar llena la
    pantalla con Invocar siempre a mano ──────────────────────────────────── */

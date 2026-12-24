@@ -30,6 +30,10 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(/1 nota más adelante \(ep\. 7\)/.test(r?.bloq || ""), `${w}: la del 7, cerrada y avisada`, r?.bloq);
   ok(r?.max === "4", `${w}: solo puedes escribir hasta el 4`, r?.max);
   ok(r?.segs.join() === "3", `${w}: el 3 lleva el punto en la fila de episodios`, r?.segs.join());
+  // 25-12: el formulario, plegado hasta pulsar «Dejar nota»; Cancelar lo cierra
+  const pl = () => p.evaluate(() => [document.querySelector("[data-nt-form]").getClientRects().length > 0, document.querySelector("[data-nt-abre]").getClientRects().length > 0]);
+  const a0 = await pl(); await p.evaluate(() => document.querySelector("[data-nt-abre]").click()); const a1 = await pl(); await p.evaluate(() => document.querySelector("[data-nt-cierra]").click()); const a2 = await pl();
+  ok(JSON.stringify([a0, a1, a2]) === "[[false,true],[true,false],[false,true]]", `${w}: el formulario sale al pulsar «Dejar nota» y Cancelar lo cierra`, JSON.stringify([a0, a1, a2]));
   // Escribir en el 4
   await p.evaluate(() => { const f = document.querySelector("[data-nt-form]"); f.ep.value = "4"; f.texto.value = "El 4, qué bonito"; f.requestSubmit(); }); await espera(700);
   r = await lee();

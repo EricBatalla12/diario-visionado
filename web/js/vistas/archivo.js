@@ -229,7 +229,7 @@ export function pinta(raiz, { stats, primera }) {
       <div class="conmuta" role="group" aria-label="Vista">
         <button class="${f.modo === "cartas" ? "on" : ""}" data-f="modo" data-v="cartas" title="Cartas" aria-label="Ver en cartas">▦</button>
         <button class="${f.modo === "dossier" ? "on" : ""}" data-f="modo" data-v="dossier" title="Dossier" aria-label="Ver en lista">☰</button>
-        <a href="${esPropio() ? "#/tier" : `#/@${esc(sujetoActual().alias)}/tier`}" title="Ranking" aria-label="Ver el ranking">格</a>
+        <a href="${esPropio() ? "#/tier" : `#/@${esc(sujetoActual().alias)}/tier`}" title="Ranking" aria-label="Ver el ranking"><svg class="ic-rank" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-8h5v8M9.5 21V4h5v17M15 21v-5h5v5"/></svg></a>
       </div>
       ${f.modo === "cartas" ? `<button class="btn-sagas ${f.agrupa ? "on" : ""}" data-agrupa aria-pressed="${f.agrupa}" title="Agrupar las temporadas de un mismo anime en una carta" aria-label="Sagas">⧉ <span class="bs-t">Sagas</span></button>` : ""}
       ${esPropio() && (soloOcultos || todas.some((e) => e.soloYo)) ? `<button class="btn-sagas btn-solo ${soloOcultos ? "on" : ""}" data-solo-yo aria-pressed="${soloOcultos}" title="Solo lo que tienes como «Solo yo» (nadie más lo ve)" aria-label="Solo yo">🔒 <span class="bs-t">Solo yo</span><small>${todas.filter((e) => e.soloYo).length}</small></button>` : ""}

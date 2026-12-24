@@ -64,7 +64,7 @@ export function pinta(raiz, { abreFicha }) {
     <div class="conmuta tier-conmuta" role="group" aria-label="Vista">
       <a href="${esPropio() ? "#/archivo" : `#/@${esc(sujetoActual().alias)}/archivo`}" data-modo-arch="cartas" title="Cartas" aria-label="Ver en cartas">▦</a>
       <a href="${esPropio() ? "#/archivo" : `#/@${esc(sujetoActual().alias)}/archivo`}" data-modo-arch="dossier" title="Dossier" aria-label="Ver en lista">☰</a>
-      <button class="on" aria-pressed="true" title="Ranking" aria-label="Ranking">格</button>
+      <button class="on" aria-pressed="true" title="Ranking" aria-label="Ranking"><svg class="ic-rank" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-8h5v8M9.5 21V4h5v17M15 21v-5h5v5"/></svg></button>
     </div>
     <div class="tier-filtros">
       <div class="chips tf-anios" role="group" aria-label="Año">

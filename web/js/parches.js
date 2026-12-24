@@ -32,7 +32,9 @@ export const PARCHES = [
       ] },
       { titulo: "Cambios", ico: "調", items: [
         "**Gacha** en el móvil: la carta, mucho más grande, y los botones de **Invocar** siempre a la vista. Lo que puedes recoger hoy, arriba.",
-        "**La ficha**: cada sección en su caja, y **Recomendar** a lo ancho, encima de las notas por episodio.",
+        "**La ficha**, más despejada: secciones sin cajas, **Recomendar** a lo ancho y **Dejar nota** abre el formulario solo cuando lo pides.",
+        "**Explorar**: el **＋** va sobre la portada, y lo que ya tienes lleva su estado, como en el Archivo.",
+        "Lo que tienes elegido se marca siempre en naranja, y en el ordenador el **perfil** ocupa menos.",
         "**Tu registro**, en pestañas: **Comentario**, **Apartados**, **Fecha** y **Más**.",
         "**Archivo** en el móvil: las cartas van siempre de dos en dos.",
         "Cuando termina un anime que sigues, el aviso lleva su portada y dura más.",

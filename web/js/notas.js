@@ -58,16 +58,18 @@ function html(datos, e) {
   const pie = [raices.length ? `${raices.length} ${raices.length === 1 ? "nota" : "notas"}` : "", nBloq ? `${nBloq} más adelante` : ""].filter(Boolean).join(" · ");
   const form = social.baneado()
     ? `<p class="nt-aviso">禁 Estás baneado: mientras dure, no puedes dejar notas.</p>`
-    : hasta < 1 ? `<p class="nt-aviso">Cuando veas el primer ${larga(e)}, podrás dejarle una nota.</p>`
-    : `<form class="nt-form" data-nt-form>
+    : hasta < 1 ? ""
+    : `<form class="nt-form" data-nt-form hidden>
         <div class="nt-datos"><label class="nt-ep-in"><span>${seLee(e) ? "Capítulo" : "Episodio"}</span><input type="number" name="ep" min="1" max="${max}" value="${Math.min(Math.max(e.progreso || 1, 1), max)}" inputmode="numeric" required></label>${datos.puntua ? casillaPuntos(null) : ""}</div>
         <textarea name="texto" rows="2" maxlength="500" ${datos.puntua ? "" : "required"} placeholder="Lo que te pareció" title="Solo la lee quien haya llegado a ese ${larga(e)}"></textarea>
-        <div class="nt-form-pie"><small class="nt-cuenta" hidden></small><button class="btn primario" type="submit">Dejar nota</button></div>
+        <div class="nt-form-pie"><small class="nt-cuenta" hidden></small><button type="button" class="enlace" data-nt-cierra>Cancelar</button><button class="btn primario" type="submit">Guardar</button></div>
       </form>`;
-  return `<section class="fi-sec nt"><h3 class="p-tit"><span>Notas por ${larga(e)}</span><i>話</i>${pie ? `<small>${pie}</small>` : ""}</h3>
+  // Sin empezar y sin notas de nadie, no hay nada que enseñar ni que hacer
+  if (hasta < 1 && !raices.length && !nBloq && !social.baneado()) return "";
+  return `<section class="fi-sec nt"><h3 class="p-tit"><span>Notas por ${larga(e)}</span><i>話</i>${pie ? `<small>${pie}</small>` : ""}${form.startsWith("<form") ? `<button type="button" class="btn nt-abre" data-nt-abre>Dejar nota</button>` : ""}</h3>
     ${form}
     ${raices.length ? `<div class="nt-lista">${[...porEp].map(([ep, l]) => `<div class="nt-ep"><h4>${corta(e)} ${ep}</h4>${l.map((n) => `${nota(n, e, datos)}${resp.filter((r) => r.responde_a === n.id).map((r) => nota(r, e, { ...datos, respuesta: true })).join("")}`).join("")}</div>`).join("")}</div>`
-      : `<p class="tenue nt-nada">${nBloq ? "Aún no has llegado a ninguna." : "Nadie ha dejado notas todavía."}</p>`}
+      : ""}
     ${nBloq ? `<p class="nt-bloq"><span aria-hidden="true">鍵</span> ${nBloq === 1 ? "Hay 1 nota" : `Hay ${nBloq} notas`} más adelante (${datos.bloqueadas.map((b) => `${corta(e)} ${b.episodio}`).join(", ")}): se abren al llegar.</p>` : ""}
   </section>`;
 }
@@ -113,6 +115,10 @@ function pinta(caja, mediaId, datos, { alCerrar }) {
   const f = caja.querySelector("[data-nt-form]");
   if (f) {
     cuentaLetras(f);
+    // 25-12: el formulario, plegado hasta pulsar «Dejar nota»
+    const abre = caja.querySelector("[data-nt-abre]"), pon = (si) => { f.hidden = !si; abre.hidden = si; (si ? f.texto : abre).focus(); };
+    abre.addEventListener("click", () => pon(true));
+    f.querySelector("[data-nt-cierra]").addEventListener("click", () => pon(false));
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const ep = Math.trunc(+f.ep.value), b = f.querySelector("button[type=submit]");

@@ -886,7 +886,7 @@ async function cargaDetalle(d, id) {
   caja.innerHTML = `
     ${x.description ? `<section class="fi-sec"><h3 class="p-tit"><span>Sinopsis</span><i>あらすじ</i></h3>
       <div class="fi-sinopsis corta">${htmlSeguro(x.description)}</div><button class="enlace fi-sin-mas" type="button" hidden>Ver más</button></section>` : ""}
-    ${ranks.length || tags.length ? `<section class="fi-sec"><div class="fi-ranks">${ranks.map((r) => `<span class="rk">#${r.rank}<small>${esc(r.context)}${r.year && !r.allTime ? " " + r.year : ""}</small></span>`).join("")}</div>
+    ${ranks.length || tags.length ? `<section class="fi-sec fi-datos"><div class="fi-ranks">${ranks.map((r) => `<span class="rk">#${r.rank}<small>${esc(r.context)}${r.year && !r.allTime ? " " + r.year : ""}</small></span>`).join("")}</div>
       <div class="fi-tags">${tags.map((t) => `<span title="${t.rank}%">${esc(t.name)}</span>`).join("")}</div></section>` : ""}
     ${pers.length ? `<section class="fi-sec"><h3 class="p-tit"><span>Personajes</span><i>登場人物</i></h3>
       <div class="fi-pers">${pers.map((p) => `<figure>${p.node.image?.medium ? `<img src="${esc(p.node.image.medium)}" alt="" loading="lazy">` : ""}<figcaption>${esc(p.node.name.full)}<small>${p.role === "MAIN" ? "Principal" : p.role === "SUPPORTING" ? "Secundario" : "Extra"}</small></figcaption></figure>`).join("")}</div></section>` : ""}
@@ -952,13 +952,13 @@ function pintaGusto(d, caja, x) {
       return true;
     }).slice(0, GUSTO);
     if (!vale.length) { caja.remove(); return; }
-    caja.innerHTML = `<section class="fi-sec"><h3 class="p-tit"><span>Si te gustó esto</span><i>おすすめ</i><small>de la gente de AniList</small></h3>
+    caja.innerHTML = `<section class="fi-sec"><h3 class="p-tit"><span>Si te gustó esto</span><i>おすすめ</i></h3>
       <div class="gu-fila">${vale.map((m) => `<div class="gu-c" data-gu="${m.id}">
         <button type="button" class="gu-ver" data-gu-ver title="Ver la ficha de ${esc(tituloApi(m))}">
           <span class="gu-img">${m.coverImage?.large ? `<img src="${esc(m.coverImage.large)}" alt="" loading="lazy">` : ""}</span>
           <span class="gu-t">${esc(tituloApi(m))}</span><small>${esc(formato(m) || "")}${m.seasonYear ? " · " + m.seasonYear : ""}</small>
         </button>
-        <button type="button" class="gu-anade" data-gu-anade>＋ Pendiente</button>
+        <button type="button" class="gu-anade" data-gu-anade title="Añadir a pendientes" aria-label="Añadir «${esc(tituloApi(m))}» a pendientes">＋</button>
       </div>`).join("")}</div></section>`;
     caja.addEventListener("click", (ev) => {
       const c = ev.target.closest("[data-gu]");
@@ -969,9 +969,9 @@ function pintaGusto(d, caja, x) {
       const b = ev.target.closest("[data-gu-anade]");
       if (!b || b.disabled) return;
       const e = porMedia(m.id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente", generos: m.genres || [] });
-      b.disabled = true; b.textContent = "✓ Pendiente";
+      b.disabled = true; b.textContent = "✓";
       const op = operacion();
-      aviso(`«${e.titulo}» → Pendiente.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) { aviso("Deshecho."); b.disabled = false; b.textContent = "＋ Pendiente"; } } });
+      aviso(`«${e.titulo}» → Pendiente.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) { aviso("Deshecho."); b.disabled = false; b.textContent = "＋"; } } });
     });
   }
 }
@@ -1068,7 +1068,7 @@ async function cargaSaga(d, id) {
   const conTodo = tiene < s.cadena.length || s.cadena.some((n) => VISTAS.has(porMedia(n.id)?.estado));
   caja.innerHTML = `<section class="fi-sec fi-saga">
     <h3 class="p-tit"><span>Temporadas</span><i>シリーズ</i><small>${tieneC} de ${canon.length} en tu archivo${nEsp ? ` · ${nEsp} especial${nEsp === 1 ? "" : "es"} aparte` : ""}</small>
-      ${conTodo ? `<button class="btn sg-todo" data-sg-todo aria-expanded="false">${tiene < s.cadena.length ? "⧉ Añadir la saga" : "⧉ Nota a la saga"}</button>` : ""}</h3>
+      ${conTodo ? `<button class="btn sg-todo" data-sg-todo aria-expanded="false" ${tieneC < canon.length ? "hidden" : ""}>${tiene < s.cadena.length ? "⧉ Añadir la saga" : "⧉ Nota a la saga"}</button>` : ""}</h3>
     <ol class="sg-lista">${s.cadena.map((n, i) => {
       const mia = porMedia(n.id), es = mia ? ESTADOS[mia.estado] : null, r = mia ? rango(mia.nota) : null;
       const t = n.title.english || n.title.romaji || n.title.native || "";
@@ -1124,7 +1124,7 @@ function avisoBuscando(d, n) {
   if (!sitio) return;
   const t = sitio.querySelector(".sg-buscando b");
   if (t) { t.lastChild.textContent = ` Saga de ${n} temporadas o más`; return; }
-  sitio.innerHTML = `<div class="sg-aviso sg-buscando" role="status"><span class="sg-aviso-t"><b><i>⧉</i> Saga de ${n} temporadas o más</b><small>Buscando el resto…</small></span></div>`;
+  sitio.innerHTML = `<div class="sg-aviso sg-buscando" role="status"><span class="sg-aviso-t"><b><i>⧉</i> Saga de ${n} temporadas o más</b><small>buscando…</small></span></div>`;
 }
 const quitaBuscando = (d) => d.querySelector(".sg-buscando")?.remove();
 
@@ -1133,13 +1133,8 @@ function avisoSaga(d, s, tiene, caja, n) {
   if (!sitio) return;
   // 1.0: solo si falta alguna de las que cuentan (los especiales, aparte)
   if (tiene >= n) { sitio.innerHTML = ""; return; }
-  const portadas = s.cadena.filter((x) => x.coverImage?.large).slice(0, 4);
-  sitio.innerHTML = `<button class="sg-aviso" data-sg-aviso>
-    <span class="sg-aviso-pila" style="--n:${portadas.length}" aria-hidden="true">${portadas.map((x, i) => `<img src="${esc(x.coverImage.large)}" alt="" style="--i:${i}">`).join("")}</span>
-    <span class="sg-aviso-t"><b><i>⧉</i> Saga de ${n} temporadas</b>
-      <small>${tiene ? `Tienes ${tiene}. Añade ${n - tiene === 1 ? "la que falta" : `las ${n - tiene} que faltan`} de una vez` : "Añádelas todas de una vez"}, con una sola nota para la saga entera.</small></span>
-    <span class="sg-aviso-btn">Añadir la saga <i>▸</i></span>
-  </button>`;
+  // 25-12: una línea; mientras sale, el botón de Temporadas no (era el mismo)
+  sitio.innerHTML = `<button class="sg-aviso" data-sg-aviso><span class="sg-aviso-t"><b><i>⧉</i> Saga de ${n} temporadas</b>${tiene ? `<small>tienes ${tiene}</small>` : ""}</span><span class="sg-aviso-btn">Añadir la saga <i>▸</i></span></button>`;
   sitio.querySelector("[data-sg-aviso]").addEventListener("click", () => {
     const f = caja.querySelector(".sg-form");
     if (f.hidden) caja.querySelector("[data-sg-todo]")?.click();

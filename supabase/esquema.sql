@@ -738,6 +738,7 @@ declare
   brilla   boolean;
   eclipsa  boolean;
   piedad   integer;
+  tras     integer;   -- a la cuántas ha salido la SSR (para el historial)
   salida   jsonb := '[]'::jsonb;
   n        integer := jsonb_array_length(coalesce(p_cartas, '[]'::jsonb));
 begin
@@ -778,6 +779,7 @@ begin
   piedad := case when p_pozo = 'anime' then est.piedad_anime else est.piedad_manga end;
   for c in select * from jsonb_array_elements(p_cartas) loop
     if (c->>'rareza') not in ('n', 'r', 'sr', 'ssr') then raise exception 'kiroku_gacha_cartas: rareza desconocida'; end if;
+    tras := case when p_diaria is null and c->>'rareza' = 'ssr' then piedad + 1 end;
     if p_diaria is null then
       piedad := case when c->>'rareza' = 'ssr' then 0 else least(piedad + 1, 1000) end;
     end if;
@@ -801,7 +803,7 @@ begin
       returning * into fila;
       est.fragmentos := est.fragmentos + 1;
     end if;
-    salida := salida || jsonb_build_array(to_jsonb(fila) || jsonb_build_object('nueva', nueva, 'brilla', brilla, 'eclipsa', eclipsa));
+    salida := salida || jsonb_build_array(to_jsonb(fila) || jsonb_build_object('nueva', nueva, 'brilla', brilla, 'eclipsa', eclipsa, 'tras', tras));
   end loop;
   if p_diaria is null then
     if p_pozo = 'anime' then est.piedad_anime := piedad; else est.piedad_manga := piedad; end if;
@@ -810,6 +812,7 @@ begin
   update public.gacha set gastados = est.gastados, fragmentos = est.fragmentos, piedad_anime = est.piedad_anime,
          piedad_manga = est.piedad_manga, diaria = est.diaria, racha = est.racha, editado = now()
    where usuario = yo returning * into est;
+  perform public.kiroku_apunta_tirada(yo, case when p_diaria is null then 'tirada' else 'recuerdo' end, salida);
   return jsonb_build_object('gacha', to_jsonb(est), 'cartas', salida);
 end $$;
 
@@ -2902,6 +2905,7 @@ begin
   end if;
   update public.gacha set adviento = adviento || p_dia, fragmentos = fragmentos + case when nueva then 0 else 1 end, editado = now()
    where usuario = yo returning * into est;
+  perform public.kiroku_apunta_tirada(yo, 'regalo', jsonb_build_array(to_jsonb(fila) || jsonb_build_object('nueva', nueva, 'brilla', true, 'eclipsa', false)));
   return jsonb_build_object('gacha', to_jsonb(est), 'tickets', 0,
     'carta', to_jsonb(fila) || jsonb_build_object('nueva', nueva, 'brilla', true, 'eclipsa', false));
 end $$;
@@ -3139,6 +3143,156 @@ begin
 end $$;
 revoke all on function public.kiroku_adviento_abre(date, text) from public, anon;
 grant execute on function public.kiroku_adviento_abre(date, text) to authenticated;
+
+
+-- Lo de 2027-01-06-historial-errores-imagen.sql
+-- ── Historial del Gacha ─────────────────────────────────────────────────────
+-- Las últimas 200 cartas que te han salido (invocar, Recuerdo y regalos del
+-- adviento). Solo las ves tú; las apuntan kiroku_invoca y kiroku_adviento.
+create table if not exists public.gacha_historial (
+  id        bigint generated always as identity primary key,
+  usuario   uuid not null references public.perfiles (id) on delete cascade,
+  media_id  integer not null,
+  titulo    text not null default '',
+  pozo      text not null,
+  rareza    text not null,
+  via       text not null check (via in ('tirada', 'recuerdo', 'regalo')),
+  nueva     boolean not null default false,
+  brilla    boolean not null default false,
+  eclipse   boolean not null default false,
+  tras      smallint,   -- solo en una SSR: a la cuántas invocaciones salió
+  creado    timestamptz not null default now()
+);
+create index if not exists gacha_historial_idx on public.gacha_historial (usuario, id desc);
+alter table public.gacha_historial enable row level security;
+revoke all on public.gacha_historial from anon, authenticated;
+grant select on public.gacha_historial to authenticated;
+drop policy if exists "historial: ver el propio" on public.gacha_historial;
+create policy "historial: ver el propio" on public.gacha_historial
+  for select to authenticated using (usuario = (select auth.uid()));
+
+create or replace function public.kiroku_apunta_tirada(p_usuario uuid, p_via text, p_cartas jsonb)
+returns void
+language sql volatile security definer set search_path = public
+as $$
+  insert into public.gacha_historial (usuario, media_id, titulo, pozo, rareza, via, nueva, brilla, eclipse, tras)
+  select p_usuario, (c->>'media_id')::integer, left(coalesce(c->'media'->'title'->>'english', c->'media'->'title'->>'romaji', c->'media'->'title'->>'native', ''), 120),
+         c->>'pozo', c->>'rareza', p_via, coalesce((c->>'nueva')::boolean, false), coalesce((c->>'brilla')::boolean, false), coalesce((c->>'eclipsa')::boolean, false), (c->>'tras')::smallint
+    from jsonb_array_elements(p_cartas) with ordinality t(c, o) order by o;
+  delete from public.gacha_historial where usuario = p_usuario
+     and id < (select min(id) from (select id from public.gacha_historial where usuario = p_usuario order by id desc limit 200) x);
+$$;
+revoke all on function public.kiroku_apunta_tirada(uuid, text, jsonb) from public, anon, authenticated;
+
+-- ── Errores de la web ───────────────────────────────────────────────────────
+-- Cuando a alguien se le rompe algo, su navegador lo apunta aquí para que lo vea el
+-- admin (Admin → Errores). Agrupados, y sin decir a quién: ni quién, ni qué título.
+create table if not exists public.fallos_web (
+  huella     text primary key,
+  mensaje    text not null,
+  donde      text not null default '',
+  vista      text not null default '',
+  version    text not null default '',
+  navegador  text not null default '',
+  veces      integer not null default 1,
+  primero    timestamptz not null default now(),
+  ultimo     timestamptz not null default now()
+);
+alter table public.fallos_web enable row level security;
+revoke all on public.fallos_web from anon, authenticated;
+
+create or replace function public.kiroku_fallo(p_mensaje text, p_donde text default '', p_vista text default '', p_version text default '', p_navegador text default '')
+returns void
+language plpgsql volatile security definer set search_path = public
+as $$
+declare h text := md5(left(coalesce(p_mensaje, ''), 300) || '|' || left(coalesce(p_donde, ''), 120) || '|' || left(coalesce(p_version, ''), 20));
+begin
+  if auth.uid() is null or not exists (select 1 from public.perfiles where id = auth.uid()) or btrim(coalesce(p_mensaje, '')) = '' then return; end if;
+  update public.fallos_web set veces = least(veces + 1, 1000000), ultimo = now(), vista = left(coalesce(p_vista, ''), 40), navegador = left(coalesce(p_navegador, ''), 60) where huella = h;
+  if found then return; end if;
+  delete from public.fallos_web where ultimo < now() - interval '30 days';
+  -- 300 distintos como mucho: si se llena, no entran más hasta que se miren
+  if (select count(*) from public.fallos_web) >= 300 then return; end if;
+  insert into public.fallos_web (huella, mensaje, donde, vista, version, navegador)
+  values (h, left(p_mensaje, 300), left(coalesce(p_donde, ''), 120), left(coalesce(p_vista, ''), 40), left(coalesce(p_version, ''), 20), left(coalesce(p_navegador, ''), 60))
+  on conflict (huella) do update set veces = public.fallos_web.veces + 1, ultimo = now();
+end $$;
+revoke all on function public.kiroku_fallo(text, text, text, text, text) from public, anon;
+grant execute on function public.kiroku_fallo(text, text, text, text, text) to authenticated;
+
+create or replace function public.kiroku_fallos()
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not public.kiroku_soy_admin() then raise exception 'kiroku_admin: solo el admin'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(f) order by f.ultimo desc) from public.fallos_web f), '[]'::jsonb);
+end $$;
+revoke all on function public.kiroku_fallos() from public, anon;
+grant execute on function public.kiroku_fallos() to authenticated;
+
+-- Quitar uno (ya arreglado) o, sin huella, todos
+create or replace function public.kiroku_fallos_quita(p_huella text default null)
+returns void
+language plpgsql volatile security definer set search_path = public
+as $$
+begin
+  if not public.kiroku_soy_admin() then raise exception 'kiroku_admin: solo el admin'; end if;
+  delete from public.fallos_web where p_huella is null or huella = p_huella;
+end $$;
+revoke all on function public.kiroku_fallos_quita(text) from public, anon;
+grant execute on function public.kiroku_fallos_quita(text) to authenticated;
+
+-- ── Imagen del enlace público ───────────────────────────────────────────────
+-- La que sale al pegar tu enlace en Discord o WhatsApp (nota media, cifras y
+-- favoritos). La dibuja tu navegador y la sirve el Worker (/p/alias). Solo con el
+-- enlace público activado: al apagarlo, se borra.
+create table if not exists public.imagenes_publicas (
+  usuario  uuid primary key references public.perfiles (id) on delete cascade,
+  img      bytea not null check (octet_length(img) between 100 and 250000),
+  editado  timestamptz not null default now()
+);
+alter table public.imagenes_publicas enable row level security;
+revoke all on public.imagenes_publicas from anon, authenticated;
+
+create or replace function public.kiroku_imagen_guarda(p_img text)
+returns void
+language plpgsql volatile security definer set search_path = public
+as $$
+declare b bytea;
+begin
+  if not exists (select 1 from public.perfiles where id = auth.uid() and publico) then raise exception 'kiroku_imagen: el enlace público está apagado'; end if;
+  if p_img is null or length(p_img) > 340000 then raise exception 'kiroku_imagen: demasiado grande'; end if;
+  begin b := decode(p_img, 'base64'); exception when others then raise exception 'kiroku_imagen: no es una imagen'; end;
+  -- Solo JPEG
+  if octet_length(b) not between 100 and 250000 or substring(b from 1 for 3) <> '\xffd8ff'::bytea then raise exception 'kiroku_imagen: no es una imagen'; end if;
+  insert into public.imagenes_publicas (usuario, img) values (auth.uid(), b)
+  on conflict (usuario) do update set img = excluded.img, editado = now();
+end $$;
+revoke all on function public.kiroku_imagen_guarda(text) from public, anon;
+grant execute on function public.kiroku_imagen_guarda(text) to authenticated;
+
+-- La lee cualquiera (el Worker, sin cuenta), como kiroku_publico
+create or replace function public.kiroku_imagen(p_alias text)
+returns text
+language sql stable security definer set search_path = public
+as $$
+  select translate(encode(i.img, 'base64'), E'\n', '') from public.imagenes_publicas i join public.perfiles p on p.id = i.usuario
+   where p.alias = lower(p_alias) and p.publico
+$$;
+revoke all on function public.kiroku_imagen(text) from public;
+grant execute on function public.kiroku_imagen(text) to anon, authenticated;
+
+create or replace function public.kiroku_imagen_fuera()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.imagenes_publicas where usuario = new.id;
+  return new;
+end $$;
+revoke all on function public.kiroku_imagen_fuera() from public, anon, authenticated;
+drop trigger if exists perfiles_imagen_fuera on public.perfiles;
+create trigger perfiles_imagen_fuera after update of publico on public.perfiles
+  for each row when (old.publico and not new.publico) execute function public.kiroku_imagen_fuera();
 
 
 -- ── Borrar cuenta, también la de acceso (2026-12-20-borrar-cuenta.sql) ────────

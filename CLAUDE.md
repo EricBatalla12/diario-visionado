@@ -40,8 +40,8 @@ se prueba y se publica, y la arquitectura.
     **Set nuevo o cambio de orden en `SETS`** → también en `kiroku_sets_banner`; tasas o piedad → también en
     `kiroku_rareza_azar`/`kiroku_tira`. Pruebas `pg_gacha_servidor.sql` (sola o la última: cierra lo viejo), `pg_carrera.sh` y
     `gacha-servidor.mjs`; en la imitación, `fake-pozo=1` y `fake-cerrado=1`.
-  - **Las cuatro ideas del 24-12** (Eric: «haz las ideas»); migración `2027-01-06-historial-errores-imagen.sql`, **sin ejecutar**
-    (la web va con y sin ella; en la imitación, `fake-sin106=1`):
+  - **Las cuatro ideas del 24-12** (Eric: «haz las ideas»); migración `2027-01-06-historial-errores-imagen.sql`, ejecutada
+    (Eric, 24-12; comprobada desde fuera. La web va con y sin ella; en la imitación, `fake-sin106=1`):
     - **Fuentes en KIROKU**: `web/fuentes/*.woff2` y `web/css/fuentes.css`, hechos por `fuentes.py` (baja de Google solo si cambian
       los caracteres; en dos tandas: con más de unos 500 caracteres Google manda la fuente entera). `js/fuentes.js` ya no existe.
       Un título en japonés sale con la letra del dispositivo.
@@ -56,6 +56,20 @@ se prueba y se publica, y la arquitectura.
       `kiroku_publico`) al activar o copiar el enlace y cada semana; tabla `imagenes_publicas`, que se vacía al apagarlo.
       **Sin probar en Discord ni WhatsApp de verdad** (hace falta publicar).
     - Pruebas `pg_historial.sql`, `historial.mjs`, `fallos.mjs`, `enlace.mjs` (con `IMG=1`, portadas de verdad).
+  - **Tres ideas más del 24-12** (Eric: «3, 4 y 5»):
+    - **Solo en mis plataformas**: `web/js/verlo.js` (de ahí sale también «Dónde verlo» de la ficha). Casilla en Explorar (solo
+      anime y sin estudio; `filtros.plat`, en la consulta `licensedById_in` con los ids de `IDS`, y luego se quita aquí lo que solo
+      está en otra zona) y en «¿Qué veo hoy?» (`pref.plat`; dónde está cada pendiente, `enlaces()` de 50 en 50, 14 días en
+      `kiroku:donde`). Las elegidas, en ese navegador (`kiroku:mis-plataformas`), sin migración. Prueba `plataformas.mjs`
+      (`REAL=1`, AniList de verdad).
+    - **Pruebas en GitHub** (`.github/workflows/pruebas.yml`, en cada push; no publica ni frena la publicación): la batería en seis
+      partes (`PARTE=2/6`, `OTRA=1` repite la que falle), la base de datos (cada `pg_*.sql` sola, `BASE=HEAD`; sin `pg_test` ni
+      `pg_banner`) y sintaxis, secretos, `visita.py` y `version.py`. `web/_prueba/` no va en git: allí la hace `prepara.py` (con
+      `datos/semilla.json`), sin modo demo (`demo.mjs` no corre). **Prueba nueva → en `TODAS` de `todo.sh`.** Rutas fijas, no:
+      `WEB` de `lib.mjs`.
+    - **Admin**: el texto de cada pestaña, plegado («¿Qué es esto?», `.adm-que`).
+    - Con las letras de verdad en las pruebas salieron dos desbordes, arreglados: las pestañas del perfil en el móvil y, en Gente,
+      un nombre largo se comía las insignias (`.opt-nom`).
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

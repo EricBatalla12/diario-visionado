@@ -9,6 +9,7 @@ import { suma, alDia, emitidos, porEpisodios } from "../progreso.js";
 import { conectaDeslizar } from "../deslizar.js";
 import { horario, deFichas, lunes, sigo } from "../episodios.js";
 import * as E from "../elegir.js";
+import * as Verlo from "../verlo.js";
 import * as misiones from "../misiones.js";
 import * as noticias from "../noticias.js";
 import { diasACambio } from "../gacha.js";
@@ -320,13 +321,20 @@ function pintaMisiones() {
 misiones.escucha(pintaMisiones);
 
 // ── ¿Qué veo hoy? ────────────────────────────────────────────────────────
+// 1.0.3: «Solo en mis plataformas». Dónde está cada pendiente lo dice AniList: se
+// pide al marcarla y se guarda 14 días. El manga no entra (no está en ninguna).
+let mirandoPlat = false;
+const pideDonde = () => propias().filter((e) => e.estado === "pendiente" && e.mediaId && e.tipo !== "manga").map((e) => e.mediaId);
+const conPlat = () => Boolean(pref.plat && Verlo.misPlataformas().length);
+const poolDe = (lista) => E.candidatos(lista, pref.tiempo, pref.ganas).filter((e) => !conPlat() || Verlo.enAlguna(Verlo.dondeDe(e.mediaId)));
 function queVeo(lista) {
-  const pool = E.candidatos(lista, pref.tiempo, pref.ganas);
+  const pool = poolDe(lista);
   const sel = (k, etq, l) => `<label class="sel"><span>${etq}</span><select data-q="${k}">${l.map((x) => `<option value="${x.id}" ${pref[k] === x.id ? "selected" : ""} ${x.desc ? `title="${esc(x.desc)}"` : ""}>${x.nombre}</option>`).join("")}</select></label>`;
   const e = elegido && entrada(elegido), hay = e && e.estado === "pendiente";
   return `<h2 class="p-tit"><span>¿Qué veo hoy?</span><i>何見る</i><small>${pool.length} pendiente${pool.length === 1 ? "" : "s"}</small></h2>
     <div class="qv-fila">${sel("tiempo", "Tengo", E.TIEMPOS)}${sel("ganas", "Me apetece", E.GANAS)}
-      <button class="btn primario qv-boton" data-elige ${pool.length ? "" : "disabled"}>${!pool.length ? "Nada" : hay ? "Otro ↻" : "Elige"}</button></div>
+      <button class="btn primario qv-boton" data-elige ${pool.length && !mirandoPlat ? "" : "disabled"}>${mirandoPlat ? "Mirando…" : !pool.length ? "Nada" : hay ? "Otro ↻" : "Elige"}</button></div>
+    ${Verlo.casilla(conPlat())}
     ${hay ? tarjetaElegido(lista, e) : ""}`;
 }
 
@@ -342,7 +350,21 @@ function tarjetaElegido(lista, e) {
 
 function conectaQue(caja, abreFicha) {
   const repinta = () => { caja.innerHTML = queVeo(propias()); };
+  const recuerda = () => { try { localStorage.setItem("kiroku:que-veo", JSON.stringify(pref)); } catch {} };
+  const mira = async () => {
+    if (!conPlat() || mirandoPlat) return;
+    const faltan = pideDonde().some((id) => !Verlo.dondeDe(id));
+    if (!faltan) return;
+    mirandoPlat = true; repinta();
+    try { await Verlo.cargaDonde(pideDonde()); }
+    catch { pref.plat = false; recuerda(); aviso("AniList no contesta: ahora no se puede mirar en qué plataformas está."); }
+    mirandoPlat = false; if (caja.isConnected) repinta();
+  };
+  const ponPlat = (v) => { pref.plat = v; elegido = null; recuerda(); repinta(); mira(); };
+  const eligePlat = () => Verlo.elige((l) => ponPlat(l.length > 0), repinta);
+  mira();
   caja.onchange = (ev) => {
+    if (ev.target.matches("[data-plat]")) return ev.target.checked && !Verlo.misPlataformas().length ? eligePlat() : ponPlat(ev.target.checked);
     const q = ev.target.closest("[data-q]");
     if (!q) return;
     pref[q.dataset.q] = q.value; elegido = null;
@@ -351,8 +373,9 @@ function conectaQue(caja, abreFicha) {
     caja.querySelector(`[data-q="${q.dataset.q}"]`)?.focus({ preventScroll: true });
   };
   caja.onclick = (ev) => {
+    if (ev.target.closest("[data-plat-edita]")) return eligePlat();
     if (ev.target.closest("[data-elige]")) {
-      const pool = E.candidatos(propias(), pref.tiempo, pref.ganas);
+      const pool = poolDe(propias());
       const e = E.elige(propias(), pool, salidos);
       if (!e) return;
       elegido = e.uid;

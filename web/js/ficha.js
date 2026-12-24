@@ -7,6 +7,7 @@ import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, titulo
 import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube, propias } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
+import { plataformas } from "./verlo.js";
 import * as AM from "./amigos.js";
 import { otrosDe, perfilCorto, haySoloYo, hayApartados } from "./nube.js";
 import { boton as botonRecomendar } from "./recos.js";
@@ -973,33 +974,6 @@ function pintaGusto(d, caja, x) {
       aviso(`«${e.titulo}» → Pendiente.`, { accion: "Deshacer", alPulsar: () => { if (deshaz(op)) { aviso("Deshecho."); b.disabled = false; b.textContent = "＋ Pendiente"; } } });
     });
   }
-}
-
-// Dónde verlo. Los enlaces vienen en la misma petición que la sinopsis (no
-// cuesta ninguna más) y el hueco está puesto desde que se abre la ficha, así
-// que al llegar no se mueve nada. AniList no dice en qué países vale cada
-// enlace: delante van las plataformas que funcionan en España y el resto
-// (Hulu, Bilibili TV, los canales de YouTube para Asia…) se queda tras «＋N».
-const EN_ESPANA = new Map([["Crunchyroll", "Crunchyroll"], ["Netflix", "Netflix"], ["Amazon Prime Video", "Prime Video"], ["Prime Video", "Prime Video"],
-  ["Disney Plus", "Disney+"], ["Max", "HBO Max"], ["Apple TV+", "Apple TV+"], ["YouTube", "YouTube"]]);
-const OTRA_ZONA = /asia|india|\b(?:jp|us|gb|in)\b/i;
-export function plataformas(x) {
-  const aqui = new Map(), fuera = new Map();
-  for (const l of x?.externalLinks || []) {
-    if (l.type !== "STREAMING" || l.isDisabled || !l.site) continue;
-    const url = String(l.url || "").replace(/^http:/i, "https:");
-    if (!/^https:\/\//i.test(url)) continue;
-    const nombre = EN_ESPANA.get(l.site), grupo = nombre && !OTRA_ZONA.test(l.notes || "") ? aqui : fuera;
-    const clave = nombre || l.site;
-    // Un enlace por plataforma; el del canal entero, solo si no hay otro
-    const canal = /channel/i.test(l.notes || "");
-    if (grupo.has(clave) && (canal || !grupo.get(clave).canal)) continue;
-    grupo.set(clave, { nombre: clave, url, nota: l.notes || "", canal, color: /^#[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "" });
-  }
-  // Las que ya están delante no se repiten detrás
-  for (const k of aqui.keys()) fuera.delete(k);
-  const orden = [...new Set(EN_ESPANA.values())];
-  return { aqui: [...aqui.values()].sort((a, b) => orden.indexOf(a.nombre) - orden.indexOf(b.nombre)), fuera: [...fuera.values()] };
 }
 
 function pintaDonde(caja, x) {

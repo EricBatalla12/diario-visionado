@@ -265,7 +265,7 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
     <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
     <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span>${emblema(p)}</div>
     <div class="opt-d">
-      <h3>${esc(p.nombre)} ${insignia(eclipse)}${insigniaFundador(esFundador(p.creado))}${insigniaAnios(aniosDe(p.creado))} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
+      <h3><span class="opt-nom">${esc(p.nombre)}</span> ${insignia(eclipse)}${insigniaFundador(esFundador(p.creado))}${insigniaAnios(aniosDe(p.creado))} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
       ${tituloPropio(p) ? `<p class="opt-titulo">«${esc(tituloPropio(p))}»</p>` : ""}
       <p class="opt-alias">@${esc(p.alias)} · ${esc(s.op.rango.nombre)} <i>${s.op.rango.jp}</i></p>
       ${af && (af.pct != null || af.enComun) ? `<div class="opt-af ${af.pct == null ? "sin-pct" : ""}"><span>Afinidad</span>${af.pct == null

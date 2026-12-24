@@ -1048,6 +1048,10 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
 .ex-filtros .sel { min-width: 130px; }
 .ex-tipo { align-self: center; }
 .ex-ocultar { display: flex; align-items: center; gap: 8px; min-height: 36px; font: 500 12.5px var(--f-hud); color: var(--texto-2); cursor: pointer; }
+.vl-solo { display: flex; align-items: center; gap: 8px; }
+.vl-cambia { min-width: 36px; min-height: 36px; padding: 0; border: 0; background: none; font-size: 16px; line-height: 1; color: var(--texto-3); cursor: pointer; }
+.vl-cambia:hover, .vl-cambia:focus-visible { color: var(--naranja); }
+.hoy-que .vl-solo { margin-top: 8px; }
 .ex-ocultar input { accent-color: var(--naranja); width: 16px; height: 16px; }
 .ex-limpia { margin-left: auto; }
 .ex-nada { padding: 30px 0; text-align: center; }
@@ -2441,6 +2445,9 @@ body.visitando .vista { --naranja: var(--cian); }
 .opt-nv { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 1px 6px; white-space: nowrap; font: 800 10px var(--f-mono); background: var(--naranja); color: var(--negro); }
 .opt-d { min-width: 0; }
 .opt-d h3 { margin: 0; padding-right: 40px; font: 800 22px/1.1 var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Con un nombre largo se acorta el nombre, no se pierden las insignias */
+.opt-d h3:has(> .opt-nom) { display: flex; align-items: baseline; }
+.opt-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .opt-nom ~ * { flex: none; }
 .opt-tu { font: 700 9.5px var(--f-mono); color: var(--negro); background: var(--naranja); padding: 1px 5px; vertical-align: middle; letter-spacing: .1em; }
 .opt-alias { margin: 3px 0 10px; font: 11.5px var(--f-mono); color: var(--texto-3); }
 .opt-alias i { font: 700 11px "Zen Kaku Gothic New", sans-serif; font-style: normal; color: var(--naranja-2); }

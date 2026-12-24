@@ -1568,6 +1568,7 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .pf-pest { display: flex; gap: 4px; margin: 18px 0 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--linea); }
 .pf-pest .ed-pest { background: none; cursor: pointer; }
 .pf-pest small { font: 11px var(--f-mono); letter-spacing: 0; color: var(--texto-3); }
+@media (max-width: 480px) { .pf-pest { gap: 0; } .pf-pest .ed-pest { flex: 1 1 auto; justify-content: center; padding-inline: 4px; letter-spacing: .02em; gap: 6px; } }
 .pf-tab > .escaparate { margin-top: 0; }
 .pf-tab > .escaparate > .p-tit { display: none; }   /* ya lo dice la pestaña */
 
@@ -1653,3 +1654,4 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .err-lista code { display: block; font: 600 13px/1.45 var(--f-mono); color: var(--texto); overflow-wrap: anywhere; }
 .err-lista small { display: block; margin-top: 5px; color: var(--texto-3); overflow-wrap: anywhere; }
 .err-lista small b { color: var(--naranja); }
+.adm-que { max-width: 60ch; } .adm-que > p { margin-bottom: 0; color: var(--texto-2); font-size: 13.5px; }

@@ -63,7 +63,7 @@ function cabecera() {
     opiniones: "Lo que cada uno escribió del ranking de operadores al leer el aviso de honestidad (0.9.9). Es opcional: cuántos lo han leído y quién opinó.",
   }[pestana];
   return `<header class="vista-cab"><h1 class="vista-tit"><span>Admin</span><i>管理</i></h1>
-    <p class="vista-sub">${sub}</p>
+    <details class="pv-mas adm-que"><summary>¿Qué es esto?</summary><p>${sub}</p></details>
     <div class="chips" role="tablist">${Object.entries(PESTANAS).map(([k, t]) => `<button class="chip ${pestana === k ? "on" : ""}" data-adm-p="${k}" role="tab" aria-selected="${pestana === k}">${t}${k === "errores" && social.fallosNuevos() ? ` <small>${social.fallosNuevos()}</small>` : k === "reportes" && social.reportesSinMirar() ? ` <small>${social.reportesSinMirar()}</small>` : ""}</button>`).join("")}</div></header>`;
 }
 

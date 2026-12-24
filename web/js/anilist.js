@@ -210,6 +210,16 @@ export async function refrescar(ids, { fondo = false } = {}) {
   return out;
 }
 
+// Los enlaces de muchos títulos («Solo en mis plataformas» de ¿Qué veo hoy?), de 50
+// en 50; `alLlegar(ids, medias)` tras cada tanda
+const ENLACES = "externalLinks { site url type color notes isDisabled }";
+export async function enlaces(ids, alLlegar) {
+  for (let i = 0; i < ids.length; i += 50) {
+    const lote = ids.slice(i, i + 50), d = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id ${ENLACES} } } }`, { ids: lote });
+    alLlegar(lote, d.Page.media);
+  }
+}
+
 // El catálogo de una temporada: 7 días si ya pasó, 3 horas si es la actual o
 // una futura (entran títulos y cambia la popularidad). En los dos casos deja
 // de valer en cuanto sale un episodio de los que se anunciaban.
@@ -239,6 +249,7 @@ export async function explorar(f, page = 1) {
     d1: f.anio ? +f.anio * 10000 : null, d2: f.anio ? (+f.anio + 1) * 10000 : null,
     o: [ORDENES[f.orden] ? f.orden : "POPULARITY_DESC", "ID"],
     gn: Array.isArray(f.fuera) && f.fuera.length ? [...f.fuera].sort() : null,   // 1.0 (H): géneros que no quieres ver
+    l: Array.isArray(f.sitios) && f.sitios.length ? f.sitios : null,   // 1.0.3: «Solo en mis plataformas» (ids de sitio)
   };
   // 1.0 (AG): los títulos de un estudio. AniList no filtra la búsqueda por
   // estudio, pero sí da los de uno, por páginas (los demás filtros no valen ahí)
@@ -258,13 +269,13 @@ export async function explorar(f, page = 1) {
   // Solo los filtros que tienen valor: desde el 9-12 AniList ya no ignora un
   // filtro a null (format_in da 500, las fechas 400, status y país, nada)
   const FILTROS = { g: ["[String]", "genre_in"], fo: ["[MediaFormat]", "format_in"], s: ["MediaStatus", "status"], c: ["CountryCode", "countryOfOrigin"],
-    d1: ["FuzzyDateInt", "startDate_greater"], d2: ["FuzzyDateInt", "startDate_lesser"], gn: ["[String]", "genre_not_in"] };
+    d1: ["FuzzyDateInt", "startDate_greater"], d2: ["FuzzyDateInt", "startDate_lesser"], gn: ["[String]", "genre_not_in"], l: ["[Int]", "licensedById_in"] };
   const usa = Object.keys(FILTROS).filter((k) => v[k] != null);
   const vars = { t: v.t, p: v.p, o: v.o };
   for (const k of usa) vars[k] = v[k];
   const d = await gql(`query($t: MediaType, $p: Int, $o: [MediaSort]${usa.map((k) => `, $${k}: ${FILTROS[k][0]}`).join("")}) {
     Page(page: $p, perPage: 24) { pageInfo { hasNextPage }
-      media(type: $t, isAdult: false, sort: $o, format_not_in: [MUSIC]${usa.map((k) => `, ${FILTROS[k][1]}: $${k}`).join("")}) { ${CAMPOS} } } }`, vars);
+      media(type: $t, isAdult: false, sort: $o, format_not_in: [MUSIC]${usa.map((k) => `, ${FILTROS[k][1]}: $${k}`).join("")}) { ${CAMPOS} ${v.l ? ENLACES : ""} } } }`, vars);
   const r = { media: d.Page.media.map(ficha), hayMas: d.Page.pageInfo.hasNextPage };
   cache.guarda(clave, r, { max: 30 });
   return r;

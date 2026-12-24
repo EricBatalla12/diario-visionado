@@ -6,6 +6,7 @@ import { entradas, porMedia, anade, actualiza, yoMismo } from "../almacen.js";
 import { recientes, haceDias, quitados, quita } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
 import { generosFuera, escondido, ponGenerosFuera, alCambiar as alCambiarPrefs, hayPreferencias } from "../preferencias.js";
+import * as Verlo from "../verlo.js";
 import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar, explorar, ORDENES, papeles, recomendaciones } from "../anilist.js";
 
 let sel = temporadaActual();
@@ -336,7 +337,7 @@ function pintaExplorar(raiz, { abreFicha }) {
   } else raiz.innerHTML = `
   <section class="panel ex-filtros ${exAbiertos ? "abiertos" : ""}" aria-label="Filtros">
     <div class="chips ex-tipo" role="group" aria-label="Tipo">${[["ANIME", "Anime"], ["MANGA", "Manga"]].map(([k, t]) => `<button class="chip ${tipo === k ? "on" : ""}" data-tipo="${k}" aria-pressed="${tipo === k}">${t}</button>`).join("")}
-      ${(() => { const n = ["genero", "anio", "formato", "estado", "pais", "orden", "ocultar"].filter((k) => filtros[k]).length;
+      ${(() => { const n = ["genero", "anio", "formato", "estado", "pais", "orden", "ocultar", "plat"].filter((k) => filtros[k]).length;
         return `<button class="btn-filtros ex-btn-filtros ${exAbiertos ? "on" : ""}" data-ex-filtros aria-expanded="${exAbiertos}">Filtros${n ? ` <b>${n}</b>` : ""}</button>`; })()}</div>
     ${opciones("genero", GENEROS_ES, "Género", filtros.genero)}
     ${opciones("anio", anios, "Año", filtros.anio)}
@@ -345,6 +346,7 @@ function pintaExplorar(raiz, { abreFicha }) {
     ${tipo === "MANGA" ? opciones("pais", PAISES, "País", filtros.pais) : ""}
     ${opciones("orden", ORDENES, "Orden", filtros.orden)}
     <label class="ex-ocultar"><input type="checkbox" data-ocultar ${filtros.ocultar ? "checked" : ""}> Ocultar lo que ya tengo</label>
+    ${tipo === "ANIME" ? Verlo.casilla(filtros.plat) : ""}
     ${botonFuera()}
     ${Object.keys(filtros).some((k) => k !== "tipo" && filtros[k]) ? `<button class="btn ex-limpia" data-limpia>✕ Quitar filtros</button>` : ""}
   </section>
@@ -364,11 +366,15 @@ function pintaExplorar(raiz, { abreFicha }) {
   raiz.querySelectorAll("[data-tipo]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.tipo === tipo) return;
     // El formato y el país dependen del tipo
-    cambia({ tipo: b.dataset.tipo === "MANGA" ? "MANGA" : "", formato: "", pais: "" });
+    cambia({ tipo: b.dataset.tipo === "MANGA" ? "MANGA" : "", formato: "", pais: "", plat: false });
   }));
   raiz.querySelectorAll("[data-f]").forEach((s) => s.addEventListener("change", () => cambia({ [s.dataset.f]: s.value })));
   raiz.querySelector("[data-ocultar]").addEventListener("change", (ev) => cambia({ ocultar: ev.target.checked }));
-  raiz.querySelector("[data-limpia]")?.addEventListener("click", () => cambia({ genero: "", anio: "", formato: "", estado: "", pais: "", orden: "", ocultar: false, estudio: "" }));
+  // 1.0.3: solo lo que está en tus plataformas (la primera vez, las pregunta)
+  const plat = raiz.querySelector("[data-plat]"), cambiaPlat = () => Verlo.elige((l) => cambia({ plat: l.length > 0 }), () => { if (plat) plat.checked = Boolean(filtros.plat); });
+  plat?.addEventListener("change", () => plat.checked && !Verlo.misPlataformas().length ? cambiaPlat() : cambia({ plat: plat.checked }));
+  raiz.querySelector("[data-plat-edita]")?.addEventListener("click", cambiaPlat);
+  raiz.querySelector("[data-limpia]")?.addEventListener("click", () => cambia({ genero: "", anio: "", formato: "", estado: "", pais: "", orden: "", ocultar: false, plat: false, estudio: "" }));
   resultados(raiz.querySelector("#catalogo"), abreFicha);
 }
 // 1.0 (AH, error que vio Eric el 17-12): con «Ocultar lo que ya tengo», AniList
@@ -377,7 +383,9 @@ function pintaExplorar(raiz, { abreFicha }) {
 // hasta tener MIN_VISIBLES que enseñar, como mucho TANDAS_EXTRA más (cupo de
 // AniList; cada tanda queda 7 días en la caché de explorar()).
 const MIN_VISIBLES = 12, TANDAS_EXTRA = 5;
-const visiblesDe = (l) => l.filter((m) => (!filtros.ocultar || !porMedia(m.id)) && !(filtros.estudio && escondido(m)));
+const conPlat = () => Boolean(filtros.plat && filtros.tipo !== "MANGA" && !filtros.estudio && Verlo.misPlataformas().length);
+// AniList también da lo que solo está en otra zona («YouTube, Muse Asia»): eso se quita aquí
+const visiblesDe = (l) => l.filter((m) => (!conPlat() || Verlo.enAlguna(Verlo.nombresDonde(m))) && (!filtros.ocultar || !porMedia(m.id)) && !(filtros.estudio && escondido(m)));
 async function siguiente(f, yo, ya = 0) {
   const nuevas = [];
   for (let i = 0; i <= TANDAS_EXTRA; i++) {
@@ -386,19 +394,19 @@ async function siguiente(f, yo, ya = 0) {
     const n = r.media.filter((m) => !yo.media.some((x) => x.id === m.id));
     yo.media.push(...n); yo.hayMas = r.hayMas; yo.pagina++;
     nuevas.push(...n);
-    if (!filtros.ocultar || !yo.hayMas || ya + visiblesDe(nuevas).length >= MIN_VISIBLES) break;
+    if (!(filtros.ocultar || conPlat()) || !yo.hayMas || ya + visiblesDe(nuevas).length >= MIN_VISIBLES) break;
   }
   return nuevas;
 }
 async function resultados(caja, abreFicha) {
   // Los géneros que no quieres ver van en la consulta (genre_not_in); si eliges uno de ellos en Género, ese sí sale
   const fuera = generosFuera().filter((g) => g !== filtros.genero);
-  const f = { ...filtros, ...(fuera.length ? { fuera } : {}) }, clave = JSON.stringify({ ...f, ocultar: undefined });
+  const f = { ...filtros, ...(fuera.length ? { fuera } : {}), ...(conPlat() ? { sitios: Verlo.idsDe(Verlo.misPlataformas()) } : {}) }, clave = JSON.stringify({ ...f, ocultar: undefined, plat: undefined });
   if (explora.clave !== clave) explora = { clave, media: [], hayMas: false, pagina: 0 };
   const yo = explora;
   try {
     // Lo primero; y si al ocultar lo tuyo quedan pocas, más tandas
-    if (!yo.pagina || (filtros.ocultar && yo.hayMas && visiblesDe(yo.media).length < MIN_VISIBLES)) {
+    if (!yo.pagina || ((filtros.ocultar || conPlat()) && yo.hayMas && visiblesDe(yo.media).length < MIN_VISIBLES)) {
       if (await siguiente(f, yo, visiblesDe(yo.media).length) === null) return;
     }
   } catch (err) {
@@ -409,7 +417,8 @@ async function resultados(caja, abreFicha) {
   }
   if (!caja.isConnected) return;
   const l = visiblesDe(explora.media);
-  const nada = !explora.media.length ? "AniList no tiene nada con estos filtros."
+  const nada = !explora.media.length || (conPlat() && !filtros.ocultar && !explora.hayMas) ? "AniList no tiene nada con estos filtros."
+    : conPlat() && !filtros.ocultar ? "Nada por ahora en tus plataformas. «Cargar más» sigue buscando."
     : explora.hayMas ? `Ya tienes los ${explora.media.length} primeros de aquí. «Cargar más» sigue buscando.` : "Ya tienes todo lo de aquí.";
   caja.innerHTML = `${l.length ? `<div class="rejilla temp">${l.map((m) => tarjeta(m)).join("")}</div>` : `<p class="tenue ex-nada">${nada}</p>`}
     ${explora.hayMas ? `<div class="cargar-mas"><button class="btn" data-mas>Cargar más</button></div>` : ""}`;

@@ -541,6 +541,31 @@ export const tira = (pozo, n, set = null, diaria = null) => sorteo("kiroku_tira"
 export const abreCasilla = (dia, pozo = "anime") => sorteo("kiroku_adviento_abre", { p_dia: dia, p_pozo: pozo });
 export const setsBase = async (ids) => await sorteo("kiroku_sets", { p_sets: ids }) || {};
 // Rellenar el pozo (pozo.js, solo el admin). null si no se puede
+// 1.0.3 (2027-01-06): historial del Gacha, errores de la web e imagen del enlace
+// público. Sin la migración: null o false, y la web sigue como antes.
+export async function historialGacha(usuario) {
+  const { data, error } = await sb.from("gacha_historial").select("media_id, titulo, pozo, rareza, via, nueva, brilla, eclipse, tras, creado").eq("usuario", usuario).order("id", { ascending: false }).limit(200);
+  if (error) { if (sinRelacion(error)) return null; throw traduce(error); }
+  return data;
+}
+export async function mandaFallo({ mensaje, donde, vista, version, navegador }) {
+  const { error } = await sb.rpc("kiroku_fallo", { p_mensaje: mensaje, p_donde: donde, p_vista: vista, p_version: version, p_navegador: navegador });
+  if (error) throw error;
+}
+export async function fallosWeb() {
+  const { data, error } = await sb.rpc("kiroku_fallos");
+  if (error) { if (sinFuncion(error)) return null; throw traduce(error); }
+  return data;
+}
+export async function quitaFallos(huella = null) {
+  const { error } = await sb.rpc("kiroku_fallos_quita", { p_huella: huella });
+  if (error) throw traduce(error);
+}
+export async function guardaImagen(b64) {
+  const { error } = await sb.rpc("kiroku_imagen_guarda", { p_img: b64 });
+  if (error) { if (sinFuncion(error)) return false; throw traduce(error); }
+  return true;
+}
 export async function pozoEstado() {
   const { data, error } = await sb.rpc("kiroku_pozo_estado");
   return error ? null : data;

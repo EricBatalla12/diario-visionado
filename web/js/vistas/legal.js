@@ -63,6 +63,7 @@ export function abre(cual = "privacidad") {
       <li><b>A quién has bloqueado</b>: solo lo ves tú (al bloqueado no se le avisa ni puede saberlo desde KIROKU, aunque notará que no te ve).</li>
       <li><b>Lo social</b>: amistades, quién te invitó, recomendaciones, intercambios, me gusta, reportes de spoilers, los avisos y baneos del admin, las fotos que subas (3 como mucho) y, si la escribes, tu opinión del ranking.</li>
       <li><b>Uso de AniList</b>: cuántas peticiones hace tu navegador a AniList cada día, cuántas fallan y la versión de KIROKU, para ver si se acerca al límite. Se borra a los 90 días.</li>
+      <li><b>Errores de la web</b>: si algo se rompe en tu navegador, el mensaje del error, en qué pantalla, la versión y el tipo de navegador. Sin decir de quién. Se borran a los 30 días sin repetirse.</li>
       <li><b>En tu navegador</b>: tus preferencias, una caché de AniList y una copia de tu archivo para usar KIROKU sin conexión. No salen de tu dispositivo.</li>
     </ul>
     <p>No hay publicidad, ni seguimiento, ni analítica de terceros, ni cookies de rastreo. La sesión se guarda en el almacenamiento de tu navegador.</p>
@@ -71,7 +72,7 @@ export function abre(cual = "privacidad") {
     ${s("Quién lo ve", "公開", `<ul class="lg-l">
       <li>Por defecto, tu perfil y tu archivo los ve <b>cualquiera con cuenta</b> en KIROKU. En <b>Editar perfil → Privacidad y cuenta</b> eliges, para tu archivo, tus comentarios, tus fotos y quién te recomienda: todos, solo tus amigos o solo tú. Lo impone la base de datos, no la web.</li>
       <li>Además, cada título puede ser <b>«Solo yo»</b> (el candado de su ficha): ese no lo ve nadie más, ni en Gente, ni en la actividad, ni en tu enlace público, ni en el ranking, el diario, las notas o las reacciones. También lo impone la base de datos.</li>
-      <li>Sin cuenta, nadie ve nada, salvo el <b>enlace público</b> de tu perfil si tú lo activas (un resumen, sin comentarios ni archivo).</li>
+      <li>Sin cuenta, nadie ve nada, salvo el <b>enlace público</b> de tu perfil si tú lo activas (un resumen, sin comentarios ni archivo, y una imagen con tu nota media y tus favoritos para cuando se comparte; al apagarlo se borra).</li>
       <li>Desde la web, el admin (Eric) lee los comentarios y los mensajes reportados (solo el mensaje reportado, nunca la conversación), para ocultarlos o borrarlos, avisar o banear, y ve de cada cuenta la fecha de alta, cuándo entró por última vez, cuántas entradas, cartas y amigos tiene y el uso de AniList; lo que tienes en «solo tú», no. Como responsable, tiene acceso técnico a la base de datos.</li>
     </ul>`)}
 

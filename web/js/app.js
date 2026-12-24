@@ -33,6 +33,7 @@ import * as terminados from "./terminados.js";
 import { avisaEpisodios } from "./episodios.js";
 import * as desplegable from "./desplegable.js";
 import * as uso from "./uso.js";
+import * as fallos from "./fallos.js";
 import * as version from "./version.js";
 import * as zona from "./zona.js";
 import * as preferencias from "./preferencias.js";
@@ -201,7 +202,7 @@ function pintaBuzon() {
 // después de la vista: abrir Novedades acaba de marcarlo como visto.
 function pintaNovedades() {
   queueMicrotask(() => {
-    const nuevo = parches.hayNuevo(), rep = social.reportesSinMirar();
+    const nuevo = parches.hayNuevo(), rep = social.reportesSinMirar() + social.fallosNuevos();
     $("#btn-menu").classList.toggle("con-nuevo", nuevo || rep > 0);
     const b = document.querySelector("#menu .menu-nuevo");
     if (b) b.hidden = !nuevo;
@@ -960,6 +961,9 @@ async function inicio() {
   avisosDeEmision();
   (window.requestIdleCallback || setTimeout)(() => misiones.arranca(), { timeout: 2500 });
   uso.arranca(parches.VERSION);
+  fallos.arranca(parches.VERSION);
+  // 1.0.3: con el enlace público activado, su imagen al día (una vez por semana)
+  if (A.yoMismo()?.publico && !enVisita()) setTimeout(() => import("./imagen-perfil.js").then((m) => m.asegura()).catch(() => {}), 25000);
   adviento.ambiente();   // 0.9.10: nieve y gorro durante la Navidad
   // 1.0 (S): «Instalar KIROKU» en el ⋮, solo si se puede (y no está instalada ya)
   const pintaInstalar = () => { const b = $('#menu [data-acc="instalar"]'); if (b) b.hidden = !instalar.puede(); };

@@ -5,7 +5,7 @@
 
 const CLAVE_DB = "fake-sb-db", CLAVE_SES = "fake-sb-sesion";
 const lee = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
-const VACIA = () => ({ perfiles: [], entradas: [], permisos: [], permisos_reco: [], recomendaciones: [], cartas: [], gacha: [], logros: [], misiones: [], listas: [], intercambios: [], fotos: [], amistades: [], megusta: [], reportes: [], avisos: [], admins: [], avisos_cambio: [], uso: [], invitaciones: [], semana: [], semana_marcas: [], funciones: [], adulto_entradas: [], adulto_permisos: [], adulto_ajustes: [], ranking_aviso: [], apoyo: [], edits: [], visionados: [], notas_ep: [], bloqueos: [], reacciones: [], preferencias: [], calendarios: [], votos_temporada: [], aniversarios: [], mensajes: [], reportes_msj: [], obsequios: [] });
+const VACIA = () => ({ perfiles: [], entradas: [], permisos: [], permisos_reco: [], recomendaciones: [], cartas: [], gacha: [], logros: [], misiones: [], listas: [], intercambios: [], fotos: [], amistades: [], megusta: [], reportes: [], avisos: [], admins: [], avisos_cambio: [], uso: [], invitaciones: [], semana: [], semana_marcas: [], funciones: [], adulto_entradas: [], adulto_permisos: [], adulto_ajustes: [], ranking_aviso: [], apoyo: [], edits: [], visionados: [], notas_ep: [], bloqueos: [], reacciones: [], preferencias: [], calendarios: [], votos_temporada: [], aniversarios: [], mensajes: [], reportes_msj: [], obsequios: [], gacha_historial: [], fallos_web: [], imagenes_publicas: [] });
 // window.__sinFase2 imita una base de datos sin la migración 2026-11-30
 const sinFase2 = () => localStorage.getItem("fake-sinfase2") === "1";
 // "fake-sinrecuerdos" imita una sin la migración 2026-12-04
@@ -310,6 +310,8 @@ class Consulta {
     if (!sin094() && this.t === "entradas" && this.op === "select" && (this.cols === "*" || /(^|[\s,])comentario([\s,]|$)/.test(this.cols))) return denegado;
     if (!sin094() && this.t === "entradas" && ["insert", "upsert", "update"].includes(this.op) && !this.interno) return denegado;
     if (this.t === "entradas_ver" && this.op !== "select") return denegado;
+    if (["gacha_historial", "fallos_web", "imagenes_publicas"].includes(this.t) && sin106()) return { data: null, error: { code: "PGRST205", message: `Could not find the table 'public.${this.t}' in the schema cache` } };
+    if (["fallos_web", "imagenes_publicas"].includes(this.t) || (this.t === "gacha_historial" && this.op !== "select")) return denegado;
     if (["bloqueos", "reacciones", "notas_ep", "visionados"].includes(this.t)) return denegado;   // sin acceso directo: solo con sus funciones
     if (["amistades", "reportes", "admins"].includes(this.t) && this.op !== "select" && !(this.op === "delete" && this.t === "amistades")) return denegado;
     if (this.t === "admins" || (["avisos", "megusta"].includes(this.t) && ["update", "upsert"].includes(this.op)) || (this.t === "avisos" && this.op === "insert")) return denegado;
@@ -331,7 +333,7 @@ class Consulta {
       : this.t === "entradas_ver" ? true : this.t === "amistades" ? (f.de === uid || f.para === uid)
       : this.t === "megusta" ? (f.usuario === uid || comentariosF(f.dueno, uid)) : this.t === "reportes" ? f.reporta === uid : this.t === "avisos" || this.t === "avisos_cambio" ? f.para === uid
       : this.t === "fotos" ? veFotos(f.usuario, uid) : this.t === "entradas" ? puedeVer(f.usuario) && !soloYoF(f, uid) : this.t === "cartas" || this.t === "gacha" || this.t === "logros" ? puedeVer(f.usuario)
-      : this.t === "misiones" ? f.usuario === uid : this.t === "listas" ? f.usuario === uid || (f.ve !== "yo" && puedeVer(f.usuario))
+      : this.t === "misiones" || this.t === "gacha_historial" ? f.usuario === uid : this.t === "listas" ? f.usuario === uid || (f.ve !== "yo" && puedeVer(f.usuario))
       : this.t === "permisos" ? (f.dueno === uid || f.invitado === uid)
       : this.t === "permisos_reco" ? (f.dueno === uid || f.autorizado === uid)
       : this.t === "recomendaciones" || this.t === "intercambios" ? (f.de === uid || f.para === uid)
@@ -557,6 +559,7 @@ const RPC = {
     const cartas = db.cartas.map((c) => ({ ...c })), salida = [];
     for (const c of p_cartas) {
       if (!["n", "r", "sr", "ssr"].includes(c.rareza)) throw "kiroku_gacha_cartas: rareza desconocida";
+      const tras = !p_diaria && c.rareza === "ssr" ? piedad + 1 : null;
       if (!p_diaria) piedad = c.rareza === "ssr" ? 0 : Math.min(piedad + 1, 1000);
       let f = cartas.find((x) => x.usuario === uid && x.media_id === c.media_id);
       const nueva = !f;
@@ -572,11 +575,12 @@ const RPC = {
       // Eclipse (0.9.2), 1 de cada 1000; las pruebas lo fuerzan con window.__eclipse
       const eclipsa = Boolean(window.__eclipse ?? Math.random() < 1 / 1000);
       if (eclipsa) f.eclipse = true;
-      salida.push({ ...f, nueva, brilla: Boolean(c.brillante), eclipsa });
+      salida.push({ ...f, nueva, brilla: Boolean(c.brillante), eclipsa, tras });
     }
     if (!p_diaria) e[k] = piedad;
     db.cartas = cartas;
     Object.assign(est, e, { editado: new Date().toISOString() });
+    apuntaTirada(uid, p_diaria ? "recuerdo" : "tirada", salida);
     guarda();
     return { gacha: { ...est }, cartas: salida };
   },
@@ -1078,7 +1082,7 @@ Object.assign(RPC, {
       f = { usuario: uid, media_id: c.media_id, pozo: c.pozo, rareza: c.rareza, media: c.media, numero, veces: 1, brillante: true, eclipse: false, despierta: visto(uid, c.media_id) ? ahora : null, regalo_de: null, creado: ahora, editado: ahora };
       db.cartas.push(f);
     } else { Object.assign(f, { veces: f.veces + 1, rareza: c.rareza, media: c.media, brillante: true, editado: ahora }); g.fragmentos++; }
-    g.adviento = [...g.adviento, p_dia]; guarda();
+    g.adviento = [...g.adviento, p_dia]; apuntaTirada(uid, "regalo", [{ ...f, nueva, brilla: true, eclipsa: false }]); guarda();
     return copia({ gacha: g, tickets: 0, carta: { ...f, nueva, brilla: true, eclipsa: false } });
   },
 });
@@ -1086,6 +1090,34 @@ Object.assign(RPC, {
 // Lo de 2027-01-04-gacha-servidor.sql (1.0.3): el sorteo en la base. Aquí, solo con
 // "fake-pozo" = "1"; si no, imita la base sin esa migración (y la web sortea ella).
 // "fake-cerrado" = "1" imita además 2027-01-05-gacha-cierra.sql.
+// Lo de 2027-01-06-historial-errores-imagen.sql (1.0.3); "fake-sin106" imita la base sin ella
+function sin106() { return localStorage.getItem("fake-sin106") === "1"; }
+const RPC_106 = ["kiroku_fallo", "kiroku_fallos", "kiroku_fallos_quita", "kiroku_imagen_guarda", "kiroku_imagen"];
+function apuntaTirada(uid, via, cartas) {
+  if (sin106()) return;
+  for (const c of cartas) db.gacha_historial.push({ id: (db.gacha_historial.at(-1)?.id || 0) + 1, usuario: uid, media_id: c.media_id, titulo: c.media?.title?.english || c.media?.title?.romaji || c.media?.title?.native || "", pozo: c.pozo, rareza: c.rareza, via, nueva: !!c.nueva, brilla: !!c.brilla, eclipse: !!c.eclipsa, tras: c.tras ?? null, creado: new Date().toISOString() });
+  const viejas = db.gacha_historial.filter((x) => x.usuario === uid).slice(0, -200);
+  db.gacha_historial = db.gacha_historial.filter((x) => !viejas.includes(x));
+}
+Object.assign(RPC, {
+  kiroku_fallo(uid, { p_mensaje, p_donde = "", p_vista = "", p_version = "", p_navegador = "" }) {
+    if (!db.perfiles.some((p) => p.id === uid) || !String(p_mensaje || "").trim()) return null;
+    const huella = [p_mensaje, p_donde, p_version].join("|"), f = db.fallos_web.find((x) => x.huella === huella), ultimo = new Date().toISOString();
+    if (f) Object.assign(f, { veces: f.veces + 1, ultimo, vista: p_vista, navegador: p_navegador });
+    else if (db.fallos_web.length < 300) db.fallos_web.push({ huella, mensaje: p_mensaje.slice(0, 300), donde: p_donde, vista: p_vista, version: p_version, navegador: p_navegador, veces: 1, primero: ultimo, ultimo });
+    guarda(); return null;
+  },
+  kiroku_fallos(uid) { if (!esAdmin(uid)) throw "kiroku_admin: solo el admin"; return copia([...db.fallos_web].sort((a, b) => b.ultimo.localeCompare(a.ultimo))); },
+  kiroku_fallos_quita(uid, { p_huella = null } = {}) { if (!esAdmin(uid)) throw "kiroku_admin: solo el admin"; db.fallos_web = p_huella == null ? [] : db.fallos_web.filter((x) => x.huella !== p_huella); guarda(); return null; },
+  kiroku_imagen_guarda(uid, { p_img }) {
+    if (!db.perfiles.find((p) => p.id === uid)?.publico) throw "kiroku_imagen: el enlace público está apagado";
+    if (!p_img || p_img.length > 340000) throw "kiroku_imagen: demasiado grande";
+    if (!p_img.startsWith("/9j/")) throw "kiroku_imagen: no es una imagen";
+    db.imagenes_publicas = [...db.imagenes_publicas.filter((x) => x.usuario !== uid), { usuario: uid, img: p_img, editado: new Date().toISOString() }]; guarda(); return null;
+  },
+  kiroku_imagen(uid, { p_alias }) { const p = db.perfiles.find((x) => x.alias === String(p_alias).toLowerCase() && x.publico); return p ? db.imagenes_publicas.find((x) => x.usuario === p.id)?.img ?? null : null; },
+});
+
 const conPozo = () => localStorage.getItem("fake-pozo") === "1";
 const RPC_POZO = ["kiroku_tira", "kiroku_adviento_abre", "kiroku_sets", "kiroku_pozo_guarda", "kiroku_pozo_estado"];
 const pesada = (l, w) => { let t = Math.random() * l.reduce((a, x) => a + w(x), 0); return l.find((x) => (t -= w(x)) < 0) || l.at(-1); };
@@ -1531,6 +1563,7 @@ async function rpc(nombre, args = {}) {
   if (localStorage.getItem("fake-sinapoyo") === "1" && nombre === "kiroku_apoyo") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinEdit() && ["kiroku_edit", "kiroku_eclipses"].includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (localStorage.getItem("fake-sinborrar") === "1" && nombre === "kiroku_borra_cuenta") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
+  if (sin106() && RPC_106.includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (!conPozo() && RPC_POZO.includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (localStorage.getItem("fake-cerrado") === "1" && ["kiroku_invoca", "kiroku_adviento"].includes(nombre)) return { data: null, error: { code: "42501", message: `permission denied for function ${nombre}` } };
   if (sinNavidad() && nombre === "kiroku_adviento") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };

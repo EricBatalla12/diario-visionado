@@ -10,8 +10,8 @@
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista, legible, queFallo } from "../ui.js";
-import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
-import { tira as tiraNube, abreCasilla, invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
+import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, yoMismo, recarga, guardado } from "../almacen.js";
+import { tira as tiraNube, abreCasilla, invoca as invocaNube, canjea, premia, pule, historialGacha, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -26,7 +26,10 @@ try { pref = { ...pref, ...JSON.parse(localStorage.getItem(CLAVE_VISTA) || "{}")
 const guardaPref = () => { try { localStorage.setItem(CLAVE_VISTA, JSON.stringify(pref)); } catch {} };
 
 let revelado = null;      // { pozo, cartas: [filas con `nueva`], i: índice enfocado o null (rejilla del ×10), diaria }
-let historial = [];       // lo invocado en esta sesión
+// Lo que te ha salido, lo último primero. Desde la 1.0.3 se lee de la base de datos
+// (las 200 últimas); sin esa migración, solo lo de esta sesión
+let historial = [], histDe = null, histTodo = false;
+const deHist = (c) => ({ media_id: c.media_id, titulo: tituloApi(c.media), rareza: c.rareza, nueva: c.nueva, brilla: c.brilla, eclipse: c.eclipsa, tras: c.tras ?? null, carta: c });
 let girando = false;
 let ctx = null;           // { raiz, stats, abreFicha }
 let filtro = { rar: "", ver: "", orden: "numero", q: "" };
@@ -121,7 +124,7 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   if (revelado) revelado.estreno = false;
   if (estreno) lanzaEstreno(raiz);
   conecta(raiz, propio);
-  if (modo === "album") cargaSets(pozo, propio);
+  if (modo === "album") cargaSets(pozo, propio); else cargaHistorial();
   if (revelado && modo === "invocar") rellenaSinopsis(raiz);
   // El regalo del 25 o del 6 pedido desde Hoy
   const pedido = propio && Adv.tomaPedido();
@@ -241,8 +244,9 @@ function invocar(pozo, col, t, stats) {
       ${banner ? "" : `<h2 class="p-tit"><span>Tasas</span><i>確率</i></h2>
       <ul class="tasas">${G.RAREZAS.map((r) => `<li class="r-${r.id}"><b>${r.nombre}</b><span>${"★".repeat(r.estrellas)}</span>
         <small>${r.desc}</small><em>${r.tasa}%</em></li>`).join("")}</ul>`}
-      ${historial.length ? `<h2 class="p-tit"><span>Últimas</span><i>履歴</i></h2>
-        <ol class="historial">${historial.slice(0, 10).map((c) => `<li class="r-${c.rareza}"><button data-hist="${c.media_id}">${esc(tituloApi(c.media))}</button>${c.nueva ? `<em>NUEVA</em>` : ""}<b>${G.RAREZA[c.rareza].nombre}</b></li>`).join("")}</ol>` : ""}
+      ${historial.length ? `<h2 class="p-tit"><span>Últimas</span><i>履歴</i>${histTodo ? `<small>${historial.length}</small>` : ""}</h2>
+        <ol class="historial ${histTodo ? "todo" : ""}" ${histTodo ? `tabindex="0" aria-label="Lo que te ha salido"` : ""}>${historial.slice(0, histTodo ? 200 : 10).map((c, i) => `<li class="r-${c.rareza}"><button data-hist="${i}">${esc(c.titulo || "Sin título")}</button>${c.eclipse ? `<em class="hs-ecl">蝕</em>` : c.brilla ? `<em class="hs-bri">✦</em>` : ""}${c.nueva ? `<em>NUEVA</em>` : ""}${c.tras ? `<em class="hs-tras" title="Salió en la invocación ${c.tras} desde la SSR anterior">a la ${c.tras}</em>` : ""}<b>${G.RAREZA[c.rareza]?.nombre || ""}</b></li>`).join("")}</ol>
+        ${historial.length > 10 ? `<button class="btn hs-mas" data-hist-todo>${histTodo ? "Ver menos" : `Ver todas (${historial.length})`}</button>` : ""}` : ""}
     </aside>
   </div>` };
 }
@@ -298,8 +302,7 @@ async function regaloNavidad(dia) {
       await espera(350);
     }
     revelado = { pozo, cartas: [c], i: 0, diaria: false, adviento: dia, estreno: true };
-    historial.unshift(c);
-    historial = historial.slice(0, 30);
+    historial = [deHist(c), ...historial].slice(0, 200);
     girando = false;
     aplicaGacha({ gacha: res.gacha, cartas: [c] });
     alAltar();
@@ -533,8 +536,7 @@ async function invoca(n, { diaria = false } = {}) {
       await espera(350);
     }
     revelado = { pozo, cartas: res.cartas, i: res.cartas.length === 1 ? 0 : null, diaria, estreno: true };
-    historial.unshift(...res.cartas);
-    historial = historial.slice(0, 30);
+    historial = [...res.cartas.map(deHist).reverse(), ...historial].slice(0, 200);
     girando = false;
     aplicaGacha(res);   // repinta la vista
     alAltar();
@@ -674,6 +676,20 @@ function miembrosSet(s, tengo) {
 
 // Los sets del álbum se piden la primera vez que se abre (una o dos
 // peticiones por pozo; luego 7 días en la caché)
+function cargaHistorial() {
+  const id = yoMismo()?.id;
+  if (!id || histDe === id) return;
+  if (histDe) historial = [];   // otra cuenta
+  histDe = id;
+  historialGacha(id).then((l) => {
+    if (!l || histDe !== id) return;
+    // Si se ha invocado mientras llegaba, lo de la base de datos puede no traerlo
+    const nuevas = historial.filter((h) => h.carta && !l.some((x) => x.media_id === h.media_id && Date.now() - Date.parse(x.creado) < 120000));
+    historial = [...nuevas, ...l].slice(0, 200);
+    if (l.length && aLaVista() && esPropio()) { ctx.raiz.classList.remove("anima"); pinta(ctx.raiz, { ...ctx, propio: true }); }
+  }, () => { histDe = null; });
+}
+
 function cargaSets(pozo, propio) {
   if (setsCargados.has(pozo)) return;
   setsCargados.add(pozo);
@@ -766,9 +782,12 @@ function conecta(raiz, propio) {
   raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
   raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });
   raiz.querySelectorAll("[data-hist]").forEach((b) => b.addEventListener("click", () => {
-    const c = historial.find((x) => x.media_id === +b.dataset.hist);
+    const h = historial[+b.dataset.hist], mia = h?.carta ? null : coleccionPropia().cartas.find((x) => x.mediaId === h?.media_id);
+    const c = h?.carta || (mia && { ...mia, media_id: mia.mediaId, nueva: h.nueva });
+    if (!c && h) return aviso("Esa carta ya no la tienes.");
     if (c) { revelado = { pozo: c.pozo, cartas: [c], i: 0 }; pref.pozo = c.pozo; repinta(); alAltar(true); }
   }));
+  raiz.querySelector("[data-hist-todo]")?.addEventListener("click", () => { histTodo = !histTodo; repinta(); });
   raiz.querySelector("[data-ficha-uid]")?.addEventListener("click", (ev) => ctx.abreFicha(ev.currentTarget.dataset.fichaUid));
   raiz.querySelector("[data-previa]")?.addEventListener("click", (ev) => {
     const c = revelado?.cartas.find((x) => x.media_id === +ev.currentTarget.dataset.previa);

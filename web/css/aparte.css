@@ -1644,3 +1644,12 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .nt-form-pie .enlace { min-height: 34px; }
 @media (max-width: 720px) { .msj-trato-acc { width: 100%; } .msj-trato-acc .btn { flex: 1; } }
 @media (max-width: 720px) { .msj-chat:has(.msj-trato) { min-height: 430px; } }
+
+/* ── 1.0.3: Admin → Errores ─────────────────────────────────────────────── */
+.err-cab .btn, .err-lista .btn { padding: 7px 12px; font-size: 12px; }
+.err-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.err-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.err-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; }
+.err-lista code { display: block; font: 600 13px/1.45 var(--f-mono); color: var(--texto); overflow-wrap: anywhere; }
+.err-lista small { display: block; margin-top: 5px; color: var(--texto-3); overflow-wrap: anywhere; }
+.err-lista small b { color: var(--naranja); }

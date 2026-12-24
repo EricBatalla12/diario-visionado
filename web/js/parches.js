@@ -23,6 +23,8 @@ export const PARCHES = [
       { titulo: "Nuevo", ico: "新", items: [
         "**Notas por episodio**: puedes **editarlas** y, si quieres, **puntuar el episodio** de 0 a 10. Vale también solo la puntuación, y no cambia la nota del título.",
         "**Contesta a un intercambio por mensaje**: en **Buzón → Intercambios**, **Responder** abre el chat con las dos cartas a la vista, y ahí mismo aceptas o rechazas (si sois amigos).",
+        "**Tu enlace público se ve al compartirlo**: en Discord o WhatsApp sale una imagen con tu nota media, tus cifras y tus favoritos. Se activa en **Editar perfil → Privacidad**.",
+        "**Historial del Gacha**: las 200 últimas cartas que te han salido, y a la cuántas salió cada SSR.",
         "En el **perfil de otra persona**, botón **Ranking** para ver el suyo.",
         "**Términos de uso**, y **Privacidad** explica para qué se usa cada dato y cuánto tiempo.",
       ] },
@@ -39,6 +41,7 @@ export const PARCHES = [
         "**Tus meses** solo cuenta lo que tienes en Visto y Revisto.",
         "En un **Archivo** largo, al puntuar algo y cerrar la ficha la página ya no salta de sitio.",
         "Si AniList está caído, te lo dice claro.",
+        "KIROKU ya no pide nada a Google para las letras, y si algo se rompe, me entero solo (sin saber de quién).",
       ] },
     ],
   },

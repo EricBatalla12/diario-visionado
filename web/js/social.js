@@ -3,7 +3,7 @@
 // ve el admin en el menú ⋮. Todo lo impone la base de datos; aquí se pinta.
 import { esc, aviso, pregunta, legible, queFallo } from "./ui.js";
 import { yoMismo, ponPerfil } from "./almacen.js";
-import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos, avisoRankingLeido, apuntaAvisoRanking } from "./nube.js";
+import { hay094, megustaDe, megustaEnEntradas, ponMegusta, reporta, misReportes, misAvisos, borraAvisos, soyAdmin, reportesAbiertos, fallosWeb, avisoRankingLeido, apuntaAvisoRanking } from "./nube.js";
 
 const oyentes = new Set();
 export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
@@ -157,9 +157,22 @@ export async function leeAdmin() {
   // «Admin» no salía hasta cambiar de vista)
   if (!admin && (admin = await soyAdmin())) avisa();
   if (!admin) return;
+  leeFallos();
   const n = await reportesAbiertos();
   if (n !== abiertos) { abiertos = n; avisa(); }
 }
+// 1.0.3: los errores de la web que no estaban la última vez que miró Admin → Errores
+const F_VISTO = "kiroku:fallos-vistos";
+let nuevosF = 0, leidoF = 0;
+export const fallosNuevos = () => nuevosF;
+const cuentaF = (l) => { const d = +localStorage.getItem(F_VISTO) || 0; return l.filter((f) => Date.parse(f.primero) > d).length; };
+async function leeFallos() {
+  if (Date.now() - leidoF < 10 * 60e3) return;
+  leidoF = Date.now();
+  const l = await fallosWeb().catch(() => null), n = l ? cuentaF(l) : 0;
+  if (n !== nuevosF) { nuevosF = n; avisa(); }
+}
+export const fallosMirados = (l) => { try { localStorage.setItem(F_VISTO, String(Math.max(0, ...l.map((f) => Date.parse(f.primero) || 0)) || Date.now())); } catch {} nuevosF = 0; avisa(); };
 export const ponAbiertos = (n) => { abiertos = n; avisa(); };
 
 // ── Me gusta ─────────────────────────────────────────────────────────────

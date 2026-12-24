@@ -40,6 +40,22 @@ se prueba y se publica, y la arquitectura.
     **Set nuevo o cambio de orden en `SETS`** → también en `kiroku_sets_banner`; tasas o piedad → también en
     `kiroku_rareza_azar`/`kiroku_tira`. Pruebas `pg_gacha_servidor.sql` (sola o la última: cierra lo viejo), `pg_carrera.sh` y
     `gacha-servidor.mjs`; en la imitación, `fake-pozo=1` y `fake-cerrado=1`.
+  - **Las cuatro ideas del 24-12** (Eric: «haz las ideas»); migración `2027-01-06-historial-errores-imagen.sql`, **sin ejecutar**
+    (la web va con y sin ella; en la imitación, `fake-sin106=1`):
+    - **Fuentes en KIROKU**: `web/fuentes/*.woff2` y `web/css/fuentes.css`, hechos por `fuentes.py` (baja de Google solo si cambian
+      los caracteres; en dos tandas: con más de unos 500 caracteres Google manda la fuente entera). `js/fuentes.js` ya no existe.
+      Un título en japonés sale con la letra del dispositivo.
+    - **Historial del Gacha**: tabla `gacha_historial` (200 por persona, solo la lee su dueño), que rellenan `kiroku_invoca` y
+      `kiroku_adviento` (`kiroku_apunta_tirada`); `tras` = a la cuántas salió la SSR. `cargaHistorial` en `vistas/gacha.js`. Lo de
+      antes de la migración no está. Si se toca `kiroku_invoca`, no perder esa línea.
+    - **Admin → Errores**: `fallos.js` (en `modulepreload`) manda lo que se rompe a `kiroku_fallo` (tabla `fallos_web`, agrupado, **sin
+      quién**, 300 y 30 días); limpia correos, alias, direcciones e ids, y no manda red ni extensiones (`RUIDO`), 5 por visita. En
+      local, solo en `/_prueba/`. Los nuevos suman al número del ⋮ del admin (`fallosNuevos`).
+    - **Enlace público al compartir**: `/p/alias` y `/p/alias.jpg` en `worker/perfil.js` (etiquetas og; a una persona la lleva a
+      `/#/p/alias` con `js/al-perfil.js`). La imagen la dibuja el navegador del dueño (`imagen-perfil.js`, solo con lo de
+      `kiroku_publico`) al activar o copiar el enlace y cada semana; tabla `imagenes_publicas`, que se vacía al apagarlo.
+      **Sin probar en Discord ni WhatsApp de verdad** (hace falta publicar).
+    - Pruebas `pg_historial.sql`, `historial.mjs`, `fallos.mjs`, `enlace.mjs` (con `IMG=1`, portadas de verdad).
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

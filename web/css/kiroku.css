@@ -1256,6 +1256,11 @@ dialog.gch-canje { width: min(440px, 100vw - 24px); }
 .invocar-x .btn-invocar { margin-bottom: 0; }
 .btn-invocar.x10 { background: linear-gradient(135deg, var(--oro), var(--naranja)); }
 .historial em { flex: none; font: 700 9.5px var(--f-hud); font-style: normal; letter-spacing: .1em; color: var(--verde); }
+.historial.todo { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
+.historial .hs-ecl { color: var(--rojo); } .historial .hs-bri { color: var(--oro); }
+.historial li { align-items: baseline; }
+.historial .hs-tras { color: var(--texto-3); letter-spacing: 0; }
+.hs-mas { width: 100%; justify-content: center; margin: -12px 0 22px; padding: 8px 12px; font-size: 12px; }
 
 /* La carta, como las de monstruos: --rr rareza, --tp color del tipo (género) */
 .kc { --rr: var(--verde); position: relative; width: 250px; max-width: 100%; aspect-ratio: 5 / 7; container-type: inline-size; }

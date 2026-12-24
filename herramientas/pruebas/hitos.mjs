@@ -28,7 +28,7 @@ const guardados = await p.evaluate((u) => window.__fakeDb().logros.filter((x) =>
 ok(["notaep", "reacc", "constan"].every((x) => guardados.includes(x)), "y se guardan en la tabla de logros", guardados.join());
 // Escribir una nota de verdad y reaccionar de verdad los apuntan (notas.js y reacciones.js)
 const src = await p.evaluate(async () => [await (await fetch("/js/notas.js")).text(), await (await fetch("/js/reacciones.js")).text()]);
-ok(/escribeNota\(mediaId, ep, t\.value\); Hitos\.marca\("notas"\)/.test(src[0]) && /if \(nuevo\) Hitos\.marca\("reacciones"\)/.test(src[1]), "escribir una nota y reaccionar llaman a hitos");
+ok(/escribeNota\(mediaId, ep, [^;]*\); Hitos\.marca\("notas"\)/.test(src[0]) && /if \(nuevo\) Hitos\.marca\("reacciones"\)/.test(src[1]), "escribir una nota y reaccionar llaman a hitos");
 ok(!t.errores.length, "sin errores", t.errores.join(" | "));
 await t.cierra();
 fin();

@@ -979,6 +979,8 @@ async function inicio() {
   // Recarga sola con una versión nueva al volver a la pestaña (13-12)
   else if (recargada) setTimeout(version.avisaRecargada, 1500);
   setTimeout(cargaAparte, 1200);
+  // 1.0.3: el pozo del Gacha lo mantiene al día el navegador del admin
+  setTimeout(() => { if (social.esAdmin() && !A.sinRed()) import("./pozo.js").then((z) => z.revisa()).catch((err) => console.warn("Pozo del Gacha:", err)); }, 20000);
   setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);
   setInterval(refrescaEmision, 30 * 60 * 1000);

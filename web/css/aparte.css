@@ -1037,6 +1037,8 @@ dialog .campo-busca + .sel { margin-top: 10px; }
 .adm-cifras .mal dd { color: var(--rojo); }
 .adm-base dd { font-size: 18px; }
 .adm-graf { padding: 16px 18px; min-width: 0; }
+.adm-pozo { padding: 16px 18px; }
+.adm-pozo-t { margin: 0 0 12px; color: var(--texto-2); }
 .adm-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .adm-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font: 11px var(--f-mono); color: var(--texto-3); }
 .adm-leyenda i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }

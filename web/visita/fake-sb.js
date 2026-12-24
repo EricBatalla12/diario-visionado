@@ -590,6 +590,10 @@ const RPC = {
   kiroku_premio(uid, { p_set }) {
     if (!db.perfiles.some((p) => p.id === uid)) throw "kiroku_gacha_sesion: hace falta un perfil";
     if (!/^[a-z0-9_-]{1,40}$/.test(p_set || "")) throw "kiroku_gacha_set: set no válido";
+    if (localStorage.getItem("fake-cerrado") === "1") {
+      if (!db.gacha_sets?.[p_set]) throw "kiroku_gacha_vacio: ese set se está preparando";
+      if (db.gacha_sets[p_set].ids.some((i) => !db.cartas.some((c) => c.usuario === uid && c.media_id === i))) throw "kiroku_gacha_set: te faltan cartas";
+    }
     let est = db.gacha.find((g) => g.usuario === uid);
     if (!est) { est = { usuario: uid, misiones: 0, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0 }; db.gacha.push(est); }
     if (!est.premios.includes(p_set)) est.premios = [...est.premios, p_set];
@@ -1079,6 +1083,64 @@ Object.assign(RPC, {
   },
 });
 
+// Lo de 2027-01-04-gacha-servidor.sql (1.0.3): el sorteo en la base. Aquí, solo con
+// "fake-pozo" = "1"; si no, imita la base sin esa migración (y la web sortea ella).
+// "fake-cerrado" = "1" imita además 2027-01-05-gacha-cierra.sql.
+const conPozo = () => localStorage.getItem("fake-pozo") === "1";
+const RPC_POZO = ["kiroku_tira", "kiroku_adviento_abre", "kiroku_sets", "kiroku_pozo_guarda", "kiroku_pozo_estado"];
+const pesada = (l, w) => { let t = Math.random() * l.reduce((a, x) => a + w(x), 0); return l.find((x) => (t -= w(x)) < 0) || l.at(-1); };
+const rarAzar = (diaria) => { const t = Math.random() * 100; return diaria ? (t < 15 ? "ssr" : t < 40 ? "sr" : t < 75 ? "r" : "n") : (t < 3 ? "ssr" : t < 15 ? "sr" : t < 50 ? "r" : "n"); };
+Object.assign(RPC, {
+  kiroku_pozo_guarda(uid, { p_pozo, p_lista, p_general = false, p_set = null, p_fin = false }) {
+    if (!esAdmin(uid)) throw "kiroku_admin: solo el admin";
+    db.gacha_pozo ||= []; db.gacha_sets ||= {};
+    for (const m of p_lista) {
+      const s = m.averageScore || 0, r = s >= 85 ? "ssr" : s >= 78 ? "sr" : s >= 70 ? "r" : "n", ya = db.gacha_pozo.find((x) => x.media_id === m.id);
+      const x = { media_id: m.id, pozo: p_pozo, rareza: r, media: m, general: p_general || Boolean(ya?.general) };
+      if (ya) Object.assign(ya, x); else db.gacha_pozo.push(x);
+    }
+    if (p_set) { if (p_lista.length < 10) throw "kiroku_pozo_set: faltan cartas en el set"; db.gacha_sets[p_set] = { puesto: new Date().toISOString(), ids: p_lista.map((m) => m.id) }; }
+    if (p_fin) db.gacha_completo = new Date().toISOString();
+    guarda(); return p_lista.length;
+  },
+  kiroku_pozo_estado(uid) {
+    if (!esAdmin(uid)) throw "kiroku_admin: solo el admin";
+    const hay = new Set((db.gacha_pozo || []).map((x) => x.media_id));
+    return copia({ completo: db.gacha_completo || null, total: (db.gacha_pozo || []).filter((x) => x.general).length, sets: Object.fromEntries(Object.entries(db.gacha_sets || {}).map(([k, v]) => [k, v.puesto])),
+      faltan: [...new Set(db.entradas.filter((e) => ["visto", "revisto"].includes(e.estado) && e.media_id && !hay.has(e.media_id)).map((e) => e.media_id))].slice(0, 500) });
+  },
+  kiroku_sets(uid, { p_sets }) {
+    const f = new Map((db.gacha_pozo || []).map((x) => [x.media_id, x.media]));
+    return copia(Object.fromEntries(p_sets.filter((s) => db.gacha_sets?.[s]).map((s) => [s, db.gacha_sets[s].ids.map((i) => f.get(i))])));
+  },
+  kiroku_tira(uid, { p_pozo, p_n, p_set = null, p_diaria = null }) {
+    if (!db.gacha_completo) throw "kiroku_gacha_vacio: el pozo se está preparando";
+    const g = miGacha(uid), mias = new Set(db.cartas.filter((c) => c.usuario === uid).map((c) => c.media_id)), l = db.gacha_pozo.filter((x) => x.pozo === p_pozo);
+    let modo = p_set ? "set" : "pozo", cand = l.filter((x) => x.general), piedad = g["piedad_" + p_pozo] || 0, hubo = false;
+    const premio = p_diaria && (g.diaria && diasEntre(g.diaria, p_diaria) === 1 ? g.racha + 1 : 1) % 7 === 0;
+    if (p_set) { if (!db.gacha_sets?.[p_set]) throw "kiroku_gacha_vacio: ese set se está preparando"; const ids = new Set(db.gacha_sets[p_set].ids); cand = db.gacha_pozo.filter((x) => ids.has(x.media_id)); }
+    if (p_diaria) { const m = l.filter((x) => visto(uid, x.media_id)); if (m.some((x) => !mias.has(x.media_id))) { modo = "recuerdo"; cand = m; } }
+    const out = [];
+    for (let i = 1; i <= p_n; i++) {
+      const libres = cand.filter((x) => !out.includes(x)), bien = (x) => x.rareza === "ssr" || x.rareza === "sr"; let f;
+      if (modo === "pozo") {
+        let r = !p_diaria && piedad >= 29 ? "ssr" : rarAzar(p_diaria);
+        if ((premio || (p_n === 10 && i === 10 && !hubo)) && r !== "ssr") r = "sr";
+        f = pesada(libres.filter((x) => x.rareza === r), () => 1);
+      } else { const q = libres.filter(premio ? bien : !p_diaria && piedad >= 29 ? (x) => x.rareza === "ssr" : () => true); f = pesada(q.length ? q : libres, (x) => mias.has(x.media_id) ? 1 : 4); }
+      if (!f) throw "kiroku_gacha_vacio: no quedan cartas que sacar";
+      hubo ||= bien(f); piedad = f.rareza === "ssr" ? 0 : piedad + 1; out.push(f);
+    }
+    return RPC.kiroku_invoca(uid, { p_pozo, p_cartas: out.map((x) => ({ media_id: x.media_id, rareza: x.rareza, media: x.media })), p_diaria });
+  },
+  kiroku_adviento_abre(uid, { p_dia, p_pozo = "anime" }) {
+    if (!ADV_ESPECIALES.includes(p_dia)) return RPC.kiroku_adviento(uid, { p_dia });
+    if (!db.gacha_completo) throw "kiroku_gacha_vacio: el pozo se está preparando";
+    const f = pesada(db.gacha_pozo.filter((x) => x.general && x.pozo === p_pozo && !db.cartas.some((c) => c.usuario === uid && c.media_id === x.media_id && c.brillante)), () => 1);
+    return RPC.kiroku_adviento(uid, { p_dia, p_carta: { media_id: f.media_id, pozo: p_pozo, rareza: f.rareza, media: f.media } });
+  },
+});
+
 // Lo de 2026-12-20-borrar-cuenta.sql: borra la cuenta de acceso (aquí, la sesión
 // falsa se apunta en `cuentas_borradas`) y en cascada el perfil y todo lo demás
 Object.assign(RPC, {
@@ -1469,6 +1531,8 @@ async function rpc(nombre, args = {}) {
   if (localStorage.getItem("fake-sinapoyo") === "1" && nombre === "kiroku_apoyo") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinEdit() && ["kiroku_edit", "kiroku_eclipses"].includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (localStorage.getItem("fake-sinborrar") === "1" && nombre === "kiroku_borra_cuenta") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
+  if (!conPozo() && RPC_POZO.includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
+  if (localStorage.getItem("fake-cerrado") === "1" && ["kiroku_invoca", "kiroku_adviento"].includes(nombre)) return { data: null, error: { code: "42501", message: `permission denied for function ${nombre}` } };
   if (sinNavidad() && nombre === "kiroku_adviento") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinFoto() && nombre === "kiroku_foto") return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };
   if (sinRecuerdos() && ["kiroku_emblema", "kiroku_despierta", "kiroku_pule", "kiroku_recibe_regalo", "kiroku_propone", "kiroku_intercambia", "kiroku_retira", "kiroku_busca"].includes(nombre)) return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${nombre}` } };

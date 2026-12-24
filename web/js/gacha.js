@@ -1,8 +1,13 @@
 // Gacha de cartas: de dónde salen las cartas (pozos de AniList), cuánto
 // brillan (rareza por la nota media), los sets temáticos y los tickets.
-// La vista (vistas/gacha.js) solo pinta; esto decide qué sale.
+// La vista (vistas/gacha.js) solo pinta.
 //
-// Cómo se elige una carta sin descargar el pozo entero (3000 títulos):
+// Desde la 1.0.3 la carta la sortea la base de datos (kiroku_tira, con el pozo que
+// rellena pozo.js). El sorteo de aquí (`tira`) queda para la visita y para mientras
+// el pozo esté sin rellenar. Las tasas, la piedad y el orden de SETS están también
+// allí (2027-01-04-gacha-servidor.sql): si cambias algo aquí, cámbialo allí.
+//
+// Cómo elige el de aquí una carta sin descargar el pozo entero (3000 títulos):
 // 1. Se sortea la rareza con las tasas fijas (o la piedad la fuerza).
 // 2. Se sortea una posición dentro de esa rareza: AniList ordena el pozo por
 //    popularidad, así que la posición dice qué página de 50 pedir.
@@ -14,6 +19,8 @@ import { gql } from "./anilist.js";
 import * as cache from "./cache.js";
 import { temporadaActual, TEMPORADAS } from "./anilist.js";
 import * as adviento from "./adviento.js";
+import { setsBase } from "./nube.js";
+import { saneaMedia } from "./sanea.js";
 
 export const RAREZAS = [
   { id: "ssr", nombre: "SSR", estrellas: 5, min: 85, tasa: 3,  diaria: 15, desc: "8,5 o más en AniList" },
@@ -84,10 +91,13 @@ function ponTamano(pozo, rar, n) {
   try { localStorage.setItem(CLAVE_TAM, JSON.stringify(t)); } catch {}
 }
 
+export const consultaPozo = (pozo, rar, pag, alias) => `${alias}: Page(page: ${pag}, perPage: ${POR_PAGINA}) { pageInfo { hasNextPage }
+      media(${filtroPozo(POZOS[pozo])}, ${FILTRO_NOTA[rar]}, sort: [POPULARITY_DESC, ID]) { ${CAMPOS_CARTA} } }`;
+
 const DURA_PAGINA = 7 * 864e5;
 // Pide (o lee de la caché) las páginas [{ rar, pag }] de un pozo, todas en una petición
 async function paginas(pozo, lista) {
-  const p = POZOS[pozo], out = new Map();
+  const out = new Map();
   const faltan = [];
   for (const x of lista) {
     const k = `gch:${pozo}:${x.rar}:${x.pag}`;
@@ -95,8 +105,7 @@ async function paginas(pozo, lista) {
     if (v) out.set(`${x.rar}:${x.pag}`, v); else faltan.push(x);
   }
   if (faltan.length) {
-    const q = faltan.map((x, i) => `p${i}: Page(page: ${x.pag}, perPage: ${POR_PAGINA}) { pageInfo { hasNextPage }
-      media(${filtroPozo(p)}, ${FILTRO_NOTA[x.rar]}, sort: [POPULARITY_DESC, ID]) { ${CAMPOS_CARTA} } }`).join("\n");
+    const q = faltan.map((x, i) => consultaPozo(pozo, x.rar, x.pag, `p${i}`)).join("\n");
     const d = await gql(`query { ${q} }`);
     faltan.forEach((x, i) => {
       const r = d[`p${i}`];
@@ -157,16 +166,18 @@ export const SETS = {
 export const setDe = (id) => [...SETS.anime, ...SETS.manga].find((s) => s.id === id);
 const pozoDeSet = (s) => SETS.anime.includes(s) ? "anime" : "manga";
 
-const DURA_SET = 7 * 864e5, DURA_SET_TEMPORADA = 864e5;
-const claveSet = (s) => `gst:${s.id}:${s.n}`;   // con el tamaño: al agrandar un set no vale lo guardado
-export const miembrosGuardados = (s) => cache.lee(claveSet(s), { dura: s.id.startsWith("temporada-") ? DURA_SET_TEMPORADA : DURA_SET });
+// Un día: el sorteo y el premio miran los de la base, y tienen que ser los mismos
+const DURA_SET = 864e5;
+const claveSet = (s) => `gst2:${s.id}:${s.n}`;   // con el tamaño: al agrandar un set no vale lo guardado
+export const miembrosGuardados = (s) => cache.lee(claveSet(s), { dura: DURA_SET });
+export const olvidaSet = (s) => cache.borra(claveSet(s));
 
-function consultaSet(s, alias) {
+export function consultaSet(s, alias) {
   const p = POZOS[pozoDeSet(s)];
   if (s.ghibli) return `${alias}: Studio(id: 21) { media(isMain: true, sort: POPULARITY_DESC, perPage: 50) { nodes { ${CAMPOS_CARTA} } } }`;
   return `${alias}: Page(perPage: ${s.n}) { media(${filtroPozo(p, s.pop ?? p.pop)}, ${s.args}) { ${CAMPOS_CARTA} } }`;
 }
-const listaSet = (s, r) => s.ghibli
+export const listaSet = (s, r) => s.ghibli
   ? r.media.nodes.filter((m) => m.type === "ANIME" && m.format === "MOVIE").slice(0, s.n)
   : r.media;
 
@@ -175,13 +186,21 @@ const listaSet = (s, r) => s.ghibli
 const pidiendo = new Map();
 export async function miembros(sets) {
   const faltan = sets.filter((s) => !miembrosGuardados(s) && !pidiendo.has(s.id));
-  for (let i = 0; i < faltan.length; i += 4) {
-    const lote = faltan.slice(i, i + 4);
-    const p = gql(`query { ${lote.map((s, k) => consultaSet(s, "s" + k)).join("\n")} }`).then((d) => {
-      lote.forEach((s, k) => cache.guarda(claveSet(s), listaSet(s, d["s" + k]).map(aCarta), { max: 30 }));
-    });
-    lote.forEach((s) => pidiendo.set(s.id, p));
-    p.catch(() => {}).finally(() => lote.forEach((s) => pidiendo.delete(s.id)));
+  if (faltan.length) {
+    // Primero los de la base de datos, de una vez; lo que no tenga, a AniList
+    const base = setsBase(faltan.map((s) => s.id)).catch(() => ({}));
+    for (let i = 0; i < faltan.length; i += 4) {
+      const lote = faltan.slice(i, i + 4);
+      const p = base.then(async (b) => {
+        const pon = (s, l) => cache.guarda(claveSet(s), l, { max: 30 });
+        const sin = lote.filter((s) => { const l = (b[s.id] || []).map(saneaMedia).filter(Boolean); if (l.length) pon(s, l); return !l.length; });
+        if (!sin.length) return;
+        const d = await gql(`query { ${sin.map((s, k) => consultaSet(s, "s" + k)).join("\n")} }`);
+        sin.forEach((s, k) => pon(s, listaSet(s, d["s" + k]).map(aCarta)));
+      });
+      lote.forEach((s) => pidiendo.set(s.id, p));
+      p.catch(() => {}).finally(() => lote.forEach((s) => pidiendo.delete(s.id)));
+    }
   }
   await Promise.all(sets.map((s) => pidiendo.get(s.id)).filter(Boolean));
   return new Map(sets.map((s) => [s.id, miembrosGuardados(s) || null]));

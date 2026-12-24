@@ -14,7 +14,7 @@
 //  · Uso de AniList (0.9.5): peticiones, fallos y caché por día (las manda
 //    cada navegador: uso.js), cuántos entran cada día y cifras generales.
 import { esc, aviso, legible, queFallo } from "../ui.js";
-import { reportes, modera, desbanea, datosAdmin, opinionesRanking, reportesMensajes, moderaMensaje } from "../nube.js";
+import { reportes, modera, desbanea, datosAdmin, opinionesRanking, reportesMensajes, moderaMensaje, pozoEstado } from "../nube.js";
 import * as social from "../social.js";
 import * as Z from "../zona.js";
 import * as E from "../edit.js";
@@ -321,6 +321,23 @@ function barras(d, { capas, etiqueta, titulo, clase = "" }) {
         <b>${muchos ? "" : etiqueta(x)}</b><small>${!muchos || f.getDay() === 1 || diaDe(x.dia) === hoy ? diaCorto(x.dia) : ""}</small></div>`; }).join("")}</div></div>`;
 }
 
+// El pozo del Gacha (1.0.3): cuándo se rellenó y cómo va, con un botón para hacerlo ya
+async function pozo() {
+  const P = await import("../pozo.js"), pinta = async () => {
+    const caja = document.querySelector("#adm-pozo");
+    if (!caja) return removeEventListener("kiroku:pozo", pinta);
+    if (P.marcha) { caja.hidden = false; caja.querySelector(".adm-pozo-t") ? caja.querySelector(".adm-pozo-t").textContent = `${P.marcha.que}: ${num(P.marcha.n)}…` : (caja.innerHTML = plantilla(`${P.marcha.que}: ${num(P.marcha.n)}…`, true)); const b = caja.querySelector("button"); if (b) b.disabled = true; return; }
+    const e = await pozoEstado();
+    if (!e || !caja.isConnected) return;
+    caja.hidden = false;
+    caja.innerHTML = plantilla(e.completo ? `Listo: ${num(e.total)} títulos y ${Object.keys(e.sets).length} sets, del ${new Date(e.completo).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}. Se renueva solo cada mes, al entrar tú.` : `Sin rellenar. Empieza solo al poco de entrar tú, o dale al botón: tarda unos minutos; no cierres KIROKU.`, false);
+    caja.querySelector("button").addEventListener("click", () => P.revisa({ ya: true }).catch((err) => aviso("No se pudo rellenar el pozo: " + legible(err))));
+  };
+  const plantilla = (t, va) => `<h2 class="p-tit"><span>Pozo del Gacha</span></h2><p class="adm-pozo-t" aria-live="polite">${t}</p><button class="btn" ${va ? "disabled" : ""}>↻ Rellenar ahora</button>`;
+  removeEventListener("kiroku:pozo", pozo.oye); pozo.oye = pinta; addEventListener("kiroku:pozo", pinta);
+  pinta();
+}
+
 function uso(caja, raiz) {
   const t = general.totales, d = general.por_dia, us = general.usuarios;
   const suma = (k) => d.reduce((a, x) => a + (+x[k] || 0), 0);
@@ -364,6 +381,7 @@ function uso(caja, raiz) {
       ${tarjeta("Días con actividad", `${conDatos.length}<small>/${d.length}</small>`, `${media(act, conDatos.length)} de media cada día`)}
       ${tarjeta("Altas", num(altas), "en el periodo")}
     </dl>
+    <section class="panel adm-pozo" id="adm-pozo" hidden></section>
     <section class="panel adm-graf">
       <h2 class="p-tit"><span>AniList por día</span><i>通信</i><small>${num(pet)} peticiones · ${pc(fal, pet)} fallos · ${pc(cac, pet + cac)} desde la caché</small></h2>
       <div class="adm-leyenda"><span><i class="ok"></i>Peticiones</span><span><i class="fallo"></i>Fallos (429 o red)</span><span><i class="cache"></i>Ahorradas con la caché</span><span><i class="adm-hoy"></i>Hoy</span><span><i class="adm-finde"></i>Fin de semana</span></div>
@@ -406,4 +424,5 @@ function uso(caja, raiz) {
         .map(([k, v]) => tarjeta(k, num(v))).join("")}
     </dl>`;
   conectaDias(caja, raiz);
+  pozo();
 }

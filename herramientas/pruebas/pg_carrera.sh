@@ -16,4 +16,11 @@ mira "10 invocaciones a la vez con 3 tickets: salen 3 cartas" "$(q -c "select su
 mira "y no quedan tickets de menos" "$(q -c "select kiroku_techo_tickets('$U') - gastados from gacha where usuario = '$U'")" 0
 for i in $(seq 11 20); do llama "$i" current_date & done; wait
 mira "10 Recuerdos del día a la vez: sale 1" "$(q -c "select count(*) from cartas where usuario = '$U' and media_id > 10")" 1
+# 1.0.3: lo mismo con el sorteo en la base (kiroku_tira), y a la vez que un adviento
+q -c "insert into gacha_pozo (media_id, pozo, rareza, media, general) select i, 'anime', (array['n','r','sr','ssr'])[1 + i % 4], '{}', true from generate_series(1000, 1399) i; insert into gacha_estado (completo) values (now()); update gacha set gastados = kiroku_techo_tickets('$U') - 3, diaria = null where usuario = '$U'; delete from cartas where usuario = '$U'" >/dev/null
+tira() { q -c "begin; select set_config('request.jwt.claim.sub', '$U', true); set local role authenticated; select kiroku_tira('anime', 1, null, $1); commit" >/dev/null 2>&1; }
+for i in $(seq 1 10); do tira null & done; wait
+mira "10 kiroku_tira a la vez con 3 tickets: salen 3 cartas" "$(q -c "select sum(veces) from cartas where usuario = '$U'")" 3
+for i in $(seq 1 10); do tira current_date & done; wait
+mira "10 Recuerdos con kiroku_tira a la vez: sale 1" "$(q -c "select sum(veces) from cartas where usuario = '$U'")" 4
 [ $mal = 0 ] && echo "Todo bien" || echo "FALLOS"

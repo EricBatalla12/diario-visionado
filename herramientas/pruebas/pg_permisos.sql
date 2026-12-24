@@ -37,7 +37,8 @@ begin
       cols := cols || ',' || quote_ident(col.column_name); vals := vals || ',' || v;
     end loop;
     if t.relname <> 'perfiles' then
-      execute format('insert into public.%I (%s) values (%s) on conflict do nothing', t.relname, ltrim(cols, ','), ltrim(vals, ','));
+      if cols = '' then execute format('insert into public.%I default values', t.relname);   -- todo tiene valor por defecto
+      else execute format('insert into public.%I (%s) values (%s) on conflict do nothing', t.relname, ltrim(cols, ','), ltrim(vals, ',')); end if;
     end if;
     insert into t_res (tabla, dueno) values (t.relname, dueno);
   end loop;

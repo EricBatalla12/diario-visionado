@@ -478,7 +478,6 @@ let conMisiones = true, conRegalos = true, con092 = true, conNavidad = true, con
 // 0.9.10 (2026-12-19-navidad.sql): el adviento de Navidad
 export const hayNavidad = () => conNavidad;
 // 0.9.2 (2026-12-08-perfil-gacha.sql): Eclipse, calendario y brillante en el intercambio
-export const hay092 = () => con092;
 
 export async function cartasDe(usuario) {
   const pide = (c) => todas(() => sb.from("cartas").select(c).eq("usuario", usuario).order("numero"));
@@ -527,11 +526,41 @@ async function llama(nombre, args) {
   if (error) throw traduceGacha(error);
   return data;
 }
+// 1.0.3: la carta la sortea la base (2027-01-04-gacha-servidor.sql). `sorteo` da null si
+// aún no puede (sin la migración o con el pozo sin rellenar): entonces, como antes
+let conSorteo = true;
+const sinSorteo = (error) => { if (sinFuncion(error)) { conSorteo = false; return true; } return /kiroku_gacha_vacio/.test(error?.message || ""); };
+async function sorteo(nombre, args) {
+  if (!conSorteo) return null;
+  const { data, error } = await sb.rpc(nombre, args);
+  if (!error) return data;
+  if (sinSorteo(error)) return null;
+  throw traduceGacha(error);
+}
+export const tira = (pozo, n, set = null, diaria = null) => sorteo("kiroku_tira", { p_pozo: pozo, p_n: n, p_set: set, p_diaria: diaria });
+export const abreCasilla = (dia, pozo = "anime") => sorteo("kiroku_adviento_abre", { p_dia: dia, p_pozo: pozo });
+export const setsBase = async (ids) => await sorteo("kiroku_sets", { p_sets: ids }) || {};
+// Rellenar el pozo (pozo.js, solo el admin). null si no se puede
+export async function pozoEstado() {
+  const { data, error } = await sb.rpc("kiroku_pozo_estado");
+  return error ? null : data;
+}
+export async function pozoGuarda(pozo, lista, { general = false, set = null, fin = false } = {}) {
+  const { data, error } = await sb.rpc("kiroku_pozo_guarda", { p_pozo: pozo, p_lista: lista, p_general: general, p_set: set, p_fin: fin });
+  if (error) throw error;
+  return data;
+}
 export const invoca = (pozo, cartas, diaria = null) => llama("kiroku_invoca", { p_pozo: pozo, p_cartas: cartas, p_diaria: diaria });
 export const canjea = (tickets = 1) => llama("kiroku_canjea", { p_tickets: tickets });
 // Calendario (0.9.2): `dia` es la fecha de hoy del navegador
 export const calendario = (dia) => llama("kiroku_calendario", { p_dia: dia });
-export const premia = (set) => llama("kiroku_premio", { p_set: set });
+// null si la base dice que no está completo (su lista ha cambiado y la nuestra es de ayer)
+export async function premia(set) {
+  const { data, error } = await sb.rpc("kiroku_premio", { p_set: set });
+  if (error && /te faltan cartas|kiroku_gacha_vacio/.test(error.message || "")) return null;
+  if (error) throw traduceGacha(error);
+  return data;
+}
 // Navidad (0.9.10): abrir la casilla `dia`; en la del 25 y la del 6, con la carta que sale
 export async function adviento(dia, carta = null) {
   const { data, error } = await sb.rpc("kiroku_adviento", { p_dia: dia, p_carta: carta });
@@ -566,12 +595,6 @@ export async function intercambiosDe(yo) {
 export const propone = (para, da, quiero) => llama("kiroku_propone", { p_para: para, p_da: da, p_pide: quiero });
 export const intercambia = (id) => llama("kiroku_intercambia", { p_id: id });
 export const retiraCambio = (id) => llama("kiroku_retira", { p_id: id });
-// Las repetidas y lo que busca cada operador que me deja ver su archivo
-export async function quienBusca(yo) {
-  const { data, error } = await sb.from("gacha").select("usuario, busca").neq("usuario", yo);
-  if (error) throw traduceGacha(error);
-  return data.filter((r) => Array.isArray(r.busca) && r.busca.length);
-}
 
 // ── Logros guardados y misiones ──────────────────────────────────────────
 // Conjunto de ids, o null si la base de datos aún no tiene la tabla
@@ -637,6 +660,8 @@ function traduceGacha(error) {
   const m = error?.message || String(error);
   if (/kiroku_cosmetico: /.test(m)) return new Error(m.split("kiroku_cosmetico: ")[1].replace(/^./, (c) => c.toUpperCase()) + ".");
   if (/perfiles_titulo_check/.test(m)) return new Error("El título va de 1 a 28 caracteres.");
+  if (/kiroku_gacha_vacio|permission denied for function kiroku_(invoca|adviento)/.test(m)) return new Error("El Gacha se está preparando: prueba en un rato.");
+  if (/kiroku_gacha_set: ese set no/.test(m)) return new Error("Ese set ya no está esta semana: recarga la página.");
   if (/kiroku_gacha_diaria: la tirada de hoy/.test(m)) return new Error("La tirada de hoy ya está hecha.");
   if (/kiroku_gacha_diaria: fecha/.test(m)) return new Error("La fecha de tu dispositivo no cuadra: revisa el reloj.");
   if (/kiroku_pule/.test(m)) return new Error("Solo se puede pulir una carta despertada que no sea ya brillante.");
@@ -846,7 +871,6 @@ export const desbanea = (usuario) => rpc("kiroku_desbanea", { p_usuario: usuario
 // web sigue como la 0.9.4.
 const sinFuncion = (error) => error?.code === "PGRST202" || /Could not find the function/.test(error?.message || "");
 let con095 = true;
-export const hay095 = () => con095;
 const sin095 = (error) => { if (sinFuncion(error) || sinRelacion(error)) { con095 = false; return true; } return false; };
 
 // Cuántos intercambios llevas en 7 días y cuándo se libera el siguiente; lo
@@ -1144,7 +1168,6 @@ export async function escribe(para, texto, cambio = null) {
   }
   return rpcMsj("kiroku_escribe", { p_para: para, p_texto: texto });
 }
-export const sinLeer = () => rpcMsj("kiroku_sin_leer");
 export const borraMensaje = (id) => rpcMsj("kiroku_mensaje_borra", { p_id: id });
 export const reportaMensaje = (id) => rpcMsj("kiroku_reporta_mensaje", { p_id: id });
 export const reportesMensajes = () => rpcMsj("kiroku_reportes_mensajes");

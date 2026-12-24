@@ -11,7 +11,7 @@
 // todos los dispositivos.
 import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista, legible, queFallo } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, recarga, guardado } from "../almacen.js";
-import { invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
+import { tira as tiraNube, abreCasilla, invoca as invocaNube, canjea, premia, pule, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
 import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
@@ -272,9 +272,8 @@ async function recogeCalendario(b) {
 
 // ── Navidad (0.9.10): el regalo del 25 y del 6 ──────────────────────────
 // Una tirada del pozo que tengas elegido, con brillante asegurada, de una carta
-// que no tengas ya brillante. La carta la elige la web (como en invocar) y la
-// base de datos la guarda brillante (kiroku_adviento). Misma animación que una
-// invocación con brillante.
+// que no tengas ya brillante. La elige la base de datos (kiroku_adviento_abre), o la
+// web si aún no puede, como en invocar. Misma animación que una con brillante.
 async function regaloNavidad(dia) {
   if (girando || !aLaVista()) return;
   const col = coleccionPropia(), pozo = pref.pozo;
@@ -287,15 +286,8 @@ async function regaloNavidad(dia) {
   alAltar(true);
   const anima = !reducido();
   try {
-    const brillan = new Set(col.cartas.filter((c) => c.brillante).map((c) => c.mediaId)), mias = new Set(col.cartas.map((c) => c.mediaId));
-    let carta = null;
-    for (let i = 0; i < 6 && !carta; i++) {
-      const [c] = await G.tira(pozo, 1, { tengo: mias });
-      if (c && !brillan.has(c.media_id)) carta = c;
-    }
-    if (!carta) throw new Error("AniList no ha devuelto cartas.");
     await guardado();
-    const res = await advientoNube(dia, { media_id: carta.media_id, pozo, rareza: carta.rareza, media: carta.media });
+    const res = await abreCasilla(dia, pozo) || await regaloDeAqui(dia, pozo, col);
     const c = res.carta;
     if (anima && altar) {
       altar.className = `altar invocando presagio r-${c.rareza} presagio-brillo`;
@@ -318,6 +310,18 @@ async function regaloNavidad(dia) {
     if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
     recarga().catch(() => {});
   }
+}
+
+// Mientras la base no sortee: la carta la elige la web
+async function regaloDeAqui(dia, pozo, col) {
+  const brillan = new Set(col.cartas.filter((c) => c.brillante).map((c) => c.mediaId)), mias = new Set(col.cartas.map((c) => c.mediaId));
+  let carta = null;
+  for (let i = 0; i < 6 && !carta; i++) {
+    const [c] = await G.tira(pozo, 1, { tengo: mias });
+    if (c && !brillan.has(c.media_id)) carta = c;
+  }
+  if (!carta) throw new Error("AniList no ha devuelto cartas.");
+  return advientoNube(dia, { media_id: carta.media_id, pozo, rareza: carta.rareza, media: carta.media });
 }
 
 // ── Eclipse (0.9.2) ──────────────────────────────────────────────────────
@@ -513,18 +517,10 @@ async function invoca(n, { diaria = false } = {}) {
   alAltar(true);
   const anima = !reducido();
   try {
-    // El Recuerdo, de lo tuyo mientras te falte alguna carta; luego, del pozo
-    const mias = new Set(col.cartas.map((c) => c.mediaId)), rec = diaria ? G.recuerdos(pozo, propias()) : [];
-    const recuerdo = rec.some((m) => !mias.has(m.id)) ? rec : null;
-    const cartas = await G.tira(pozo, n, { banner, piedad: est[`piedad_${pozo}`] || 0, diaria, recuerdo,
-      rachaPremio: diaria && rachaSig % G.RACHA_PREMIO === 0, tengo: mias });
-    // La base de datos comprueba los tickets con lo que tiene guardado: lo que
-    // acabas de marcar como visto tiene que haber llegado antes
+    // La base de datos sortea con lo que tiene guardado: lo que acabas de marcar
+    // como visto tiene que haber llegado antes
     await guardado();
-    const res = await invocaNube(pozo, cartas, diaria ? hoyClave() : null);
-    // `brilla`: si ha salido brillante en esta tirada (`brillante` es de la carta
-    // y se queda: una repetida normal volvía a montar la fiesta)
-    res.cartas.forEach((c, i) => (c.brilla ??= Boolean(cartas[i]?.brillante)));
+    const res = await tiraNube(pozo, n, banner?.id ?? null, diaria ? hoyClave() : null) || await tiraDeAqui(pozo, n, { banner, diaria, col, rachaSig });
     if (anima) {
       // El portal carga ya del color de la mejor carta (de arcoíris si hay una
       // brillante) y espera un poco más cuanto mejor es
@@ -555,6 +551,19 @@ async function invoca(n, { diaria = false } = {}) {
     // Si se cortó la red a medias, puede que la tirada sí se guardara
     recarga().catch(() => {});
   }
+}
+
+// El sorteo de antes de la 1.0.3, en la web: solo si la base aún no puede
+async function tiraDeAqui(pozo, n, { banner, diaria, col, rachaSig }) {
+  // El Recuerdo, de lo tuyo mientras te falte alguna carta; luego, del pozo
+  const mias = new Set(col.cartas.map((c) => c.mediaId)), rec = diaria ? G.recuerdos(pozo, propias()) : [];
+  const cartas = await G.tira(pozo, n, { banner, piedad: col.gacha?.[`piedad_${pozo}`] || 0, diaria, recuerdo: rec.some((m) => !mias.has(m.id)) ? rec : null,
+    rachaPremio: diaria && rachaSig % G.RACHA_PREMIO === 0, tengo: mias });
+  const res = await invocaNube(pozo, cartas, diaria ? hoyClave() : null);
+  // `brilla`: si ha salido brillante en esta tirada (`brillante` es de la carta
+  // y se queda: una repetida normal volvía a montar la fiesta)
+  res.cartas.forEach((c, i) => (c.brilla ??= Boolean(cartas[i]?.brillante)));
+  return res;
 }
 
 // ── Álbum ────────────────────────────────────────────────────────────────
@@ -684,6 +693,7 @@ async function compruebaSets(pozo) {
     premiando.add(s.id);
     try {
       const est = await premia(s.id);
+      if (!est) { G.olvidaSet(s); continue; }   // la lista ha cambiado: se vuelve a leer
       aplicaGacha({ gacha: est });
       aviso(`Set completo: ${s.nombre}. +${G.TICKETS_SET} tickets${s.id === Adv.SET ? " y el marco Nieve (en Editar perfil → Aspecto)" : ""}`, { tipo: "logro" });
     } catch (err) { aviso("No se pudo cobrar el set: " + legible(err)); }

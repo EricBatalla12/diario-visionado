@@ -60,6 +60,8 @@ export function guarda(clave, valor, { max = 50 } = {}) {
   guardaIndice();
 }
 
+export function borra(clave) { quita(clave); guardaIndice(); }
+
 // Al arrancar: fuera lo caducado de sobra y las claves que no están en el índice
 try {
   const i = idx(), ahora = Date.now();

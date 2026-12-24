@@ -15,7 +15,7 @@
 // del 6 se abren en el Gacha (vistas/gacha.js), con la animación de la brillante.
 import { esc, aviso, queFallo } from "./ui.js";
 import { coleccionPropia, aplicaGacha, guardado } from "./almacen.js";
-import { adviento as abreNube, hayNavidad, desfaseReloj } from "./nube.js";
+import { adviento as abreNube, abreCasilla, hayNavidad, desfaseReloj } from "./nube.js";
 
 export const INICIO = "2026-12-20", FIN = "2027-01-06";
 export const ESPECIALES = ["2026-12-25", "2027-01-06"];
@@ -88,7 +88,7 @@ export async function abre(dia, boton) {
   if (boton) boton.disabled = true;
   try {
     await guardado();
-    const r = await abreNube(dia);
+    const r = await abreCasilla(dia) || await abreNube(dia);
     aplicaGacha({ gacha: r.gacha });
     const n = r.gacha?.adviento?.length || 0;
     aviso(`冬 Adviento: +${r.tickets} tickets.${n === INSIGNIA ? " ¡Insignia «Navidad 2026» conseguida!" : ""}`, { tipo: "logro" });

@@ -11,7 +11,8 @@ no se rompe nada: la copia sin conexión se queda en la versión anterior.
 import hashlib, json, pathlib, re, sys
 arg = [a for a in sys.argv[1:] if not a.startswith("--")]
 WEB = pathlib.Path(arg[0]) if arg else pathlib.Path(__file__).resolve().parent.parent / "web"
-FUERA = {"version.json", "sw.js", "_headers"}   # sw.js lo guarda el navegador aparte
+# sw.js lo guarda el navegador aparte; lo de buscadores y compartir no hace falta sin conexión
+FUERA = {"version.json", "sw.js", "_headers", "robots.txt", "sitemap.xml", "favicon.ico", "img/og.png"}
 
 # js/novedad.js lleva el id, la versión y el título del primer parche de
 # parches.js (así el arranque no baja todas las notas)

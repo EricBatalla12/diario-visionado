@@ -6,7 +6,7 @@
 # PARTE=2/6 lanza solo la segunda de seis partes. OTRA=1 repite una vez la que falle
 # (GitHub va a tirones). Acaba en error si alguna no dice «Todo bien».
 cd "$(dirname "$0")"
-export S="${S:-$(mktemp -d)}"
+export S="${S:-$(mktemp -d)}"; mkdir -p "$S"
 TODAS="hoy cuentas gacha092 episodios comparar importar resumen cosm banner listas cola cola-anilist sagas donde operadores gacha gacha-servidor recuerdos cambios ajustes tutorial parche perfil escaparate demo buscador explorar ayuda fotos amigos v095 v096 album vuelo invitar zona anchura v099 foto kofi version edit navidad trailer ir comentarios ak instalar legal borrar orden pausa diario notas reacciones barra canon privtitulo mezcla gusto presentacion generos apartados compartir calendario noticias votacion mensajes visita rapido menu otros terminados estrecho hitos editar limpia pulido fresco arreglos cambio-chat noencontrada historial fallos enlace plataformas repaso misiones offline copia varios"
 LISTA=(${@:-$TODAS}); n=${PARTE%/*}; de=${PARTE#*/}; mal=()
 una() { timeout 300 node "$1.mjs" > "$S/$1.log" 2>&1; grep -q 'Todo bien' "$S/$1.log"; }
@@ -15,7 +15,7 @@ for i in "${!LISTA[@]}"; do
   [ -n "${PARTE:-}" ] && [ $((i % de + 1)) != "$n" ] && continue
   [ "$f" = demo ] && [ ! -f ../../web/_prueba/demo.js ] && continue   # el modo demo solo está en el PC de Eric
   printf '%-10s ' "$f"
-  una "$f" || { [ -n "${OTRA:-}" ] && printf '(otra vez) ' && una "$f"; } || mal+=("$f")
+  una "$f" || { [ -n "${OTRA:-}" ] && printf '(otra vez) ' && cp "$S/$f.log" "$S/$f-1.log" && una "$f"; } || mal+=("$f")
   grep -E 'FALLA|FALLOS|Todo bien|Error:' "$S/$f.log" | tr '\n' ' ' || true; echo
 done
 echo "Detalle y capturas en $S"

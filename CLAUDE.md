@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: la 1.0.3, hecha en la rama `seguridad-y-pulido`, sin publicar.** Publicada: la 1.0.2, segunda tanda (commit `e046898`, huellas `eed1e8b9ccef013b`, 100 archivos; batería de 84).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: publicada la 1.0.3** (commit `82bd16c`, huellas `af107ceefd5eda12`, 128 archivos; batería de 91 en verde).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -9,7 +9,7 @@ se prueba y se publica, y la arquitectura.
 
 ## Empezar aquí (21-12-2026)
 
-- **1.0.3, SIN PUBLICAR (24-12), en `seguridad-y-pulido`** (sale de `pruebas`; un commit por punto; `publica.sh` sube los
+- **1.0.3, publicada el 24-12**, hecha en `seguridad-y-pulido` (sale de `pruebas`; un commit por punto; `publica.sh` sube los
   commits que haya). Las migraciones
   `2027-01-03-notas-y-cambios.sql` y `2027-01-04-gacha-servidor.sql`, ejecutadas (comprobadas desde fuera el 24-12). Lleva:
   - De la lista de Eric (24-12): Gacha del móvil con el altar grande e Invocar pegado abajo (`.invocar-x`; lo del día, en la tira
@@ -34,7 +34,7 @@ se prueba y se publica, y la arquitectura.
     `kiroku_adviento`. El pozo lo rellena **el navegador del admin** (`pozo.js`, de fondo, 20 s después de entrar: pozo cada 30
     días, sets cada semana, lo terminado que falte; se ve y se fuerza en Admin → Uso). Sin migración o sin rellenar, la web
     sortea como antes (`tiraDeAqui`, `regaloDeAqui`): igual en la visita. Orden:
-    1. `2027-01-04-gacha-servidor.sql` (hecho). 2. Se publica. 3. Eric entra y espera a que Admin →
+    1. `2027-01-04-gacha-servidor.sql` (hecho). 2. Se publica (hecho, 24-12). 3. Eric entra y espera a que Admin →
     Uso diga «Listo». 4. Pasados unos días (que nadie siga en la versión vieja), `2027-01-05-gacha-cierra.sql`: **hasta esa,
     el Gacha se puede seguir falseando**. Al ejecutarla, pasar su contenido a `esquema.sql` (ahora no lo lleva).
     **Set nuevo o cambio de orden en `SETS`** → también en `kiroku_sets_banner`; tasas o piedad → también en

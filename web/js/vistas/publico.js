@@ -42,6 +42,7 @@ export async function abre(alias, lista = null) {
   const listas = (Array.isArray(d.listas) ? d.listas : []).map((l) => ({ id: texto(l.id, 36), nombre: texto(l.nombre, 60), descripcion: texto(l.descripcion, 280), numerada: l.numerada === true, items: saneaItems(l.items) })).slice(0, 20);
   const max = Math.max(1, ...generos.map((g) => g[1]));
   document.title = `${p.nombre} (@${p.alias}) · KIROKU 記録`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", `El anime y manga de ${p.nombre} (@${p.alias}): cifras, favoritos, cartas y listas.`);
 
   caja.innerHTML = marco(`
   <section class="id-op panel esquinas ${claseFondo(p)}" ${estiloFondo(p)}>

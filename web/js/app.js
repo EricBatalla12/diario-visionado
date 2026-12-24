@@ -85,6 +85,16 @@ const OCULTAS = {
   zona: { nombre: "Zona +18", jp: "艶", carga: () => import("./vistas/zona.js") },
 };
 const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
+// La descripción de cada página (la enseñan los buscadores y al guardar el enlace)
+const DESCRIPCION = {
+  hoy: "Lo que estás viendo, los episodios que salen esta semana y lo que te toca.", archivo: "Todo el anime y manga que has visto, con tus notas, por estado, año o saga.",
+  perfil: "Tu escaparate, tus estadísticas y tus logros.", temporada: "Busca anime y manga por temporada, género o estudio, y mezcla tus favoritos.",
+  gacha: "Invoca cartas de anime y manga con los tickets que ganas al ver.", operadores: "Tus amigos, lo que han visto y el ranking de la semana.",
+  tier: "Tus títulos ordenados por nota, de EX para abajo.", comparar: "Lo que tenéis en común y en qué no os ponéis de acuerdo.", listas: "Tus listas de anime y manga, para ti o para compartir.",
+  buzon: "Mensajes, recomendaciones, intercambios y amistades.", novedades: "Lo que cambia en cada versión de KIROKU.", noticias: "Titulares de anime y manga, con lo que sigues destacado.",
+  ayuda: "Cómo funciona KIROKU: notas, sagas, Gacha, amigos y privacidad.", apoyar: "Ayuda a pagar lo que cuesta mantener KIROKU.",
+};
+const DESC_BASE = document.querySelector('meta[name="description"]')?.content || "";
 // Lo que se puede mirar del archivo de otro
 const VISTAS_AJENAS = ["archivo", "perfil", "gacha", "comparar"];
 // Y sin pestaña, desde su perfil (y el Ranking, desde su Archivo)
@@ -240,6 +250,7 @@ function pinta(anima = false) {
   // En la zona +18, KIROKU se aparta (zona.css) y la pestaña del navegador no dice dónde estás
   document.documentElement.toggleAttribute("data-zona", vista === "zona");
   if (vista === "zona") document.title = "KIROKU 記録";
+  document.querySelector('meta[name="description"]')?.setAttribute("content", DESCRIPCION[vista] || DESC_BASE);
   const foco = anima ? null : guardaFoco();
   Hitos.empieza(A.yoMismo().id);
   mias = calcula(A.propias(), { aciertos: A.aciertosPropios(), coleccion: col(A.coleccionPropia()), logros: A.logrosPropios(), hitos: Hitos.de() });

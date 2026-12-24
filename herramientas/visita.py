@@ -51,7 +51,10 @@ def html():
            '  <meta name="robots" content="noindex">')
     assert h.count('<meta charset="utf-8">') == 1
     h = h.replace('<meta charset="utf-8">', cab, 1)
-    h = h.replace("<title>KIROKU 記録</title>", "<title>KIROKU 記録 · De visita</title>", 1)
+    h, n = re.subn(r"<title>[^<]*</title>", "<title>KIROKU 記録 · De visita</title>", h, count=1)
+    assert n == 1
+    h, n = re.subn(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Prueba KIROKU con una cuenta de ejemplo, sin registrarte.">', h)
+    assert n == 1
     return h
 
 # ── Datos de ejemplo ──────────────────────────────────────────────────────

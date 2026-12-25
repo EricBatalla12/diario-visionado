@@ -37,9 +37,7 @@ const MINI = `<svg viewBox="0 0 40 36" aria-hidden="true"><path d="M20 3c10 0 16
 
 export function pinta(raiz) {
   const url = enlace(), m = config.META_DONAR, meta = m && +m.meta > 0 ? m : null;
-  const pct = meta ? Math.min(100, Math.round(((+meta.llevamos || 0) / meta.meta) * 100)) : 0;
   const m2 = config.META_DONAR_2, meta2 = m2 && +m2.meta > 0 ? m2 : null;
-  const pct2 = meta2 ? Math.min(100, Math.round(((+meta2.llevamos || 0) / meta2.meta) * 100)) : 0;
   const donde = url ? sitio(url) : "";
   raiz.innerHTML = `
   <header class="vista-cab">
@@ -50,7 +48,7 @@ export function pinta(raiz) {
     <div class="ap-hola">
       ${MASCOTA}
       <div class="ap-bocadillo">
-        <p class="ap-saludo">¡Hola, operador! <span class="ap-kao">(｡•̀ᴗ-)✧</span></p>
+        <p class="ap-saludo">¡Hola! <span class="ap-kao">(｡•̀ᴗ-)✧</span></p>
         <p>KIROKU lo hace <b>una sola persona</b>, a ratos y con mucho cariño. No tiene anuncios y todo lo que ves es gratis para todos.</p>
         <p>Si te gusta y te sobra algo, un café ☕ ayuda a que siga creciendo. Y si no, ¡no pasa nada! Que lo uses y se lo enseñes a tus amigos ya es el mejor apoyo <span class="ap-cor">♡</span></p>
       </div>
@@ -59,18 +57,19 @@ export function pinta(raiz) {
       <p class="ap-et">Objetivo ahora mismo</p>
       <h2>${esc(meta.que || "Objetivo")}</h2>
       ${meta.detalle ? `<p class="ap-det">${esc(meta.detalle)}</p>` : ""}
-      <div class="ap-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${+meta.meta}" aria-valuenow="${+meta.llevamos || 0}" aria-label="Llevamos ${esc(euros(meta.llevamos))} de ${esc(euros(meta.meta))}">
-        <span style="--p:${pct}%"></span><b class="ap-corre" style="--p:${pct}%">${MINI}</b>
+      <p class="ap-cifra ap-falta">Hacen falta <b>${esc(euros(meta.meta))}</b></p>
+      <div class="ap-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${+meta.meta}" hidden>
+        <span style="--p:0%"></span><b class="ap-corre" style="--p:0%">${MINI}</b>
       </div>
-      <p class="ap-cifra"><b>${esc(euros(meta.llevamos))}</b> de ${esc(euros(meta.meta))}<span>${pct >= 100 ? "¡Conseguido! Gracias, de verdad ♡" : `${pct} %`}</span></p>
+      <p class="ap-cifra ap-lleva" hidden></p>
     </article>` : ""}
     ${meta2 ? `<article class="panel ap-meta ap-meta-2" data-meta="2">
       <p class="ap-et">Y después</p>
       <h2>${esc(meta2.que || "Objetivo")}</h2>
       ${meta2.detalle ? `<p class="ap-det">${esc(meta2.detalle)}</p>` : ""}
-      <div class="ap-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${+meta2.meta}" aria-valuenow="${+meta2.llevamos || 0}" aria-label="Llevamos ${esc(euros(meta2.llevamos))} de ${esc(euros(meta2.meta))}">
-        <span style="--p:${pct2}%"></span></div>
-      <p class="ap-cifra"><b>${esc(euros(meta2.llevamos))}</b> de ${esc(euros(meta2.meta))}<span>${pct2 >= 100 ? "¡Conseguido! ♡" : `${pct2} %`}</span></p>
+      <p class="ap-cifra ap-falta">Hacen falta <b>${esc(euros(meta2.meta))}</b></p>
+      <div class="ap-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${+meta2.meta}" hidden><span style="--p:0%"></span></div>
+      <p class="ap-cifra ap-lleva" hidden></p>
     </article>` : ""}
     ${url ? `<a class="btn primario ap-boton" href="${esc(url)}" target="_blank" rel="noopener">☕ Invítame a un café</a>
       <p class="ap-nota tenue">Se abre ${esc(donde)} en otra pestaña. Lo que pongas, lo eliges tú.</p>`
@@ -98,19 +97,24 @@ export function pinta(raiz) {
   raiz.querySelector(".ap")?.classList.toggle("quieto", reducido());
   // Lo de verdad, de la base de datos: primero la meta de ahora y lo que
   // sobre, a la siguiente. Si no llega, se queda lo de config.js
-  if (meta) apoyo().then((d) => {
-    if (!d || !raiz.isConnected) return;
-    ponCifra(raiz.querySelector('[data-meta="1"]'), Math.min(d.total, meta.meta), meta.meta, "¡Conseguido! Gracias, de verdad ♡");
-    ponCifra(raiz.querySelector('[data-meta="2"]'), Math.max(0, d.total - meta.meta), meta2?.meta, "¡Conseguido! ♡");
-  }).catch(() => {});
+  const pon = (uno, dos) => {
+    ponCifra(raiz.querySelector('[data-meta="1"]'), uno, meta?.meta, "¡Conseguido! Gracias, de verdad ♡");
+    ponCifra(raiz.querySelector('[data-meta="2"]'), dos, meta2?.meta, "¡Conseguido! ♡");
+  };
+  pon(+meta?.llevamos || 0, +meta2?.llevamos || 0);
+  if (meta) apoyo().then((d) => { if (d && raiz.isConnected) pon(Math.min(d.total, meta.meta), Math.max(0, d.total - meta.meta)); }).catch(() => {});
 }
 
+// Mientras no haya nada, ni barra ni cifra (Eric, 25-12): solo lo que hace falta
 function ponCifra(art, llevamos, meta, hecho) {
   if (!art || !(+meta > 0)) return;
+  const algo = llevamos > 0;
+  art.querySelector(".ap-falta").hidden = algo;
+  art.querySelectorAll(".ap-barra, .ap-lleva").forEach((e) => { e.hidden = !algo; });
   const pct = Math.min(100, Math.round((llevamos / meta) * 100));
   const barra = art.querySelector(".ap-barra");
   barra.setAttribute("aria-valuenow", llevamos);
   barra.setAttribute("aria-label", `Llevamos ${euros(llevamos)} de ${euros(meta)}`);
   barra.querySelectorAll("[style]").forEach((e) => e.style.setProperty("--p", `${pct}%`));
-  art.querySelector(".ap-cifra").innerHTML = `<b>${esc(euros(llevamos))}</b> de ${esc(euros(meta))}<span>${pct >= 100 ? hecho : `${pct} %`}</span>`;
+  art.querySelector(".ap-lleva").innerHTML = `<b>${esc(euros(llevamos))}</b> de ${esc(euros(meta))}<span>${pct >= 100 ? hecho : `${pct} %`}</span>`;
 }

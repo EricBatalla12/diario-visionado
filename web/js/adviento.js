@@ -11,10 +11,10 @@
 // · Ambiente: nieve en la cabecera y gorro en el logo, solo durante el evento.
 // El 7-1 todo se apaga solo, sin publicar nada. Lo conseguido se queda.
 //
-// Aquí, las fechas, la tira de casillas y abrir las normales. La del 25 y la
-// del 6 se abren en el Gacha (vistas/gacha.js), con la animación de la brillante.
-import { esc, aviso, queFallo } from "./ui.js";
-import { coleccionPropia, aplicaGacha, guardado } from "./almacen.js";
+// Aquí, las fechas, la tira de casillas y abrir las normales. Se abren en el Gacha
+// con «Recoger todo» (vistas/gacha.js), con lo demás del día.
+import { esc } from "./ui.js";
+import { coleccionPropia } from "./almacen.js";
 import { adviento as abreNube, abreCasilla, hayNavidad, desfaseReloj } from "./nube.js";
 
 export const INICIO = "2026-12-20", FIN = "2027-01-06";
@@ -48,22 +48,20 @@ export function estado(g, h = hoy()) {
   });
   return { dias, abiertas: abiertas.size, puede: dias.filter((d) => d.puede) };
 }
-// ¿Hay algo que abrir ahora? (la exclamación de la pestaña Hoy y del Gacha)
+// ¿Hay algo que abrir ahora? (la exclamación de la pestaña Gacha)
 export const pendiente = (g = coleccionPropia().gacha) => hayNavidad() && activo() && "adviento" in (g || {}) && estado(g).puede.length > 0;
 export const insignia = (g) => (g?.adviento?.length || 0) >= INSIGNIA;
 // Sin la migración, la fila del Gacha no trae `adviento`: no se enseña nada
 export const disponible = (g = coleccionPropia().gacha) => hayNavidad() && activo() && Boolean(g) && "adviento" in g;
 
 // La tira de casillas. `donde`: "hoy" (panel propio, arriba de Hoy) o "gacha" (en el lado del Gacha)
-// Lo que se puede abrir ahora mismo (para la tira de arriba del Gacha)
-export const siguiente = (g) => { if (!disponible(g)) return null; const p = estado(g).puede; return p.find((d) => !d.esp) || p[0] || null; };
 export function html(g, { donde = "hoy" } = {}) {
   if (!disponible(g)) return "";
   const e = estado(g), sig = e.puede.find((d) => !d.esp) || e.puede[0];
   const boton = !sig ? `<p class="adv-hecho">${e.dias.some((d) => d.futura) ? `Vuelve mañana: otra casilla.` : "Has llegado al final del adviento."}</p>`
     : donde === "gacha" ? ""   // en el Gacha se abre desde la tira de arriba
-    : sig.esp ? `<a class="btn primario adv-abre adv-abre-esp" href="#/gacha" data-adviento-ir="${sig.dia}">✦ Abrir el regalo del ${largo(sig.dia)} en el Gacha</a>`
-    : `<button class="btn primario adv-abre" data-adviento="${sig.dia}">Abrir la casilla de hoy: +${TICKETS} tickets</button>`;
+    : `<p class="adv-hecho">${sig.esp ? `✦ El regalo del ${largo(sig.dia)} te espera: una carta brillante.` : `La casilla de hoy: +${TICKETS} tickets.`}</p>
+      <a class="btn primario adv-abre" href="#/gacha" data-recoge-ir>Recoger todo en el Gacha</a>`;
   // Otro regalo que también se puede abrir (el del 25, si aún no lo has abierto el 6)
   const otraEsp = sig && e.puede.find((d) => d.esp && d !== sig);
   return `<div class="adviento adv-${donde}">
@@ -72,7 +70,7 @@ export function html(g, { donde = "hoy" } = {}) {
         title="${esc(largo(d.dia))}: ${d.esp ? "carta brillante" : `${TICKETS} tickets`}${d.abierta ? " · abierta" : d.perdida ? " · se pasó" : d.puede ? " · se puede abrir" : ""}">
         <small>${corto(d.dia)}</small><b>${d.abierta ? "✓" : d.esp ? "✦" : d.perdida ? "·" : TICKETS}</b></li>`).join("")}</ol>
     ${boton}
-    ${otraEsp ? `<p class="adv-nota">${donde === "gacha" ? `Y el regalo del ${largo(otraEsp.dia)} también te espera aquí: ábrelo cuando quieras hasta el ${largo(FIN)}.` : `Y el regalo del ${largo(otraEsp.dia)} te espera en el Gacha.`}</p>` : ""}
+    ${otraEsp ? `<p class="adv-nota">Y el regalo del ${largo(otraEsp.dia)}, una carta brillante.</p>` : ""}
     ${donde === "hoy" ? `<p class="adv-nota">El 25 y el 6, una carta brillante. En el Gacha, el set <b>Invierno</b> 雪: complétalo y te llevas el marco <b>Nieve</b>.</p>` : ""}
   </div>`;
 }
@@ -83,22 +81,13 @@ export function centra(raiz) {
   if (tira && h && tira.scrollWidth > tira.clientWidth) tira.scrollLeft = h.offsetLeft - tira.offsetLeft - (tira.clientWidth - h.offsetWidth) / 2;
 }
 
-// Abrir una casilla normal (la de hoy)
-export async function abre(dia, boton) {
-  if (boton) boton.disabled = true;
-  try {
-    await guardado();
-    const r = await abreCasilla(dia) || await abreNube(dia);
-    aplicaGacha({ gacha: r.gacha });
-    const n = r.gacha?.adviento?.length || 0;
-    aviso(`冬 Adviento: +${r.tickets} tickets.${n === INSIGNIA ? " ¡Insignia «Navidad 2026» conseguida!" : ""}`, { tipo: "logro" });
-  } catch (err) { aviso(queFallo(err)); if (boton) boton.disabled = false; }
-}
+// Abrir una casilla normal (la de hoy). Devuelve lo que contesta la base de datos
+export const abre = async (dia) => await abreCasilla(dia) || await abreNube(dia);
 
-// La del 25 o la del 6 pedida desde Hoy: la abre el Gacha al pintarse
-let pedido = null;
-export const pide = (dia) => { pedido = dia; };
-export const tomaPedido = () => { const d = pedido; pedido = null; return d; };
+// «Recoger todo» pedido desde Hoy: lo hace el Gacha al pintarse
+let pedido = false;
+export const pide = () => { pedido = true; };
+export const tomaPedido = () => { const d = pedido; pedido = false; return d; };
 
 // Nieve en la cabecera y gorro en el logo (CSS con <html data-navidad>). Se
 // mira al arrancar y cada hora: el 7-1 se apaga solo.

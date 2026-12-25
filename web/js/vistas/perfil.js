@@ -4,6 +4,7 @@ import { esc, fmtNota, fmtMedia, rango, genero, MESES, ESTADOS } from "../ui.js"
 import { operador, sujetoActual, esPropio, coleccionPropia, coleccionSujeto, yoMismo, propias, entradas } from "../almacen.js";
 import { afinidad } from "../afinidad.js";
 import { aviso, reducido, anioResumen } from "../ui.js";
+import { conectaVacio } from "./archivo.js";
 import * as editar from "./editar.js";
 import * as escaparate from "./escaparate.js";
 import * as amigos from "../amigos.js";
@@ -51,14 +52,15 @@ function identidad(s, { previa = false, corta = false } = {}) {
         role="img" aria-label="Faltan ${(op.hasta - op.xp).toLocaleString("es-ES")} XP para el nivel ${op.nivel + 1}"><div class="xp-barra"><span style="width:${(op.k * 100).toFixed(1)}%"></span></div></div>
       ${!previa && !esPropio() ? (() => { const af = afinidad(propias(), entradas());
         // 22-12 (Eric): en el perfil de otro, lo primero, lo que compartís
-        return `<a class="id-afin" href="#/@${esc(quien.alias)}/comparar">${af.pct != null ? `<b>${af.pct} %</b> de afinidad · ` : ""}${af.enComun} en común <span>Comparar ▸</span></a>`; })() : ""}
-      <dl class="id-cifras">
+        return `<p class="id-afin">${af.pct != null ? `<b>${af.pct} %</b> de afinidad · ` : ""}${af.enComun} en común</p>`; })() : ""}
+      ${!s.titulosVistos && !s.eps ? (propio && !previa ? `<div class="id-nada"><p>Marca lo que ya has visto y aquí saldrán tus episodios, tus horas y tu nota media.</p>
+        <button class="btn primario" data-arranque-rapido>✓ Marcar lo que ya he visto</button></div>` : "") : `<dl class="id-cifras">
         <div><dt>Vistos</dt><dd>${s.titulosVistos}</dd></div>
         <div><dt>Episodios</dt><dd>${s.eps.toLocaleString("es-ES")}</dd></div>
         <div><dt>Horas</dt><dd>${Math.round(s.horas).toLocaleString("es-ES")}</dd></div>
         <div><dt>Nota media</dt><dd>${fmtMedia(s.media)}</dd></div>
-      </dl>
-      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn primario" href="#/perfil/editar" data-editar>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}">Listas</a>${propio ? "" : `<a class="btn" href="#/@${esc(quien.alias)}/tier">Ranking</a>`}${propio && anioResumen() ? `<button class="btn" data-resumen>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}<a class="btn" href="#/@${esc(quien.alias)}/gacha">Cartas</a>`}</div>`}
+      </dl>`}
+      ${previa ? "" : `<div class="id-acc">${propio ? `<a class="btn ${s.titulosVistos || s.eps ? "primario" : ""}" href="#/perfil/editar" data-editar>Editar perfil</a>` : ""}<a class="btn" href="${propio ? "#/listas" : `#/@${esc(quien.alias)}/listas`}">Listas</a>${propio && anioResumen() ? `<button class="btn" data-resumen>Resumen<span class="id-largo"> del año</span></button>` : `${amigos.boton(quien)}${mensajes.boton(quien)}`}</div>`}
     </div>
   </section>`;
 }
@@ -116,13 +118,13 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
   <section class="panel p-logros">
     <h2 class="p-tit"><span>Logros</span><i>実績</i></h2>
     ${(() => { const uno = (l) => `
-      <div class="logro ${l.hecho ? "hecho" : l.actual / l.objetivo >= .8 ? "casi" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? " (ya lo conseguiste: no se pierde)" : ""}">
+      <div class="logro ${l.hecho ? "hecho" : l.actual / l.objetivo >= .8 ? "casi" : ""}" title="${esc(l.desc)}${l.hecho && !l.ahora ? ` (${l.retirado ? "ya no se consigue, pero es tuyo" : "ya lo conseguiste: no se pierde"})` : ""}">
         <div class="logro-jp">${l.jp}</div>
         <div><b>${esc(l.nombre)}</b><small>${esc(l.desc)}</small>
         ${l.hecho ? "" : `<div class="logro-prog"><span style="width:${(l.actual / l.objetivo * 100).toFixed(1)}%"></span></div><em>${l.actual.toLocaleString("es-ES")}/${l.objetivo.toLocaleString("es-ES")}</em>`}</div>
       </div>`, cerca = (l) => l.actual / l.objetivo, faltan = s.logros.filter((l) => !l.hecho).sort((a, b) => cerca(b) - cerca(a)), ya = s.logros.filter((l) => l.hecho);
       // 22-12: primero lo que te falta, con su barra; lo conseguido debajo (en el
-      // móvil, en una rejilla de solo kanji: tocar uno dice cuál es)
+      // móvil, en rejilla con su nombre: tocar uno dice cómo se consigue)
       // Los seis que tienes más cerca; el resto, detrás de un botón (eran 8
       // pantallas en el móvil)
       const corta = !todosLogros && faltan.length > 8;
@@ -149,11 +151,12 @@ export function pinta(raiz, { stats: s, abreFicha, param }) {
     pinta(raiz, { stats: s, abreFicha, param });
     scrollTo(0, y);
   });
-  // En el móvil los conseguidos son solo su kanji: tocar uno dice cuál es
+  // En el móvil los conseguidos van sin su explicación: tocar uno la dice
   raiz.querySelector(".logros-hechos")?.addEventListener("click", (ev) => {
     const l = ev.target.closest(".logro");
     if (l && matchMedia("(max-width: 720px)").matches) aviso(`${l.querySelector("b")?.textContent}: ${l.querySelector("small")?.textContent}`);
   });
+  conectaVacio(raiz);
   escaparate.conecta(raiz, abreFicha);
   // 1.0 (C): el diario llega aparte (sin la migración, no sale)
   diario.monta(raiz.querySelector("[data-diario]"), { usuario: sujetoActual()?.id, propio, abreFicha });
@@ -226,7 +229,7 @@ function histograma(s) {
   s.notas.forEach((n) => cubos[Math.min(10, Math.floor(n))]++);
   const max = Math.max(...cubos);
   return `<div class="histo">${cubos.map((n, i) => { const r = rango(i === 10 ? 10 : i + 0.5);
-      return `<div class="histo-c ${r.clase}" title="${n} con nota ${i}${i < 10 ? "–" + (i + 0.9).toFixed(1) : ""}"><span style="height:${max ? n / max * 100 : 0}%"><em>${n || ""}</em></span><small>${i}</small></div>`; }).join("")}</div>
+      return `<div class="histo-c ${r.clase}" title="${n} con nota ${i}${i < 10 ? "–" + fmtNota(i + 0.9) : ""}"><span style="height:${max ? n / max * 100 : 0}%"><em>${n || ""}</em></span><small>${i}</small></div>`; }).join("")}</div>
     <p class="histo-pie">Media <b>${fmtMedia(s.media)}</b> · Mediana <b>${fmtNota(mediana(s.notas))}</b> · ${s.diez} diez</p>`;
 }
 const mediana = (a) => { const b = [...a].sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : +((b[m - 1] + b[m]) / 2).toFixed(2); };

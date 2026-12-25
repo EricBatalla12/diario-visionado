@@ -44,6 +44,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     boton: document.querySelector(".filtros [data-solo-yo]")?.textContent.trim(), cartas: document.querySelectorAll("#coleccion .carta").length }), e.id);
   ok(arch.candado, `${w}: en el Archivo, la carta lleva el 🔒`);
   ok(/Solo yo\s*1/.test(arch.boton || ""), `${w}: y hay un botón «🔒 Solo yo 1»`, arch.boton);
+  await p.click("[data-filtros]"); await espera(200);   // va dentro de «Filtros» (fase 3)
   await p.click(".filtros [data-solo-yo]"); await espera(500);
   const solo = await p.evaluate(() => ({ n: document.querySelectorAll("#coleccion .carta").length, cuenta: document.querySelector(".resultado-cuenta")?.textContent }));
   ok(solo.n === 1, `${w}: al pulsarlo, solo esa (1 de ${arch.cartas})`, JSON.stringify(solo));

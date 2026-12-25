@@ -16,6 +16,7 @@
 // Una invocación ×10 pide como mucho una página por rareza, y todas en una
 // sola petición (alias de GraphQL).
 import { gql } from "./anilist.js";
+import { conPlazo } from "./ui.js";
 import * as cache from "./cache.js";
 import { temporadaActual, TEMPORADAS } from "./anilist.js";
 import * as adviento from "./adviento.js";
@@ -188,7 +189,7 @@ export async function miembros(sets) {
   const faltan = sets.filter((s) => !miembrosGuardados(s) && !pidiendo.has(s.id));
   if (faltan.length) {
     // Primero los de la base de datos, de una vez; lo que no tenga, a AniList
-    const base = setsBase(faltan.map((s) => s.id)).catch(() => ({}));
+    const base = conPlazo(setsBase(faltan.map((s) => s.id)), 5000).catch(() => ({}));
     for (let i = 0; i < faltan.length; i += 4) {
       const lote = faltan.slice(i, i + 4);
       const p = base.then(async (b) => {
@@ -356,6 +357,9 @@ export function tickets(stats, estado) {
 // Del 1 al 6, un ticket; el séptimo, 5 tickets y 10 fragmentos. Cuenta los días
 // recogidos (no hace falta que sean seguidos). Lo apunta kiroku_calendario.
 export const CALENDARIO = [1, 1, 1, 1, 1, 1, 5];
+// Sin la migración 0.9.2, la fila del Gacha no trae `calendario`: no hay
+export const calendarioDe = (est) => est && Object.keys(est).length && !("calendario" in est) ? null : calendario(est);
+export const calendarioPendiente = (est) => { const c = calendarioDe(est); return Boolean(c && !c.hecho); };
 export function calendario(estado, hoy = fechaClave()) {
   const n = estado?.calendario || 0, hecho = Boolean(estado?.cal_dia && estado.cal_dia >= hoy);
   // El día que toca: si hoy ya está, el que se recogió; si no, el siguiente

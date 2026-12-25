@@ -1,5 +1,5 @@
 // 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
-// episodios de la semana, qué ver si no sabes qué, y las misiones.
+// episodios de la semana, y qué ver si no sabes qué.
 import { abreEnEpisodios } from "../ficha.js";
 import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen } from "../ui.js";
 import { propias, actualiza, deshaz, operacion, entrada, coleccionPropia } from "../almacen.js";
@@ -10,9 +10,7 @@ import { conectaDeslizar } from "../deslizar.js";
 import { horario, deFichas, lunes, sigo } from "../episodios.js";
 import * as E from "../elegir.js";
 import * as Verlo from "../verlo.js";
-import * as misiones from "../misiones.js";
 import * as noticias from "../noticias.js";
-import { diasACambio } from "../gacha.js";
 import { vacio, conectaVacio } from "./archivo.js";
 
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -61,14 +59,12 @@ export function pinta(raiz, { abreFicha, stats }) {
     </div>
     <aside class="hoy-col">
       <section class="panel hoy-que" id="hoy-que">${queVeo(lista)}</section>
-      <section class="panel hoy-misiones" id="hoy-misiones" hidden></section>
       <section class="panel hoy-noticias" id="hoy-noticias" hidden></section>
     </aside>
   </div>`;
 
-  // Navidad (0.9.10): la casilla de hoy se abre aquí; la del 25 y la del 6, en el Gacha
-  raiz.querySelector("[data-adviento]")?.addEventListener("click", (ev) => Adv.abre(ev.currentTarget.dataset.adviento, ev.currentTarget));
-  raiz.querySelector("[data-adviento-ir]")?.addEventListener("click", (ev) => Adv.pide(ev.currentTarget.dataset.advientoIr));
+  // Navidad: lo de hoy se recoge en el Gacha, todo de una vez (25-12)
+  raiz.querySelector("[data-recoge-ir]")?.addEventListener("click", () => Adv.pide());
   Adv.centra(raiz);
   instalar.conecta(raiz);
   raiz.querySelector("[data-resumen]")?.addEventListener("click", () => import("../resumen.js").then((m) => m.abre()).catch(() => aviso("No se pudo abrir el resumen. Recarga la página.")));
@@ -119,7 +115,6 @@ export function pinta(raiz, { abreFicha, stats }) {
   }
   animaProgreso(v);
   aHoy();
-  pintaMisiones();
   pintaNoticias();
   conectaQue(raiz.querySelector("#hoy-que"), abreFicha);
   conectaCal(raiz.querySelector("#hoy-cal"), abreFicha);
@@ -308,20 +303,6 @@ async function pintaNoticias() {
     <a class="enlace nw-todas" href="#/noticias">Ver todas →</a>`;
 }
 
-// ── Misiones de la semana ────────────────────────────────────────────────
-function pintaMisiones() {
-  const caja = document.getElementById("hoy-misiones"), l = misiones.lista();
-  if (!caja) return;
-  caja.hidden = !l;
-  if (!l) return;
-  const d = diasACambio();
-  caja.innerHTML = `<h2 class="p-tit"><span>Misiones</span><i>任務</i><small>${d === 1 ? "acaban hoy" : `${d} días`}</small></h2>
-    <ul class="ms-lista">${l.map((m) => `<li class="${m.cobrada ? "hecha" : ""}"><i>${m.jp}</i><div><b>${esc(m.nombre)}</b>
-      <span class="ms-barra"><span style="width:${m.hecho / m.meta * 100}%"></span></span></div>
-      <em>${m.cobrada ? "✓" : `${m.hecho}/${m.meta}`}</em><small>+${misiones.TICKETS_MISION} 券</small></li>`).join("")}</ul>`;
-}
-misiones.escucha(pintaMisiones);
-
 // ── ¿Qué veo hoy? ────────────────────────────────────────────────────────
 // 1.0.3: «Solo en mis plataformas». Dónde está cada pendiente lo dice AniList: se
 // pide al marcarla y se guarda 14 días. El manga no entra (no está en ninguna).
@@ -333,7 +314,7 @@ function queVeo(lista) {
   const pool = poolDe(lista);
   const sel = (k, etq, l) => `<label class="sel"><span>${etq}</span><select data-q="${k}">${l.map((x) => `<option value="${x.id}" ${pref[k] === x.id ? "selected" : ""} ${x.desc ? `title="${esc(x.desc)}"` : ""}>${x.nombre}</option>`).join("")}</select></label>`;
   const e = elegido && entrada(elegido), hay = e && e.estado === "pendiente";
-  return `<h2 class="p-tit"><span>¿Qué veo hoy?</span><i>何見る</i><small>${pool.length} pendiente${pool.length === 1 ? "" : "s"}</small></h2>
+  return `<h2 class="p-tit"><span>¿Qué veo hoy?</span><i>何見る</i><small title="Tus pendientes que ya se han estrenado y encajan con lo que eliges">${pool.length} para ver ya</small></h2>
     <div class="qv-fila">${sel("tiempo", "Tengo", E.TIEMPOS)}${sel("ganas", "Me apetece", E.GANAS)}
       <button class="btn primario qv-boton" data-elige ${pool.length && !mirandoPlat ? "" : "disabled"}>${mirandoPlat ? "Mirando…" : !pool.length ? "Nada" : hay ? "Otro ↻" : "Elige"}</button></div>
     ${Verlo.casilla(conPlat())}

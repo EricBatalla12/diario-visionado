@@ -11,7 +11,7 @@ import { carta } from "./gacha.js";
 import { limpiaBusca, sePuedeDar } from "../cambios.js";
 import { RAREZAS } from "../gacha.js";
 import { bannerFiable } from "../cosmeticos.js";
-import { LOGROS } from "../stats.js";
+import { LOGROS, RETIRADOS } from "../stats.js";
 import * as E from "../edit.js";
 import { esAdmin } from "../social.js";
 import * as L from "../listas.js";
@@ -132,7 +132,8 @@ export function elegidos(perfil, lista, cartas) {
   };
 }
 
-const boton = (e, dentro, clase = "") => `<button class="${clase} ${rango(e.nota)?.clase || ""}" ${e.uid ? `data-uid="${esc(e.uid)}"` : "disabled"} title="${esc(e.titulo)}">${dentro}</button>`;
+// `solo`: dentro solo van la portada y la nota; el título, como nombre del botón
+const boton = (e, dentro, clase = "", solo = false) => `<button class="${clase} ${rango(e.nota)?.clase || ""}" ${e.uid ? `data-uid="${esc(e.uid)}"` : "disabled"} title="${esc(e.titulo)}"${solo ? ` aria-label="${esc(e.titulo)}, ${e.nota == null ? "sin nota" : `nota ${fmtNota(e.nota)}`}"` : ""}>${dentro}</button>`;
 
 // Favoritos: el primero a lo grande sobre su banner; los demás, en fila y a
 // distinta altura. Desde la 0.9.2 hay más estilos (`escaparate.fs`).
@@ -142,7 +143,7 @@ export function favoritos(l, { estilo = "podio" } = {}) {
   if (estilo === "carrusel") return carrusel3d(l.map((e, i) => { const r = rango(e.nota);
     return boton(e, `<span class="ep-img">${cartel(e, { grande: true })}</span><b class="ep-n">${i + 1}</b>${r ? `<span class="ep-nota">${fmtNota(e.nota)}</span>` : ""}<small>${esc(e.titulo)}</small>`, "ep-fav fc3"); }), { clase: "c3-fav", etiqueta: "Favoritos" });
   if (estilo === "estanteria") return `<div class="fv-balda">${l.map((e, i) => { const r = rango(e.nota);
-    return boton(e, `<span class="ep-img">${cartel(e)}</span><span class="fb-placa"><b>${i + 1}</b>${r ? `<i>${fmtNota(e.nota)}</i>` : ""}</span>`, "fb-libro"); }).join("")}<i class="fv-tabla" aria-hidden="true"></i></div>`;
+    return boton(e, `<span class="ep-img">${cartel(e)}</span><span class="fb-placa"><b>${i + 1}</b>${r ? `<i>${fmtNota(e.nota)}</i>` : ""}</span>`, "fb-libro", true); }).join("")}<i class="fv-tabla" aria-hidden="true"></i></div>`;
   if (estilo === "ranking") return `<ol class="fv-ranking">${l.map((e, i) => { const r = rango(e.nota), sub = [e.media ? formato(e.media) : null, e.media?.seasonYear, e.media?.studio].filter(Boolean).join(" · ");
     return `<li>${boton(e, `<em>${i + 1}</em><span class="ep-img">${cartel(e)}</span><span class="fr-t"><b>${esc(e.titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${r ? `<span class="fr-nota"><b>${fmtNota(e.nota)}</b><i>${r.r}</i></span>` : ""}`, "fr-fila")}</li>`; }).join("")}</ol>`;
   const [a, ...resto] = l, r = rango(a.nota), b = bannerFiable(a.media?.bannerImage);
@@ -228,7 +229,7 @@ function viendo(perfil, lista) {
 }
 function ultimos(lista) {
   const l = lista.filter((e) => VISTO(e) && e.media).sort((a, b) => b.editado - a.editado).slice(0, 6);
-  return l.length ? `<div class="wg-portadas">${l.map((e) => { const r = rango(e.nota); return boton(e, `<span class="ep-img">${cartel(e)}</span>${r ? `<span class="ep-nota">${fmtNota(e.nota)}</span>` : ""}`, "ep-fav"); }).join("")}</div>` : "";
+  return l.length ? `<div class="wg-portadas">${l.map((e) => { const r = rango(e.nota); return boton(e, `<span class="ep-img">${cartel(e)}</span>${r ? `<span class="ep-nota">${fmtNota(e.nota)}</span>` : ""}`, "ep-fav", true); }).join("")}</div>` : "";
 }
 const conTexto = (lista) => lista.filter((e) => e.comentario?.trim().length >= 12 && e.estado !== "pendiente");
 const laResena = (perfil, lista) => { const l = conTexto(lista), id = perfil?.escaparate?.resena; return l.find((e) => e.mediaId === id) || l.filter((e) => e.nota != null && e.media).sort(porNota)[0] || l[0]; };
@@ -242,13 +243,13 @@ function resena(perfil, lista) {
 function album(col, lista) {
   if (!col.cartas.length) return "";
   const vistas = new Set(lista.filter(VISTO).map((e) => e.mediaId)), n = col.cartas.length, por = RAREZAS.map((r) => [r, col.cartas.filter((c) => c.rareza === r.id).length]);
-  const cif = [["cartas", n], ["despertadas", col.cartas.filter((c) => vistas.has(c.mediaId)).length], ["brillantes", col.cartas.filter((c) => c.brillante).length], ["sets", col.gacha?.premios?.length || 0]];
+  const cif = [["cartas", n], ["despertadas", col.cartas.filter((c) => vistas.has(c.mediaId)).length], ["brillantes", col.cartas.filter((c) => c.brillante).length], ["sets", col.gacha?.premios?.length || 0]].filter(([, v]) => v);
   return `<dl class="wg-cifras">${cif.map(([t, v]) => `<div><dt>${t}</dt><dd>${v.toLocaleString("es-ES")}</dd></div>`).join("")}</dl>
     <div class="wg-reparto" role="img" aria-label="${por.map(([r, k]) => `${r.nombre}: ${k}`).join(", ")}">${por.map(([r, k]) => k ? `<span class="r-${r.id}" style="flex:${k}" title="${r.nombre}: ${k}"><b>${r.nombre}</b>${k}</span>` : "").join("")}</div>
     ${esPropio() ? "" : `<a class="enlace" href="#/@${esc(sujetoActual().alias)}/gacha">Ver su álbum ▸</a>`}`;
 }
 function logros(s) {
-  const orden = new Map(LOGROS.map((l, i) => [l.id, i]));
+  const orden = new Map([...RETIRADOS, ...LOGROS].map((l, i) => [l.id, i]));
   const l = s.logros.filter((x) => x.hecho).sort((a, b) => b.objetivo - a.objetivo || orden.get(b.id) - orden.get(a.id)).slice(0, 8);
   return l.length ? `<ul class="wl-logros">${l.map((x) => `<li title="${esc(x.desc)}"><i>${x.jp}</i><b>${esc(x.nombre)}</b></li>`).join("")}</ul>` : "";
 }

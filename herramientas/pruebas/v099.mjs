@@ -36,27 +36,10 @@ const D = (p) => p.evaluate(() => window.__fakeDb());
 const ve = async (p, h, ms_ = 1500) => { await p.evaluate((h) => { location.hash = h; }, h); await espera(ms_); };
 const pulsa = async (p, s, ms_ = 600) => { const si = await p.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, s); await espera(ms_); return si; };
 
-// ── B14 y 1.0 (K): el aviso del ranking sale cuando la cuenta cumple el mes ──
-for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
-  const n = `${w}:`;
-  // Cuenta del 1-12: el 18-12 aún no le toca
-  let t = await abre({ db: base(), w, h, movil, anilist, fecha: "2026-12-18T12:00:00+01:00", ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }), p = t.p;
+// ── 25-12 (fase 1): el ranking de la semana está oculto (SEMANA en social.js) y su aviso, también ──
+{ const t = await abre({ db: base(), w: 390, h: 844, movil: true, anilist, fecha: "2027-01-02T12:00:00+01:00", ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }), { p } = t;
   await p.waitForSelector(".hoy"); await espera(3500);
-  ok(await p.evaluate(() => !document.querySelector("dialog.rk-aviso")), `${n} K: con menos de un mes de cuenta, el aviso del ranking aún no sale`);
-  await t.cierra();
-  // El 2-1 ya ha cumplido el mes: sale, diciendo que ya entra
-  t = await abre({ db: base(), w, h, movil, anilist, fecha: "2027-01-02T12:00:00+01:00", ls: { ["kiroku:ranking-aviso:" + ERIC]: "" } }); p = t.p;
-  await p.waitForSelector(".hoy"); await espera(3500);
-  ok(await p.evaluate(() => !!document.querySelector("dialog.rk-aviso[open]")), `${n} B14/K: al cumplir el mes, sale el aviso del ranking`);
-  const txt = await p.evaluate(() => document.querySelector("dialog.rk-aviso")?.textContent || "");
-  ok(/ya entra en el ranking/.test(txt) && /sinceridad/.test(txt) && /Atemporal/.test(txt) && /un mes/.test(txt) && !/la tuya entra el/.test(txt), `${n} B14/K: «Tu cuenta ya entra», sinceridad, Atemporal y un mes`);
-  if (movil) await p.screenshot({ path: `${S}/v099-aviso-ranking-${w}.png` });
-  await p.evaluate(() => { document.querySelector("dialog.rk-aviso textarea").value = "Me gusta, pero con trampas no"; document.querySelector("dialog.rk-aviso [data-ok]").click(); }); await espera(900);
-  const d0 = await D(p);
-  ok(d0.ranking_aviso.length === 1 && d0.ranking_aviso[0].opinion === "Me gusta, pero con trampas no", `${n} B14: «Lo he leído» lo apunta, con la opinión`);
-  ok(await p.evaluate(() => !document.querySelector("dialog.rk-aviso")), `${n} B14: y se cierra`);
-  await t.cierra();
-}
+  ok(await p.evaluate(() => !document.querySelector("dialog.rk-aviso")), "al cumplir el mes, sin aviso del ranking"); await t.cierra(); }
 
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const n = `${w}:`;
@@ -88,10 +71,10 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await pulsa(p, "#btn-menu", 300);
 
   // ── B1: set completo y cartas cambiadas ─────────────────────────────────
-  await ve(p, "#/gacha", 1500); await pulsa(p, "[data-modo='album']", 2500);
+  await ve(p, "#/gacha", 1500); await pulsa(p, "[data-modo='album']", 300); await pulsa(p, "[data-seccion='sets']", 2500);
   ok(await p.evaluate(() => document.querySelector('.set[data-set="leyendas"]')?.classList.contains("hecho")), `${n} B1: con todas las cartas, el set está completo`);
   await p.evaluate(() => { const d = window.__fakeDb(); d.cartas = d.cartas.filter((c) => c.media_id !== 9005); window.__fakeReset(d); location.reload(); }); await espera(3500);
-  await ve(p, "#/gacha", 1500); await pulsa(p, "[data-modo='album']", 2500);
+  await ve(p, "#/gacha", 1500); await pulsa(p, "[data-modo='album']", 300); await pulsa(p, "[data-seccion='sets']", 2500);
   const set = await p.evaluate(() => { const b = document.querySelector('.set[data-set="leyendas"]'); return b && [b.classList.contains("hecho"), b.title, b.querySelector("small").textContent]; });
   ok(set && !set[0] && /Premio ya cobrado/.test(set[1]) && /19\/20/.test(set[2]), `${n} B1: si cambias una, deja de estar completo (el premio cobrado se queda)`, JSON.stringify(set));
   ok(!(await D(p)).gacha[0].premios.includes("x") && (await D(p)).gacha[0].premios.length === 1, `${n} B1: el premio no se toca`);
@@ -106,7 +89,6 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
     ok(await p.evaluate(() => { const t = document.querySelector(".ops-feed").getBoundingClientRect().top; return t >= -5 && t < innerHeight - 120; }), `${n} B9: «Actividad» lleva directo`);
     await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${S}/v099-gente-${w}.png` });
   }
-  ok(/un mes después de crearla/.test(await p.evaluate(() => document.querySelector(".sem")?.textContent || "")) || !(await p.evaluate(() => !!document.querySelector(".sem"))), `${n} B14: en el ranking, cuándo entra tu cuenta`);
 
   // ── B10 y B11: Editar perfil → Aspecto ──────────────────────────────────
   await ve(p, "#/perfil", 1800);

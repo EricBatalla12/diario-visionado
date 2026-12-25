@@ -98,11 +98,11 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate((ids) => { const l = [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => +b.dataset.abre); return l.every((x) => ids.includes(x)) && !l.includes(ids[0]); }, [ms[80].id, ms[81].id]), `${w}: «Lo buscas» deja solo las que aún buscas (no la que ya consiguió)`, await p.evaluate(() => [...document.querySelectorAll(".album-celda [data-abre]")].map((b) => b.dataset.abre).join()));
   await pulsa(p, '[data-f="ver"][data-v=""]', 300);
   // ms[80] ya es de Eric (se la cambió Kai): en su «La busco» queda ms[81]; Mio la tiene, pero es su Eclipse única
-  await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 1200);
+  await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 300); await pulsa(p, "[data-seccion=busca]", 1200);
   let tienen = await p.evaluate(() => document.querySelector("[data-tienen]")?.textContent || "");
   ok(/no la tiene nadie|Nadie de quien puedes ver el álbum la tiene/.test(tienen), `${w}: la Eclipse única de Mio no cuenta`, tienen);
   await p.evaluate((m) => { const db = window.__fakeDb(); Object.assign(db.cartas.find((c) => c.usuario === "33333333-3333-4333-8333-333333333333" && c.media_id === m.id), { eclipse: false, veces: 2 }); db.cartas.push({ ...db.cartas.find((c) => c.usuario === "22222222-2222-4222-8222-222222222222"), media_id: m.id, media: m, veces: 1, numero: 9 }); window.__fakeReset(db); }, ms[81]);
-  await soy(p, ERIC, "#/gacha"); await p.waitForSelector("[data-modo=album]", { timeout: 8000 }).catch(() => {}); await pulsa(p, "[data-modo=album]", 1400);
+  await soy(p, ERIC, "#/gacha"); await p.waitForSelector("[data-modo=album]", { timeout: 8000 }).catch(() => {}); await pulsa(p, "[data-modo=album]", 300); await pulsa(p, "[data-seccion=busca]", 1400);
   tienen = await p.evaluate(() => document.querySelector("[data-tienen]")?.textContent || "");
   ok(/Quién las tiene/.test(tienen) && /@mio ×2/.test(tienen) && /@kai/.test(tienen), `${w}: «Quién las tiene»: @mio ×2 y @kai`, tienen);
   ok(await p.evaluate((id) => document.querySelector(`[data-nobusca="${id}"] .cm-n`)?.textContent === "2", ms[81].id), `${w}: y un 2 en la carta`);
@@ -112,6 +112,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 
   // ── 4. Gente: amigos y @ ───────────────────────────────────────────────
   await ve(p, "#/operadores", ".op-tarjeta", 1200);
+  await p.evaluate(() => document.querySelector("[data-ir='.ops-lista']")?.click()); await espera(300);
   const tarjetas = () => p.evaluate(() => [...document.querySelectorAll(".ops-lista .op-tarjeta .opt-alias")].map((x) => x.textContent.split(" ")[0]).join(","));
   ok((await tarjetas()).split(",").length === 4, `${w}: Gente, todos (4)`, await tarjetas());
   await pulsa(p, '[data-solo="amigos"]', 400);
@@ -196,7 +197,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(await p.evaluate(() => /2026-12-11-admin-y-cambios/.test(document.querySelector("#adm").textContent)), "sin 0.9.5: el admin dice qué migración falta");
   await ve(p, "#/admin", ".adm", 900);
   ok(await p.evaluate(() => /No hay comentarios (ni mensajes )?reportados|reporte/.test(document.querySelector("#adm").textContent)), "sin 0.9.5: los reportes siguen");
-  await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 1200);
+  await ve(p, "#/gacha", "[data-modo=album]"); await pulsa(p, "[data-modo=album]", 300); await pulsa(p, "[data-seccion=busca]", 1200);
   ok(await p.evaluate(() => /Quién las tiene|nadie/i.test(document.querySelector("[data-tienen]")?.textContent || "")), "sin 0.9.5: «quién la tiene» va igual (no pide la migración)");
   ok(!t.errores.length, "sin 0.9.5: sin errores", t.errores.join(" | "));
   await t.cierra();

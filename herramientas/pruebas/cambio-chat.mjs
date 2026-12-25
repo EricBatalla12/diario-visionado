@@ -28,11 +28,10 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true], [320, 640, tr
   const d = await D(p);
   ok(d.intercambios[0].hecho && await p.evaluate(() => document.querySelector(".msj-tratos").hidden && !!document.querySelector(".msj-m .msj-cambio")), `${w}: se acepta desde el chat, y en el mensaje se sigue viendo`);
   await p.evaluate(() => { location.hash = "#/@kai"; }); await p.waitForSelector(".id-acc", { timeout: 6000 }).catch(() => {}); await espera(400);
-  const r = await p.evaluate(() => [...document.querySelectorAll(".id-acc a")].find((a) => a.textContent.trim() === "Ranking")?.getAttribute("href"));
-  ok(/^#\/@kai\/tier$/i.test(r || ""), `${w}: «Ranking» en el perfil de otro`, String(r));
+  ok(await p.evaluate(() => !document.querySelector('.id-acc a[href$="/tier"]')), `${w}: el perfil de otro, sin botón de Ranking (está en su Archivo)`);
   await p.screenshot({ path: `${S}/ctrato-perfil-${w}.png` });
-  await p.evaluate(() => [...document.querySelectorAll(".id-acc a")].find((a) => a.textContent.trim() === "Ranking").click()); await espera(900);
-  ok(await p.evaluate(() => /Ranking/.test(document.querySelector(".vista-tit")?.textContent || "")), `${w}: y lleva a su ranking`);
+  await p.evaluate(() => [...document.querySelectorAll(".visita-pest a")].find((a) => a.textContent.trim() === "Archivo").click()); await p.waitForSelector('[data-modo="tier"], a[href$="/tier"]'); await p.evaluate(() => document.querySelector('[data-modo="tier"], a[href$="/tier"]').click()); await espera(900);
+  ok(await p.evaluate(() => /Ranking/.test(document.querySelector(".vista-tit")?.textContent || "")), `${w}: y desde su Archivo se llega`);
   ok(!t.errores.length, `${w}: sin errores`, t.errores.join("|")); await t.cierra();
 }
 // Sin ser amigos, no hay «Responder»; sin la migración, el mensaje va sin el intercambio

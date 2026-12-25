@@ -24,7 +24,7 @@
 
 /* Dentro de la zona, KIROKU se aparta: ni cabecera, ni pestañas, ni pie, ni
    el ambiente (rejilla, kanji y las rayitas) */
-html[data-zona] .cab, html[data-zona] .nav, html[data-zona] .visita-movil, html[data-zona] .pie,
+html[data-zona] .cab, html[data-zona] .nav, html[data-zona] .visita-franja, html[data-zona] .pie,
 html[data-zona] .amb-rejilla, html[data-zona] .amb-kanji, html[data-zona] .amb-crt { display: none !important; }
 html[data-zona] body {
   background:

@@ -51,7 +51,7 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   ok(await p.evaluate(() => [...document.querySelectorAll(".ay-p")].filter((d) => !d.hidden).some((d) => d.open && /Atemporal/.test(d.textContent))), "el «?» de Atemporal lleva a su pregunta");
   // Perfil de otro: afinidad arriba
   await ve(p, "#/@kai/perfil", ".id-op");
-  ok(await p.evaluate(() => /en común/.test(document.querySelector(".id-afin")?.textContent || "") && document.querySelector(".id-afin").getAttribute("href") === "#/@kai/comparar"), "perfil de otro: afinidad y Comparar arriba",
+  ok(await p.evaluate(() => /en común/.test(document.querySelector(".id-afin")?.textContent || "") && !document.querySelector(".id-op a[href$='/comparar']")), "perfil de otro: la afinidad, como dato (Comparar está en las pestañas)",
     await p.evaluate(() => document.querySelector(".id-afin")?.textContent));
   await p.screenshot({ path: `${S}/pulido-otro-${w}.png` });
   ok(!t.errores.length, "sin errores", t.errores.join(" | ")); await t.cierra();

@@ -33,7 +33,7 @@ nov_bien = novedad()
 archivos = {}
 for p in sorted(WEB.rglob("*")):
     ruta = p.relative_to(WEB).as_posix()
-    if not p.is_file() or ruta in FUERA or ruta.startswith(("_prueba/", "visita/")) or p.name.startswith("."):
+    if not p.is_file() or ruta in FUERA or ruta.startswith(("_prueba/", "visita/", "img/acceso-")) or p.name.startswith("."):
         continue
     archivos["/" if ruta == "index.html" else "/" + ruta] = hashlib.sha256(p.read_bytes()).hexdigest()[:32]
 ident = hashlib.sha256(json.dumps(archivos, sort_keys=True).encode()).hexdigest()[:16]

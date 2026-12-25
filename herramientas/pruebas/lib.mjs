@@ -49,7 +49,7 @@ export function entradas(usuario, n = semilla.length, mod = (e) => e) {
 }
 export const dbBase = (n, mod) => ({ perfiles: [perfil(ERIC, "eric", "Eric"), perfil(KAI, "kai", "Kai"), perfil(MIO, "mio", "Mio")], entradas: [...entradas(ERIC, n, mod), ...entradas(KAI, 60, (e, i) => ({ ...e, nota: e.nota == null ? null : Math.max(0, Math.min(10, e.nota + ((i % 5) - 2))) }))], cartas: [], gacha: [], permisos: [], permisos_reco: [], recomendaciones: [] });
 const PIX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false, imagenes = false, otras = null, fecha = null, votoAviso = false } = {}) {
+export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h = 900, anilist = null, ruta = "/_prueba/index.html", ls = {}, movil = false, real = false, imagenes = false, otras = null, fecha = null } = {}) {
   const srv = await sirve(dir);
   const b = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: mkdtempSync(join(tmpdir(), "kt-")), args: ["--no-sandbox", "--hide-scrollbars", "--enable-precise-memory-info"] });
   const p = await b.newPage();
@@ -98,7 +98,7 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
     }
     return on0(ev, fn);
   };
-  await p.evaluateOnNewDocument((db, ses, ls, parche, votoAviso) => {
+  await p.evaluateOnNewDocument((db, ses, ls, parche) => {
     if (sessionStorage.getItem("__listo")) return;
     sessionStorage.setItem("__listo", "1"); sessionStorage.setItem("kiroku:arrancado", "1");
     localStorage.setItem("fake-sb-db", JSON.stringify(db));
@@ -106,15 +106,11 @@ export async function abre({ dir = WEB, db = dbBase(), ses = ERIC, w = 1280, h =
     localStorage.setItem("kiroku:tutorial", "1"); localStorage.setItem("kiroku:parche-visto", parche);
     // 1.0 (M): sin el regalo de la beta, que saca la presentación y suma 10 tickets (presentacion.mjs lo pone a "0")
     localStorage.setItem("fake-sinobsequios", "1");
-    // 1.0 (AB): la ventana de la votación (una al día mientras está abierta) tapa la pantalla: dada por vista hoy,
-    // salvo `votoAviso: true` (votacion.mjs)
-    if (!votoAviso) { const d = new Date(), dia = d.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), m = +dia.slice(5, 7);
-      localStorage.setItem(`kiroku:voto-aviso:${["WINTER", "SPRING", "SUMMER", "FALL"][Math.floor((m - 1) / 3)]}-${dia.slice(0, 4)}:${dia}`, "1"); }
     // Las normas de la 0.9.4 y el aviso del ranking de la 0.9.9 (una vez por cuenta): vistos, salvo que la prueba diga otra cosa en `ls`
     for (const id of [ses, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]) if (id) { localStorage.setItem("kiroku:normas:" + id, "1"); localStorage.setItem("kiroku:ranking-aviso:" + id, "1"); }
     localStorage.setItem("kiroku:sinc:" + ses, String(Date.now())); localStorage.setItem("kiroku:sinc-emision:" + ses, String(Date.now()));
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
-  }, db, ses, ls, PARCHE, votoAviso);
+  }, db, ses, ls, PARCHE);
   await p.goto(srv.url + ruta, { waitUntil: "load" });
   return { b, p, errores, pet, srv, async cierra() { await b.close(); srv.cierra(); } };
 }

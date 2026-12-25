@@ -20,7 +20,7 @@ ok(alDia, "web/visita/index.html está al día (visita.py --mira)");
   const t = await abre({ ses: null }), { p } = t;
   await p.waitForSelector(".ac-visita", { timeout: 8000 }).catch(() => {});
   const a = await p.$eval(".ac-visita", (x) => x.getAttribute("href")).catch(() => null);
-  ok(a === "/visita/#/hoy", "«Echar un vistazo sin cuenta» en la pantalla de entrada", a);
+  ok(a === "/visita/#/hoy", "«Probar sin cuenta» en la pantalla de entrada", a);
   await t.cierra();
 }
 
@@ -114,7 +114,7 @@ const p2 = await pagina();
 await p2.goto(srv.url + "/visita/#/hoy", { waitUntil: "load" }); await lista(p2);
 ok(await contar(p2) === antes, "otra pestaña empieza con los datos de ejemplo");
 await p2.close();
-await Promise.all([p.waitForNavigation({ timeout: 10000 }).catch(() => {}), p.click('[data-vis="otra"]')]); await lista(p);
+await Promise.all([p.waitForNavigation({ timeout: 10000 }).catch(() => {}), p.evaluate(() => document.querySelector('#menu [data-vis="otra"]').click())]); await lista(p);
 ok(await contar(p) === antes, "«Empezar de nuevo» vuelve a los datos de ejemplo");
 
 // 6. «Crear mi cuenta» sale a la entrada y borra la pestaña

@@ -36,7 +36,7 @@ const mod = (p, m) => p.evaluate((m) => import(m).then(() => true), m);
   ok(pr.progreso === 5 && pr.estado === "viendo", "al día: hasta el 5, el último emitido", `${pr.progreso} ${pr.estado}`);
   // Archivo: con ⧉ Sagas los estados suman el total
   await p.evaluate(() => { localStorage.setItem("kiroku:filtros", JSON.stringify({ agrupa: true, modo: "cartas" })); location.hash = "#/archivo"; }); await p.waitForSelector("#coleccion .carta"); await espera(400);
-  const ch = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-f="estado"]')].map((b) => [b.dataset.v, +b.querySelector("small").textContent])));
+  const ch = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-f="estado"]')].map((b) => [b.dataset.v, +(b.querySelector("small")?.textContent || 0)])));
   const suma = Object.entries(ch).filter(([k]) => k !== "todos").reduce((a, [, n]) => a + n, 0);
   ok(suma === ch.todos && ch.todos === 5 && ch.viendo === 3 && ch.pendiente === 1, "los estados suman el total; la saga a la que le falta la siguiente está en Pendiente (Eric, 9-12)", JSON.stringify(ch));
   ok(await p.evaluate(() => /Pendiente/.test(document.querySelector('#coleccion .carta-saga[data-saga="900"] .carta-estado')?.textContent || "")), "la carta de la saga dice Pendiente");

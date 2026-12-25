@@ -5,7 +5,7 @@
 import * as Hitos from "./hitos.js";
 import { $, esc, aviso, tarjetaTitulo, activaHolo, reducido, cuentaAtras, ANIMA, animaciones, ponAnimaciones, preguntaAnimaciones, rayas, ponRayas, textoGrande, ponTextoGrande, legible, queFallo } from "./ui.js";
 import * as A from "./almacen.js";
-import { calcula } from "./stats.js";
+import { calcula, titulosPorEstado, RETIRADOS } from "./stats.js";
 import { refrescar, sagas, marcaSaga } from "./anilist.js";
 import { configurado, sesion, miPerfil, sal, alCambiarSesion, borraCuenta as borraCuentaNube, borraTodasFotos, sesionGuardada, esDeRed, guardaLogros, hayBloqueos } from "./nube.js";
 import { pantallaEntrada, pantallaRegistro, pantallaSinConfig, pantallaError, quitaCapa, explicaError } from "./acceso.js";
@@ -20,7 +20,7 @@ import * as despertar from "./despertar.js";
 import * as siguiente from "./siguiente.js";
 import * as cambios from "./cambios.js";
 import { claseMarco, insignia, insigniaNavidad, insigniaAnios, aniosDe, insigniaFundador, esFundador } from "./cosmeticos.js";
-import { recuerdoPendiente } from "./gacha.js";
+import { recuerdoPendiente, calendarioPendiente } from "./gacha.js";
 import * as adviento from "./adviento.js";
 import * as instalar from "./instalar.js";
 import * as recos from "./recos.js";
@@ -64,7 +64,6 @@ const ICONOS = {
   perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   temporada: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   gacha: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/>',
-  comparar: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
   operadores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.3 4.3 2.1 5 5.4"/>',
 };
 // Vistas que no van en la barra de pestañas (se abren desde la cabecera)
@@ -84,13 +83,15 @@ const OCULTAS = {
   admin: { nombre: "Admin", jp: "管理", carga: () => import("./vistas/admin.js") },
   // 0.9.8: la zona +18, solo para quien la tenga (se entra por el menú ⋮)
   zona: { nombre: "Zona +18", jp: "艶", carga: () => import("./vistas/zona.js") },
+  // 25-12: una dirección que no existe (antes salía Hoy, sin decir nada)
+  nada: { nombre: "No encontrado", jp: "無", mod: { pinta: pintaNada } },
 };
-const vistaDe = (k) => VISTAS[k] || OCULTAS[k];
+const vistaDe = (k) => Object.hasOwn(VISTAS, k) ? VISTAS[k] : Object.hasOwn(OCULTAS, k) ? OCULTAS[k] : null;
 // La descripción de cada página (la enseñan los buscadores y al guardar el enlace)
 const DESCRIPCION = {
   hoy: "Lo que estás viendo, los episodios que salen esta semana y lo que te toca.", archivo: "Todo el anime y manga que has visto, con tus notas, por estado, año o saga.",
   perfil: "Tu escaparate, tus estadísticas y tus logros.", temporada: "Busca anime y manga por temporada, género o estudio, y mezcla tus favoritos.",
-  gacha: "Invoca cartas de anime y manga con los tickets que ganas al ver.", operadores: "Tus amigos, lo que han visto y el ranking de la semana.",
+  gacha: "Invoca cartas de anime y manga con los tickets que ganas al ver.", operadores: "Tus amigos y lo que han visto.",
   tier: "Tus títulos ordenados por nota, de EX para abajo.", comparar: "Lo que tenéis en común y en qué no os ponéis de acuerdo.", listas: "Tus listas de anime y manga, para ti o para compartir.",
   buzon: "Mensajes, recomendaciones, intercambios y amistades.", novedades: "Lo que cambia en cada versión de KIROKU.", noticias: "Titulares de anime y manga, con lo que sigues destacado.",
   ayuda: "Cómo funciona KIROKU: notas, sagas, Gacha, amigos y privacidad.", apoyar: "Ayuda a pagar lo que cuesta mantener KIROKU.",
@@ -113,26 +114,19 @@ const abreFicha = (uid, previa) => ficha.abre(uid, previa);
 const ruta = (v) => A.esPropio() ? `#/${v}` : `#/@${A.sujetoActual().alias}/${v}`;
 
 // ── Pintado ──────────────────────────────────────────────────────────────
-// Con el Recuerdo del día sin usar, la pestaña del Gacha lleva una exclamación. Solo en lo tuyo, y si se ha podido leer.
+// Con algo del día sin recoger (Recuerdo, calendario o adviento), la pestaña del Gacha
+// lleva una exclamación, si se ha podido leer.
 let exclamaPintada = null;
 function exclama() {
   const c = A.coleccionPropia();
-  if (!A.esPropio() || !c.listo) return "";
-  return recuerdoPendiente(c.gacha) ? "Recuerdo de hoy sin usar" : "";
+  if (!c.listo) return "";
+  return recuerdoPendiente(c.gacha) || calendarioPendiente(c.gacha) || adviento.pendiente(c.gacha) ? "Tienes algo que recoger hoy" : "";
 }
-// Navidad (0.9.10): con una casilla del adviento sin abrir, la de Hoy
-function exclamaHoy() {
-  const c = A.coleccionPropia();
-  if (!A.esPropio() || !c.listo) return "";
-  return adviento.pendiente(c.gacha) ? "Casilla del adviento sin abrir" : "";
-}
-const exclamaciones = () => exclama() + "|" + exclamaHoy();
 
 // 1.0 (K, Eric 17-12): antes, al entrar la primera vez salían las normas, el aviso
 // del ranking y el tutorial seguidos, antes de ver nada. Ahora, cada uno cuando
 // toca: las normas (sin spoilers), al apuntar tu primer título, que es cuando ya
-// puedes comentar; el aviso del ranking, cuando tu cuenta cumple el mes y entra
-// en él. Una vez por cuenta, como antes. Las cuentas que ya los tenían
+// puedes comentar. Una vez por cuenta, como antes. Las cuentas que ya los tenían
 // pendientes los ven al entrar, si ya les toca.
 let tAvisos = null, avisando = false;
 // 1.0 (V): true si ha salido la presentación de la 1.0 (entonces sobra el aviso de
@@ -150,29 +144,28 @@ async function avisosEnSuMomento() {
     // 1.0 (V y M): la presentación de la 1.0 con el regalo de la beta, antes que nada
     if (await presentacion()) { pintaNovedades(); salio = true; }
     if (!salio && A.propias().length && !social.normasVistas()) { await social.normas(); salio = true; }
-    if (!salio && social.normasVistas() && Date.now() >= social.entraRanking().getTime()) salio = Boolean(await social.avisoRanking());
-    // 1.0 (AC y AB): el aniversario de la cuenta y la votación del anime de la temporada
-    if (!salio && social.normasVistas()) salio = Boolean(await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => false));
-    if (!salio && social.normasVistas() && !enVisita()) import("./votacion.js").then((m) => m.avisaSiToca()).catch(() => {});
+    // 1.0 (AC): el aniversario de la cuenta. 25-12: sin la ventana de la votación (está
+    // en Gente) ni el aviso del ranking de la semana (oculto: SEMANA en operadores.js)
+    if (!salio && social.normasVistas()) await import("./aniversario.js").then((m) => m.celebraSiToca()).catch(() => false);
   } finally { avisando = false; }
 }
 
 function pintaNav() {
-  const ajeno = !A.esPropio(), ex = exclama(), exHoy = exclamaHoy();
-  exclamaPintada = ex + "|" + exHoy;
-  const claves = ajeno ? VISTAS_AJENAS : Object.keys(VISTAS);
-  const s = A.sujetoActual();
-  // De quién es el archivo: en escritorio va dentro de la barra; en el móvil,
-  // con la barra abajo, en una franja aparte encima de la vista
-  // 1.0 (AK-4): en el test costaba ver que estabas en el archivo de otro y cómo salir
-  const visita = ajeno ? `<div class="visita">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span><small>Estás viendo a</small><b>${esc(s.nombre)}</b><em>@${esc(s.alias)}</em></span><a class="visita-sal" href="#/operadores" aria-label="Salir del archivo de ${esc(s.nombre)}" title="Volver a lo tuyo">✕</a></div>` : "";
-  $("#nav").innerHTML = (ajeno ? `<a href="#/operadores" class="pestana volver" title="Volver"><span class="pe-ic" aria-hidden="true">◀</span><span class="pe-n">◀</span><span class="pe-t">Volver</span><span class="pe-jp">戻る</span></a>
-      ${visita}` : "") +
-    claves.map((k) => { const v = ajeno && k === "gacha" ? { ...vistaDe(k), nombre: "Cartas", jp: "札" } : vistaDe(k);
-      const on = k === vista || (k === "archivo" && vista === "tier");
-      return `<a href="${ruta(k)}" class="pestana ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""}>
-        <span class="pe-ic" aria-hidden="true">${ICONOS[k] ? `<svg viewBox="0 0 24 24">${ICONOS[k]}</svg>` : ""}<span class="pe-kj">${v.ic}</span></span><span class="pe-n">${v.n}</span><span class="pe-t">${v.corto ? `<span class="pe-largo">${v.nombre}</span><span class="pe-corto" aria-hidden="true">${v.corto}</span>` : v.nombre}</span><span class="pe-jp">${v.jp}</span>${(k === "gacha" && ex) || (k === "hoy" && exHoy) ? `<span class="exclama" title="${k === "hoy" ? exHoy : ex}"><span aria-hidden="true">!</span><span class="solo-lector">${k === "hoy" ? exHoy : ex}</span></span>` : ""}</a>`; }).join("");
-  $("#visita-movil").innerHTML = visita;
+  const ajeno = !A.esPropio(), ex = exclama(), s = A.sujetoActual();
+  exclamaPintada = ex;
+  // Tu menú, también cuando miras lo de otro (Eric, 25-12): entonces, «Gente» encendida
+  $("#nav").innerHTML = Object.entries(VISTAS).map(([k, v]) => {
+    const on = ajeno ? k === "operadores" : k === vista || (k === "archivo" && vista === "tier");
+    return `<a href="#/${k}" class="pestana ${on ? "on" : ""}" ${on ? `aria-current="${ajeno ? "true" : "page"}"` : ""}>
+        <span class="pe-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONOS[k]}</svg></span><span class="pe-t">${v.nombre}</span>${k === "gacha" && ex ? `<span class="exclama" title="${ex}"><span aria-hidden="true">!</span><span class="solo-lector">${ex}</span></span>` : ""}</a>`; }).join("");
+  // De quién es lo que miras, sus cuatro pestañas y la única salida. En el móvil, al
+  // bajar se quedan las pestañas y la ✕ (1.0, AK-4: costaba ver cómo salir)
+  $("#visita-franja").innerHTML = !ajeno ? "" : `<div class="visita">
+    <p class="visita-q">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<small>Estás viendo a</small> <b>${esc(s.nombre)}</b> <em>@${esc(s.alias)}</em></p>
+    ${A.sujetoBloqueado() ? "" : `<nav class="visita-pest" aria-label="Lo de ${esc(s.nombre)}">${VISTAS_AJENAS.map((k) => {
+      const on = k === vista || (k === "archivo" && vista === "tier") || (k === "perfil" && vista === "listas");
+      return `<a href="${ruta(k)}" class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""}>${k === "gacha" ? "Cartas" : vistaDe(k).nombre}</a>`; }).join("")}</nav>`}
+    <a class="visita-sal" href="#/operadores" aria-label="Salir de lo de ${esc(s.nombre)}" title="Volver a lo tuyo">✕</a></div>`;
   document.body.classList.toggle("visitando", ajeno);
 }
 
@@ -230,12 +223,12 @@ function pintaTeletipo() {
   const items = [
     ...prox.slice(0, 3).map((e) => `PRÓXIMO EPISODIO ▸ ${esc(e.titulo)} #${e.media.nextAiringEpisode.episode} en ${cuentaAtras(e.media.nextAiringEpisode.airingAt - Date.now() / 1000)}`),
     `HORAS DE VIDA INVERTIDAS ▸ ${Math.round(s.horas).toLocaleString("es-ES")}`,
-    `PENDIENTES ▸ ${s.porEstado.pendiente || 0}`,
+    `PENDIENTES ▸ ${titulosPorEstado(lista).pendiente || 0}`,
     recos.cuenta() ? `BUZÓN 受信箱 ▸ ${recos.cuenta()} recomendaci${recos.cuenta() === 1 ? "ón" : "ones"} sin resolver` : null,
     diez ? `ÚLTIMA OBRA MAESTRA ▸ ${esc(diez.titulo)}` : null,
     top ? `GÉNERO DOMINANTE ▸ ${esc(top[0]).toUpperCase()} ×${top[1]}` : null,
-    `RANGO DEL OPERADOR ▸ ${esc(s.op.rango.nombre).toUpperCase()} ${s.op.rango.jp}`,
-    `OPERADOR ▸ @${esc(A.yoMismo().alias)}`,
+    `TU RANGO ▸ ${esc(s.op.rango.nombre).toUpperCase()} ${s.op.rango.jp}`,
+    `TU CUENTA ▸ @${esc(A.yoMismo().alias)}`,
     `PULSA / PARA BUSCAR`,
   ].filter(Boolean);
   const pista = items.map((t) => `<span>${t}</span><b>◆</b>`).join("");
@@ -307,6 +300,17 @@ function guardaFoco() {
   };
 }
 
+// Una dirección o un alias que no existen; `perdida.error`, si lo que ha fallado es la red
+let perdida = {};
+function pintaNada(raiz) {
+  const { alias, error } = perdida;
+  raiz.innerHTML = `<div class="vacio perdido"><div class="vacio-jp" aria-hidden="true">${error ? "断" : "無"}</div>
+    <h1>${error ? "No se pudo abrir" : "No encontrado"}</h1>
+    <p>${error ? `El archivo de @${esc(alias)}: ${esc(error)}.` : alias ? `No hay nadie con el alias @${esc(alias)}.` : "Esta página no existe o ha cambiado de sitio."}</p>
+    <div class="vacio-acc">${error ? `<button class="btn primario" data-otra-vez>Reintentar</button>` : ""}<a class="btn ${error ? "" : "primario"}" href="#/hoy">Ir a Hoy</a>${alias && !error ? `<a class="btn" href="#/operadores">Ver a la gente</a>` : ""}</div></div>`;
+  raiz.querySelector("[data-otra-vez]")?.addEventListener("click", desdeHash);
+}
+
 // Perfil privado de otro operador que no te ha dado acceso
 function pintaBloqueado(raiz) {
   const s = A.sujetoActual();
@@ -318,7 +322,6 @@ function pintaBloqueado(raiz) {
     <div class="bloqueo-av">${s.avatar_url ? `<img src="${esc(s.avatar_url)}" alt="" referrerpolicy="no-referrer">` : ""}<span>非公開</span></div>
     <h2>${esc(s.nombre)} <small>@${esc(s.alias)}</small></h2>
     ${texto}
-    <a class="btn" href="#/operadores">◀ Volver a Gente</a>
   </div>`;
   // Si la acepta mientras miras, o al cancelarla, se vuelve a mirar
   amigos.conecta(raiz, () => { A.vuelve(); desdeHash(); });
@@ -336,15 +339,29 @@ function vigila() {
   let antes = null;
   try { antes = JSON.parse(localStorage.getItem(clave) || "null"); } catch {}
   const ahora = s.logros.filter((l) => l.hecho).map((l) => l.id);
+  // (los retirados que aún no se han podido guardar, hasta que se guarden: rescata)
+  for (const l of RETIRADOS) if (antes?.includes(l.id) && !ahora.includes(l.id)) ahora.push(l.id);
   // Varios de golpe (p. ej. al llegar logros nuevos con una actualización): un solo aviso
-  const nuevos = antes ? s.logros.filter((l) => l.hecho && !antes.includes(l.id)) : [];
-  if (nuevos.length > 2) aviso(`${nuevos.length} logros desbloqueados: ${nuevos.map((l) => l.jp).join(" ")}`, { tipo: "logro", accion: "Ver", alPulsar: () => { location.hash = "#/perfil"; } });
+  const nuevos = antes ? s.logros.filter((l) => l.hecho && !l.retirado && !antes.includes(l.id)) : [];
+  rescata(antes);
+  if (nuevos.length > 2) aviso(`${nuevos.length} logros desbloqueados: ${nuevos.slice(0, 3).map((l) => l.nombre).join(", ")}${nuevos.length > 3 ? ` y ${nuevos.length - 3} más` : ""}`, { tipo: "logro", accion: "Ver", alPulsar: () => { location.hash = "#/perfil"; } });
   else for (const l of nuevos) aviso(`Logro desbloqueado: ${l.jp} ${l.nombre}`, { tipo: "logro" });
   try { localStorage.setItem(clave, JSON.stringify(ahora)); } catch {}
   guardaLuego();
   misiones.revisa();
   despertar.revisa();
   siguiente.revisa();   // 22-12: «¿La siguiente?» al terminar algo con continuación
+}
+
+// Un logro retirado que ya te salía como conseguido y no llegó a guardarse (se
+// guardan a los 25 segundos): se guarda ahora, o se perdería
+let rescatados = false;
+function rescata(antes) {
+  const ya = A.logrosPropios();
+  if (rescatados || !ya || A.sinRed()) return;
+  rescatados = true;
+  const ids = RETIRADOS.map((l) => l.id).filter((id) => antes?.includes(id) && !ya.has(id));
+  if (ids.length) guardaLogros(ids).then(() => { A.ponLogros(ids); nivelPrevio = null; dispatchEvent(new Event("kiroku:hitos")); }).catch(() => { rescatados = false; });
 }
 
 // Los logros se guardan cuando llevan un rato cumplidos: marcar algo por error
@@ -367,8 +384,9 @@ let turno = 0;   // si cambias de dirección mientras llega el archivo de otro, 
 // 22-12: Explorar recuerda dónde estabas al volver de otra pestaña (antes, arriba del
 // todo y había que bajar otra vez las tandas). Solo Explorar: en las demás, arriba.
 const RECUERDA = new Set(["temporada"]);
+const ARCHIVO = new Set(["archivo", "tier"]);
 const posiciones = new Map();
-let rutaAntes = null, vistaAntes = null;
+let rutaAntes = null, vistaAntes = null, duenoAntes = null;
 function vuelveA(y) {
   // Lo de Explorar llega en un momento (de la caché): se espera a que haya sitio
   const t0 = performance.now();
@@ -380,6 +398,9 @@ function vuelveA(y) {
 }
 async function desdeHash() {
   const mio = ++turno;
+  paleta.cierra();
+  // Salir del Archivo (o pasar al de otro) quita sus filtros
+  const saleDe = () => { if (ARCHIVO.has(vistaAntes) && (!ARCHIVO.has(vista) || A.sujetoActual()?.alias !== duenoAntes)) archivo.reinicia(); duenoAntes = A.sujetoActual()?.alias; };
   if (vistaAntes && RECUERDA.has(vistaAntes) && rutaAntes) posiciones.set(rutaAntes, scrollY);
   rutaAntes = location.hash; 
   const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -389,23 +410,33 @@ async function desdeHash() {
   let resto = partes.slice(1);
   if (v.startsWith("@")) { resto = partes.slice(2); alias = v.slice(1).toLowerCase(); v = partes[1] || "perfil"; }
   if (alias && alias !== A.yoMismo().alias) {
-    if (!VISTAS_AJENAS.includes(v) && !AJENAS_OCULTAS.includes(v)) v = "perfil";
+    if (vistaDe(v) && !VISTAS_AJENAS.includes(v) && !AJENAS_OCULTAS.includes(v)) v = "perfil";
     if (A.sujetoActual()?.alias !== alias) {
       $("#vista").innerHTML = `<div class="cargando"><span></span>Abriendo el archivo de @${esc(alias)}…</div>`;
-      let ok = false;
-      try { ok = await A.visita(alias, () => mio === turno); } catch (err) { if (mio === turno) aviso("No se pudo abrir: " + legible(err)); }
+      let ok = false, error = null;
+      try { ok = await A.visita(alias, () => mio === turno); } catch (err) { error = legible(err); }
       if (mio !== turno) return;
-      if (!ok) { aviso(`No hay ningún operador @${alias}.`); location.hash = "#/operadores"; return; }
+      if (!ok) { A.vuelve(); return noEsta({ alias, error }); }
     }
   } else {
     A.vuelve();
     if (alias) { location.replace(`#/${partes[1] && (VISTAS[partes[1]] || partes[1] === "listas") ? [partes[1], ...resto].join("/") : "perfil"}`); return; }
   }
+  if (!vistaDe(v)) return noEsta({});
   param = resto[0] || null;
-  vista = vistaDe(v) && !(v === "comparar" && A.esPropio()) ? v : "hoy";
+  vista = v === "comparar" && A.esPropio() ? "hoy" : v;   // Comparar existe, pero solo mirando a otro
+  saleDe();
   vistaAntes = vista;
   ficha.cierra();
   cambiaVista(RECUERDA.has(vista) ? posiciones.get(location.hash) || 0 : 0);
+
+  function noEsta(que) {
+    perdida = que; param = null; vista = "nada";
+    saleDe();
+    vistaAntes = vista;
+    ficha.cierra();
+    cambiaVista();
+  }
 }
 
 // Entre pestañas (0.9.7): con View Transitions, la vista de antes se funde y la
@@ -665,9 +696,9 @@ function conectaTeclado() {
       return;
     }
     if (escribiendo || enDialogo || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const claves = A.esPropio() ? Object.keys(VISTAS) : VISTAS_AJENAS;
+    const claves = Object.keys(VISTAS);
     const i = +ev.key;
-    if (i >= 1 && i <= claves.length) location.hash = ruta(claves[i - 1]);
+    if (i >= 1 && i <= claves.length) location.hash = `#/${claves[i - 1]}`;
     if (ev.key === "Enter" || ev.key === " ") {
       const c = ev.target.closest?.("[data-uid].carta, [data-uid].fila");
       if (c) { ev.preventDefault(); abreFicha(c.dataset.uid); }
@@ -699,14 +730,16 @@ function conectaTeclado() {
   // 22-12: al poner el dedo en cualquier pestaña, su código empieza a cargar ya
   // (si la carga en segundo plano aún no llegó a ella), antes de soltarlo
   const precargaGente = (ev) => {
-    const a = ev.target.closest?.("#nav a.pestana"), k = a?.getAttribute("href")?.replace(/^#\/(@[^/]+\/)?/, "").split("/")[0];
+    const a = ev.target.closest?.("#nav a.pestana, .visita-pest a"), k = a?.getAttribute("href")?.replace(/^#\/(@[^/]+\/)?/, "").split("/")[0];
     const v = k && vistaDe(k);
     if (v?.carga && !v.mod) v.carga().then((m) => { v.mod = m; }).catch(() => {});
     if (a?.getAttribute("href") === "#/operadores") VISTAS.operadores.carga().then((m) => m.precarga?.()).catch(() => {});
   };
-  $("#nav").addEventListener("pointerover", precargaGente, { passive: true });
-  $("#nav").addEventListener("pointerdown", precargaGente, { passive: true });
-  $("#nav").addEventListener("focusin", precargaGente);
+  for (const n of [$("#nav"), $("#visita-franja")]) {
+    n.addEventListener("pointerover", precargaGente, { passive: true });
+    n.addEventListener("pointerdown", precargaGente, { passive: true });
+    n.addEventListener("focusin", precargaGente);
+  }
   $("#vista").addEventListener("click", (ev) => {
     const c = ev.target.closest("#coleccion [data-uid]");
     if (c) abreFicha(c.dataset.uid);
@@ -715,7 +748,7 @@ function conectaTeclado() {
 
 function berserk() {
   document.body.classList.add("berserk");
-  tarjetaTitulo({ jp: "暴走", linea1: "MODO BERSERK", linea2: "El operador ha perdido el control", clase: "rojo" });
+  tarjetaTitulo({ jp: "暴走", linea1: "MODO BERSERK", linea2: "Has perdido el control", clase: "rojo" });
   setTimeout(() => document.body.classList.remove("berserk"), 7000);
 }
 
@@ -730,10 +763,10 @@ async function arranque() {
   const yo = A.yoMismo(), n = A.propias().length;
   const lineas = [
     [`KIROKU OS v${parches.VERSION}${parches.esBeta() ? " β" : ""} — 記録システム起動`, ""],
-    [`> Operador identificado`, "@" + yo.alias],
+    [`> Cuenta identificada`, "@" + yo.alias],
     [`> Registros en tu archivo`, String(n)],
     ["> Enlace con AniList · graphql.anilist.co", "OK"],
-    [`> Sincronía del operador`, `${(80 + (n % 19)).toFixed(1)}%`],
+    [`> Sincronía`, `${(80 + (n % 19)).toFixed(1).replace(".", ",")}%`],
     ["> Acceso concedido", "承認"],
   ];
   const caja = capa.querySelector(".ar-lineas");
@@ -937,7 +970,7 @@ async function inicio() {
   // 1.0 (Z): la racha del diario para «Constancia», sin prisa
   setTimeout(() => { if (!A.sinRed()) import("./diario.js").then((d) => d.revisaRacha(A.yoMismo().id)).catch(() => {}); }, 9000);
   if (nuevo) {
-    tarjetaTitulo({ jp: "登録", linea1: "EXPEDIENTE CREADO", linea2: `@${yo.alias} · acceso concedido` });
+    tarjetaTitulo({ jp: "登録", linea1: "CUENTA CREADA", linea2: `@${yo.alias} · acceso concedido` });
     try { sessionStorage.setItem("kiroku:arrancado", "1"); } catch {}
     $("#arranque")?.remove();
     // Solo el tutorial, cuando se haya ido la tarjeta de bienvenida: las normas y
@@ -988,7 +1021,7 @@ async function inicio() {
   setTimeout(copiaDeLaWeb, 6000);
   setTimeout(refrescaEmision, 5000);
   setInterval(refrescaEmision, 30 * 60 * 1000);
-  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); if (exclamaciones() !== exclamaPintada) pintaNav(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
+  setInterval(() => { if (!mias || document.visibilityState === "hidden") return; pintaTeletipo(); if (exclama() !== exclamaPintada) pintaNav(); avisaEpisodios(A.propias(), A.yoMismo().id, abreFicha); }, 60000);
 }
 
 inicio();

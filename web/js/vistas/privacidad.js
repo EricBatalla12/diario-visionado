@@ -69,7 +69,7 @@ function pinta(caja) {
             ${libres.map((o) => `<option value="${esc(o.id)}">${esc(o.nombre)} · @${esc(o.alias)}</option>`).join("")}
           </select></label>
           <button class="btn primario" type="submit">＋ Dar acceso</button>
-        </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todo el mundo." : "Todavía no hay nadie más. Pásales el enlace desde Operadores."}</p>`}
+        </form>` : `<p class="tenue">${operadores.length ? "Ya has añadido a todo el mundo." : "Todavía no hay nadie más. Pásales el enlace desde Gente."}</p>`}
     </div>`
     : `<p class="priv-nota">Ahora tu archivo lo ve cualquiera con sesión.${permitidos.length
         ? ` Tu lista (${permitidos.length}) se conserva para cuando vuelvas a privado.` : ""}</p>`);

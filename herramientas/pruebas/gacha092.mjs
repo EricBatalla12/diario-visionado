@@ -20,22 +20,22 @@ const ir = async (p, h, sel) => { await p.evaluate((h) => { location.hash = h; }
 for (const [w, alto, movil] of [[1400, 1000, false], [390, 844, true]]) {
   console.log(w);
   const db = dbBase(121), vistas = semilla.filter((e) => e.media?.type === "ANIME" && (e.estado === "visto" || e.estado === "revisto")).slice(0, 3).map((e) => e.media);
-  db.gacha = [G(ERIC, { gastados: 0 }), G(KAI)];
+  db.gacha = [G(ERIC, { gastados: 0, diaria: hoy }), G(KAI)];   // el Recuerdo, ya recogido: «Recoger todo» es solo el calendario
   db.cartas = [carta(ERIC, vistas[0], 0, { despierta: "x", brillante: true }), carta(KAI, vistas[1], 0), carta(KAI, vistas[2], 1, { brillante: true })];
   db.perfiles[0] = { ...db.perfiles[0], fondo: "noche", emblema: PJ, escaparate: { w: ["cartas", "personajes"], vt: "rejilla", pj: [["b1-abc.png", "Ana"]] } };
-  const t = await abre({ db, w, h: alto, movil, anilist }), { p } = t;
+  const t = await abre({ db, w, h: alto, movil, anilist, ls: { "fake-sinnavidad": "1" } }), { p } = t;
   await p.waitForSelector(".hoy"); await espera(400);
   // Resumen del año: en diciembre y la primera semana de enero, arriba en Hoy
   const mes = new Date().getMonth(), dia = new Date().getDate(), toca = mes === 11 || (mes === 0 && dia <= 7);
   ok(Boolean(await p.$(".hoy-resumen")) === toca, `resumen del año en Hoy ${toca ? "sí" : "no"} (por la fecha)`);
   // Calendario y tickets
-  await ir(p, "#/gacha", "[data-diaria]");
+  await ir(p, "#/gacha", "[data-recoge]");
   const antes = await p.evaluate(() => +document.querySelector(".gch-tk b").textContent.replace(/\D/g, ""));
-  ok(await p.evaluate(() => /Día 1 de 7/.test(document.querySelector(".calendario").textContent) && !!document.querySelector("[data-calendario]")), "el calendario, en el día 1");
-  await p.evaluate(() => document.querySelector("[data-calendario]").click()); await espera(500);
+  ok(await p.evaluate(() => /Día 1 de 7/.test(document.querySelector(".calendario").textContent) && /1 ticket/.test(document.querySelector("[data-recoge]").textContent)), "el calendario, en el día 1, en «Recoger todo»");
+  await p.evaluate(() => document.querySelector("[data-recoge]").click()); await espera(500);
   const g = (await db_(p)).gacha.find((x) => x.usuario === "11111111-1111-4111-8111-111111111111");
   ok(g.calendario === 1 && g.cal_tickets === 1 && g.cal_dia === hoy, "recoger: un ticket", JSON.stringify([g.calendario, g.cal_tickets, g.cal_dia]));
-  ok(await p.evaluate(() => !document.querySelector("[data-calendario]") && /Vuelve en/.test(document.querySelector(".calendario").textContent)), "y hasta mañana nada");
+  ok(await p.evaluate(() => !document.querySelector("[data-recoge]") && /Vuelve en/.test(document.querySelector(".calendario").textContent)), "y hasta mañana nada");
   const despues = await p.evaluate(() => +document.querySelector(".gch-tk b").textContent.replace(/\D/g, ""));
   ok(despues === antes + 1, "un ticket más", `${antes} → ${despues}`);
   ok(await p.evaluate(() => /2 por título terminado/.test(document.querySelector(".gch-tk-det").textContent)), "2 por título terminado en el desglose");

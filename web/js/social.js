@@ -59,6 +59,9 @@ export function normas() {
 // Una vez por cuenta (también a las que ya existían), tras las normas: hay que
 // pulsar «Lo he leído». Con un cuadro opcional para opinar del ranking de
 // operadores, que lee el admin. Sin la migración, no sale.
+// 25-12 (Eric): el ranking de la semana está oculto. La base de datos lo sigue
+// contando: con `true` vuelve a Gente tal cual, con su pregunta de la ayuda
+export const SEMANA = false;
 export const MES_RANKING = 30;   // días de cuenta para entrar en el ranking (kiroku_cuenta_semana)
 const CLAVE_RANKING = () => `kiroku:ranking-aviso:${yoMismo().id}`;
 export const entraRanking = (yo = yoMismo()) => new Date(Date.parse(yo?.creado || 0) + MES_RANKING * 864e5);

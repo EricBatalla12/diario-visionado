@@ -1,9 +1,10 @@
 // 07 · OPERADORES — todos los que usan KIROKU: nivel, cifras, afinidad de
 // notas contigo y lo último que han registrado.
-import { esc, aviso, fmtNota, fmtMedia, ESTADOS, rango, reducido, queFallo } from "../ui.js";
+import { esc, aviso, cartel, siHay, fmtNota, fmtMedia, ESTADOS, apartadosDe, rango, reducido, queFallo } from "../ui.js";
 import { yoMismo, propias, coleccionPropia, logrosPropios } from "../almacen.js";
 import { directorio, hay094, semana as leeSemana, hay096 } from "../nube.js";
 import { calcula } from "../stats.js";
+import * as Hitos from "../hitos.js";
 import { imagenFiable } from "../sanea.js";
 import { afinidad } from "../afinidad.js";
 import { claseMarco, tituloPropio, bannerFiable, emblema, insignia, insigniaAnios, aniosDe, insigniaFundador, esFundador } from "../cosmeticos.js";
@@ -18,13 +19,16 @@ await estilos();
 
 let cache = null, cargado = 0, semanaCache = null;
 
+// De la saga, lo que miran las estadísticas. Sin esto (ni `creado`, `format` y el país), los
+// logros salían distintos aquí y en el perfil de cada uno (25-12)
+const sagaLigera = (s) => s && Number.isInteger(+s.id) && +s.id > 0 ? { id: +s.id, de: +s.de || 0, p: "cea".includes(s.p || "-") ? s.p : null, a: +s.a || null } : null;
 // Las filas ligeras del directorio se rehacen como entradas para reutilizar las estadísticas
 const comoEntrada = (f) => ({
   uid: f.id, mediaId: f.media_id, titulo: f.titulo, tipo: f.tipo, estado: f.estado, nota: f.nota == null ? null : +f.nota,
-  comentario: f.comentario || "", progreso: f.progreso || 0, anio: f.anio, mes: f.mes, generos: f.generos || [],
-  editado: Date.parse(f.editado), cover: imagenFiable(f.cover),
+  comentario: f.comentario || "", progreso: f.progreso || 0, anio: f.anio, mes: f.mes, generos: f.generos || [], apartados: apartadosDe(f.apartados),
+  editado: Date.parse(f.editado), creado: Date.parse(f.creado) || 0, cover: imagenFiable(f.cover),
   media: f.media_id ? { episodes: f.episodes, duration: f.duration, genres: f.genres || [], studio: f.studio,
-    seasonYear: f.seasonYear, status: f.status, averageScore: f.averageScore, saga: f.sagaId ? { id: f.sagaId } : null } : null,
+    seasonYear: f.seasonYear, season: f.season, status: f.status, averageScore: f.averageScore, format: f.format, countryOfOrigin: f.pais, saga: sagaLigera(f.saga) } : null,
 });
 
 const hace = (t) => {
@@ -42,7 +46,7 @@ export function pinta(raiz) {
     <h1 class="vista-tit"><span>Gente</span><i>仲間</i></h1>
     <button class="btn vista-accion" data-copia ${location.pathname.startsWith("/visita/") ? "hidden" : ""}>⧉ Copiar enlace para invitar</button>
   </header>
-  <div id="op-cuerpo"><div class="cargando"><span></span>Consultando el registro de operadores…</div></div>`;
+  <div id="op-cuerpo"><div class="cargando"><span></span>Cargando a la gente…</div></div>`;
   raiz.querySelector("[data-copia]").addEventListener("click", async () => {
     // 0.9.6: con tu alias, para la invitación (sin la migración no estorba)
     const url = invitar.enlace(yoMismo().alias);
@@ -55,9 +59,11 @@ export function pinta(raiz) {
 // al momento y, si tiene más de un minuto, se vuelve a leer por detrás y se
 // repinta al llegar. La primera vez se empieza a leer al pasar el ratón o
 // poner el dedo en la pestaña (precarga, desde app.js).
-let zona = ".ops-lista";   // la pestaña de Gente en el móvil, mientras dure la sesión
+// La pestaña de Gente en el móvil, mientras dure la sesión. De entrada (Eric,
+// 25-12), la actividad de tus amigos; sin amigos, la gente
+let zona = null;
 let trayendo = null;
-const trae = () => trayendo ||= Promise.all([directorio(yoMismo().id), leeSemana().catch(() => null)])
+const trae = () => trayendo ||= Promise.all([directorio(yoMismo().id), social.SEMANA ? leeSemana().catch(() => null) : null])
   .then(([d, sem]) => { cache = d; semanaCache = sem; cargado = Date.now(); })
   .finally(() => { trayendo = null; });
 const viejo = () => !cache || Date.now() - cargado > 60000;
@@ -108,7 +114,7 @@ function pintaGente(caja) {
 
   const ops = cache.perfiles.map((p) => {
     const lista = porUsuario.get(p.id) || [];
-    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id) });
+    const s = calcula(lista, { aciertos: aciertos.get(p.id) || 0, coleccion: colec.get(p.id), logros: logros.get(p.id), hitos: p.id === yo.id ? Hitos.de(yo.id) : {} });
     const ultima = lista.reduce((a, e) => Math.max(a, e.editado || 0), 0);
     const viendo = lista.filter((e) => e.estado === "viendo").sort((a, b) => b.editado - a.editado).slice(0, 4);
     // Privado y sin permiso: la base de datos no ha mandado sus entradas
@@ -117,54 +123,49 @@ function pintaGente(caja) {
     // Vistos (decisión de Eric, 3-12): títulos terminados, cada saga como uno
     const eclipse = (p.id === yo.id ? coleccionPropia() : colec.get(p.id))?.cartas.some((c) => c.eclipse) || false;
     return { p, s, eclipse, titulos: s.titulosVistos, ultima, viendo, bloqueado, af: p.id === yo.id || bloqueado ? null : afinidad(propias(), lista), soyYo: p.id === yo.id };
-  }).sort((a, b) => (a.bloqueado - b.bloqueado) || (b.s.op.xp - a.s.op.xp));
+  }).sort(porAfinidad);
 
   const nombres = new Map(cache.perfiles.map((p) => [p.id, p]));
-  const feed = cache.filas.filter((f) => f.usuario !== yo.id && f.estado !== "pendiente").slice(0, 24);
   const conAmigos = amigos.hayAmigos();
   if (!conAmigos) filtro.solo = "todos";
+  const sabe = !conAmigos || amigos.leido();   // si no, aún no se sabe quién es amigo
+  if (sabe) zona ||= amigos.amigos().length ? ".ops-feed" : ".ops-lista";
+  const z = zona || ".ops-feed";
 
   caja.innerHTML = `
   <!-- 0.9.9: índice en el móvil. 22-12 (Eric: «haz todo lo que has dicho»): son
        pestañas, una cosa cada vez en vez de seis pantallas seguidas. En ancho,
        las dos columnas de siempre (CSS) -->
   <nav class="ops-indice chips" aria-label="Qué se ve">
-    ${[[".ops-lista", "Gente"], [".ops-feed", "Actividad"], ...(hay096() && semanaCache ? [[".ops-sem", "Semana"]] : []), [".ops-voto", "Temporada"]].map(([s, t]) =>
-      `<button class="chip ${s === zona ? "on" : ""}" data-ir="${s}" aria-pressed="${s === zona}" ${s === ".ops-voto" ? "data-ir-voto hidden" : ""}>${t}</button>`).join("")}
+    ${[[".ops-feed", "Actividad"], [".ops-lista", "Gente"], ...(social.SEMANA && hay096() && semanaCache ? [[".ops-sem", "Semana"]] : []), [".ops-voto", "Temporada"]].map(([s, t]) =>
+      `<button class="chip ${s === z ? "on" : ""}" data-ir="${s}" aria-pressed="${s === z}" ${s === ".ops-voto" ? "data-ir-voto hidden" : ""}>${t}</button>`).join("")}
   </nav>
-  <div class="ops-filtros" data-zona="${zona.slice(5)}">
-    ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? ` <small>${amigos.amigos().length}</small>` : ""}</button>`).join("")}</div>` : ""}
-    <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
-  </div>
-  <div class="ops" data-zona="${zona.slice(5)}">
-    <section class="ops-lista"></section>
-    <!-- 0.9.7: lo primero es la gente. La semana e invitar, al lado (debajo en
-         el móvil), por delante de la actividad -->
+  <div class="ops" data-zona="${z.slice(5)}">
+    <!-- Fase 4 (Eric, 25-12): lo principal, lo que hacen tus amigos (solo ellos) -->
+    <section class="panel ops-feed"></section>
     <aside class="ops-lado">
     <!-- 1.0 (AB): el anime de la temporada; sin la migración, no sale -->
     <section class="panel ops-voto" hidden></section>
-    ${hay096() && semanaCache ? `<div class="ops-sem"></div><div class="ops-inv"></div>` : ""}
-    <section class="panel ops-feed">
-      <h2 class="p-tit"><span>Actividad</span><i>活動</i></h2>
-      ${feed.length ? `<ol class="feed">${feed.map((f) => { const p = nombres.get(f.usuario); const es = ESTADOS[f.estado];
-        return `<li><a href="#/@${esc(p.alias)}" class="feed-av">${avatar(p)}</a>
-          <div><p><a href="#/@${esc(p.alias)}">${esc(p.nombre)}</a> · <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
-          ${f.nota != null ? `<b class="${rango(+f.nota).clase}">${fmtNota(+f.nota)}</b>` : ""}</p>
-          <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p>` : ""}
-          <div class="feed-pie">${f.comentario ? `<span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
-          ${reac.puede(f.estado) ? reac.hueco(f.id) : ""}
-          <small>${hace(Date.parse(f.editado))}</small></div></div></li>`; }).join("")}</ol>`
-        : `<p class="tenue">Aún no hay actividad de nadie más.</p><button class="btn" data-copia-vacio>⧉ Copiar enlace para invitar</button>`}
-    </section></aside>
+    ${social.SEMANA && hay096() && semanaCache ? `<div class="ops-sem"></div>` : ""}
+    <section class="ops-gente" aria-label="Gente">
+      <h2 class="p-tit"><span>Gente</span><small>por afinidad</small></h2>
+      <div class="ops-filtros">
+        ${conAmigos ? `<div class="chips" role="group" aria-label="Quién sale">${[["todos", "Todos"], ["amigos", "Amigos"]].map(([k, t]) => `<button class="chip ${filtro.solo === k ? "on" : ""}" data-solo="${k}" aria-pressed="${filtro.solo === k}">${t}${k === "amigos" ? siHay(amigos.amigos().length) : ""}</button>`).join("")}</div>` : ""}
+        <label class="campo-busca ops-busca"><span>@</span><input type="search" data-ops-busca placeholder="Alias o nombre" value="${esc(filtro.q)}" autocomplete="off" aria-label="Buscar por alias o nombre"></label>
+      </div>
+      <div class="ops-lista"></div>
+    </section>
+    ${hay096() ? `<div class="ops-inv"></div>` : ""}
+    </aside>
   </div>`;
+  pintaFeed(caja.querySelector(".ops-feed"), sabe, nombres);
   // Solo se repinta la lista: el campo no pierde el foco al escribir
   const lista = caja.querySelector(".ops-lista");
   const pintaLista = () => {
     const q = norm(filtro.q.trim().replace(/^@/, ""));
-    // Con «Amigos», el puesto es entre ellos (y tú); buscando, el de siempre
     const base = filtro.solo === "amigos" ? ops.filter((o) => o.soyYo || amigos.esAmigo(o.p.id)) : ops;
-    const vis = base.map((o, i) => [o, i]).filter(([o]) => !q || norm(o.p.alias).includes(q) || norm(o.p.nombre).includes(q));
-    lista.innerHTML = vis.map(([o, i]) => tarjeta(o, i)).join("")
+    const vis = base.filter((o) => !q || norm(o.p.alias).includes(q) || norm(o.p.nombre).includes(q));
+    lista.innerHTML = vis.map(tarjeta).join("")
       || `<div class="vacio"><div class="vacio-jp">${q ? "無" : "友"}</div><p>${q ? `Nadie con «${esc(filtro.q.trim())}»${filtro.solo === "amigos" ? " entre tus amigos" : ""}.` : "Aún no tienes amigos en KIROKU."}</p>
         ${!q && filtro.solo === "amigos" ? `<button class="btn" data-solo-todos>Ver a todos ▸</button>` : ""}</div>`;
   };
@@ -179,15 +180,22 @@ function pintaGente(caja) {
     // El panel ya tiene su «Copiar»: el de la cabecera sobra
     caja.parentElement?.querySelector("[data-copia]")?.remove();
     pintaInv();
+    // (sin la migración 0.9.6 se sabe al leerlas: el hueco se va)
     const fuera = invitar.escucha(() => { if (cajaInv.isConnected) pintaInv(); else fuera(); });
-    invitar.lee();
+    invitar.lee().then(() => { if (!hay096()) cajaInv.remove(); });
   }
-  // Si aún no se han leído los amigos, se pinta otra vez al llegar
-  if (!amigos.leido()) amigos.lee().then(() => { if (lista.isConnected) { pintaLista(); pintaSemana(); } });
+  // Si aún no se han leído los amigos, se pinta otra vez al llegar (y si no se
+  // pueden leer, se dice)
+  if (!sabe) amigos.lee().catch(() => {}).then(() => {
+    if (!lista.isConnected) return;
+    pintaLista(); pintaSemana();
+    if (!zona && amigos.leido()) ponZona(amigos.amigos().length ? ".ops-feed" : ".ops-lista");
+    const n = caja.querySelector('[data-solo="amigos"] small'); if (n) n.textContent = amigos.amigos().length;
+    pintaFeed(caja.querySelector(".ops-feed"), true, nombres);
+  });
   const ponZona = (z) => {
     zona = z;
     caja.querySelector(".ops").dataset.zona = z.slice(5);
-    caja.querySelector(".ops-filtros").dataset.zona = z.slice(5);
     caja.querySelectorAll("[data-ir]").forEach((x) => { x.classList.toggle("on", x.dataset.ir === z); x.setAttribute("aria-pressed", x.dataset.ir === z); });
   };
   caja.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () => {
@@ -202,10 +210,52 @@ function pintaGente(caja) {
   }));
   caja.querySelector("[data-ops-busca]").addEventListener("input", (ev) => { filtro.q = ev.target.value; guardaFiltro(); pintaLista(); });
   // 22-12: los vacíos llevan su botón
-  caja.querySelector("[data-copia-vacio]")?.addEventListener("click", () => document.querySelector("#vista [data-copia]")?.click());
-  caja.addEventListener("click", (ev) => { if (ev.target.closest("[data-solo-todos]")) caja.querySelector('[data-solo="todos"]')?.click(); });
-  megustaFeed(caja);
-  reac.monta(caja.querySelector(".ops-feed"));
+  // (solo una vez por caja: al repintar sigue siendo la misma)
+  if (!caja.dataset.lista) { caja.dataset.lista = "1"; caja.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-ve-gente]")) {
+      const b = caja.querySelector('[data-ir=".ops-lista"]');
+      if (b.getClientRects().length) b.click();
+      caja.querySelector('[data-solo="todos"]')?.click();
+      caja.querySelector("[data-ops-busca]").focus();
+    }
+    if (ev.target.closest("[data-solo-todos]")) caja.querySelector('[data-solo="todos"]')?.click(); }); }
+  // Tocar una insignia dice cuál es (el ratón ya lo ve en su título)
+  caja.querySelector(".ops-lista").addEventListener("click", (ev) => {
+    const i = ev.target.closest(".insignia");
+    if (!i || !matchMedia("(pointer: coarse)").matches) return;
+    ev.preventDefault();
+    aviso(`${i.title}.`);
+  });
+}
+
+// Por afinidad (Eric, 25-12): primero quien más se te parece; luego los que no
+// tienen notas bastantes en común (por títulos en común), los archivos cerrados
+// y, al final, tú
+const grupo = (o) => o.soyYo ? 3 : o.bloqueado ? 2 : o.af?.pct == null ? 1 : 0;
+function porAfinidad(a, b) {
+  return grupo(a) - grupo(b) || (b.af?.pct ?? 0) - (a.af?.pct ?? 0) || (b.af?.enComun ?? 0) - (a.af?.enComun ?? 0) || b.ultima - a.ultima || a.p.alias.localeCompare(b.p.alias);
+}
+
+// ── Actividad: solo la de tus amigos (Eric, 25-12) ───────────────────────
+const MAX_FEED = 24;
+function pintaFeed(sec, sabe, nombres) {
+  const cab = `<h2 class="p-tit"><span>Actividad de tus amigos</span></h2>`;
+  if (!sabe) { sec.innerHTML = cab + `<div class="cargando"><span></span>Mirando qué hacen…</div>`; return; }
+  const hay = amigos.hayAmigos() && amigos.leido(), n = amigos.amigos().length;
+  const feed = cache.filas.filter((f) => f.estado !== "pendiente" && amigos.esAmigo(f.usuario) && nombres.has(f.usuario)).slice(0, MAX_FEED);
+  const vacio = !hay ? "<p>No se pudo leer la lista de tus amigos.</p>"
+    : n ? "<p>Tus amigos aún no han apuntado nada.</p>" : "<p>Aquí verás lo que van viendo tus amigos.</p>";
+  sec.innerHTML = cab + (feed.length ? `<ol class="feed">${feed.map((f) => { const p = nombres.get(f.usuario), es = ESTADOS[f.estado], e = comoEntrada(f);
+    return `<li><div class="feed-img">${cartel({ titulo: f.titulo, tipo: f.tipo, media: { coverImage: e.cover && { large: e.cover } } }, { sizes: "56px" })}</div>
+      <div><p class="feed-q"><a href="#/@${esc(p.alias)}"><span class="feed-av">${avatar(p)}</span>${esc(p.nombre)}</a> <span style="color:${es.color}">${es.nombre.toLowerCase()}</span>
+        ${f.nota != null ? `<b class="${rango(+f.nota).clase}">${fmtNota(+f.nota)}</b>` : ""}</p>
+        <p class="feed-t">${esc(f.titulo)}</p>${f.comentario ? `<p class="feed-c">«${esc(f.comentario.slice(0, 120))}»</p>` : ""}
+        <div class="feed-pie">${f.comentario ? `<span class="feed-mg" data-feed-mg="${esc(f.id)}" data-dueno="${esc(f.usuario)}"></span>` : ""}
+        ${reac.puede(f.estado) ? reac.hueco(f.id) : ""}
+        <small>${hace(Date.parse(f.editado))}</small></div></div></li>`; }).join("")}</ol>`
+    : `<div class="vacio"><div class="vacio-jp">友</div>${vacio}<button class="btn" data-ve-gente>${n ? "Ver a la gente" : "Buscar amigos"}</button></div>`);
+  megustaFeed(sec);
+  reac.monta(sec);
 }
 
 // Filtro de Gente (0.9.5): todos o solo amigos, y lo que buscas. Se recuerda
@@ -234,8 +284,7 @@ function megustaFeed1(h, mapa) {
 
 // El banner que lleve puesto en su perfil; si no lleva, nada
 const bannerDe = (p) => p.fondo === "banner" ? bannerFiable(p.banner) : null;
-// Todas las tarjetas son iguales; los tres primeros solo llevan su metal en el
-// número, el borde de arriba y el de la foto
+// (del ranking de la semana, que está oculto)
 const METAL = ["金", "銀", "銅"];
 
 function avatar(p) {
@@ -245,7 +294,7 @@ function avatar(p) {
 // Por qué no se ve (0.9.4: amigos; antes, la lista de privacidad)
 function privTexto(p) {
   if (p.ve_archivo === "nadie") return `<b>Archivo cerrado</b>@${esc(p.alias)} no enseña su archivo a nadie.`;
-  if (!amigos.hayAmigos()) return `<b>Perfil privado</b>Solo pueden verlo los operadores que @${esc(p.alias)} añada. Pídele acceso.`;
+  if (!amigos.hayAmigos()) return `<b>Perfil privado</b>Solo puede verlo la gente que @${esc(p.alias)} añada. Pídele acceso.`;
   const r = amigos.relacion(p.id);
   return `<b>Solo sus amigos</b>${r === "enviada" ? "Ya le has pedido amistad: falta que acepte." : r === "recibida" ? "Te ha pedido amistad: acéptala en el Buzón." : "Pídele amistad desde su perfil."}`;
 }
@@ -260,9 +309,8 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
     </div>
   </a>`;
   const etiqueta = p.privado ? `<small class="opt-privado">${soyYo ? (p.ve_archivo === "nadie" ? "solo tú" : p.ve_archivo === "amigos" ? "solo amigos" : "privado") : amigos.esAmigo(p.id) ? "solo amigos · sois amigos" : "privado · tienes acceso"}</small>` : "";
-  return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${eclipse ? "aura-eclipse" : ""} ${bannerDe(p) ? "con-banner" : ""} ${METAL[i] ? `metal metal-${i + 1}` : ""}" href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
+  return `<a class="op-tarjeta panel ${soyYo ? "soy-yo" : ""} ${eclipse ? "aura-eclipse" : ""} ${bannerDe(p) ? "con-banner" : ""} " href="#/${soyYo ? "perfil" : "@" + esc(p.alias)}" style="--i:${i}">
     ${bannerDe(p) ? `<div class="opt-banner"><img src="${esc(bannerDe(p))}" alt="" loading="lazy"></div>` : ""}
-    <div class="opt-puesto">${METAL[i] ? `<i>${METAL[i]}</i>` : ""}#${i + 1}</div>
     <div class="opt-av ${claseMarco(p)}">${avatar(p)}<span class="opt-nv">NV ${s.op.nivel}</span>${emblema(p)}</div>
     <div class="opt-d">
       <h3><span class="opt-nom">${esc(p.nombre)}</span> ${insignia(eclipse)}${insigniaFundador(esFundador(p.creado))}${insigniaAnios(aniosDe(p.creado))} ${soyYo ? `<small class="opt-tu">TÚ</small>` : ""}</h3>${etiqueta}
@@ -273,8 +321,8 @@ function tarjeta({ p, s, eclipse, titulos, ultima, viendo, af, soyYo, bloqueado 
         : `<div class="opt-af-b"><span style="width:${af.pct}%"></span></div><b>${af.pct}%</b><em>${af.n} notas en común</em>`}</div>` : ""}
     </div>
     <div class="opt-resto">
-      <dl class="opt-cifras"><div><dt>Vistos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
-        <div><dt>Media</dt><dd>${fmtMedia(s.media)}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>
+      ${!titulos && !s.eps ? "" : `<dl class="opt-cifras"><div><dt>Vistos</dt><dd>${titulos}</dd></div><div><dt>Horas</dt><dd>${Math.round(s.horas)}</dd></div>
+        <div><dt>Media</dt><dd>${fmtMedia(s.media)}</dd></div><div><dt>Logros</dt><dd>${s.logros.filter((l) => l.hecho).length}</dd></div></dl>`}
       ${viendo.length ? `<div class="opt-viendo"><span>Viendo</span>${viendo.map((e) => (e.cover || e.media?.coverImage?.large) ? `<img src="${esc(e.cover || e.media.coverImage.large)}" alt="" title="${esc(e.titulo)}" loading="lazy">` : `<i title="${esc(e.titulo)}">${esc(e.titulo[0])}</i>`).join("")}</div>` : ""}
       <small class="opt-ult" title="Última actividad">${ultima ? hace(ultima) : "Sin actividad"}</small>
     </div>
@@ -309,7 +357,7 @@ function semanaHTML(d, solo, catAbierta = "episodios") {
     const gana = [...pasada].filter((x) => x[k] > 0).sort((a, b) => b[k] - a[k])[0];
     return `<div class="sem-col ${k === catAbierta ? "on" : ""}" data-cat="${k}" role="tabpanel" aria-label="${nombre}">
       <h3><i>${jp}</i>${nombre}</h3>
-      ${orden.length ? `<ol>${orden.slice(0, TOP_SEMANA).map(fila).join("")}${mio >= TOP_SEMANA ? `<li class="sem-sep" aria-hidden="true">⋯</li>${fila(orden[mio], mio)}` : ""}</ol>` : `<p class="sem-vacio">Nadie aún esta semana.</p>`}
+      ${orden.length ? `<ol>${orden.slice(0, TOP_SEMANA).map(fila).join("")}${mio >= TOP_social.SEMANA ? `<li class="sem-sep" aria-hidden="true">⋯</li>${fila(orden[mio], mio)}` : ""}</ol>` : `<p class="sem-vacio">Nadie aún esta semana.</p>`}
       ${mio < 0 && orden.length ? `<p class="sem-tu">Tú, 0 esta semana</p>` : ""}
       ${gana ? `<p class="sem-pasada">La semana pasada: <a href="#/${gana.id === yo.id ? "perfil" : "@" + esc(gana.alias)}">${gana.id === yo.id ? "tú" : "@" + esc(gana.alias)}</a> (${gana[k].toLocaleString("es-ES")})</p>` : ""}
     </div>`;

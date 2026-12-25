@@ -23,7 +23,7 @@ raros = sorted({c for c in texto if "‐" <= c <= "⟿" or "　" <= c <= "鿿" o
 latin = [chr(i) for i in (*range(0x20, 0x7F), *range(0xA0, 0x180))]
 marca = hashlib.sha256("".join(raros).encode()).hexdigest()[:16]
 
-LATINAS = {"chakra-petch": "Chakra+Petch:wght@400;500;600;700", "jetbrains-mono": "JetBrains+Mono:wght@400;600;800",
+LATINAS = {"chakra-petch": "Chakra+Petch:wght@400;500;600;700",
            "cormorant-garamond": "Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600"}   # la última, solo la zona
 JAPONESAS = {"shippori-mincho-b1": "Shippori+Mincho+B1:wght@800", "zen-kaku-gothic-new": "Zen+Kaku+Gothic+New:wght@400;700", "dela-gothic-one": "Dela+Gothic+One"}
 # Con el navegador de ahora, Google da woff2

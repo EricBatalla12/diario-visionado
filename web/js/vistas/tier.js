@@ -1,6 +1,8 @@
 // 04 · TIER — la tier list sale sola de tus notas. Se puede acotar por año y
 // por tipo, y ver por sagas (cada saga, una sola portada con la nota media de
-// sus temporadas puntuadas); pulsar una portada abre su ficha.
+// sus temporadas puntuadas). Al pasar el ratón o con el teclado sale el título
+// sobre la portada; con el dedo, el primer toque lo enseña y el segundo abre la
+// ficha (fase 3, 25-12). Sin portada, el título está siempre.
 import { esc, cartel, RANGOS, fmtNota, TIPOS } from "../ui.js";
 import { entradas, esPropio, sujetoActual } from "../almacen.js";
 import { ponModo } from "./archivo.js";
@@ -81,25 +83,58 @@ export function pinta(raiz, { abreFicha }) {
       const hasta = i ? RANGOS[i - 1].min : 99;
       const items = lista.filter((e) => e.nota >= r.min && e.nota < hasta);
       return `<div class="tier ${r.clase}">
-        <div class="tier-et"><b>${r.r}</b><small>${NOMBRES[r.r]}</small><em>${items.length}</em></div>
+        <div class="tier-et"><b>${r.r}</b><small>${NOMBRES[r.r]}</small>${items.length ? `<em>${items.length}</em>` : ""}</div>
         <div class="tier-items">${items.map((e) => `<button class="tier-c holo ${e.temporadas ? "tier-saga" : ""}" data-uid="${esc(e.uid)}"
-          title="${esc(e.titulo)} · ${fmtNota(e.nota)}${e.temporadas ? ` · media de ${e.temporadas} temporadas` : ""}">
+          data-t="${esc(e.titulo)}" data-n="${fmtNota(e.nota)}${e.temporadas ? ` · media de ${e.temporadas} temporadas` : ""}"
+          aria-label="${esc(e.titulo)}, nota ${fmtNota(e.nota)}${e.temporadas ? `, media de ${e.temporadas} temporadas` : ""}">
           ${cartel(e)}${e.temporadas ? `<b class="tier-n">×${e.temporadas}</b>` : ""}<span>${fmtNota(e.nota)}</span></button>`).join("") || `<span class="tier-vacio">—</span>`}</div>
       </div>`;
     }).join("")}
     ${sin.length ? `<div class="tier tier-sin">
       <div class="tier-et"><b>—</b><small>Sin nota</small><em>${sin.length}</em></div>
-      <div class="tier-items">${sin.map((e) => `<button class="tier-c" data-uid="${esc(e.uid)}" title="${esc(e.titulo)} · sin nota">${cartel(e)}</button>`).join("")}</div>
+      <div class="tier-items">${sin.map((e) => `<button class="tier-c" data-uid="${esc(e.uid)}" data-t="${esc(e.titulo)}" data-n="sin nota" aria-label="${esc(e.titulo)}, sin nota">${cartel(e)}</button>`).join("")}</div>
     </div>` : ""}
+    <div class="tier-globo" id="tier-globo" role="status" hidden></div>
   </section>`;
 
   raiz.querySelectorAll("[data-modo-arch]").forEach((a) => a.addEventListener("click", () => ponModo(a.dataset.modoArch)));
   raiz.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => { anio = b.dataset.a; pinta(raiz, { abreFicha }); }));
-  raiz.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { tipo = b.dataset.t; pinta(raiz, { abreFicha }); }));
+  raiz.querySelectorAll(".tf-tipos [data-t]").forEach((b) => b.addEventListener("click", () => { tipo = b.dataset.t; pinta(raiz, { abreFicha }); }));
   raiz.querySelector("[data-sagas]").addEventListener("click", () => {
     porSagas = !porSagas;
     try { localStorage.setItem(CLAVE_SAGAS, porSagas ? "1" : "0"); } catch {}
     pinta(raiz, { abreFicha });
   });
-  raiz.querySelectorAll("[data-uid]").forEach((b) => b.addEventListener("click", () => abreFicha(b.dataset.uid)));
+  conectaTitulos(raiz.querySelector(".tiers"), abreFicha);
+}
+
+// Una sola etiqueta para todas las portadas: dentro de la portada (47-64 px) el
+// título no se leía.
+function conectaTitulos(caja, abreFicha) {
+  const globo = caja.querySelector(".tier-globo");
+  let dedo = false, tocada = null;
+  const quita = () => { globo.hidden = true; tocada = null; };
+  const pon = (b) => {
+    if (b.querySelector(".cartel-gen")) { quita(); return false; }   // ya lleva el título puesto
+    globo.innerHTML = `<b>${esc(b.dataset.t)}</b><small>${esc(b.dataset.n)}${dedo ? " · toca otra vez para abrir" : ""}</small>`;
+    globo.hidden = false;
+    // Encima de la portada, sin salirse por los lados; en la primera fila, si no cabe, debajo
+    const c = caja.getBoundingClientRect(), r = b.getBoundingClientRect(), w = globo.offsetWidth, h = globo.offsetHeight;
+    globo.style.left = `${Math.max(0, Math.min(r.left + r.width / 2 - w / 2 - c.left, c.width - w))}px`;
+    globo.style.top = `${(r.top - h - 6 > 72 ? r.top - h - 6 : r.bottom + 6) - c.top}px`;
+    return true;
+  };
+  caja.addEventListener("pointerdown", (ev) => { dedo = ev.pointerType === "touch"; });
+  caja.addEventListener("keydown", (ev) => { dedo = false; if (ev.key === "Escape") quita(); });
+  caja.addEventListener("pointerover", (ev) => { if (ev.pointerType === "touch") return; const b = ev.target.closest("[data-uid]"); b ? pon(b) : quita(); });
+  caja.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch") quita(); });
+  caja.addEventListener("focusin", (ev) => { const b = ev.target.closest("[data-uid]"); if (b && !dedo) pon(b); });
+  caja.addEventListener("focusout", () => { if (!dedo) quita(); });
+  caja.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-uid]");
+    if (!b) return quita();
+    if (dedo && tocada !== b && pon(b)) { tocada = b; return; }
+    quita();
+    abreFicha(b.dataset.uid);
+  });
 }

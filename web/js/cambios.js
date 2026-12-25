@@ -192,10 +192,12 @@ alCambiarArchivo((motivo) => { if (motivo === "gacha") purgaBusca(); });
 
 // En tu álbum, lo que buscas (se quita pulsando); en el de otro, lo que busca
 // él, con lo que tú le podrías dar
+// Lo que ya has conseguido deja de buscarse solo
+const porConseguir = (lista, propio, tengo = new Set(coleccionPropia().cartas.map((c) => c.mediaId))) => limpiaBusca(lista).filter((x) => !propio || !tengo.has(x.id));
+export const cuantasBusca = (lista, propio) => porConseguir(lista, propio).length;
 export function panelBusca(lista, propio) {
   const tengo = new Map(coleccionPropia().cartas.map((c) => [c.mediaId, c]));
-  // Lo que ya has conseguido deja de buscarse solo
-  const l = limpiaBusca(lista).filter((x) => !propio || !tengo.has(x.id));
+  const l = porConseguir(lista, propio, tengo);
   // En tu álbum se enseña aunque esté vacío: con el buscador (0.9.2)
   if (!l.length && !propio) return "";
   if (!l.length) return `<section class="panel cm-busca"><h2 class="p-tit"><span>La busco</span><i>探</i><small>0 de ${MAX_BUSCA}</small></h2>
@@ -258,7 +260,7 @@ function buscaCarta() {
   }
   dlgB.innerHTML = `<div class="imp-caja panel">
     <header class="imp-cab"><h2 class="p-tit"><span>La busco</span><i>探</i><small>${busco().length} de ${MAX_BUSCA}</small></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
-    <div class="chips-mini" role="group" aria-label="Pozo">${Object.values(POZOS).map((p, i) => `<button class="${i ? "" : "on"}" data-cb-pozo="${p.id}" aria-pressed="${!i}">${p.nombre}</button>`).join("")}</div>
+    <div class="chips-mini" role="group" aria-label="Anime o manga">${Object.values(POZOS).map((p, i) => `<button class="${i ? "" : "on"}" data-cb-pozo="${p.id}" aria-pressed="${!i}">${p.nombre}</button>`).join("")}</div>
     <label class="campo-busca"><span>⌕</span><input type="search" placeholder="Título de la carta…" autocomplete="off" aria-label="Título"></label>
     <div class="ep-elige cb-res" role="group"><p class="tenue">Escribe al menos dos letras.</p></div></div>`;
   let pozo = POZOS.anime, t = null, ctrl = null;

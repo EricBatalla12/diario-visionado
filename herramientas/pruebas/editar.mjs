@@ -54,7 +54,10 @@ for (const [w, h, movil] of [[1400, 1000, false], [390, 844, true]]) {
   await p.evaluate(() => [...document.querySelectorAll(".ed-indice [data-ed-ir]")].find((b) => b.dataset.edIr === "ajustes-calendario").click()); await espera(900);
   ok(await p.evaluate(() => { const r = document.querySelector("#ajustes-calendario").getBoundingClientRect(); return r.top >= 0 && (r.top < innerHeight / 2 || scrollY + innerHeight >= document.documentElement.scrollHeight - 4); }), "el índice lleva a cada apartado",
     await p.evaluate(() => [Math.round(document.querySelector("#ajustes-calendario").getBoundingClientRect().top), scrollY, innerHeight, document.documentElement.scrollHeight].join()));
-  await ve(p, "#/perfil/editar-cuenta", "#ajustes-cuenta .cu-prov"); await espera(900);
+  await ve(p, "#/perfil/editar-cuenta", "#ajustes-cuenta .cu-prov");
+  // Al segundo y medio la página se repinta entera y se vuelve a colocar: medir justo ahí
+  // la pillaba a medias (fallaba a ratos desde la fase 3)
+  await espera(2200);
   ok(await p.evaluate(() => document.querySelector(".ed-pest.on").getAttribute("href").endsWith("privacidad") && (document.querySelector("#ajustes-cuenta").getBoundingClientRect().top < innerHeight / 3 || scrollY + innerHeight >= document.documentElement.scrollHeight - 4) && document.querySelector("#ajustes-cuenta").getBoundingClientRect().top > 0), "la dirección de antes (Cuenta) lleva a su apartado",
     await p.evaluate(() => [Math.round(document.querySelector("#ajustes-cuenta").getBoundingClientRect().top), scrollY, innerHeight, document.documentElement.scrollHeight].join()));
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nada se sale por los lados");

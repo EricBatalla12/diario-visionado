@@ -181,7 +181,7 @@ async function formulario(caja, m) {
 
   caja.innerHTML = `<section class="fi-sec fi-reco abierta panel">
     <h3 class="p-tit"><span>Recomendar</span><i>推薦</i></h3>
-    ${ops.length ? `<div class="rc-ops" role="group" aria-label="Operadores">${ops.map((p) => `
+    ${ops.length ? `<div class="rc-ops" role="group" aria-label="Gente">${ops.map((p) => `
       <button class="rc-op" data-para="${esc(p.id)}" ${p.motivo ? `disabled title="${esc(p.motivo)}"` : ""} aria-pressed="false">
         <span class="rc-av">${avatar(p)}</span><span class="rc-n"><b>${esc(p.nombre)}</b><small>${p.motivo ? esc(p.motivo) : "@" + esc(p.alias) + (p.suyo?.estado === "pendiente" ? " · lo tiene pendiente" : "")}</small></span>
       </button>`).join("")}</div>`

@@ -11,9 +11,9 @@ for (const [w, letra] of [[390, 1], [390, 1.3], [300, 1]]) {
   await p.evaluate(() => { location.hash = "#/archivo"; }); await p.waitForSelector("#coleccion .carta, #coleccion .rejilla", { timeout: 9000 }); await espera(500);
   let v = await p.evaluate(() => {
     const ch = document.querySelector(".filtros > .chips"), fila = document.querySelector(".filtros-fila");
-    // 22-12: por debajo de 360 px el buscador va en su propia fila (con ⊞ ya no cabía): se miran las herramientas
-    const cs = [...fila.children].filter((x) => x.offsetParent && !(innerWidth <= 360 && x.classList.contains("campo-busca"))).map((x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }), filas = Math.max(...cs) - Math.min(...cs) < 8 ? 1 : 2;
-    const col = document.querySelector("#coleccion").getBoundingClientRect().top, hud = document.querySelector(".hud-cifras").getBoundingClientRect().top;
+    // Fase 3 (25-12): el buscador va en su fila; Orden y Filtros, en la de abajo
+    const cs = [...fila.children].filter((x) => x.offsetParent && !(x.classList.contains("campo-busca"))).map((x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }), filas = Math.max(...cs) - Math.min(...cs) < 8 ? 1 : 2;
+    const col = document.querySelector("#coleccion").getBoundingClientRect().top, hud = ch.getBoundingClientRect().top;
     return { chipsUnaFila: new Set([...ch.children].map((x) => Math.round(x.getBoundingClientRect().top))).size === 1, desliza: ch.scrollWidth > ch.clientWidth ? getComputedStyle(ch).overflowX : "cabe",
       filas, alto: Math.round(col - hud), ancho: document.documentElement.scrollWidth, partido: [...ch.children].some((x) => x.getBoundingClientRect().height > 44) };
   });
@@ -21,10 +21,10 @@ for (const [w, letra] of [[390, 1], [390, 1.3], [300, 1]]) {
   ok(v.filas === 1, `${q}: las herramientas en una fila`, JSON.stringify(v));
   ok(v.alto <= 260 && v.ancho <= w, `${q}: la cabecera ocupa poco (${v.alto} px) y no se sale`, JSON.stringify(v));
   await p.screenshot({ path: `${S}/estrecho-archivo-${w}${letra > 1 ? "-grande" : ""}.png` });
-  // Vista en un botón: se ve el de la otra vista, y al tocarlo cambia
-  await p.evaluate(() => [...document.querySelectorAll(".conmuta button")].find((b) => b.offsetParent).click()); await espera(400);
+  // Cuadrícula, lista y ranking, siempre los tres a la vista (fase 3)
+  await p.evaluate(() => document.querySelector('.conmuta [data-v="dossier"]').click()); await espera(400);
   ok(await p.evaluate(() => !!document.querySelector(".dossier, .ds-fila, #coleccion table, #coleccion .lista") || document.querySelector('.conmuta [data-v="dossier"]').classList.contains("on")), `${q}: el botón de la vista cambia a la lista`);
-  await p.evaluate(() => [...document.querySelectorAll(".conmuta button")].find((b) => b.offsetParent).click()); await espera(300);
+  await p.evaluate(() => document.querySelector('.conmuta button:not([data-v="dossier"])').click()); await espera(300);
   // Cuenta con dos formas de entrar y correos largos
   await p.evaluate(() => { location.hash = "#/perfil/editar-cuenta"; }); await p.waitForSelector(".cu-prov", { timeout: 9000 }); await espera(400);
   await p.evaluate(() => document.querySelectorAll(".cu-prov .cu-d small").forEach((s) => { s.textContent = "Enlazada · ericbatalla17correolargo@gmail.com"; }));

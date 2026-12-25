@@ -3,7 +3,7 @@
 // sirve de vista previa para algo que aún no está en el archivo, y de ficha
 // en solo lectura cuando el registro es de otro operador.
 import { $, esc, cartel, rango, fmtNota, ESTADOS, TIPOS, MESES, FORMATOS, tituloApi, genero, aviso, reducido,
-  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, MAX_APARTADOS, listaApartados, claveApartado, nombreApartado, mediaApartados, legible } from "./ui.js";
+  tarjetaTitulo, htmlSeguro, cuentaAtras, tinte, formato, nombreTipo, totalDe, unidad, seLee, infoTipo, tipoDe, APARTADOS, MAX_APARTADOS, listaApartados, claveApartado, nombreApartado, mediaApartados, legible, queFallo } from "./ui.js";
 import { entrada, actualiza, borra, anade, anadeLote, porMedia, deshaz, operacion, esMia, sujetoActual, yoMismo, aplicaFichas, guardado as guardadoNube, propias } from "./almacen.js";
 import { detalle, sagas, refrescar, marcaSaga, papeles, recomendaciones } from "./anilist.js";
 import { escondido } from "./preferencias.js";
@@ -300,7 +300,7 @@ function plantilla(e, m) {
   ${e && (e.estado === "visto" || e.estado === "revisto") ? `<div id="fi-reac"></div>` : ""}
   ${m?.id ? `<div id="fi-recomienda"></div><div id="fi-notas"></div>` : ""}
   ${m?.id ? `<div id="fi-saga"></div><div class="fi-sec fi-fila"><div id="fi-listas"></div><div id="fi-trailer"></div>${m.type === "ANIME" ? `<div id="fi-donde" class="fi-donde" data-t="${esc(m.title?.english || m.title?.romaji || "")}"><span class="fd-nada">Buscando dónde verlo…</span></div>` : ""}</div><div id="fi-otros"></div>` : ""}
-  <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Descargando expediente…</div>` : ""}</div>`;
+  <div id="fi-det">${m?.id ? `<div class="cargando"><span></span>Cargando la ficha…</div>` : ""}</div>`;
 }
 
 // Tu registro: una consola. Arriba un raíl con los cinco estados y una luz
@@ -318,8 +318,8 @@ function registro(e) {
   const hechos = e.progreso || 0;
   return `<section class="fi-reg reg" style="--ce:${es.color}" data-jp="${esc(es.jp)}">
     <h3 class="p-tit"><span>Tu registro</span><i>記録</i><small class="fi-guardado" aria-live="polite"></small>
-      ${haySoloYo() ? `<button class="fi-solo ${e.soloYo ? "on" : ""}" data-solo-yo aria-pressed="${Boolean(e.soloYo)}" title="Solo yo: nadie más lo ve (ni en Gente, ni en tu enlace público, ni en el ranking)">${e.soloYo ? "🔒 Solo yo" : "🔓 Visible"}</button>` : ""}</h3>
-    ${haySoloYo() ? `<p class="fi-solo-nota" ${e.soloYo ? "" : "hidden"}><b>🔒 Solo lo ves tú.</b> Nadie más lo ve: ni en Gente, ni en la actividad, ni en tu enlace público, ni en el ranking. Para ti cuenta igual.</p>` : ""}
+      ${haySoloYo() ? `<button class="fi-solo ${e.soloYo ? "on" : ""}" data-solo-yo aria-pressed="${Boolean(e.soloYo)}" title="Solo yo: nadie más lo ve (ni en Gente ni en tu enlace público)">${e.soloYo ? "🔒 Solo yo" : "🔓 Visible"}</button>` : ""}</h3>
+    ${haySoloYo() ? `<p class="fi-solo-nota" ${e.soloYo ? "" : "hidden"}><b>🔒 Solo lo ves tú.</b> Nadie más lo ve: ni en Gente, ni en la actividad, ni en tu enlace público. Para ti cuenta igual.</p>` : ""}
     ${e.recomendadoPor ? `<p class="fi-recomendado" hidden></p>` : ""}
     <div class="reg-estados" role="radiogroup" aria-label="Estado" style="--i:${claves.indexOf(e.estado)};--c:${es.color}">
       <span class="reg-luz" aria-hidden="true"></span>
@@ -875,8 +875,20 @@ function pintaSolo(d, si) {
 async function cargaDetalle(d, id) {
   const caja = d.querySelector("#fi-det"), donde = d.querySelector("#fi-donde");
   let x;
+  if (donde) donde.hidden = false;
   try { x = await detalle(id); }
-  catch (err) { donde?.remove(); if (caja.isConnected) caja.innerHTML = `<p class="tenue fi-error">No se pudo descargar el expediente de AniList (${esc(legible(err))}).</p>`; return; }
+  catch (err) {
+    if (donde) donde.hidden = true;
+    if (!caja.isConnected) return;
+    // Lo tuyo (nota, episodios…) no depende de esto: se puede seguir usando
+    caja.innerHTML = `<div class="fi-error" role="alert"><p>No se pudieron cargar los datos de AniList.</p><p class="tenue">${esc(queFallo(err))}</p><button class="btn" type="button" data-reintenta>Reintentar</button></div>`;
+    caja.querySelector("[data-reintenta]").addEventListener("click", () => {
+      caja.innerHTML = `<div class="cargando"><span></span>Cargando los datos…</div>`;
+      cargaDetalle(d, id);
+      cargaSaga(d, id);
+    });
+    return;
+  }
   if (!caja.isConnected || !d.open) return;
   if (donde) pintaDonde(donde, x);
   pintaTrailer(d.querySelector("#fi-trailer"), x?.trailer);

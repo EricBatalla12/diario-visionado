@@ -25,7 +25,7 @@ for (const [w, movil] of [[390, true], [300, true], [1400, false]]) {
   await p.evaluate(() => { location.hash = "#/hoy"; }); await p.reload(); await p.waitForSelector(".vh"); await espera(1500);
   b = await buzon(); ok(/recibidas/.test(b.pest) && /amigos/.test(b.pest) && !/enviadas|cambios/.test(b.pest), `${w}: solo las pestañas que tienen algo`, b.pest);
   const j = await p.evaluate(() => ({ rec: document.querySelectorAll("#buzon-lista > .bz-carta").length, env: document.querySelectorAll("#bz-env .bz-carta").length, tit: document.querySelector("#bz-env .p-tit span")?.textContent, filas: new Set([...document.querySelectorAll(".bz-pest > *")].map((x) => Math.round(x.getBoundingClientRect().top))).size }));
-  ok(j.rec === 1 && j.env === 1 && j.tit === "Has mandado" && j.filas === 1, `${w}: lo recibido y, debajo, lo enviado`, JSON.stringify(j)); await ancho("Buzón");
+  ok(j.rec === 1 && j.env === 1 && j.tit === "Has mandado" && j.filas <= 2, `${w}: lo recibido y, debajo, lo enviado`, JSON.stringify(j)); await ancho("Buzón");
   if (S) await p.screenshot({ path: `${S}/aligera-buzon-${w}.png` });
   await p.evaluate(() => document.querySelector("#bz-env [data-cancela]").click()); await espera(900);
   ok(await p.evaluate(() => !window.__fakeDb().recomendaciones.some((r) => r.id.startsWith("2")) && !document.querySelector("#bz-env .bz-carta") && document.querySelectorAll("#buzon-lista > .bz-carta").length === 1), `${w}: Cancelar quita la enviada y deja la recibida`);

@@ -181,9 +181,17 @@ export const subtitulo = (e) => {
   return t;
 };
 
-// Una imagen que no carga (borrada, o de un sitio que la CSP no admite) se
+// Una imagen que no carga (borrada, o de un sitio que la CSP no admite): si
+// era la portada grande, se prueba con la normal; si tampoco, la portada pasa a
+// ser el cartel con su título (25-12: quedaba un hueco negro) y lo demás se
 // esconde en vez de dejar el icono de imagen rota
-document.addEventListener("error", (ev) => { if (ev.target?.tagName === "IMG") ev.target.style.visibility = "hidden"; }, true);
+document.addEventListener("error", (ev) => {
+  const im = ev.target;
+  if (im?.tagName !== "IMG") return;
+  if (im.hasAttribute("srcset")) { im.removeAttribute("sizes"); im.removeAttribute("srcset"); return; }
+  if (im.dataset.tit != null) im.outerHTML = cartelGen(im.dataset.tit, im.dataset.tipo, "sin portada");
+  else im.style.visibility = "hidden";
+}, true);
 
 // ── Cartel ───────────────────────────────────────────────────────────────
 export function hash(s) {
@@ -194,18 +202,44 @@ export function hash(s) {
 
 // Sin AniList (lo que AniList no tiene) se genera un cartel tipográfico:
 // el tono sale del título, así cada uno tiene su color y no cambia entre visitas.
-export function cartel(e, { grande = false } = {}) {
-  const m = e.media;
-  if (m && m.coverImage) {
-    const src = grande ? (m.coverImage.extraLarge || m.coverImage.large) : (m.coverImage.large || m.coverImage.extraLarge);
-    return `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
-  }
-  const h = hash(e.titulo) % 360;
-  const tipo = infoTipo(e.tipo);
-  return `<div class="cartel-gen" style="--h:${h}">
+// `sizes`: lo que ocupa en pantalla, por si el navegador no sabe medirlo solo
+export function cartel(e, { grande = false, sizes = "72px" } = {}) {
+  const c = e.media?.coverImage;
+  if (c && (c.large || c.extraLarge)) return portada(c, { grande, sizes, extra: `data-tit="${esc(e.titulo)}" data-tipo="${esc(e.tipo)}"` });
+  return cartelGen(e.titulo, e.tipo, "sin AniList");
+}
+// Fase 5: el número de un chip o una pestaña, solo si hay algo que contar
+export const siHay = (n) => n ? `<small>${n}</small>` : "";
+// Un filtro puesto, en un chip que se quita (Archivo y Explorar, fase 3)
+export const chipQuita = (clave, texto) => `<button type="button" class="chip-quita" data-quita="${esc(clave)}" aria-label="Quitar el filtro ${esc(texto)}">${esc(texto)}<i aria-hidden="true">✕</i></button>`;
+// Repintar una vista sin perder el foco: al cambiar un filtro se rehace el HTML y,
+// con el teclado, había que empezar otra vez desde arriba (fase 3). `claves`: los
+// data-… por los que se reconoce lo pulsado; `alterna`: a dónde ir si ya no está.
+export function conservaFoco(raiz, claves, alterna, repinta) {
+  const a = document.activeElement, dsp = a?.classList.contains("dsp-btn"), d = (dsp ? a.previousElementSibling : a)?.dataset || {};
+  const clave = raiz.contains(a) && claves.find((k) => k in d);
+  repinta();
+  if (!clave) return;
+  const at = clave.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), v = (x) => CSS.escape(x);
+  const vuelve = () => (raiz.querySelector(`[data-${at}${d[clave] ? `="${v(d[clave])}"` : ""}]${d.v ? `[data-v="${v(d.v)}"]` : ""}${dsp ? " + .dsp-btn" : ""}`) || raiz.querySelector(alterna))?.focus({ preventScroll: true });
+  dsp ? setTimeout(vuelve) : vuelve();   // el botón de un desplegable se pone un momento después
+}
+// AniList da cada portada a 230 px de ancho (`large`) y a 460 (`extraLarge`, el
+// máximo). En un móvil de densidad 3 una carta de media pantalla necesita unos
+// 520: con la de 230 salía borrosa (25-12). El navegador elige según lo que
+// ocupe y la densidad: `auto` lo mide él (Chrome); los demás usan `sizes`.
+export const ANCHO_CARTA = "(max-width: 720px) 50vw, 200px";
+export function portada(c, { grande = false, sizes = "72px", extra = "" } = {}) {
+  const src = grande ? c.extraLarge || c.large : c.large || c.extraLarge;
+  const dos = !grande && c.large && c.extraLarge && c.large !== c.extraLarge;
+  return `<img src="${esc(src)}"${dos ? ` srcset="${esc(c.large)} 230w, ${esc(c.extraLarge)} 460w" sizes="auto, ${sizes}"` : ""} alt="" loading="lazy" decoding="async"${extra ? " " + extra : ""}>`;
+}
+function cartelGen(titulo, t, pie) {
+  const tipo = infoTipo(t);
+  return `<div class="cartel-gen" style="--h:${hash(titulo) % 360}">
     <span class="cg-jp">${tipo.jp}</span>
-    <span class="cg-t">${esc(e.titulo)}</span>
-    <span class="cg-tipo">${esc(tipo.nombre)} · sin AniList</span>
+    <span class="cg-t">${esc(titulo)}</span>
+    <span class="cg-tipo">${esc(tipo.nombre)} · ${pie}</span>
   </div>`;
 }
 
@@ -238,6 +272,13 @@ function claro(err) {
 }
 export const legible = (err) => claro(err) ?? "prueba otra vez";
 export const queFallo = (err) => { const m = claro(err); return m ? m[0].toUpperCase() + m.slice(1) : "Algo ha fallado. Prueba otra vez."; };
+
+// Un límite para lo que puede no contestar nunca (25-12). Lo pedido sigue su
+// camino: quien llama decide qué hacer si al final llega.
+export const conPlazo = (p, ms = 10000, que = "el servidor no ha respondido a tiempo") => {
+  let reloj;
+  return Promise.race([p, new Promise((_, ko) => { reloj = setTimeout(() => ko(Object.assign(new Error(que), { plazo: true })), ms); })]).finally(() => clearTimeout(reloj));
+};
 
 // ── Avisos ───────────────────────────────────────────────────────────────
 // `img` y `cabecera`: aviso grande con portada (el de episodio nuevo)

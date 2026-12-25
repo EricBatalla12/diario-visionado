@@ -84,16 +84,11 @@ function dibuja(raiz, abreFicha) {
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Buzón</span><i>受信箱</i></h1>
-    <div class="chips bz-pest" role="tablist">
-      ${pest.length < 2 ? "" : pest.map((k) => `<button class="chip ${pestana === k ? "on" : ""}" data-pestana="${k}" role="tab" aria-selected="${pestana === k}">${NOMBRES[k]} <small>${cuantos[k] || ""}</small></button>`).join("")}
-      <a class="chip" href="#/perfil/editar-${hay094() ? "privacidad" : "recos"}" data-ajustes>Ajustes</a>
-    </div>
+    ${pest.length < 2 ? "" : `<div class="chips bz-pest" role="tablist" aria-label="Buzón">${pest.map((k) => `<button class="chip ${pestana === k ? "on" : ""}" data-pestana="${k}" role="tab" aria-selected="${pestana === k}">${NOMBRES[k]} <small>${cuantos[k] || ""}</small></button>`).join("")}</div>`}
+    <a class="btn bz-ajustes" href="#/perfil/editar-${hay094() ? "privacidad" : "recos"}" data-ajustes>Ajustes</a>
   </header>
   <section class="buzon" id="buzon-lista">${esperaChat ? `<div class="cargando"><span></span>Leyendo tus mensajes…</div>` : pestana === "mensajes" ? "" : pestana === "recibidas" ? `${recibidas()}<div id="bz-env"></div>` : pestana === "cambios" ? intercambios() : listaAmigos()}</section>`;
 
-  // En el móvil van en una fila que se desliza: la elegida, a la vista
-  const tira = raiz.querySelector(".bz-pest"), on = tira.querySelector(".on");
-  if (on) tira.scrollLeft = on.offsetLeft - tira.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2;
   raiz.querySelectorAll("[data-pestana]").forEach((b) => b.addEventListener("click", () => {
     pestana = b.dataset.pestana;
     if (pestana !== "mensajes" && location.hash.startsWith("#/buzon/mensajes")) history.replaceState(null, "", "#/buzon");
@@ -129,7 +124,7 @@ function recibidas() {
   if (!l.length) return "";   // el vacío lo pone cargaEnviadas, que sabe si has mandado algo
   return l.map((r) => {
     const ya = porMedia(r.media_id), p = r.remitente;
-    const de = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span><b>${esc(p?.nombre || "Operador")}</b> te lo recomienda${r.regalo ? " y te regala su carta 🎁" : ""} <small>${cuando(r.creado)}</small></span></p>`;
+    const de = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span><b>${esc(p?.nombre || "Alguien")}</b> te lo recomienda${r.regalo ? " y te regala su carta 🎁" : ""} <small>${cuando(r.creado)}</small></span></p>`;
     const pie = ya
       ? `<p class="bz-ya" style="--c:${ESTADOS[ya.estado].color}">Ya lo tienes en tu archivo · <b>${esc(ESTADOS[ya.estado].nombre.toLowerCase())}</b></p>
          <div class="fi-acc">${r.regalo ? `<button class="btn primario" data-regalo="${esc(r.id)}">🎁 Quedarme la carta</button>` : ""}<button class="btn" data-mio="${esc(ya.uid)}">Abrir tu registro</button><button class="btn" data-descarta="${esc(r.id)}">Quitar del buzón</button></div>`
@@ -191,7 +186,7 @@ function intercambios() {
       ? !v ? [`mal`, "Ya no la tienes"] : v > 1 ? [`bien`, `Tienes ×${v} · te quedan ${v - 1}`] : [`ojo`, brilla ? "Tu única copia: se va (brillante)" : "Tu única copia: sale de tu álbum"]
       : !v ? [`nueva`, `★ Nueva para tu álbum${busco.has(m.id) ? " · la buscabas" : ""}`] : [`ya`, `Ya la tienes ×${v} · tendrás ${v + 1}`];
     return `<div class="cm-pos ${das ? "das" : "recibes"}"><span class="cm-et">${et}${brilla ? " ✦" : ""}</span>${naipe(m, r, brilla)}<p class="cm-est ${est[0]}">${esc(est[1])}</p></div>`; };
-  const fila = (t, mio) => { const bl = C.bloqueo(t), nombre = esc(t.otro?.nombre || "Operador");
+  const fila = (t, mio) => { const bl = C.bloqueo(t), nombre = esc(t.otro?.nombre || "Alguien");
     const das = mio ? t.da_media : t.pide_media, recibes = mio ? t.pide_media : t.da_media;
     const daBrilla = mio ? t.da_brilla : t.pide_brilla, reBrilla = mio ? t.pide_brilla : t.da_brilla;
     const nueva = !tengo.get(recibes.id);
@@ -220,7 +215,7 @@ function pintaHechos() {
   return `<h2 class="p-tit"><span>Hechos</span><i>交換済</i><small>estos 7 días</small></h2><ul class="am-lista cm-hechos">${hechos.map((t) => {
     const das = t.mia ? t.da_media : t.pide_media, recibes = t.mia ? t.pide_media : t.da_media;
     return `<li class="am-fila"><a href="#/@${esc(t.otro?.alias || "")}/gacha" class="bz-av">${avatar(t.otro)}</a>
-      <span class="am-d"><b>Con ${esc(t.otro?.nombre || "Operador")}</b><small>Diste «${esc(tituloApi(das))}» · te llegó «${esc(tituloApi(recibes))}» · ${cuando(t.hecho)}</small></span>
+      <span class="am-d"><b>Con ${esc(t.otro?.nombre || "Alguien")}</b><small>Diste «${esc(tituloApi(das))}» · te llegó «${esc(tituloApi(recibes))}» · ${cuando(t.hecho)}</small></span>
       ${R.portadaFiable(recibes) ? `<img class="cm-h-img r-${t.rareza}" src="${esc(R.portadaFiable(recibes))}" alt="" loading="lazy">` : ""}</li>`; }).join("")}</ul>`;
 }
 async function cargaHechos(raiz) {
@@ -286,7 +281,7 @@ function pintaEnviadas(raiz, caja, abreFicha) {
   }
   caja.innerHTML = `<h2 class="p-tit"><span>Has mandado</span><small>${enviadas.length}</small></h2>` + enviadas.map((r) => {
     const p = r.receptor;
-    const extra = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span>Para <b>${esc(p?.nombre || "Operador")}</b> <small>${cuando(r.creado)} · sin resolver${r.regalo ? " · con tu carta 🎁" : ""}</small></span></p>`;
+    const extra = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span>Para <b>${esc(p?.nombre || "Alguien")}</b> <small>${cuando(r.creado)} · sin resolver${r.regalo ? " · con tu carta 🎁" : ""}</small></span></p>`;
     return carta(r, { extra, suya: false, pie: `<div class="fi-acc"><button class="btn" data-cancela="${esc(r.id)}">Cancelar</button></div>` });
   }).join("");
   caja.querySelectorAll("[data-cancela]").forEach((b) => b.addEventListener("click", async () => {

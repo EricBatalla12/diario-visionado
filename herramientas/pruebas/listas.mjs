@@ -3,7 +3,7 @@ const S = process.env.S, ms = semilla.filter((e) => e.media).map((e) => e.media)
 const db = dbBase(121); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }];
 db.cartas = ms.slice(0, 7).map((m, i) => ({ usuario: ERIC, media_id: m.id, pozo: "anime", rareza: ["n", "ssr"][i % 2], media: m, numero: i + 1, veces: 1, brillante: i < 1, creado: "2026-11-28T10:00:00Z" }));
 const nuevo = { ...ms[0], id: 777777, title: { romaji: "Nuevo Z", english: "Nuevo Z", native: "Z" } };
-const anilist = (q) => /search/.test(q.query) ? { Page: { media: [nuevo, ms[3]].map(({ studio, ...m }) => ({ ...m, studios: { nodes: [] } })) } } : /id_in/.test(q.query) ? { Page: { media: [nuevo].filter((m) => q.variables.ids.includes(m.id)).map(({ studio, ...m }) => ({ ...m, studios: { nodes: [] } })) } } : {};
+const anilist = (q) => /search/.test(q.query) ? { anime: { media: [nuevo, ms[3]].map(({ studio, ...m }) => ({ ...m, studios: { nodes: [] } })) }, manga: { media: [] } } : /id_in/.test(q.query) ? { Page: { media: [nuevo].filter((m) => q.variables.ids.includes(m.id)).map(({ studio, ...m }) => ({ ...m, studios: { nodes: [] } })) } } : {};
 const t = await abre({ db, w: 1300, h: 900, anilist }); const { p } = t;
 const listas = () => p.evaluate(() => window.__fakeDb().listas); const pulsa = async (s, ms = 350) => { await p.evaluate((s) => document.querySelector(s).click(), s); await espera(ms); };
 await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/listas"; }); await p.waitForSelector("[data-nueva2]"); ok(true, "vacía: invita a crear");

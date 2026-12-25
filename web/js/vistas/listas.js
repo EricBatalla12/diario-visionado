@@ -34,7 +34,7 @@ export function pinta(raiz, ctx) {
   };
   const muestra = (ls) => {
     const l = id && ls.find((x) => x.id === id);
-    if (id && !l) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">無</div><p>Esa lista no existe o es privada.</p><a class="btn" href="${base}">◀ Todas las listas</a></div>`; return; }
+    if (id && !l) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">無</div><p>Esa lista no existe o es privada.</p><div class="vacio-acc"><a class="btn primario" href="#/hoy">Ir a Hoy</a><a class="btn" href="${base}">◀ Todas las listas</a></div></div>`; return; }
     // Sin listas, un solo botón: el del hueco vacío
     const nueva = raiz.querySelector("[data-nueva]"); if (nueva) nueva.hidden = !ls.length;
     caja.innerHTML = l ? detalle(l, dueno, propio, base) : indice(ls, propio, base);
@@ -150,7 +150,7 @@ export function formulario(l, alAcabar) {
     <label class="campo"><span>Nombre</span><input name="nombre" maxlength="60" required value="${esc(v.nombre)}" autocomplete="off" placeholder="Para ver con amigos, Top Ghibli…"></label>
     <label class="campo"><span>Descripción</span><textarea name="descripcion" rows="2" maxlength="280">${esc(v.descripcion)}</textarea></label>
     <label class="ic-rellena"><input type="checkbox" name="numerada" ${v.numerada ? "checked" : ""}> Numerada (un top)</label>
-    <div class="campo"><span>Quién la ve</span><div class="priv-modo ls-ve">${[["yo", "Solo yo", "Nadie más"], ["operadores", "Operadores", "Quien pueda ver tu archivo"], ["enlace", "Enlace público", "También sin cuenta, desde tu enlace"]].map(([k, n, d]) => `<button type="button" data-ve="${k}" class="${v.ve === k ? "on" : ""}" aria-pressed="${v.ve === k}"><i>${L.VE[k].ic}</i><b>${n}</b><small>${d}</small></button>`).join("")}</div></div>
+    <div class="campo"><span>Quién la ve</span><div class="priv-modo ls-ve">${[["yo", "Solo yo", "Nadie más"], ["operadores", "Gente", "Quien pueda ver tu archivo"], ["enlace", "Enlace público", "También sin cuenta, desde tu enlace"]].map(([k, n, d]) => `<button type="button" data-ve="${k}" class="${v.ve === k ? "on" : ""}" aria-pressed="${v.ve === k}"><i>${L.VE[k].ic}</i><b>${n}</b><small>${d}</small></button>`).join("")}</div></div>
     <div class="fi-acc"><button class="btn primario" type="submit">${l ? "Guardar" : "Crear"}</button><button type="button" class="btn" data-cierra>Cancelar</button></div></form>`;
   const f = dlg.querySelector("form");
   let ve = v.ve;

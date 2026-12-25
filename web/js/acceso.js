@@ -1,6 +1,6 @@
 // Pantallas previas a la web: terminal de acceso (Discord / Google), registro
 // del operador la primera vez, y aviso si falta configurar Supabase.
-import { $, esc, queFallo } from "./ui.js";
+import { $, esc, queFallo, reducido } from "./ui.js";
 import { entra, datosProveedor, aliasLibre, creaPerfil, proveedoresActivos } from "./nube.js";
 import { delEnlace, guardaEscrito, TITULOS, TICKETS } from "./invitar.js";
 
@@ -48,33 +48,72 @@ const PROVEEDORES = [
   { id: "google", nombre: "Google" },
 ];
 
-// Solo se enseñan los botones de los proveedores activados en Supabase
-// (si no se puede saber, se enseñan todos).
+// La portada (fase 5): qué es KIROKU en una frase, el Archivo y tres cartas del
+// Gacha tal como se ven dentro (capturas de la demo: herramientas/capturas-acceso.mjs)
+// y, lo primero, probar sin cuenta.
+const CARTAS = [1, 3, 2];   // la última queda delante
+const portada = () => `<figure class="ac-ver" aria-label="Así se ve por dentro: el Archivo, con las notas de cada título, y tres cartas del Gacha">
+    <div class="ac-pantalla"><picture>
+      <source media="(max-width: 720px)" srcset="/img/acceso-archivo-movil.webp" width="780" height="660">
+      <img src="/img/acceso-archivo.webp" width="1770" height="1290" alt="" decoding="async" fetchpriority="high">
+    </picture></div>
+    <div class="ac-mano">${CARTAS.map((n) => `<span class="ac-carta c${n}"><img src="/img/acceso-carta-${n}.webp" width="460" height="644" alt="" decoding="async"></span>`).join("")}</div>
+  </figure>`;
+
 export async function pantallaEntrada(error) {
   const c = capa();
-  const activos = await proveedoresActivos();
-  const visibles = PROVEEDORES.filter((p) => !activos || activos.has(p.id));
-  c.innerHTML = marco(`
-    <h1 class="ac-tit"><span>Terminal de acceso</span><i>アクセス端末</i></h1>
-    <p class="ac-txt">Identifícate, operador. Si es tu primera vez, entrar crea tu expediente.</p>
-    <div class="ac-botones">
-      ${visibles.map((p) => `<button class="ac-btn ${p.id}" data-prov="${p.id}">${ICONOS[p.id]}<span>Entrar con ${p.nombre}</span></button>`).join("")
-        || `<p class="ac-error">▲ No hay ningún método de acceso activado todavía.</p>`}
-    </div>
-    <a class="ac-visita" href="/visita/#/hoy"><b aria-hidden="true">訪</b><span>Echar un vistazo sin cuenta</span><small>Una cuenta de ejemplo para tocarlo todo. No se guarda nada.</small></a>
-    ${error ? `<p class="ac-error">▲ ${esc(error)}</p>` : ""}
-    ${delEnlace() ? `<p class="ac-inv"><b>招</b> Te ha invitado <b>@${esc(delEnlace())}</b>: cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno.</p>` : ""}
-    <ul class="ac-notas">
-      <li>Tu archivo lo ve la gente con sesión iniciada; solo tú puedes cambiarlo.</li>
-      <li>De tu cuenta de ${visibles.map((p) => p.nombre).join(" o ") || "Discord o Google"} solo se usan el nombre y la foto.</li>
-      <li><a href="#/privacidad" target="_blank" rel="noopener">Privacidad y aviso legal</a> · <a href="#/terminos" target="_blank" rel="noopener">Términos de uso</a></li>
-    </ul>`);
+  c.innerHTML = `<div class="ac-portada ${reducido() ? "quieta" : ""}">
+    <div class="ac-logo"><span class="logo-kanji" aria-hidden="true">記録</span><b class="ac-marca">KIROKU</b></div>
+    <main class="ac-decir">
+      <h1><span>Puntúa tu anime </span><span>y colecciona cartas</span></h1>
+      <p class="ac-sub">Apunta lo que ves y compáralo con tus amigos. Cuando terminas un anime, su carta despierta.</p>
+      ${delEnlace() ? `<p class="ac-inv">Te ha invitado <b>@${esc(delEnlace())}</b>: cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno.</p>` : ""}
+      ${error ? `<p class="ac-error" role="alert">▲ ${esc(error)}</p>` : ""}
+      <a class="ac-visita" href="/visita/#/hoy">Probar sin cuenta</a>
+      <p class="ac-que">Con una cuenta de ejemplo. No se guarda nada.</p>
+      <div class="ac-entra">
+        <h2>Entra o crea tu cuenta</h2>
+        <div class="ac-botones">${PROVEEDORES.map((p) => `<button class="ac-btn ${p.id}" data-prov="${p.id}" aria-label="Entrar con ${p.nombre}">${ICONOS[p.id]}<span>${p.nombre}</span></button>`).join("")}</div>
+      </div>
+      <p class="ac-letra">De Discord o Google solo se usan tu nombre y tu foto. Tu archivo lo ve la gente con sesión iniciada; solo tú puedes cambiarlo.</p>
+      <p class="ac-enlaces"><a href="#/privacidad" target="_blank" rel="noopener">Privacidad</a><a href="#/terminos" target="_blank" rel="noopener">Términos</a><a href="https://anilist.co" target="_blank" rel="noopener">Datos de AniList</a></p>
+    </main>
+    ${portada()}
+  </div>`;
+  conectaPortada(c);
   c.querySelectorAll("[data-prov]").forEach((b) => b.addEventListener("click", async () => {
     c.querySelectorAll("[data-prov]").forEach((x) => (x.disabled = true));
     b.querySelector("span").textContent = "Conectando…";
     const { error: e } = await entra(b.dataset.prov).catch((error) => ({ error }));
     if (e) pantallaEntrada(queFallo(e));
   }));
+  // La pantalla sale ya, con los dos botones; el que no esté activado en Supabase se
+  // quita al saberlo (antes se esperaba hasta 3 s con todo en negro)
+  const activos = await proveedoresActivos();
+  if (!activos) return;
+  for (const b of c.querySelectorAll("[data-prov]")) if (!activos.has(b.dataset.prov)) b.remove();
+  const caja = c.querySelector(".ac-botones");
+  if (caja && !caja.children.length) caja.innerHTML = `<p class="ac-error">▲ Ahora mismo no se puede entrar. Prueba más tarde.</p>`;
+}
+
+function conectaPortada(c) {
+  const ver = c.querySelector(".ac-ver");
+  // Una captura que no carga se quita; sin ninguna, la portada va solo con el texto
+  ver.querySelectorAll("img").forEach((i) => i.addEventListener("error", () => {
+    i.closest(".ac-carta, .ac-pantalla").remove();
+    if (!ver.querySelector("img")) { ver.remove(); c.querySelector(".ac-portada").classList.add("sin-ver"); }
+  }));
+  // Con ratón, las cartas se inclinan hacia él y les pasa el brillo, como en el Álbum
+  if (reducido() || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  let pide = 0;
+  c.querySelector(".ac-portada").addEventListener("pointermove", (ev) => {
+    cancelAnimationFrame(pide);
+    pide = requestAnimationFrame(() => {
+      const r = ver.getBoundingClientRect();
+      ver.style.setProperty("--px", Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)).toFixed(3));
+      ver.style.setProperty("--py", Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)).toFixed(3));
+    });
+  });
 }
 
 // ── Falta configurar ─────────────────────────────────────────────────────
@@ -101,8 +140,8 @@ export function pantallaRegistro(user) {
     const p = datosProveedor(user);
     const c = capa();
     c.innerHTML = marco(`
-      <h1 class="ac-tit"><span>Registro de operador</span><i>登録</i></h1>
-      <p class="ac-txt">Primera conexión detectada. Elige cómo te verán los demás.</p>
+      <h1 class="ac-tit"><span>Crea tu cuenta</span><i>登録</i></h1>
+      <p class="ac-txt">Es tu primera vez aquí. Elige cómo te verán los demás.</p>
       <form class="ac-form" novalidate>
         <div class="ac-avatar">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<span>${esc((p.nombre[0] || "?").toUpperCase())}</span>`}</div>
         <label class="campo"><span>Nombre visible</span><input name="nombre" maxlength="24" required value="${esc(p.nombre)}" autocomplete="off"></label>
@@ -112,8 +151,8 @@ export function pantallaRegistro(user) {
         <label class="campo"><span>¿Te ha invitado alguien? · opcional</span>
           <div class="ac-alias"><b>@</b><input name="invita" maxlength="21" value="${esc(delEnlace() || "")}" autocomplete="off" spellcheck="false" placeholder="su alias"></div>
           <small class="ac-ayuda">Cuando tengas ${TITULOS} títulos, ${TICKETS} tickets del Gacha para cada uno</small></label>
-        <p class="ac-legal">Al crear tu expediente aceptas los <a href="#/terminos" target="_blank" rel="noopener">términos de uso</a> y cómo se tratan tus datos (<a href="#/privacidad" target="_blank" rel="noopener">privacidad</a>). Hace falta tener al menos 14 años.</p>
-        <button class="btn primario ac-crear" type="submit">Crear expediente ▸</button>
+        <p class="ac-legal">Al crear tu cuenta aceptas los <a href="#/terminos" target="_blank" rel="noopener">términos de uso</a> y cómo se tratan tus datos (<a href="#/privacidad" target="_blank" rel="noopener">privacidad</a>). Hace falta tener al menos 14 años.</p>
+        <button class="btn primario ac-crear" type="submit">Crear cuenta ▸</button>
         <p class="ac-error" id="ac-error" hidden></p>
       </form>`);
     const f = c.querySelector("form"), ayuda = c.querySelector("#ac-ayuda"), err = c.querySelector("#ac-error");
@@ -144,7 +183,7 @@ export function pantallaRegistro(user) {
         guardaEscrito(f.invita.value);
         resolver(perfil);
       } catch (e) {
-        err.textContent = queFallo(e); err.hidden = false; b.disabled = false; b.textContent = "Crear expediente ▸";
+        err.textContent = queFallo(e); err.hidden = false; b.disabled = false; b.textContent = "Crear cuenta ▸";
       }
     });
   });

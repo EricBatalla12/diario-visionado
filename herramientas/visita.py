@@ -20,7 +20,7 @@ los enlaces #/… se quedan en la visita.
 datos.json (los datos de ejemplo) sale de web/_prueba/demo.json, que no está
 en git: el archivo de pruebas, sin comentarios de nadie (van unos escritos
 para la visita), con «Visitante» en vez de Eric y solo lo que tiene ficha de
-AniList.
+AniList. Las sagas, de visita-sagas.json (herramientas/visita-sagas.mjs).
 """
 import base64, hashlib, json, pathlib, re, sys
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -67,8 +67,53 @@ COMENTARIOS = {   # escritos para la visita (los de demo.json son de Eric)
          14813: "Diálogos muy afilados.", 185660: "Más loca que la primera, y mejor."},
     KAI: {20912: "Bonita, pero algo lenta al principio.", 1: "Un clásico que hay que ver.", 2001: "¡Rema, rema, rema!", 4224: "Me encantó Taiga."},
 }
+# Dos entradas de la misma ficha de AniList (ONE PIECE no va por temporadas): se quedan con
+# su nombre, que es lo que las distingue. En las demás, el de AniList
+TITULOS = {"one piece elbaph parte 1": "ONE PIECE: Elbaph, parte 1", "one piece parte 2 elbaf": "ONE PIECE: Elbaph, parte 2"}
 MSJ = [(KAI, "¿Viste el final de Dandadan?", -26 * 60), (YO, "¡Sí! Qué locura de último episodio.", -25 * 60), (KAI, "Pues espera a leer el manga…", -25 * 60 + 4),
        (KAI, "Por cierto, te he dejado una recomendación en el buzón.", -15, ), (KAI, "Dime qué te parece cuando la veas 👀", -14)]
+
+# Fase 5: lo que «Viendo» lleva visto. ONE PIECE, a tres episodios de estar al día
+VIENDO = {"Fruits Basket (2019)": 14, "ONE PIECE: Elbaph, parte 2": 1177, "My Ribdiculous Reincarnation": 8}
+
+def alDia(ent, base, iso):
+    """Que la demo parezca usada: lo último de cada uno, de estos días, con su mes.
+    supabase.js mueve luego todo (fechas, mes y año) al día en que se abre."""
+    from datetime import timedelta
+    sagas = json.loads((RAIZ / "herramientas/visita-sagas.json").read_text())
+    def pon(e, atras, mes=True):
+        cuando = base - atras
+        e["creado"] = e["editado"] = iso(cuando)
+        # Solo el último trimestre: con dos sueltos en septiembre, el Archivo juntaba el año entero
+        if mes and cuando.month >= 10 and e["estado"] in ("visto", "revisto", "viendo"): e["anio"], e["mes"] = cuando.year, cuando.month
+    for e in ent:
+        m = str(e["media_id"])
+        if m in sagas: e["media"] = dict(e["media"], saga=sagas[m])
+        if e["media"].get("status") == "NOT_YET_RELEASED" and e["estado"] != "pendiente": e.update(estado="pendiente", nota=None, progreso=0)
+        if e["usuario"] == YO and e["estado"] == "viendo": e["progreso"] = VIENDO[e["titulo"]]
+    def de(u): return sorted((x for x in ent if x["usuario"] == u), key=lambda x: x["editado"], reverse=True)
+    # Lo tuyo: el mismo orden, con lo último de ayer; y los tres últimos meses, seguidos
+    mias = de(YO); corre = base - timedelta(hours=20) - max(_fecha(x["editado"]) for x in mias)
+    n10 = 0
+    for e in mias:
+        e["creado"] = e["editado"] = iso(_fecha(e["editado"]) + corre)
+        if e["anio"] != base.year or not e["mes"]: continue
+        if e["mes"] == 11 or e["estado"] == "viendo": e["mes"] = 12
+        elif e["mes"] == 10 and n10 < 5: e["mes"] = 11; n10 += 1
+    # Tus amigos: seis cosas cada uno en los últimos diez días, y lo demás hacia atrás.
+    # Mio va del revés, para que no salgan los dos con lo mismo
+    kai = de(KAI); ver = next(x for x in kai if x["estado"] == "pendiente" and (x["media"].get("episodes") or 0) >= 12 and x["media"].get("status") == "FINISHED")
+    ver.update(estado="viendo", progreso=7)
+    for lista, primera, paso in ((kai, 3, 39), (de(MIO)[::-1], 21, 43)):
+        hechas = [x for x in lista if x["estado"] != "pendiente"]
+        if ver in hechas: hechas.remove(ver); hechas.insert(0, ver)
+        for i, e in enumerate(hechas + [x for x in lista if x["estado"] == "pendiente"]):
+            h = primera + i * paso if i < 6 else primera + 5 * paso + (i - 5) * 170
+            pon(e, timedelta(hours=h), mes=i < 18)
+
+def _fecha(t):
+    from datetime import datetime
+    return datetime.fromisoformat(t.replace("Z", "+00:00"))
 
 def datos():
     from datetime import datetime, timedelta, timezone
@@ -78,18 +123,19 @@ def datos():
     hace = lambda **k: iso(base - timedelta(**k))
     nombre = lambda m: (m.get("title") or {}).get("english") or (m.get("title") or {}).get("romaji") or "?"
     perf = {p["id"]: p for p in d["perfiles"]}
-    perf[YO].update(alias="visitante", nombre="Visitante", creado=hace(days=75), publico=False, normas=hace(days=75),
+    perf[YO].update(alias="visitante", nombre="Visitante", creado=hace(days=90), publico=False, normas=hace(days=90),
                     escaparate={"w": ["favoritos", "cartas", "ultimos", "album"], "vt": "carrusel", "fs": "podio", "ps": "ficha"})
     perf[KAI].update(creado=hace(days=300)); perf[MIO].update(creado=hace(days=200))
     ent = []
     for e in d["entradas"]:
         if not e.get("media") or e["usuario"] not in (YO, KAI): continue
-        e = dict(e, titulo=nombre(e["media"]), comentario=COMENTARIOS.get(e["usuario"], {}).get(e["media_id"]), recomendado_por=None)
+        e = dict(e, titulo=TITULOS.get(e["titulo"].strip().lower()) or nombre(e["media"]), comentario=COMENTARIOS.get(e["usuario"], {}).get(e["media_id"]), recomendado_por=None)
         ent.append(e)
     # Mio: una parte de lo de Kai, con otras notas
     for i, e in enumerate([x for x in ent if x["usuario"] == KAI][:30]):
         n = e["nota"]
         ent.append(dict(e, id=f"33333333-0000-4000-8000-{i:012d}", usuario=MIO, comentario=None, nota=None if n is None else max(0, min(10, round(n + (i % 3 - 1) * .5, 1)))))
+    alDia(ent, base, iso)
     mias = [x for x in ent if x["usuario"] == YO]
     # El diario: 70 días con algo casi siempre
     vis, n = [], 0

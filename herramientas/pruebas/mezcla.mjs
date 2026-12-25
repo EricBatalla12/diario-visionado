@@ -16,14 +16,15 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const RECS = { [A.media_id]: [[9001, 100], [9002, 50], [9003, 10], [C.media_id, 80], [9009, 90, true]], [B.media_id]: [[9002, 30], [9004, 20], [A.media_id, 60]] };
   let consultas = 0, ids = [];
   const anilist = async (q) => {
+    if (/recommendations\(.*perPage: 12\)/.test(q.query)) return { Page: { media: [] } };   // «Para ti»: aquí no cuenta (fase3.mjs)
     if (/recommendations\(/.test(q.query)) {
       consultas++;
-      const d = {};
-      for (const [, alias, id] of q.query.matchAll(/(m\d+): Media\(id: (\d+)\)/g)) {
-        ids.push(+id);
-        d[alias] = { id: +id, recommendations: { nodes: (RECS[id] || []).map(([r, votos, adulto]) => ({ rating: votos, mediaRecommendation: { ...M(r), isAdult: Boolean(adulto) } })) } };
+      const d = [];
+      for (const id of q.variables.ids) {
+        ids.push(id);
+        d.push({ id, recommendations: { nodes: (RECS[id] || []).map(([r, votos, adulto]) => ({ rating: votos, mediaRecommendation: { ...M(r), isAdult: Boolean(adulto) } })) } });
       }
-      return d;
+      return { Page: { media: d } };
     }
     if (/sort: \$o/.test(q.query)) return { Page: { pageInfo: { hasNextPage: false }, media: [] } };
     return {};

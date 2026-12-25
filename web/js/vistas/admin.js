@@ -60,7 +60,7 @@ function cabecera() {
     usuarios: "Cada cuenta con su actividad. «Visto» es la última vez que su navegador mandó datos de uso (como mucho cada 5 minutos con la pestaña abierta).",
     uso: "Peticiones a AniList que salen de los navegadores (las manda cada uno; solo números). Sirve para saber si hace falta la caché compartida.",
     errores: "Lo que se ha roto en el navegador de alguien. Agrupado y sin decir de quién. Se borra solo a los 30 días sin repetirse.",
-    opiniones: "Lo que cada uno escribió del ranking de operadores al leer el aviso de honestidad (0.9.9). Es opcional: cuántos lo han leído y quién opinó.",
+    opiniones: "Lo que cada uno escribió del ranking de la semana al leer el aviso de honestidad (0.9.9). Es opcional: cuántos lo han leído y quién opinó.",
   }[pestana];
   return `<header class="vista-cab"><h1 class="vista-tit"><span>Admin</span><i>管理</i></h1>
     <details class="pv-mas adm-que"><summary>¿Qué es esto?</summary><p>${sub}</p></details>
@@ -354,9 +354,9 @@ async function pozo() {
     if (!e || !caja.isConnected) return;
     caja.hidden = false;
     caja.innerHTML = plantilla(e.completo ? `Listo: ${num(e.total)} títulos y ${Object.keys(e.sets).length} sets, del ${new Date(e.completo).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}. Se renueva solo cada mes, al entrar tú.` : `Sin rellenar. Empieza solo al poco de entrar tú, o dale al botón: tarda unos minutos; no cierres KIROKU.`, false);
-    caja.querySelector("button").addEventListener("click", () => P.revisa({ ya: true }).catch((err) => aviso("No se pudo rellenar el pozo: " + legible(err))));
+    caja.querySelector("button").addEventListener("click", () => P.revisa({ ya: true }).catch((err) => aviso("No se pudieron rellenar las cartas: " + legible(err))));
   };
-  const plantilla = (t, va) => `<h2 class="p-tit"><span>Pozo del Gacha</span></h2><p class="adm-pozo-t" aria-live="polite">${t}</p><button class="btn" ${va ? "disabled" : ""}>↻ Rellenar ahora</button>`;
+  const plantilla = (t, va) => `<h2 class="p-tit"><span>Cartas del Gacha</span></h2><p class="adm-pozo-t" aria-live="polite">${t}</p><button class="btn" ${va ? "disabled" : ""}>↻ Rellenar ahora</button>`;
   removeEventListener("kiroku:pozo", pozo.oye); pozo.oye = pinta; addEventListener("kiroku:pozo", pinta);
   pinta();
 }

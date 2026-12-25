@@ -10,7 +10,7 @@ const avatar = (p) => p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" ref
 
 export async function bloquea(p) {
   if (!p?.id) return;
-  const si = await pregunta(`¿Bloquear a @${p.alias}?`, { si: "Bloquear", peligro: true, texto: "Ninguno de los dos verá al otro: ni el perfil, ni el archivo, ni la actividad, el ranking, los comentarios, las notas o las reacciones. No os podréis pedir amistad, recomendar ni proponer intercambios. Se rompe vuestra amistad y se borra lo pendiente entre los dos, también vuestra conversación de Mensajes.\nNo se le avisa. Lo puedes deshacer en Editar perfil → Privacidad y cuenta." });
+  const si = await pregunta(`¿Bloquear a @${p.alias}?`, { si: "Bloquear", peligro: true, texto: "Ninguno de los dos verá al otro: ni el perfil, ni el archivo, ni la actividad, los comentarios, las notas o las reacciones. No os podréis pedir amistad, recomendar ni proponer intercambios. Se rompe vuestra amistad y se borra lo pendiente entre los dos, también vuestra conversación de Mensajes.\nNo se le avisa. Lo puedes deshacer en Editar perfil → Privacidad y cuenta." });
   if (!si) return;
   try {
     const r = await nube.bloquea(p.id);

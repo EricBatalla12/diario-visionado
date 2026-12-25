@@ -33,7 +33,7 @@ async function llenaPozo() {
       v.n += l.length;
       pag = ps.every((p) => p.pageInfo.hasNextPage) ? pag + POR_VEZ : 0;
       v.hechas[k] = pag; apunta(v);
-      di({ que: "Rellenando el pozo", n: v.n });
+      di({ que: "Rellenando las cartas", n: v.n });
     }
   }
   await pozoGuarda("anime", [], { fin: true });

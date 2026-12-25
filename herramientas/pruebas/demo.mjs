@@ -31,7 +31,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   let d = await D(p);
   ok(d.entradas.length > 150 && d.perfiles[0].escaparate.pj?.length === 5 && d.gacha.find((g) => g.usuario.startsWith("1111")).calendario === 6, `${w}: datos de demo cargados`, d.entradas.length);
   // Calendario día 7
-  await pulsa(p, "Calendario"); await recargada(p, "[data-calendario]");
+  await pulsa(p, "Calendario"); await recargada(p, "[data-recoge]");
   ok(await p.evaluate(() => /Día 7 de 7/.test(document.querySelector(".calendario").textContent)), `${w}: calendario en el día 7`);
   // Eclipse
   await pulsa(p, "Eclipse"); await recargada(p, '[data-invoca="1"]');

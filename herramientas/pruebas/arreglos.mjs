@@ -51,10 +51,10 @@ for (const w of [390, 300, 1280]) {
   ok(bz.on && bz.fondo !== bz.svg, `${w}: el icono del Buzón se ve también encendido y con algo nuevo`, JSON.stringify(bz));
 
   await ir("#/@kai/perfil", ".id-afin"); await p.evaluate(() => document.querySelector("[data-pf-ir=escaparate]")?.click()); await espera(300);
-  const aj = await p.evaluate(() => { const una = (s) => { const e = document.querySelector(s); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
-    const on = document.querySelector(".pestana.on"), c = getComputedStyle(on); return { comp: una(".id-afin span"), fondo: c.backgroundColor, color: c.color, svg: [...document.querySelectorAll(".pestana:not(.volver)")].every((x) => x.querySelector("svg")) }; });
-  ok(aj.comp === 1, `${w}: «Comparar» no se parte`, JSON.stringify(aj));
-  ok(aj.fondo !== aj.color && !(movil && /255, 107, 26/.test(aj.color)) && aj.svg, `${w}: la pestaña elegida se lee y todas tienen dibujo`, JSON.stringify(aj));
+  const aj = await p.evaluate(() => {
+    const on = document.querySelector(".pestana.on"), c = getComputedStyle(on); return { comp: document.querySelector(".id-afin").offsetHeight < 34, fondo: c.backgroundColor, color: c.color, svg: [...document.querySelectorAll(".pestana")].every((x) => x.querySelector("svg")) }; });
+  ok(aj.comp, `${w}: la afinidad, en una línea`, JSON.stringify(aj));
+  ok(aj.fondo !== aj.color && aj.svg, `${w}: la pestaña elegida se lee y todas tienen dibujo`, JSON.stringify(aj));
   await ir("#/@kai/comparar", ".cp-op");
   ok(await p.evaluate(() => { const c = document.querySelector(".cp-cab").getBoundingClientRect(); return [...document.querySelectorAll(".cp-op small")].every((e) => { const r = e.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right; }); }), `${w}: Comparar, sin salirse`);
   if (S) await p.screenshot({ path: `${S}/arreglos-comparar-${w}.png` });
@@ -68,14 +68,14 @@ ok(va("http://kiroku.el-grimorio.workers.dev/?a=1#/hoy") === "https://kiroku.el-
 ok(va("https://kiroku.el-grimorio.workers.dev./") === "https://kiroku.el-grimorio.workers.dev/", "el punto final se quita");
 ok(["https://kiroku.el-grimorio.workers.dev/", "http://localhost:8640/", "http://127.0.0.1:8640/", "http://192.168.1.5:8640/"].every((x) => va(x) === null), "la dirección buena y en local, sin tocar");
 ok(/<script src="js\/segura\.js"><\/script>[\s\S]*<script type="module"/.test(readFileSync(`${WEB}/index.html`, "utf8")), "va antes que la web");
-// 24-12 (Eric): en el perfil de un amigo, «Amigos» y no «Sois amigos»: los cinco botones, sin texto cortado
+// 24-12 (Eric): en el perfil de un amigo, «Amigos» y no «Sois amigos»: los botones, sin texto cortado
 for (const w of [411, 360, 300]) {
   const db = dbBase(121); db.amistades = [{ de: db.perfiles[1].id, para: db.perfiles[0].id, creado: "2026-12-01T00:00:00Z", aceptada: "2026-12-02T00:00:00Z" }];
   const t = await abre({ db, w, h: 850, movil: true }), { p } = t; await p.waitForSelector(".hoy");
   await p.evaluate((a) => { location.hash = `#/@${a}/perfil`; }, db.perfiles[1].alias); await p.waitForSelector(".id-acc .am-si"); await espera(900);
   const r = await p.evaluate(() => [...document.querySelectorAll(".id-acc .btn")].map((b) => { const g = document.createRange(); g.selectNodeContents(b); const a = b.getBoundingClientRect(), x = g.getBoundingClientRect(); return [b.textContent.trim(), Math.round(Math.min(x.left - a.left, a.right - x.right))]; }));
-  ok(r.length === 5 && r.some(([x]) => /^友?Amigos$/.test(x)) && r.every(([, m]) => m >= 4), `${w}: los cinco botones del perfil de un amigo caben`, JSON.stringify(r));
-  ok(await p.evaluate(() => { const v = document.querySelector(".visita-movil .visita"); return Math.abs(v.querySelector("em").getBoundingClientRect().left - v.querySelector("b").getBoundingClientRect().left) < 1; }), `${w}: la @ de «Estás viendo a», alineada con el nombre`);
+  ok(r.length === 3 && r.some(([x]) => /^友?Amigos$/.test(x)) && r.every(([, m]) => m >= 4), `${w}: los tres botones del perfil de un amigo caben`, JSON.stringify(r));
+  ok(await p.evaluate(() => { const v = document.querySelector(".visita-franja .visita"); const e = v.querySelector("em").getBoundingClientRect(), b = v.querySelector("b").getBoundingClientRect(); return e.left >= b.right && e.right <= innerWidth && Math.abs((e.top + e.bottom) - (b.top + b.bottom)) < 8; }), `${w}: la @ de «Estás viendo a», en la línea del nombre`);
   await p.screenshot({ path: `${process.env.S || "/tmp"}/amigos-${w}.png` }); await t.cierra();
 }
 fin();

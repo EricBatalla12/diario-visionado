@@ -6,7 +6,7 @@
 import { abre, dbBase, espera, ok, fin, semilla, ERIC } from "./lib.mjs";
 const S = process.env.S || "/tmp", base = semilla.find((e) => e.media?.type === "ANIME").media;
 const NUEVO = { ...base, id: 9901, title: { english: "Frieren de prueba", romaji: "Frieren de prueba", native: null }, studios: { nodes: [] } };
-const anilist = async (q) => /sort: SEARCH_MATCH/.test(q.query) ? { Page: { media: [NUEVO] } } : {};
+const anilist = async (q) => /sort: SEARCH_MATCH/.test(q.query) ? { anime: { media: [NUEVO] }, manga: { media: [] } } : {};
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const t = await abre({ db: dbBase(40), w, h, movil, anilist }), { p } = t;
   await p.waitForSelector(".hoy"); await espera(300);
@@ -36,7 +36,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(v && /Estás viendo a/.test(v.texto) && /Kai/.test(v.texto) && v.sal === "#/operadores", `${w}: visitando a otro, «Estás viendo a Kai» con ✕`, JSON.stringify(v));
   if (movil) {
     await p.evaluate(() => scrollTo(0, 1500)); await espera(300);
-    ok(await p.evaluate(() => { const r = document.querySelector("#visita-movil").getBoundingClientRect(); return r.top >= 0 && r.top < 120; }), `${w}: la franja se queda arriba al bajar`);
+    ok(await p.evaluate(() => { const r = document.querySelector("#visita-franja").getBoundingClientRect(); return r.top >= 0 && r.top < 120; }), `${w}: la franja se queda arriba al bajar`);
   }
   await p.screenshot({ path: `${S}/ak-visita-${w}.png` });
   await p.evaluate(() => [...document.querySelectorAll(".visita-sal")].find((x) => x.offsetParent).click()); await espera(1200);

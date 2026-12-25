@@ -5,7 +5,9 @@
 import { esc, cartel } from "../ui.js";
 import * as N from "../noticias.js";
 
-let filtro = "todas";
+// Se abre en lo que habla de lo tuyo o, si no hay nada, en todas (Eric, 25-12); lo
+// que elijas se queda mientras dure la sesión
+let filtro = null;
 
 // Lo tuyo de lo que habla (21-12, Eric: «que sea más visual»): su portada y su
 // título, que abren tu ficha
@@ -48,11 +50,11 @@ export async function pinta(raiz) {
   const dibuja = () => {
     const elegidas = N.fuentesElegidas(d);
     const todas = N.lista(d, { fuentes: elegidas }), sigo = todas.filter((n) => n.sigues.length);
-    if (filtro === "sigues" && !sigo.length) filtro = "todas";
-    const ver = filtro === "sigues" ? sigo : todas;
+    filtro ||= sigo.length ? "sigues" : "todas";
+    const f = sigo.length ? filtro : "todas", ver = f === "sigues" ? sigo : todas;
     fil.innerHTML = `<div class="chips" role="group" aria-label="Qué noticias">
-        <button class="chip ${filtro === "todas" ? "on" : ""}" data-nw-f="todas" aria-pressed="${filtro === "todas"}">Todas <small>${todas.length}</small></button>
-        <button class="chip ${filtro === "sigues" ? "on" : ""}" data-nw-f="sigues" aria-pressed="${filtro === "sigues"}" ${sigo.length ? "" : "disabled"}>De lo que tienes <small>${sigo.length}</small></button>
+        <button class="chip ${f === "sigues" ? "on" : ""}" data-nw-f="sigues" aria-pressed="${f === "sigues"}" ${sigo.length ? "" : "disabled"}>De lo que tienes <small>${sigo.length}</small></button>
+        <button class="chip ${f === "todas" ? "on" : ""}" data-nw-f="todas" aria-pressed="${f === "todas"}">Todas <small>${todas.length}</small></button>
       </div>
       <div class="nw-fuentes" role="group" aria-label="Webs que sigues"><span>Sigues</span>${(d.fuentes || []).map((f) => `<button type="button" class="nw-fuente ${elegidas.has(f.id) ? "on" : ""}" data-nw-fuente="${esc(f.id)}" aria-pressed="${elegidas.has(f.id)}">${elegidas.has(f.id) ? "✓ " : "＋ "}${esc(f.nombre)}${f.idioma === "en" ? ` <span class="nw-en">EN</span>` : ""}</button>`).join("")}</div>`;
     caja.innerHTML = ver.length ? ver.map((n) => tarjeta(n)).join("") : `<p class="tenue nw-vacio">${elegidas.size ? "No hay noticias de esas webs ahora mismo." : "No sigues ninguna web: elige alguna arriba."}</p>`;

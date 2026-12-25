@@ -146,7 +146,7 @@ async function busca(d, lista) {
   for (let i = 0; i < lista.length; i++) {
     const x = lista[i];
     try {
-      const r = await buscar(x.titulo, x.tipo === "manga" ? "MANGA" : "ANIME", { signal: corte.signal });
+      const r = await buscar(x.titulo, x.tipo === "manga" ? "MANGA" : "ANIME", { signal: corte.signal, plazo: 0 });
       // Las pelis se buscan como anime; si se dijo «peli», se prefiere una película
       const orden = x.tipo === "peli" ? [...r.filter((m) => m.format === "MOVIE"), ...r.filter((m) => m.format !== "MOVIE")] : r;
       x.opciones = orden.slice(0, 6);

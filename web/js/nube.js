@@ -95,7 +95,7 @@ export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(e
 // Nombre, alias y avatar que propone el proveedor para el registro
 export function datosProveedor(user) {
   const m = user?.user_metadata || {};
-  const nombre = m.custom_claims?.global_name || m.full_name || m.name || m.user_name || (user?.email || "").split("@")[0] || "Operador";
+  const nombre = m.custom_claims?.global_name || m.full_name || m.name || m.user_name || (user?.email || "").split("@")[0] || "Alguien";
   const alias = String(m.user_name || m.preferred_username || nombre).toLowerCase()
     .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20);
   const avatar = m.avatar_url || m.picture || null;
@@ -259,9 +259,10 @@ export async function directorio(yo) {
     // Los perfiles se ven todos; las entradas de un perfil privado solo llegan
     // si te ha dado permiso (lo filtra la base de datos)
     todas(() => sb.from("perfiles").select(COLS_PERFIL[nivel]).order("creado")),
-    deEntradas((t) => todasYa(() => sb.from(t).select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por,
+    deEntradas((t, mas) => todasYa(() => sb.from(t).select(`id, usuario, media_id, titulo, tipo, estado, nota, comentario, progreso, anio, mes, generos, editado, recomendado_por, creado,
       episodes:media->episodes, duration:media->duration, genres:media->genres, studio:media->>studio, seasonYear:media->seasonYear,
-      status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large, sagaId:media->saga->id`).order("editado", { ascending: false }))),
+      status:media->>status, averageScore:media->averageScore, cover:media->coverImage->>large,
+      format:media->>format, pais:media->>countryOfOrigin, saga:media->saga, season:media->>season${/apartados/.test(mas) ? ", apartados" : ""}`).order("editado", { ascending: false }))),
     permisosRecibidos(yo),
     // Cartas del Gacha (para los logros y el nivel): si aún no existen las
     // tablas, sin ellas. Con la 0.9.2, también si es Eclipse (insignia y aura)

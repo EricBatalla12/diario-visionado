@@ -34,10 +34,28 @@ let pausaHasta = 0;        // freno para todo: cupo agotado o 429
 let pausaFondo = 0;        // freno solo para lo de fondo: queda la reserva
 const despiertan = { urgente: 0, fondo: 0 };
 
-export function gql(query, variables = {}, { signal, fondo = false } = {}) {
+// Lo que se pide en pantalla tiene 10 segundos, contando la cola y las pausas
+// (25-12: sin límite, con AniList colgado se quedaba «cargando» para siempre):
+// pasados, da error y quien lo pidió ofrece «Reintentar». Lo de fondo y las
+// importaciones (`plazo: 0`) van a su ritmo, pero a ninguna petición se la espera
+// más de 30 segundos: una colgada dejaba parado su carril.
+export const PLAZO_MS = 10000;
+const CORTE_MS = 30000;
+export function gql(query, variables = {}, { signal, fondo = false, plazo = fondo ? 0 : PLAZO_MS } = {}) {
   return new Promise((resolve, reject) => {
-    const carril = fondo ? "fondo" : "urgente";
-    colas[carril].push({ query, variables, signal, intento: 0, resolve, reject });
+    const carril = fondo ? "fondo" : "urgente", cola = colas[carril];
+    let reloj = 0;
+    const t = { query, variables, signal, intento: 0, corta: null,
+      resolve: (d) => { clearTimeout(reloj); resolve(d); }, reject: (err) => { clearTimeout(reloj); reject(err); } };
+    if (plazo) reloj = setTimeout(() => {
+      const i = cola.indexOf(t);
+      if (i >= 0) cola.splice(i, 1);
+      t.vencida = true;
+      const freno = Math.ceil((pausaHasta - Date.now()) / 1000);
+      reject(new Error(freno > 0 ? `AniList no responde o está limitando las peticiones: prueba en ${freno} s` : "AniList no ha respondido en 10 segundos"));
+      t.corta?.abort();   // si estaba en camino, deja libre el carril
+    }, plazo);
+    cola.push(t);
     mueve(carril);
   });
 }
@@ -64,7 +82,15 @@ function mueve(carril) {
 }
 
 const REINTENTA = Symbol("reintenta");
-async function pide({ query, variables, signal, intento }) {
+async function pide(t) {
+  const corta = t.corta = new AbortController(), cancela = () => corta.abort();
+  const reloj = setTimeout(cancela, CORTE_MS);
+  t.signal?.addEventListener("abort", cancela);
+  try { return await manda(t, corta.signal); }
+  finally { clearTimeout(reloj); t.signal?.removeEventListener("abort", cancela); }
+}
+async function manda(t, corte) {
+  const { query, variables, signal, intento } = t;
   let r;
   cuenta("a");
   try {
@@ -72,16 +98,20 @@ async function pide({ query, variables, signal, intento }) {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables }),
-      signal,
+      signal: corte,
     });
   } catch (err) {
     // AniList devuelve el 429 sin cabeceras CORS: el navegador solo ve un
     // fallo de red. Se trata igual que un 429: esperar y reintentar.
-    if (err.name === "AbortError") throw err;
+    // Cancelada, o pasados sus 10 segundos (el error ya se ha dado): ni se
+    // repite ni frena a las demás, que «Reintentar» tiene que poder salir ya
+    if (signal?.aborted || t.vencida) throw new DOMException("cancelada", "AbortError");
     cuenta("f");
     // Sin conexión no hay nada que esperar (antes tardaba 40 s en decirlo)
     if (navigator.onLine === false) throw new Error("no hay conexión a internet");
     if (intento >= 2) throw new Error("no responde (puede ser el límite de peticiones)");
+    // Colgada (los 30 segundos), que no es el límite: solo espera lo de fondo
+    if (corte.aborted) { pausaFondo = Math.max(pausaFondo, Date.now() + 20000); return REINTENTA; }
     pausaHasta = Date.now() + 20000;
     return REINTENTA;
   }
@@ -120,19 +150,28 @@ export function ficha(m) {
 // Búsqueda (0.9.3, B8): la misma búsqueda se repite mucho mientras se escribe y
 // se borra; se guarda un día en el navegador (máx. 30) y en memoria
 const busquedas = new Map();
-export async function buscar(texto, tipo = "ANIME", { signal } = {}) {
-  const clave = `bus:${tipo}:${texto.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")}`;
+async function buscada(grupo, texto, pide) {
+  const clave = `bus:${grupo}:${texto.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")}`;
   if (busquedas.has(clave)) return busquedas.get(clave);
-  const guardada = cache.lee(clave, { dura: 864e5 });
-  if (guardada) { busquedas.set(clave, guardada); return guardada; }
+  const l = cache.lee(clave, { dura: 864e5 });
+  if (l) { busquedas.set(clave, l); return l; }
+  const nueva = await pide();
+  busquedas.set(clave, nueva);
+  cache.guarda(clave, nueva, { max: 30 });
+  return nueva;
+}
+export const buscar = (texto, tipo = "ANIME", { signal, plazo } = {}) => buscada(tipo, texto, async () => {
   const d = await gql(`query($q: String, $t: MediaType) {
     Page(perPage: 14) { media(search: $q, type: $t, isAdult: false, sort: SEARCH_MATCH) { ${CAMPOS} } } }`,
-    { q: texto, t: tipo }, { signal });
-  const l = d.Page.media.map(ficha);
-  busquedas.set(clave, l);
-  cache.guarda(clave, l, { max: 30 });
-  return l;
-}
+    { q: texto, t: tipo }, { signal, plazo });
+  return d.Page.media.map(ficha);
+});
+// El buscador (fase 3, 25-12): anime y manga a la vez, en una sola petición
+export const buscarTodo = (texto, { signal } = {}) => buscada("TODO", texto, async () => {
+  const uno = (alias, tipo) => `${alias}: Page(perPage: 10) { media(search: $q, type: ${tipo}, isAdult: false, sort: SEARCH_MATCH) { ${CAMPOS} } }`;
+  const d = await gql(`query($q: String) { ${uno("anime", "ANIME")} ${uno("manga", "MANGA")} }`, { q: texto }, { signal });
+  return [...(d.anime?.media || []), ...(d.manga?.media || [])].map(ficha);
+});
 
 // Búsqueda de la zona +18 (0.9.8): con lo marcado como adulto (`isAdult`) y lo
 // demás, porque hay títulos subidos de tono que AniList no marca. A propósito
@@ -215,7 +254,7 @@ export async function refrescar(ids, { fondo = false } = {}) {
 const ENLACES = "externalLinks { site url type color notes isDisabled }";
 export async function enlaces(ids, alLlegar) {
   for (let i = 0; i < ids.length; i += 50) {
-    const lote = ids.slice(i, i + 50), d = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id ${ENLACES} } } }`, { ids: lote });
+    const lote = ids.slice(i, i + 50), d = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id ${ENLACES} } } }`, { ids: lote }, { plazo: 0 });
     alLlegar(lote, d.Page.media);
   }
 }
@@ -283,20 +322,24 @@ export async function explorar(f, page = 1) {
 
 // 1.0 (G, «Haz una mezcla»): las recomendaciones de la gente de AniList para cada
 // título (`Media.recommendations`, por votos). Las que falten, todas en una
-// consulta (un alias por título); cada una queda 7 días en la caché.
+// lista: con un alias por título, AniList descontaba una petición del cupo por cada
+// uno (medido el 25-12: 10 títulos, 10 peticiones; en lista, 1, y contesta lo mismo).
+// Cada una queda 7 días en la caché.
 // Devuelve Map id → [{ votos, media }] (sin +18 ni música).
 const REC_POR = 20;
-export async function recomendaciones(ids, { fondo = false } = {}) {
+// `guarda: false`, para quien ya se queda con el resultado (para-ti.js): solo caben 12 aquí.
+export async function recomendaciones(ids, { fondo = false, por = REC_POR, guarda = true } = {}) {
   const out = new Map(), faltan = [];
   for (const id of ids) { const ya = cache.lee(`rec:${id}`, { dura: 7 * 864e5 }); ya ? out.set(id, ya) : faltan.push(id); }
   if (faltan.length) {
-    const d = await gql(`query { ${faltan.map((id) => `m${id}: Media(id: ${+id}) { id recommendations(sort: [RATING_DESC, ID], perPage: ${REC_POR}) {
-      nodes { rating mediaRecommendation { isAdult ${CAMPOS} } } } }`).join("\n")} }`, {}, { fondo });
+    const d = await gql(`query($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id recommendations(sort: [RATING_DESC, ID], perPage: ${por}) {
+      nodes { rating mediaRecommendation { isAdult ${CAMPOS} } } } } } }`, { ids: faltan.map(Number) }, { fondo });
+    const de = new Map((d.Page?.media || []).map((m) => [m.id, m]));
     for (const id of faltan) {
-      const l = (d[`m${id}`]?.recommendations?.nodes || [])
+      const l = (de.get(+id)?.recommendations?.nodes || [])
         .filter((n) => n?.mediaRecommendation && !n.mediaRecommendation.isAdult && n.mediaRecommendation.format !== "MUSIC" && n.rating > 0)
         .map((n) => { const { isAdult, ...m } = n.mediaRecommendation; return { votos: n.rating, media: ficha(m) }; });
-      cache.guarda(`rec:${id}`, l, { max: 12 });   // ~30 KB cada una
+      if (guarda) cache.guarda(`rec:${id}`, l, { max: 12 });   // ~30 KB cada una
       out.set(id, l);
     }
   }

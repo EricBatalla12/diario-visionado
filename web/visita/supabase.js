@@ -19,8 +19,16 @@ function aHoy(d) {
     if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = k === "media" ? x : mueve(x); return o; }
     return v;
   };
-  const { fecha_base, ...resto } = d;
-  return mueve(resto);
+  const { fecha_base, ...resto } = d, r = mueve(resto);
+  // Fase 5: también el mes y el año en que se vio cada cosa (los que no llevan
+  // mes, solo cuando pasa un año entero: siguen siendo «de antes»)
+  const b = new Date(base), h = new Date(), meses = Math.max(0, (h.getFullYear() - b.getFullYear()) * 12 + h.getMonth() - b.getMonth());
+  for (const e of r.entradas) {
+    if (!e.anio) continue;
+    const m = e.anio * 12 + (e.mes ? e.mes - 1 : 0) + (e.mes ? meses : Math.floor(meses / 12) * 12);
+    e.anio = Math.floor(m / 12); if (e.mes) e.mes = m % 12 + 1;
+  }
+  return r;
 }
 
 if (!localStorage.getItem(CLAVE_DB) || !localStorage.getItem(CLAVE_SES) || localStorage.getItem("visita:nueva")) {

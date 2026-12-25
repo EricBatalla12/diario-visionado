@@ -29,7 +29,7 @@ ok((await W.kofi(form(AVISO), async () => { throw new Error("red"); })).status =
 ok((await W.default.fetch(new Request("https://k/otra"))).status === 404, "otra dirección: 404");
 
 // La página Apoyar lee el total (kiroku_apoyo): lo que pase de la primera meta va a la segunda
-const cifras = (p) => p.evaluate(() => [...document.querySelectorAll(".ap-meta .ap-cifra")].map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+const cifras = (p) => p.evaluate(() => [...document.querySelectorAll(".ap-meta .ap-cifra")].filter((e) => e.checkVisibility()).map((e) => e.textContent.replace(/\s+/g, " ").trim()));
 for (const [w, movil] of [[1400, false], [390, true]]) {
   const db = dbBase(20); db.apoyo = [{ id: "a", cantidad: 9, moneda: "EUR", tipo: "Donation" }, { id: "b", cantidad: 3, moneda: "EUR", tipo: "Subscription" }, { id: "c", cantidad: 50, moneda: "EUR", tipo: "Shop Order" }, { id: "d", cantidad: 7, moneda: "USD", tipo: "Donation" }];
   const t = await abre({ db, w, h: 900, movil }), { p } = t;
@@ -46,6 +46,6 @@ for (const [w, movil] of [[1400, false], [390, true]]) {
 { const t = await abre({ db: dbBase(20), w: 1400, h: 900, ls: { "fake-sinapoyo": "1" } }), { p } = t;
   await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/apoyar"; }); await p.waitForSelector(".ap-meta"); await espera(800);
   const c = await cifras(p);
-  ok(/^1 € de 10 €/.test(c[0]) && !t.errores.length, "sin la migración, lo de config.js (1 €)", c.join(" | ") + t.errores.join(" | "));
+  ok(/^1 € de 10 €/.test(c[0]) && c[1] === "Hacen falta 25 €" && !t.errores.length, "sin la migración, lo de config.js (1 €)", c.join(" | ") + t.errores.join(" | "));
   await t.cierra(); }
 fin();

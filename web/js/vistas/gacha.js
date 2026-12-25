@@ -9,7 +9,7 @@
 // La lógica del sorteo vive en ../gacha.js; aquí solo se pinta. Lo guardado
 // (cartas, tickets gastados, piedad, racha) está en Supabase: va igual en
 // todos los dispositivos.
-import { esc, aviso, reducido, formato, genero, tituloApi, tipoDe, pista, legible, queFallo } from "../ui.js";
+import { esc, aviso, chipQuita, siHay, conservaFoco, conPlazo, portada, reducido, formato, genero, tituloApi, tipoDe, pista, legible, queFallo } from "../ui.js";
 import { coleccionPropia, coleccionSujeto, aplicaGacha, porMedia, entradas, propias, anade, esPropio, sujetoActual, yoMismo, recarga, guardado } from "../almacen.js";
 import { tira as tiraNube, abreCasilla, invoca as invocaNube, canjea, premia, pule, historialGacha, hayRecuerdos, calendario as recogeNube, adviento as advientoNube } from "../nube.js";
 import * as Adv from "../adviento.js";
@@ -17,6 +17,7 @@ import { detalle, refrescar } from "../anilist.js";
 import { abrePrevia } from "../ficha.js";
 import * as G from "../gacha.js";
 import * as cambios from "../cambios.js";
+import * as misiones from "../misiones.js";
 import { bannerFiable } from "../cosmeticos.js";
 
 // ── Estado de la vista (dura mientras no se recarga la página) ───────────
@@ -25,15 +26,22 @@ let pref = { modo: "invocar", pozo: "anime", banner: { anime: "todo", manga: "to
 try { pref = { ...pref, ...JSON.parse(localStorage.getItem(CLAVE_VISTA) || "{}") }; } catch {}
 const guardaPref = () => { try { localStorage.setItem(CLAVE_VISTA, JSON.stringify(pref)); } catch {} };
 
-let revelado = null;      // { pozo, cartas: [filas con `nueva`], i: índice enfocado o null (rejilla del ×10), diaria }
+let revelado = null;      // { pozo, cartas: [filas con `nueva`], i: índice enfocado o null (rejilla), recogido }
 // Lo que te ha salido, lo último primero. Desde la 1.0.3 se lee de la base de datos
 // (las 200 últimas); sin esa migración, solo lo de esta sesión
 let historial = [], histDe = null, histTodo = false;
 const deHist = (c) => ({ media_id: c.media_id, titulo: tituloApi(c.media), rareza: c.rareza, nueva: c.nueva, brilla: c.brilla, eclipse: c.eclipsa, tras: c.tras ?? null, carta: c });
 let girando = false;
+// Una invocación (o «Recoger todo») que no ha salido bien: se queda en el altar
+// con «Reintentar» hasta la siguiente. { que: "tira"|"recoger", n, motivo,
+// saldo: "mirando" | "igual" | "gastado" | "nose" }
+let fallo = null;
+const setsFallo = new Map();      // pozo → por qué no se pudieron leer sus sets
 let ctx = null;           // { raiz, stats, abreFicha }
 let filtro = { rar: "", ver: "", orden: "numero", q: "" };
 let setAbierto = null;
+// El álbum, en tres pestañas (Eric, 25-12: las cartas, lo primero) y sus filtros plegados
+let seccion = "cartas", filtrosAbiertos = false;
 const POR_TANDA = 60;             // cartas del álbum que se pintan de cada vez
 let visibles = POR_TANDA;
 const setsCargados = new Set();   // pozos cuyos sets ya se han pedido en esta sesión
@@ -68,8 +76,8 @@ export function carta(c, { mini = false, k = 0 } = {}) {
       style="--tp:${tp.c};--tinte:${esc(m.coverImage?.color || tp.c)};--k:${k}" data-carta="${c.mediaId ?? c.media_id}">
     <div class="kc-marco">
       <header class="kc-cab"><b class="kc-tit">${esc(titulo)}</b><span class="kc-ps"><small>PS</small>${m.averageScore ?? "—"}</span></header>
-      <div class="kc-arte">${m.coverImage?.large ? `<img src="${esc(mini ? m.coverImage.large : m.coverImage.extraLarge || m.coverImage.large)}" alt="" loading="lazy" decoding="async">` : ""}
-        ${desp ? `<span class="kc-sello" title="Despertada: la has terminado">覚醒</span>` : ""}
+      <div class="kc-arte">${m.coverImage?.large ? portada(m.coverImage, { grande: !mini, sizes: "(max-width: 720px) 33vw, 180px" }) : ""}
+        ${desp ? `<span class="kc-sello" title="Has terminado este título">Despertada</span>` : ""}
         ${c.veces > 1 ? `<span class="kc-veces" title="La tienes ${c.veces} veces">×${c.veces}</span>` : ""}</div>
       <div class="kc-tipo"><i>${tp.jp}</i><span>${esc(tp.nombre)}</span><em>${esc([formato(m), m.seasonYear].filter(Boolean).join(" · "))}</em></div>
       ${mini ? "" : `<p class="kc-datos">${esc(datos || "—")}</p>`}
@@ -78,6 +86,10 @@ export function carta(c, { mini = false, k = 0 } = {}) {
     </div>
   </article>`;
 }
+
+// Cómo se llama su botón para quien no la ve (25-12: en el Álbum no decían nada)
+export const nombreCarta = (c) => [tituloApi(c.media), G.RAREZA[c.rareza]?.nombre, c.eclipse && "Eclipse", c.brillante && "brillante",
+  terminado(enArchivo(c.mediaId ?? c.media_id)) && "despertada", c.veces > 1 && `la tienes ${c.veces} veces`].filter(Boolean).join(", ");
 
 // ── Pintado ──────────────────────────────────────────────────────────────
 export function pinta(raiz, { stats, abreFicha, propio }) {
@@ -89,7 +101,7 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   const modo = propio ? pref.modo : "album", pozo = pref.pozo;
   const dePozo = col.cartas.filter((c) => c.pozo === pozo);
   const cab = `<header class="vista-cab">
-    <h1 class="vista-tit"><span>${modo === "invocar" ? "Invocación" : propio ? "Álbum" : "Cartas"}</span><i>${modo === "invocar" ? "召喚" : "図鑑"}</i></h1>
+    <h1 class="vista-tit"><span>${propio ? "Gacha" : "Cartas"}</span><i>${propio ? "召喚" : "図鑑"}</i></h1>
     ${propio ? "" : `<p class="vista-sub">Las cartas de ${esc(sujetoActual().nombre)}.</p>`}
   </header>`;
   if (propio && !col.listo) {
@@ -103,16 +115,15 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   ${propio ? `<div class="gch-barra">
     <div class="gch-modos" role="tablist" aria-label="Sección del Gacha">
       <button role="tab" class="gch-modo ${modo === "invocar" ? "on" : ""}" aria-selected="${modo === "invocar"}" data-modo="invocar"><i>召喚</i>Invocar${propio && hayGratis() ? EXCLAMA : ""}</button>
-      <button role="tab" class="gch-modo ${modo === "album" ? "on" : ""}" aria-selected="${modo === "album"}" data-modo="album"><i>図鑑</i>Álbum <small>${col.cartas.length}</small></button>
+      <button role="tab" class="gch-modo ${modo === "album" ? "on" : ""}" aria-selected="${modo === "album"}" data-modo="album"><i>図鑑</i>Álbum ${siHay(col.cartas.length)}</button>
     </div>
     ${cuenta(t, col.gacha)}
   </div>` : ""}
   <div class="gch-pozos">
-    <span class="gch-pozos-et">Pozo</span>
-    <div class="gch-interruptor" role="tablist" aria-label="Pozo" style="--i:${Object.keys(G.POZOS).indexOf(pozo)}">
+    <div class="gch-interruptor" role="tablist" aria-label="Cartas de anime o de manga" style="--i:${Object.keys(G.POZOS).indexOf(pozo)}">
       <span class="gch-luz" aria-hidden="true"></span>
       ${Object.values(G.POZOS).map((p) => `<button role="tab" class="gch-pozo ${p.id === pozo ? "on" : ""}" aria-selected="${p.id === pozo}" data-pozo="${p.id}"><i>${p.jp}</i>${p.nombre}
-        <small>${col.cartas.filter((c) => c.pozo === p.id).length}</small></button>`).join("")}
+        ${siHay(col.cartas.filter((c) => c.pozo === p.id).length)}</button>`).join("")}
     </div>
     ${inv?.hoy || ""}
   </div>
@@ -126,11 +137,10 @@ export function pinta(raiz, { stats, abreFicha, propio }) {
   conecta(raiz, propio);
   if (modo === "album") cargaSets(pozo, propio); else cargaHistorial();
   if (revelado && modo === "invocar") rellenaSinopsis(raiz);
-  // El regalo del 25 o del 6 pedido desde Hoy
-  const pedido = propio && Adv.tomaPedido();
-  if (pedido) {
+  // «Recoger todo» pedido desde Hoy
+  if (propio && Adv.tomaPedido()) {
     if (modo !== "invocar") { pref.modo = "invocar"; guardaPref(); pinta(raiz, { ...ctx, propio }); }
-    regaloNavidad(pedido);
+    recogeTodo();
   }
 }
 
@@ -140,9 +150,9 @@ function cuenta(t, est) {
   return `<div class="gch-cuenta">
     <details class="gch-tk">
       <!-- 22-12: el único contador de tickets; el desglose, al tocarlo («¿De dónde salen?») -->
-      <summary title="¿De dónde salen tus tickets?"><i>券</i><b>${t.quedan.toLocaleString("es-ES")}</b><small>${t.quedan === 1 ? "ticket" : "tickets"}</small></summary>
+      <summary title="¿De dónde salen tus tickets?"><b>${t.quedan.toLocaleString("es-ES")}</b><small>${t.quedan === 1 ? "ticket" : "tickets"}</small></summary>
       <div class="gch-tk-det">
-        <p class="p-tit"><span>Tus tickets</span><i>券</i></p>
+        <p class="p-tit"><span>Tus tickets</span></p>
         <dl>
           <div><dt>${G.TICKETS_NIVEL} por nivel</dt><dd>+${t.porNivel}</dd></div>
           <div><dt>${G.TICKETS_TERMINADO} por título terminado</dt><dd>+${t.porTerminados}</dd></div>
@@ -163,8 +173,8 @@ function cuenta(t, est) {
       </div>
     </details>
     <div class="gch-frag" title="Fragmentos: uno por cada carta repetida">
-      <i>欠片</i><b>${frag}</b>${frag >= G.FRAG_TICKET ? "" : `<small>/${G.FRAG_TICKET}</small>`}
-      ${frag >= G.FRAG_TICKET ? `<button class="btn" data-canjea title="Cambiar ${Math.floor(frag / G.FRAG_TICKET) * G.FRAG_TICKET} fragmentos por tickets">Canjear ${Math.floor(frag / G.FRAG_TICKET)}<span class="gch-tk-i">券</span></button>` : ""}
+      <b>${frag}</b><small>${frag === 1 ? "fragmento" : "fragmentos"}</small>
+      ${frag >= G.FRAG_TICKET ? `<button class="btn" data-canjea title="Cambiar ${Math.floor(frag / G.FRAG_TICKET) * G.FRAG_TICKET} fragmentos por tickets">Canjear</button>` : ""}
       ${hayRecuerdos() ? `<button class="btn gch-pule ${frag >= G.PULIR ? "listo" : ""}" data-pule style="--k:${Math.min(100, frag / G.PULIR * 100).toFixed(0)}%" title="Con ${G.PULIR} fragmentos, una carta despertada que elijas pasa a brillante">✦ ${frag >= G.PULIR ? "Hacer brillante" : `<span class="gch-pule-t">Brillante </span>${frag}/${G.PULIR}`}</button>` : ""}
     </div>
   </div>`;
@@ -177,7 +187,22 @@ function bannerActual(pozo) {
   return sets.find((s) => s.id === id) || null;
 }
 
-const hayGratis = () => G.recuerdoPendiente(coleccionPropia().gacha);
+const hayGratis = () => loDeHoy(coleccionPropia().gacha || {}).length > 0;
+
+// ── Conseguir tickets ────────────────────────────────────────────────────
+// Las misiones de la semana, plegadas (Eric, 25-12: antes tenían panel en Hoy).
+// Se siguen cobrando solas al cumplirlas
+let conseguirAbierto = false;
+function conseguir() {
+  const l = misiones.lista(), d = G.diasACambio(), hechas = l ? l.filter((m) => m.cobrada).length : 0;
+  return `<summary><b>Conseguir tickets</b>${l ? `<small>${hechas} de ${l.length} misiones</small>` : ""}</summary>
+    <p>Sube de nivel, termina títulos y consigue logros.${l ? ` Con las misiones de la semana, ${misiones.TICKETS_MISION} más por cada una; ${d === 1 ? "acaban hoy" : `quedan ${d} días`}.` : ""}</p>
+    ${l ? `<ul class="ms-lista">${l.map((m) => `<li class="${m.cobrada ? "hecha" : ""}"><i aria-hidden="true">${m.jp}</i><div><b>${esc(m.nombre)}</b>
+      <span class="ms-barra"><span style="width:${m.hecho / m.meta * 100}%"></span></span></div>
+      <em>${m.cobrada ? "✓" : `${m.hecho}/${m.meta}`}</em><small>+${misiones.TICKETS_MISION} tickets</small></li>`).join("")}</ul>` : ""}`;
+}
+misiones.escucha(() => { const caja = aLaVista() && document.getElementById("gch-conseguir"); if (caja) caja.innerHTML = conseguir(); });
+
 const EXCLAMA = `<u class="exclama" aria-label="sin usar">!</u>`;
 function invocar(pozo, col, t, stats) {
   const sets = G.setsDeLaSemana(pozo), banner = bannerActual(pozo);
@@ -194,22 +219,17 @@ function invocar(pozo, col, t, stats) {
   const conSSR = !banner || !lb || lb.some((m) => G.rarezaDe(m.averageScore).id === "ssr");
   const rev = revelado?.pozo === pozo ? revelado : null;
   const enfocada = rev && rev.i != null ? rev.cartas[rev.i] : null;
-  const botonRec = `<button class="btn diaria ${diariaHecha ? "hecha" : ""}" data-diaria ${diariaHecha || girando ? "disabled" : ""}>
-        <i>憶</i><span><b>${diariaHecha ? "Recuerdo de hoy hecho" : "Recuerdo<span class=\"gch-largo\"> del día</span>"}</b>
-        <small title="${esc(String(diariaHecha ? `Vuelve en ${hastaManana()}` : premioRacha ? `Día ${rachaSig} seguido: SR o más segura` : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta" : rec.length ? "Gratis: ya tienes todas las tuyas, sale del pozo con más SSR" : "Gratis, con más suerte de SSR y brillante"))}">${diariaHecha ? `Vuelve en ${hastaManana()}` : "Gratis"}</small></span>
-        <em title="Días seguidos con Recuerdo (cada ${G.RACHA_PREMIO}, SR o más segura)">${racha ? `🔥 ${racha}` : ""}</em>
-        ${diariaHecha ? "" : EXCLAMA}
-      </button>`;
-  // Lo del día que se puede coger, arriba mientras haya algo (Eric, 22-12 y 24-12)
-  const adv = Adv.siguiente(est), cal = calendarioDe(est);
-  const delDia = [
-    diariaHecha ? "" : botonRec,
-    cal && !cal.hecho ? `<button class="btn gch-coge" data-calendario title="Calendario, día ${cal.dia + 1} de 7"><i>暦</i><b>Calendario</b><small>+${cal.premio} 券${cal.premio === 1 ? "" : " +10 欠片"}</small></button>` : "",
-    adv ? `<button class="btn gch-coge" ${adv.esp ? "data-adviento-esp" : "data-adviento"}="${adv.dia}"><i>冬</i><b>${adv.esp ? "Regalo" : "Adviento"}</b><small>${adv.esp ? "✦ brillante" : `+${Adv.TICKETS} 券`}</small></button>` : "",
-  ].filter(Boolean).join("");
-  const hoy = delDia ? `<div class="gch-hoy" aria-label="Lo de hoy">${delDia}</div>` : "";
+  // El Recuerdo del día, en el lado: cómo va. Se coge con «Recoger todo»
+  const recuerdo = `<div class="rec-dia"><b>Recuerdo del día</b><small>${diariaHecha ? `Vuelve en ${hastaManana()}` : "Sin recoger"}</small>
+        <p>${premioRacha && !diariaHecha ? `Hoy es tu día ${rachaSig} seguido: SR o más segura.` : diariaHecha ? (racha ? `Llevas ${plural(racha, "día seguido", "días seguidos")}. Cada ${G.RACHA_PREMIO}, SR o más segura.` : "")
+    : rec.some((m) => !tengo.has(m.id)) ? "Gratis: la carta de algo que ya has terminado, despierta." : rec.length ? "Gratis: ya tienes todas las tuyas, sale con más suerte de SSR." : "Gratis, con más suerte de SSR y brillante."}</p></div>`;
+  // Lo del día (Recuerdo, calendario y adviento), en un botón (Eric, 25-12: «un botón
+  // "Recoger todo", con un solo aviso»)
+  const queda = loDeHoy(est);
+  const hoy = !queda.length ? "" : `<div class="gch-hoy"><button class="btn gch-coge" data-recoge ${girando ? "disabled" : ""} title="${esc(queda.map((x) => x.nombre).join(" · "))}">
+      <b>${recogiendo ? "Recogiendo…" : "Recoger todo"}</b><small>${esc(cuantoDa(queda.map((x) => x.da), " · "))}</small>${EXCLAMA}</button></div>`;
   return { hoy, html: `<div class="gacha">
-    <section class="altar ${rev ? "con-carta r-" + (enfocada || mejorDe(rev.cartas)).rareza : ""}" id="altar">
+    <section class="altar ${rev && !fallo ? "con-carta r-" + (enfocada || mejorDe(rev.cartas)).rareza : ""}" id="altar">
       <div class="portal" aria-hidden="true">
         <div class="pt-anillo a1"></div><div class="pt-anillo a2"></div><div class="pt-anillo a3"></div>
         <svg class="pt-runas" viewBox="0 0 200 200"><defs><path id="circ" d="M100,100 m-82,0 a82,82 0 1,1 164,0 a82,82 0 1,1 -164,0"/></defs>
@@ -217,28 +237,30 @@ function invocar(pozo, col, t, stats) {
         <div class="pt-nucleo"></div>
       </div>
       <div class="rayos" aria-hidden="true"></div>
-      <div id="revelada">${rev ? (enfocada ? revela(enfocada, rev) : rejilla(rev)) : `${t.quedan ? "" : `<p class="altar-pista">${diariaHecha ? "Sin tickets: sube de nivel o termina algo para ganar más." : "Sin tickets, pero el Recuerdo del día es gratis."}</p>`}`}</div>
+      <div id="revelada">${fallo ? falloHTML() : rev ? (enfocada ? revela(enfocada, rev) : rejilla(rev)) : `${t.quedan ? "" : `<p class="altar-pista">${diariaHecha ? "Sin tickets: sube de nivel o termina algo para ganar más." : "Sin tickets, pero hoy aún tienes algo que recoger."}</p>`}`}</div>
     </section>
+    <!-- Justo debajo del portal (Eric, 25-12); si las cartas lo hacen crecer, se queda pegado abajo -->
+    <div class="invocar-x">
+      <button class="btn-invocar" data-invoca="1" ${t.quedan >= 1 && !girando ? "" : "disabled"}>
+        <span class="bi-jp">召喚</span><span class="bi-t">Invocar ×1</span><small>1 ticket</small></button>
+      <button class="btn-invocar x10" data-invoca="10" ${t.quedan >= 10 && !girando ? "" : "disabled"}>
+        <span class="bi-jp">十連</span><span class="bi-t">Invocar ×10</span><small>10 tickets</small></button>
+    </div>
 
     <aside class="panel gacha-lado">
       <div class="banners" role="tablist" aria-label="Banner">
-        <button role="tab" class="banner ${!banner ? "on" : ""}" aria-selected="${!banner}" data-banner="todo" title="Todo el pozo de ${G.POZOS[pozo].nombre.toLowerCase()} de AniList">
+        <button role="tab" class="banner ${!banner ? "on" : ""}" aria-selected="${!banner}" data-banner="todo" title="Todo el ${G.POZOS[pozo].nombre.toLowerCase()} de AniList">
           <i>全部</i><b>Todo</b><small>${G.POZOS[pozo].nombre}</small></button>
         ${sets.map((s) => `<button role="tab" class="banner ${banner === s ? "on" : ""}" aria-selected="${banner === s}" data-banner="${s.id}" title="${esc(s.desc)}">
           <i>${s.jp}</i><b>${esc(s.nombre)}</b><small>${progreso(s)}</small></button>`).join("")}
       </div>
       <p class="banner-pie ${banner ? "" : "de-todo"}">${banner ? `Set: ${esc(banner.desc)}. Las cartas que te faltan salen más.` : `${G.POZOS[pozo].nombre} con más de ${G.POZOS[pozo].pop.toLocaleString("es-ES")} usuarios en AniList.`} Los sets del banner cambian en ${plural(G.diasACambio(), "día", "días")}.</p>
-      <div class="invocar-x">
-        <button class="btn-invocar" data-invoca="1" ${t.quedan >= 1 && !girando ? "" : "disabled"}>
-          <span class="bi-jp">召喚</span><span class="bi-t">Invocar ×1</span><small>1 ticket</small></button>
-        <button class="btn-invocar x10" data-invoca="10" ${t.quedan >= 10 && !girando ? "" : "disabled"}>
-          <span class="bi-jp">十連</span><span class="bi-t">Invocar ×10</span><small>10 tickets</small></button>
-      </div>
-      <div class="piedad ${conSSR ? "" : "sin-ssr"}" title="Cada carta sin SSR suma; a la ${G.PIEDAD}.ª, SSR segura. Cada pozo lleva la suya.">
+      <div class="piedad ${conSSR ? "" : "sin-ssr"}" title="Cada carta sin SSR suma; a la ${G.PIEDAD}.ª, SSR segura. Anime y manga llevan cada uno la suya.">
         ${conSSR ? `<span>SSR segura en <b>${faltan}</b> ${faltan === 1 ? "invocación" : "invocaciones"}</span>
           <span class="piedad-barra"><i style="width:${Math.min(piedad, G.PIEDAD - 1) / (G.PIEDAD - 1) * 100}%"></i></span>` : `<span>Este set no tiene SSR</span>`}
       </div>
-      ${diariaHecha ? botonRec : ""}
+      <details class="gch-conseguir" id="gch-conseguir" ${conseguirAbierto ? "open" : ""}>${conseguir()}</details>
+      ${recuerdo}
       ${Adv.html(est, { donde: "gacha" })}
       ${calendarioHTML(est)}
       ${banner ? "" : `<h2 class="p-tit"><span>Tasas</span><i>確率</i></h2>
@@ -252,67 +274,94 @@ function invocar(pozo, col, t, stats) {
 }
 
 // ── Calendario (0.9.2) ───────────────────────────────────────────────────
-// Sin la migración, la fila del Gacha no trae `calendario`: no se enseña
-const calendarioDe = (est) => est && Object.keys(est).length && !("calendario" in est) ? null : G.calendario(est);
 function calendarioHTML(est) {
-  const cal = calendarioDe(est);
+  const cal = G.calendarioDe(est);
   if (!cal) return "";
   return `<div class="calendario ${cal.hecho ? "hecho" : ""}">
-    <div class="cal-cab"><b>Calendario <i>暦</i></b><small>${cal.hecho ? `Vuelve en ${hastaManana()}` : `Día ${cal.dia + 1} de 7`}</small></div>
+    <div class="cal-cab"><b>Calendario</b><small>${cal.hecho ? `Vuelve en ${hastaManana()}` : `Día ${cal.dia + 1} de 7`}</small></div>
     <ol class="cal-dias">${G.CALENDARIO.map((t, i) => {
       const cogido = i < cal.dia || (cal.hecho && i === cal.dia);
-      return `<li class="${cogido ? "cogido" : ""} ${i === cal.dia ? "hoy" : ""} ${i === 6 ? "gordo" : ""}" title="Día ${i + 1}: ${t} ${t === 1 ? "ticket" : "tickets"}${i === 6 ? " y 10 fragmentos" : ""}">
-        <small>${cogido ? "✓" : i + 1}</small><b>${t}<i>券</i></b>${i === 6 ? `<em>+10欠片</em>` : ""}</li>`; }).join("")}</ol>
+      return `<li class="${cogido ? "cogido" : ""} ${i === cal.dia ? "cal-hoy" : ""} ${i === 6 ? "gordo" : ""}" title="Día ${i + 1}: ${t} ${t === 1 ? "ticket" : "tickets"}${i === 6 ? " y 10 fragmentos" : ""}">
+        <small>${cogido ? "✓" : i + 1}</small><b>${t}</b></li>`; }).join("")}</ol>
+    <p class="cal-ley">Tickets de cada día. El séptimo trae además 10 fragmentos.</p>
   </div>`;
 }
-async function recogeCalendario(b) {
-  b.disabled = true;
-  try {
-    const r = await recogeNube(G.fechaClave());
-    aplicaGacha({ gacha: r.gacha });
-    aviso(r.fragmentos ? `暦 Séptimo día: ${r.tickets} tickets y ${r.fragmentos} fragmentos.` : `暦 Calendario: +${r.tickets} ticket.`, { tipo: "logro" });
-  } catch (err) { aviso(queFallo(err)); b.disabled = false; }
-}
 
-// ── Navidad (0.9.10): el regalo del 25 y del 6 ──────────────────────────
-// Una tirada del pozo que tengas elegido, con brillante asegurada, de una carta
-// que no tengas ya brillante. La elige la base de datos (kiroku_adviento_abre), o la
-// web si aún no puede, como en invocar. Misma animación que una con brillante.
-async function regaloNavidad(dia) {
+// ── Recoger todo (Eric, 25-12) ───────────────────────────────────────────
+// El calendario, la casilla o el regalo del adviento y el Recuerdo, de una vez: las
+// cartas salen juntas y hay un solo aviso. Cada cosa es una petición suya (las de
+// siempre, con sus premios), así que si una falla las demás quedan recogidas.
+let recogiendo = false;
+function loDeHoy(est) {
+  const l = [], cal = G.calendarioDe(est);
+  if (cal && !cal.hecho) l.push({ id: "calendario", nombre: `Calendario, día ${cal.dia + 1} de 7`, el: "el calendario", da: { tickets: cal.premio, fragmentos: cal.dia === 6 ? 10 : 0 },
+    pide: () => aLaBase(recogeNube(G.fechaClave())) });
+  // El adviento: la casilla de hoy (tickets) y los regalos del 25 y del 6 (una tirada de
+  // anime o manga, lo que tengas elegido, con brillante asegurada)
+  if (Adv.disponible(est)) for (const d of Adv.estado(est).puede) l.push(d.esp
+    ? { id: `regalo ${d.dia}`, nombre: "Regalo de Navidad", el: "el regalo de Navidad", da: { cartas: 1 },
+      pide: async (pozo, col) => await aLaBase(abreCasilla(d.dia, pozo)) || await regaloDeAqui(d.dia, pozo, col) }
+    : { id: `casilla ${d.dia}`, nombre: "Adviento", el: "el adviento", da: { tickets: Adv.TICKETS }, pide: () => aLaBase(Adv.abre(d.dia)) });
+  if (G.recuerdoPendiente(est)) l.push({ id: "recuerdo", nombre: "Recuerdo del día", el: "el Recuerdo del día", da: { cartas: 1 },
+    pide: async (pozo, col) => await aLaBase(tiraNube(pozo, 1, bannerActual(pozo)?.id ?? null, hoyClave())) || await tiraDeAqui(pozo, 1, { banner: bannerActual(pozo), diaria: true, col }) });
+  return l;
+}
+// «2 cartas, 3 tickets y 10 fragmentos»
+function cuantoDa(l, sep = null) {
+  const n = (k) => l.reduce((a, x) => a + (x[k] || 0), 0);
+  const p = [["cartas", "carta"], ["tickets", "ticket"], ["fragmentos", "fragmento"]].filter(([k]) => n(k)).map(([k, uno]) => plural(n(k), uno, k));
+  return sep ? p.join(sep) : enLista(p);
+}
+const enLista = (l) => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`;
+
+async function recogeTodo() {
   if (girando || !aLaVista()) return;
-  const col = coleccionPropia(), pozo = pref.pozo;
-  if (!Adv.estado(col.gacha).puede.some((d) => d.dia === dia)) return;
-  girando = true;
-  const raiz = ctx.raiz, altar = raiz.querySelector("#altar");
-  raiz.querySelectorAll("[data-invoca], [data-diaria], [data-adviento-esp]").forEach((b) => (b.disabled = true));
-  const boton = raiz.querySelector("[data-adviento-esp]");
-  if (boton) { boton.classList.add("espera"); boton.textContent = "Abriendo el regalo…"; }
-  alAltar(true);
-  const anima = !reducido();
+  const col = coleccionPropia(), est = col.gacha || {}, pozo = pref.pozo, l = loDeHoy(est);
+  if (!l.length) return;
+  girando = recogiendo = true;
+  fallo = null;
+  const antes = gastado({ que: "recoger" }, est);
+  ctx.raiz.querySelectorAll("[data-invoca], [data-recoge]").forEach((b) => (b.disabled = true));
+  const rotulo = ctx.raiz.querySelector("[data-recoge] b");
+  if (rotulo) rotulo.textContent = "Recogiendo…";
+  const hecho = [], mal = [], cartas = [];
+  let gacha = null, error = null, enviada = false;
   try {
     await guardado();
-    const res = await abreCasilla(dia, pozo) || await regaloDeAqui(dia, pozo, col);
-    const c = res.carta;
-    if (anima && altar) {
-      altar.className = `altar invocando presagio r-${c.rareza} presagio-brillo`;
-      raiz.querySelector("#revelada").innerHTML = "";
-      alAltar();
-      await espera(1500 + 900);
-      altar.classList.add("destello");
-      await espera(350);
+    for (const x of l) {
+      // Si la red no contesta, no se sigue pidiendo: lo que falta, luego
+      if (error?.plazo) { mal.push(x); continue; }
+      try {
+        enviada = true;
+        const r = await x.pide(pozo, col);
+        gacha = r.gacha || gacha;
+        if (x.da.cartas) for (const c of r.cartas || [r.carta]) cartas.push({ ...c, de: x.id.split(" ")[0] });
+        hecho.push({ ...x, da: x.da.cartas ? x.da : { tickets: r.tickets ?? x.da.tickets, fragmentos: r.fragmentos ?? x.da.fragmentos } });
+      } catch (err) { mal.push(x); error = err; }
     }
-    revelado = { pozo, cartas: [c], i: 0, diaria: false, adviento: dia, estreno: true };
-    historial = [deHist(c), ...historial].slice(0, 200);
-    girando = false;
-    aplicaGacha({ gacha: res.gacha, cartas: [c] });
-    alAltar();
-    setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos([c]).fin);
-  } catch (err) {
-    girando = false;
-    aviso("No se pudo abrir el regalo: " + legible(err));
-    if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
-    recarga().catch(() => {});
+  } catch (err) { error = err; }
+  recogiendo = false;
+  if (!hecho.length) { girando = false; return haFallado({ que: "recoger" }, error, antes, enviada); }
+  await ensena(pozo, cartas, gacha, { recogido: true });
+  setTimeout(() => cuentaRecogido(hecho, mal, error, cartas, gacha, est), cartas.length && !reducido() ? tiempos(cartas).fin : 0);
+}
+
+// El aviso: lo recogido y, si algo ha fallado, qué y si sigue ahí
+async function cuentaRecogido(hecho, mal, error, cartas, gacha, est) {
+  const p = [`Recogido: ${cuantoDa(hecho.map((x) => x.da))}.`];
+  const especial = cartas.filter((c) => c.brilla || (c.rareza === "ssr" && c.nueva));
+  if (especial.length) p.push(`${enLista(especial.map((c) => `«${tituloApi(c.media)}» es ${c.brilla ? "brillante" : "SSR"}`))}.`);
+  if (hecho.some((x) => x.id === "recuerdo") && gacha?.racha > 1) p.push(`Llevas ${gacha.racha} días seguidos con el Recuerdo.`);
+  if (Adv.insignia(gacha) && !Adv.insignia(est)) p.push("¡Insignia «Navidad 2026» conseguida!");
+  if (mal.length) {
+    // Puede haberse hecho sin que llegara la respuesta: se vuelve a leer
+    const leido = await conPlazo(recarga()).catch(() => false);
+    const quedan = new Set(loDeHoy(coleccionPropia().gacha || {}).map((x) => x.id));
+    const si = leido ? mal.filter((x) => !quedan.has(x.id)) : [], no = mal.filter((x) => !si.includes(x));
+    if (si.length) p.push(`También ${enLista(si.map((x) => x.el))}, aunque tardó en contestar.`);
+    if (no.length) p.push(`No se pudo recoger ${enLista(no.map((x) => x.el))}: ${legible(error).replace(/\.$/, "")}. ${leido ? "Sigue ahí para recogerlo." : "Recarga antes de repetir."}`);
   }
+  aviso(p.join(" "), { tipo: mal.length ? "" : "logro", dura: 9000 });
 }
 
 // Mientras la base no sortee: la carta la elige la web
@@ -324,8 +373,49 @@ async function regaloDeAqui(dia, pozo, col) {
     if (c && !brillan.has(c.media_id)) carta = c;
   }
   if (!carta) throw new Error("AniList no ha devuelto cartas.");
-  return advientoNube(dia, { media_id: carta.media_id, pozo, rareza: carta.rareza, media: carta.media });
+  return aLaBase(advientoNube(dia, { media_id: carta.media_id, pozo, rareza: carta.rareza, media: carta.media }));
 }
+
+// ── Cuando una invocación falla (25-12) ──────────────────────────────────
+// La base de datos hace la tirada entera o nada, pero si se corta la conexión
+// puede haberla hecho sin que llegue la respuesta. Así que no se da por hecho:
+// se vuelve a leer lo guardado y se dice si se ha gastado algo.
+const gastado = (f, g) => f.que === "recoger" ? loDeHoy(g || {}).map((x) => x.id).join() : String(g?.gastados || 0);
+function falloHTML() {
+  const f = fallo, recoger = f.que === "recoger", cosa = recoger ? "recoger lo de hoy" : "invocar";
+  const saldo = {
+    mirando: "Comprobando si se ha gastado algo…",
+    igual: recoger ? "Sigue todo ahí." : "No se ha gastado ningún ticket.",
+    gastado: recoger ? "Pero sí se llegó a recoger: ya lo tienes en tu cuenta." : "Pero sí se llegó a hacer: tus cartas están en el álbum.",
+    nose: "No se ha podido comprobar si se gastó algo: compruébalo antes de repetir.",
+  }[f.saldo];
+  const boton = f.saldo === "igual" ? `<button class="btn primario" data-fallo="otra">Reintentar</button>`
+    : f.saldo === "gastado" ? `<button class="btn primario" data-fallo="album">Ver el álbum</button>`
+    : f.saldo === "nose" ? `<button class="btn primario" data-fallo="mira">Comprobar</button>` : "";
+  return `<div class="altar-fallo" role="alert"><b>No se pudo ${cosa}</b><p>${esc(f.motivo)}</p><p>${saldo}</p>${boton}</div>`;
+}
+const repintaFallo = () => { if (aLaVista() && esPropio() && pref.modo === "invocar") { ctx.raiz.classList.remove("anima"); pinta(ctx.raiz, { ...ctx, propio: true }); } };
+// `antes`: lo gastado antes de pedirla; `enviada`: si llegó a salir hacia la base
+// de datos (si falló antes, es seguro que no se ha gastado nada)
+function haFallado(f, err, antes, enviada) {
+  fallo = { ...f, motivo: queFallo(err), antes, saldo: enviada ? "mirando" : "igual" };
+  revelado = null;
+  repintaFallo();
+  alAltar(true);
+  if (enviada) miraSaldo(fallo);
+}
+async function miraSaldo(f) {
+  f.saldo = "mirando"; repintaFallo();
+  const leido = await conPlazo(recarga()).catch(() => false);
+  if (fallo !== f) return;
+  f.saldo = gastado(f, coleccionPropia().gacha) !== f.antes ? "gastado" : leido ? "igual" : "nose";
+  if (f.saldo === "gastado") histDe = null;   // que se vuelva a leer el historial
+  repintaFallo();
+}
+// Lo que se pide a la base de datos, con un límite de espera
+const aLaBase = (p) => conPlazo(p).catch((err) => { siLlegaTarde(p); throw err; });
+// La respuesta que llega cuando ya se había dado por perdida
+const siLlegaTarde = (p) => p.then((r) => { if (r) { const f = fallo; if (f) miraSaldo(f); else recarga().catch(() => {}); } }, () => {});
 
 // ── Eclipse (0.9.2) ──────────────────────────────────────────────────────
 // 1 de cada 1000 cartas. La luna tapa el sol, sale la corona y aparece la
@@ -364,12 +454,12 @@ function revela(c, rev) {
   const m = c.media, e = enArchivo(c.media_id);
   const estado = e ? { visto: "Vista", revisto: "Revista", viendo: "Viéndola", pausa: "En pausa", pendiente: "En pendientes", abandonado: "Abandonada" }[e.estado] : null;
   const etiquetas = [
-    c.nueva ? `<span class="gc-etq nueva">NUEVA</span>` : `<span class="gc-etq repe">Repetida · +1 欠片</span>`,
+    c.nueva ? `<span class="gc-etq nueva">NUEVA</span>` : `<span class="gc-etq repe">Repetida · +1 fragmento</span>`,
     c.eclipse ? `<span class="gc-etq eclipse">蝕 Eclipse</span>` : "",
     c.brillante ? `<span class="gc-etq brilla">✦ Brillante</span>` : "",
-    terminado(e) ? `<span class="gc-etq desp">覚醒 Despertada${bannerFiable(e.media?.bannerImage) ? " · banner tuyo" : ""}</span>` : !e ? `<span class="gc-etq descubre">Sin ver</span>` : "",
-    rev.diaria ? `<span class="gc-etq dia">憶 Recuerdo</span>` : "",
-    rev.adviento ? `<span class="gc-etq dia">冬 Regalo de Navidad</span>` : "",
+    terminado(e) ? `<span class="gc-etq desp">Despertada${bannerFiable(e.media?.bannerImage) ? " · banner tuyo" : ""}</span>` : !e ? `<span class="gc-etq descubre">Sin ver</span>` : "",
+    c.de === "recuerdo" ? `<span class="gc-etq dia">憶 Recuerdo</span>` : "",
+    c.de === "regalo" ? `<span class="gc-etq dia">冬 Regalo de Navidad</span>` : "",
   ].join("");
   const generos = (m.genres || []).map(genero).join(" · ");
   const estreno = estrenoActivo(rev), giro = estreno ? tiempos(rev.cartas).giros[0] : 0;
@@ -394,7 +484,7 @@ function revela(c, rev) {
 // Las diez del ×10, que aparecen de una en una
 function rejilla(rev) {
   const estreno = estrenoActivo(rev), tt = tiempos(rev.cartas);
-  return `<div class="gc-rejilla ${estreno ? "estreno" : ""}" style="--fin:${tt.fin}ms">
+  return `<div class="gc-rejilla ${estreno ? "estreno" : ""} ${rev.cartas.length < 5 ? "pocas" : ""}" style="--fin:${tt.fin}ms;--n:${rev.cartas.length}">
     ${rev.cartas.map((c, k) => `<button class="gc-hueco ${c.nueva ? "nueva" : ""} ${c.brillante ? "brilla" : ""}" style="--k:${k};--giro:${estreno ? tt.giros[k] : 0}ms" data-enfoca="${k}" title="${esc(tituloApi(c.media))}">
       ${entrada(c, carta({ ...c, mediaId: c.media_id }, { mini: true, k }), { estreno, mini: true })}${c.nueva ? `<span class="gc-etq nueva">NUEVA</span>` : ""}</button>`).join("")}
     <p class="gc-rejilla-pie">${plural(rev.cartas.filter((c) => c.nueva).length, "nueva", "nuevas")} · pulsa una carta para verla</p>
@@ -403,7 +493,7 @@ function rejilla(rev) {
 
 // ── Animación de la invocación ───────────────────────────────────────────
 // Tras el presagio y el destello del portal, cada carta aparece de golpe con
-// un estallido de su color (ondas siempre; chispas en SR, SSR y brillante).
+// un estallido de su color (ondas siempre; chispas en SSR y brillante: fase 2).
 // Una brillante, además, apaga el altar y lo llena de luz de colores.
 // (Se probó que cayeran boca abajo y se voltearan: alargaba mucho y se quitó.)
 const estrenoActivo = (rev) => Boolean(rev.estreno) && !reducido();
@@ -429,7 +519,7 @@ const ARCOIRIS = ["#ff4f9a", "#ffd23f", "#37f29a", "#39d8ff", "#a77bff", "#ff8a1
 function entrada(c, frente, { estreno = false, mini = false } = {}) {
   const f = mini ? 0.55 : 1;
   const chis = !estreno ? "" : c.brilla ? chispas(mini ? 18 : 30, [110 * f, 250 * f], ARCOIRIS)
-    : c.rareza === "ssr" ? chispas(mini ? 16 : 26, [100 * f, 230 * f]) : c.rareza === "sr" ? chispas(mini ? 8 : 14, [80 * f, 160 * f]) : "";
+    : c.rareza === "ssr" ? chispas(mini ? 16 : 26, [100 * f, 230 * f]) : "";
   return `<div class="aparece r-${c.rareza} ${c.brillante ? "brilla" : ""} ${estreno ? "estreno" : ""}">
     ${frente}
     ${estreno ? `<div class="estallido" aria-hidden="true"><i class="onda"></i><i class="onda o2"></i>${chis}</div>` : ""}
@@ -439,9 +529,9 @@ function entrada(c, frente, { estreno = false, mini = false } = {}) {
 // Tras pintar el estreno: la fiesta de cada brillante y los avisos, cuando
 // toca (cuando sale la carta, no antes)
 function lanzaEstreno(raiz) {
-  const cartas = revelado.cartas, tt = tiempos(cartas), altar = raiz.querySelector("#altar");
+  const cartas = revelado.cartas, tt = tiempos(cartas), altar = raiz.querySelector("#altar"), callado = revelado.recogido;
   if (reducido()) {
-    if (cartas.some((c) => c.brilla)) aviso("✦ ¡Carta brillante!", { tipo: "logro" });
+    if (!callado && cartas.some((c) => c.brilla)) aviso("✦ ¡Carta brillante!", { tipo: "logro" });
     return;
   }
   cartas.forEach((c, k) => {
@@ -457,10 +547,10 @@ function lanzaEstreno(raiz) {
       <div class="eb-texto"><b>輝</b><span>Brillante</span><small>${c.porDespertar ? "al despertarla" : "muy rara"}</small></div>`;
     altar?.appendChild(ev);
     setTimeout(() => ev.remove(), en + EVENTO_BRILLO + 400);
-    setTimeout(() => aviso(`✦ ¡Carta brillante! «${tituloApi(c.media)}»`, { tipo: "logro" }), en + 600);
+    if (!callado) setTimeout(() => aviso(`✦ ¡Carta brillante! «${tituloApi(c.media)}»`, { tipo: "logro" }), en + 600);
   });
   const ssr = cartas.filter((c) => c.rareza === "ssr" && c.nueva).length;
-  if (ssr) {
+  if (ssr && !callado) {   // («Recoger todo» lo dice en su aviso)
     const primera = tt.giros[cartas.findIndex((c) => c.rareza === "ssr" && c.nueva)];
     setTimeout(() => aviso(`¡${ssr > 1 ? ssr + " SSR nuevas" : "SSR nueva"}!`, { tipo: "logro" }), primera + 400);
   }
@@ -501,67 +591,76 @@ function alAltar(suave = false) {
   scrollTo({ top: Math.max(0, scrollY + r.top - techo - 6), behavior: suave && !reducido() ? "smooth" : "instant" });
 }
 
-async function invoca(n, { diaria = false } = {}) {
+async function invoca(n) {
   if (girando) return;
   const col = coleccionPropia(), est = col.gacha || {}, pozo = pref.pozo, banner = bannerActual(pozo);
-  if (!diaria && G.tickets(ctx.stats, est).quedan < n) return aviso("No tienes tickets suficientes.");
-  if (diaria && !G.recuerdoPendiente(est)) return;
-  const rachaSig = est.diaria === ayerClave() ? (est.racha || 0) + 1 : 1;
+  if (G.tickets(ctx.stats, est).quedan < n) return aviso("No tienes tickets suficientes.");
   girando = true;
-  const raiz = ctx.raiz, altar = raiz.querySelector("#altar");
-  raiz.querySelectorAll("[data-invoca], [data-diaria]").forEach((b) => (b.disabled = true));
+  const antes = gastado({ que: "tira" }, est);
+  let enviada = false;
+  fallo = null;
+  const raiz = ctx.raiz;
+  raiz.querySelectorAll("[data-invoca], [data-recoge]").forEach((b) => (b.disabled = true));
   // Primero se piden las cartas y luego se anima el portal, ya del color de
   // la rareza desde el principio (antes cargaba en naranja y cambiaba de
   // color a mitad). Mientras tanto, solo el botón avisa de que está en ello.
-  const boton = raiz.querySelector(diaria ? "[data-diaria]" : `[data-invoca="${n}"]`);
+  const boton = raiz.querySelector(`[data-invoca="${n}"]`);
   boton?.classList.add("espera");
   const rotulo = boton?.querySelector("small");
   if (rotulo) rotulo.textContent = "Invocando…";
   alAltar(true);
-  const anima = !reducido();
   try {
     // La base de datos sortea con lo que tiene guardado: lo que acabas de marcar
     // como visto tiene que haber llegado antes
     await guardado();
-    const res = await tiraNube(pozo, n, banner?.id ?? null, diaria ? hoyClave() : null) || await tiraDeAqui(pozo, n, { banner, diaria, col, rachaSig });
-    if (anima) {
-      // El portal carga ya del color de la mejor carta (de arcoíris si hay una
-      // brillante) y espera un poco más cuanto mejor es
-      const mejor = mejorDe(res.cartas).rareza, brillo = res.cartas.some((c) => c.brilla);
-      altar.className = `altar invocando presagio r-${mejor}${brillo ? " presagio-brillo" : ""}`;
-      raiz.querySelector("#revelada").innerHTML = "";
-      alAltar();
-      await espera(1500 + (brillo ? 900 : mejor === "ssr" ? 600 : mejor === "sr" ? 250 : 0));
-      altar.classList.add("destello");
-      await espera(350);
+    enviada = true;
+    let res = await aLaBase(tiraNube(pozo, n, banner?.id ?? null, null));
+    if (!res) {
+      enviada = false;
+      res = await tiraDeAqui(pozo, n, { banner, col, alEnviar: () => (enviada = true) });
     }
-    revelado = { pozo, cartas: res.cartas, i: res.cartas.length === 1 ? 0 : null, diaria, estreno: true };
-    historial = [...res.cartas.map(deHist).reverse(), ...historial].slice(0, 200);
-    girando = false;
-    aplicaGacha(res);   // repinta la vista
-    alAltar();
-    // Eclipse (0.9.2): a pantalla completa, cuando ya ha salido la carta
-    const ecl = res.cartas.find((c) => c.eclipsa);
-    if (ecl) setTimeout(() => ceremoniaEclipse(ecl), anima ? 900 : 0);
-    if (diaria && res.gacha.racha > 1) aviso(`Recuerdo del día: llevas ${res.gacha.racha} días seguidos 🔥`);
-    // Los sets, cuando ya se han visto las cartas
-    setTimeout(() => compruebaSets(pozo), reducido() ? 0 : tiempos(res.cartas).fin);
+    await ensena(pozo, res.cartas, res.gacha);
   } catch (err) {
     girando = false;
-    aviso("No se pudo invocar: " + legible(err));
-    if (aLaVista()) pinta(raiz, { ...ctx, propio: true });
-    // Si se cortó la red a medias, puede que la tirada sí se guardara
-    recarga().catch(() => {});
+    haFallado({ que: "tira", n }, err, antes, enviada);
   }
 }
 
+// Las cartas que acaban de salir, en el altar. El portal carga ya del color de la
+// mejor (de arcoíris si hay una brillante) y espera un poco más cuanto mejor es
+async function ensena(pozo, cartas, gacha, { recogido = false } = {}) {
+  if (!cartas.length) { girando = false; return aplicaGacha({ gacha }); }
+  const raiz = ctx.raiz, altar = aLaVista() && raiz.querySelector("#altar"), anima = !reducido() && altar;
+  if (anima) {
+    const mejor = mejorDe(cartas).rareza, brillo = cartas.some((c) => c.brilla);
+    altar.className = `altar invocando presagio r-${mejor}${brillo ? " presagio-brillo" : ""}`;
+    raiz.querySelector("#revelada").innerHTML = "";
+    alAltar();
+    await espera(1500 + (brillo ? 900 : mejor === "ssr" ? 600 : mejor === "sr" ? 250 : 0));
+    altar.classList.add("destello");
+    await espera(350);
+  }
+  revelado = { pozo, cartas, i: cartas.length === 1 ? 0 : null, recogido, estreno: true };
+  historial = [...cartas.map(deHist).reverse(), ...historial].slice(0, 200);
+  girando = false;
+  aplicaGacha({ gacha, cartas });   // repinta la vista
+  alAltar();
+  // Eclipse (0.9.2): a pantalla completa, cuando ya ha salido la carta
+  const ecl = cartas.find((c) => c.eclipsa);
+  if (ecl) setTimeout(() => ceremoniaEclipse(ecl), anima ? 900 : 0);
+  // Los sets, cuando ya se han visto las cartas
+  setTimeout(() => compruebaSets(pozo), anima ? tiempos(cartas).fin : 0);
+}
+
 // El sorteo de antes de la 1.0.3, en la web: solo si la base aún no puede
-async function tiraDeAqui(pozo, n, { banner, diaria, col, rachaSig }) {
+async function tiraDeAqui(pozo, n, { banner, diaria = false, col, alEnviar }) {
+  const rachaSig = col.gacha?.diaria === ayerClave() ? (col.gacha.racha || 0) + 1 : 1;
   // El Recuerdo, de lo tuyo mientras te falte alguna carta; luego, del pozo
   const mias = new Set(col.cartas.map((c) => c.mediaId)), rec = diaria ? G.recuerdos(pozo, propias()) : [];
   const cartas = await G.tira(pozo, n, { banner, piedad: col.gacha?.[`piedad_${pozo}`] || 0, diaria, recuerdo: rec.some((m) => !mias.has(m.id)) ? rec : null,
     rachaPremio: diaria && rachaSig % G.RACHA_PREMIO === 0, tengo: mias });
-  const res = await invocaNube(pozo, cartas, diaria ? hoyClave() : null);
+  alEnviar?.();
+  const res = await aLaBase(invocaNube(pozo, cartas, diaria ? hoyClave() : null));
   // `brilla`: si ha salido brillante en esta tirada (`brillante` es de la carta
   // y se queda: una repetida normal volvía a montar la fiesta)
   res.cartas.forEach((c, i) => (c.brilla ??= Boolean(cartas[i]?.brillante)));
@@ -597,47 +696,58 @@ function album(pozo, dePozo, col, propio) {
   lista = [...lista].sort(orden[filtro.orden] || orden.numero);
   const sets = G.SETS[pozo];
   const abierto = sets.find((s) => s.id === setAbierto);
-  const chip = (k, v, txt) => `<button class="chip ${filtro[k] === v ? "on" : ""}" data-f="${k}" data-v="${v}">${txt}</button>`;
+  const chip = (k, v, txt, n) => `<button class="chip ${filtro[k] === v ? "on" : ""}" data-f="${k}" data-v="${v}" aria-pressed="${filtro[k] === v}">${txt}${n ? ` <small>${n}</small>` : ""}</button>`;
+  // La misma lista para los chips y para decir qué hay puesto: [valor, nombre, cuántas]
+  const VER = [["nuevo", "Sin ver", sinVer], ["desp", "Despertadas", desp], ["brilla", "✦ Brillantes", brillan], ["eclipse", "蝕 Eclipse", dePozo.filter((c) => c.eclipse).length],
+    ["repe", "⇄ Repetidas", dePozo.filter((c) => c.veces > 1).length], ...(propio ? [] : [["faltan", "Te faltan", dePozo.filter((c) => !mias.has(c.mediaId)).length]]),
+    ...(!propio && cambios.busco().length ? [["buscas", "★ Lo buscas", nBuscas]] : [])];
+  const puestos = [filtro.rar && ["rar", G.RAREZAS.find((r) => r.id === filtro.rar)?.nombre], filtro.ver && ["ver", VER.find(([k]) => k === filtro.ver)?.[1]]].filter(Boolean);
+  const busca = hayRecuerdos() ? cambios.panelBusca(col.gacha?.busca, propio) : "";
+  const hechos = sets.filter((s) => setHecho(s, tengo, premios)).length;
+  const PEST = [["cartas", "Cartas", dePozo.length], ["sets", "Sets", hechos && hechos + "/" + sets.length], ...(busca ? [["busca", propio ? "La busco" : "Busca", cambios.cuantasBusca(col.gacha?.busca, propio)]] : [])];
+  const sec = PEST.some(([k]) => k === seccion) ? seccion : "cartas";
   return `<div class="album">
-    <section class="panel esquinas album-cifras">
-      <div><b>${dePozo.length}</b><small>cartas</small></div>
-      ${G.RAREZAS.map((r) => `<div class="r-${r.id}"><b>${porR[r.id]}</b><small>${r.nombre}</small></div>`).join("")}
-      <div class="desp"><b>${desp}</b><small>despertadas</small></div>
-      <div><b>${sinVer}</b><small>sin ver</small></div>
-      <div class="brilla"><b>${brillan}</b><small>brillantes</small></div>
-    </section>
-
-    <section class="panel album-sets">
-      <h2 class="p-tit"><span>Sets</span><i>揃</i><small title="${G.TICKETS_SET} tickets por set completo">+${G.TICKETS_SET} 券</small></h2>
+    <div class="pf-pest al-pest" role="tablist" aria-label="Álbum">${PEST.map(([k, n, c]) => `<button class="ed-pest ${k === sec ? "on" : ""}" role="tab" aria-selected="${k === sec}" data-seccion="${k}">${n} ${siHay(c)}</button>`).join("")}</div>
+    ${sec === "sets" ? `<section class="album-sets">
+      <p class="tenue">Completar un set da ${G.TICKETS_SET} tickets. Toca uno para ver sus cartas.</p>
       <div class="sets">${sets.map((s) => {
         const l = G.miembrosGuardados(s), n = l ? l.filter((m) => tengo.has(m.id)).length : null;
-        // Completo es tenerlas todas ahora: si cambias una carta de un set ya
-        // completo, deja de estarlo (Eric, 12-12). El premio ya cobrado no se
-        // devuelve ni se vuelve a cobrar al completarlo otra vez.
-        const cobrado = premios.includes(s.id), hecho = l ? n === l.length : cobrado;
-        return `<button class="set ${hecho ? "hecho" : ""} ${s === abierto ? "on" : ""}" data-set="${s.id}" title="${esc(s.desc)}${cobrado && !hecho ? " · Premio ya cobrado: te falta alguna carta que tenías" : ""}">
+        const cobrado = premios.includes(s.id), hecho = setHecho(s, tengo, premios);
+        return `<button class="set ${hecho ? "hecho" : ""} ${s === abierto ? "on" : ""}" data-set="${s.id}" aria-expanded="${s === abierto}" title="${esc(s.desc)}${cobrado && !hecho ? " · Premio ya cobrado: te falta alguna carta que tenías" : ""}">
           <i>${s.jp}</i><b>${esc(s.nombre)}</b>
-          <small>${l ? `${n}/${l.length}` : "…"}${hecho ? " ✓" : ""}</small>
+          <small>${l ? `${n}/${l.length}` : setsFallo.has(pozo) ? "—" : "…"}${hecho ? " ✓" : ""}</small>
           <span class="set-barra"><span style="width:${l ? n / l.length * 100 : 0}%"></span></span></button>`;
       }).join("")}</div>
+      ${setsFallo.has(pozo) ? `<div class="sets-fallo" role="alert"><p>No se pudieron cargar todos los sets.</p><p class="tenue">${esc(setsFallo.get(pozo))}</p><button class="btn" data-reintenta-sets>Reintentar</button></div>` : ""}
       ${abierto ? miembrosSet(abierto, tengo) : ""}
+    </section>` : sec === "busca" ? busca : `
+    <section class="filtros panel album-filtros ${filtrosAbiertos ? "abiertos" : ""}" aria-label="Buscar y filtrar" ${dePozo.length ? "" : "hidden"}>
+      <div class="filtros-fila">
+        <label class="campo-busca"><span aria-hidden="true">⌕</span><input type="search" data-filtra-carta value="${esc(filtro.q)}" placeholder="Buscar carta" aria-label="Buscar carta por nombre" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+        <label class="sel"><span>Orden</span><select data-orden>
+          ${[["numero", "Número"], ["nombre", "Nombre"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
+        </select></label>
+        <button class="btn-filtros ${filtrosAbiertos ? "on" : ""}" data-filtros aria-expanded="${filtrosAbiertos}" aria-controls="al-mas">Filtros${puestos.length ? ` <b>${puestos.length}</b>` : ""}</button>
+      </div>
+      <div class="ar-mas" id="al-mas">
+        <div class="sel sel-chips"><span>Rareza</span><div class="chips" role="group" aria-label="Rareza">${chip("rar", "", "Todas")}${G.RAREZAS.map((r) => chip("rar", r.id, r.nombre, porR[r.id])).join("")}</div></div>
+        <div class="sel sel-chips"><span>Mostrar</span><div class="chips" role="group" aria-label="Mostrar">${chip("ver", "", "Todo")}${VER.map(([k, n, c]) => chip("ver", k, n, c)).join("")}</div></div>
+      </div>
     </section>
-
-    ${hayRecuerdos() ? cambios.panelBusca(col.gacha?.busca, propio) : ""}
-
-    <div class="album-filtros">
-      <div class="chips">${chip("rar", "", "Todas")}${G.RAREZAS.map((r) => chip("rar", r.id, r.nombre)).join("")}</div>
-      <div class="chips">${chip("ver", "", "Todo")}${chip("ver", "nuevo", "Sin ver")}${chip("ver", "desp", "覚醒 Despertadas")}${chip("ver", "brilla", "✦ Brillantes")}${chip("ver", "eclipse", `蝕 Eclipse${dePozo.some((c) => c.eclipse) ? ` <small>${dePozo.filter((c) => c.eclipse).length}</small>` : ""}`)}${chip("ver", "repe", "⇄ Repetidas")}${propio ? "" : chip("ver", "faltan", "Te faltan")}${propio || !cambios.busco().length ? "" : chip("ver", "buscas", `★ Lo buscas <small>${nBuscas}</small>`)}</div>
-      <div class="album-herr"><label class="album-busca"><span class="solo-lector">Buscar carta por nombre</span><input type="search" data-filtra-carta value="${esc(filtro.q)}" placeholder="Buscar carta…" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
-      <label class="album-orden">Orden <select data-orden>
-        ${[["numero", "Número"], ["nombre", "Nombre"], ["rareza", "Rareza"], ["reciente", "Recientes"], ["nota", "Nota de AniList"]].map(([v, t]) => `<option value="${v}" ${filtro.orden === v ? "selected" : ""}>${t}</option>`).join("")}
-      </select></label></div>
-    </div>
+    ${puestos.length || filtro.q.trim() ? `<div class="resultado-cuenta" aria-live="polite"><b class="rc-n"><span>${lista.length}</span> de ${dePozo.length}</b>${puestos.map(([k, n]) => chipQuita(k, n)).join("")}</div>` : ""}
     ${lista.length ? `<div class="album-rejilla">${lista.slice(0, visibles).map((c) => celda(c, propio, mias)).join("")}</div>
       ${lista.length > visibles ? `<div class="cargar-mas"><button class="btn" data-mas-cartas>Cargar más <small>(${lista.length - visibles})</small></button></div>` : ""}`
-      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length && filtro.q.trim() ? `Ninguna carta coincide con «${esc(filtro.q.trim())}».` : dePozo.length && filtro.ver === "eclipse" ? `${propio ? "Aún no tienes" : "No tiene"} ninguna carta Eclipse de ${G.POZOS[pozo].nombre.toLowerCase()}: sale 1 de cada 1000.` : dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : "Sin cartas de este pozo."}</p>
-        ${propio && !dePozo.length ? `<button class="btn primario" data-modo="invocar">Ir a invocar</button>` : ""}</div>`}
+      : `<div class="vacio"><div class="vacio-jp">空</div><p>${dePozo.length && filtro.q.trim() ? `Ninguna carta coincide con «${esc(filtro.q.trim())}».` : dePozo.length && filtro.ver === "eclipse" ? `${propio ? "Aún no tienes" : "No tiene"} ninguna carta Eclipse de ${G.POZOS[pozo].nombre.toLowerCase()}: sale 1 de cada 1000.` : dePozo.length ? "Ninguna carta con estos filtros." : propio ? `Aún no tienes cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.` : `No tiene cartas de ${G.POZOS[pozo].nombre.toLowerCase()}.`}</p>
+        ${propio && !dePozo.length ? `<button class="btn primario" data-modo="invocar">Ir a invocar</button>` : ""}</div>`}`}
   </div>`;
+}
+
+// Completo es tenerlas todas ahora: si cambias una carta de un set ya completo,
+// deja de estarlo (Eric, 12-12). El premio ya cobrado no se devuelve ni se
+// vuelve a cobrar al completarlo otra vez.
+function setHecho(s, tengo, premios) {
+  const l = G.miembrosGuardados(s);
+  return l ? l.every((m) => tengo.has(m.id)) : premios.includes(s.id);
 }
 
 // Buscar por nombre: el que sale en la carta, los de AniList (romaji, inglés,
@@ -655,21 +765,22 @@ function coincide(c, q) {
 // Una carta del álbum. En el de otro, si le sobra y no es de las tuyas, se le
 // puede proponer un cambio; y si te falta, apuntarla en «La busco».
 function celda(c, propio, mias) {
-  const btn = `<button class="album-hueco" data-abre="${c.mediaId}">${carta(c, { mini: true })}</button>`;
+  const btn = `<button class="album-hueco" data-abre="${c.mediaId}" aria-label="${esc(nombreCarta(c))}">${carta(c, { mini: true })}</button>`;
   if (propio || !hayRecuerdos()) return btn;
-  const mia = mias.has(c.mediaId), busco = cambios.laBusco(c.mediaId);
+  const mia = mias.has(c.mediaId), busco = cambios.laBusco(c.mediaId), tit = esc(tituloApi(c.media));
   return `<div class="album-celda ${mia ? "" : "falta"}">${btn}
-    ${mia ? "" : `<button class="kc-busca ${busco ? "on" : ""}" data-busca="${c.mediaId}" aria-pressed="${busco}" title="${busco ? "Dejar de buscarla" : "La busco: los demás lo verán"}">${busco ? "★" : "☆"}</button>`}
-    ${c.eclipse && c.veces < 2 ? "" : `<button class="kc-cambia" data-cambia="${c.mediaId}" title="Proponer un intercambio">⇄</button>`}</div>`;
+    ${mia ? "" : `<button class="kc-busca ${busco ? "on" : ""}" data-busca="${c.mediaId}" aria-pressed="${busco}" title="${busco ? "Dejar de buscarla" : "La busco: los demás lo verán"}" aria-label="La busco: «${tit}»">${busco ? "★" : "☆"}</button>`}
+    ${c.eclipse && c.veces < 2 ? "" : `<button class="kc-cambia" data-cambia="${c.mediaId}" title="Proponer un intercambio" aria-label="Proponer un intercambio por «${tit}»">⇄</button>`}</div>`;
 }
 
 // Las cartas de un set: las tuyas y, de las que faltan, solo la silueta y la rareza
 function miembrosSet(s, tengo) {
   const l = G.miembrosGuardados(s);
+  if (!l && setsFallo.has(pref.pozo)) return "";   // el error, con «Reintentar», ya sale arriba
   if (!l) return `<div class="cargando"><span></span>Cargando el set…</div>`;
   return `<div class="set-miembros">${l.map((m, k) => {
     const c = tengo.get(m.id);
-    return c ? `<button class="album-hueco" data-abre="${m.id}">${carta(c, { mini: true })}</button>`
+    return c ? `<button class="album-hueco" data-abre="${m.id}" aria-label="${esc(nombreCarta(c))}">${carta(c, { mini: true })}</button>`
       : `<div class="kc-falta r-${G.rarezaDe(m.averageScore).id}" title="Te falta"><span>？</span><small>${k + 1}/${l.length}</small><b>${G.rarezaDe(m.averageScore).nombre}</b></div>`;
   }).join("")}</div>`;
 }
@@ -690,13 +801,22 @@ function cargaHistorial() {
   }, () => { histDe = null; });
 }
 
+function olvidaFallos() {
+  for (const p of setsFallo.keys()) setsCargados.delete(p);
+  setsFallo.clear();
+}
 function cargaSets(pozo, propio) {
   if (setsCargados.has(pozo)) return;
   setsCargados.add(pozo);
   G.miembros(G.SETS[pozo]).then(() => {
     if (aLaVista()) pinta(ctx.raiz, { ...ctx, propio: esPropio() });
     if (propio) compruebaSets(pozo);
-  }).catch(() => { setsCargados.delete(pozo); });
+  }).catch((err) => {
+    // Sigue como pedido: el repintado lo volvería a pedir sin parar. Lo suelta
+    // «Reintentar», o volver a abrir el álbum
+    setsFallo.set(pozo, queFallo(err));
+    if (aLaVista()) { ctx.raiz.classList.remove("anima"); pinta(ctx.raiz, { ...ctx, propio: esPropio() }); }
+  });
 }
 
 // Set completo y sin cobrar → 3 tickets (una vez por set)
@@ -747,7 +867,7 @@ function canjear() {
     ? `Ya tienes los ${G.PULIR} para hacer brillante una carta. Si canjeas, dejarás de tenerlos: ${faltaran(quedan)}.`
     : `Para hacer brillante una carta ahora ${faltan(frag)}; si canjeas, ${faltaran(quedan)}.`;
   dlgCanje.innerHTML = `<div class="imp-caja panel">
-    <header class="imp-cab"><h2 class="p-tit"><span>Canjear</span><i>欠片</i></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
+    <header class="imp-cab"><h2 class="p-tit"><span>Canjear</span></h2><button class="imp-x" data-cierra aria-label="Cerrar">✕</button></header>
     <p class="gch-canje-r"><b>${plural(gasta, "fragmento", "fragmentos")}</b> → <b>${plural(n, "ticket", "tickets")}</b><small>${quedan ? `Te ${quedan === 1 ? "quedará" : "quedarán"} ${plural(quedan, "fragmento", "fragmentos")}.` : "No te quedará ninguno."}</small></p>
     ${brillo ? `<p class="gch-canje-b">✦ ${brillo}</p>` : ""}
     <div class="fi-acc"><button class="btn primario" data-si>Canjear ${n}</button><button class="btn" data-cierra>Cancelar</button></div></div>`;
@@ -765,8 +885,18 @@ function canjear() {
 
 // ── Eventos ──────────────────────────────────────────────────────────────
 function conecta(raiz, propio) {
-  const repinta = () => { if (!aLaVista()) return; raiz.classList.remove("anima"); pinta(raiz, { ...ctx, propio: esPropio() }); };
-  raiz.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => { pref.modo = b.dataset.modo; guardaPref(); repinta(); }));
+  const repinta = () => { if (!aLaVista()) return; raiz.classList.remove("anima");
+    conservaFoco(raiz, ["f", "quita", "seccion", "modo", "pozo", "set", "banner", "orden"], "[data-filtros]", () => pinta(raiz, { ...ctx, propio: esPropio() })); };
+  raiz.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => { pref.modo = b.dataset.modo; olvidaFallos(); guardaPref(); repinta(); }));
+  raiz.querySelector("[data-reintenta-sets]")?.addEventListener("click", () => { olvidaFallos(); repinta(); });
+  raiz.querySelector("[data-fallo]")?.addEventListener("click", (ev) => {
+    const f = fallo, que = ev.currentTarget.dataset.fallo;
+    if (!f) return;
+    if (que === "mira") return miraSaldo(f);
+    if (que === "album") { fallo = null; pref.modo = "album"; guardaPref(); return repinta(); }
+    fallo = null;
+    if (f.que === "recoger") recogeTodo(); else invoca(f.n);
+  });
   raiz.querySelectorAll("[data-pozo]").forEach((b) => b.addEventListener("click", () => { pref.pozo = b.dataset.pozo; setAbierto = null; visibles = POR_TANDA; guardaPref(); repinta(); }));
   raiz.querySelectorAll("[data-banner]").forEach((b) => b.addEventListener("click", () => {
     pref.banner[pref.pozo] = b.dataset.banner; guardaPref(); repinta();
@@ -774,10 +904,8 @@ function conecta(raiz, propio) {
     if (s && !G.miembrosGuardados(s)) G.miembros([s]).then(repinta).catch(() => {});
   }));
   raiz.querySelectorAll("[data-invoca]").forEach((b) => b.addEventListener("click", () => invoca(+b.dataset.invoca)));
-  raiz.querySelector("[data-diaria]")?.addEventListener("click", () => invoca(1, { diaria: true }));
-  raiz.querySelector("[data-calendario]")?.addEventListener("click", (ev) => recogeCalendario(ev.currentTarget));
-  raiz.querySelector("[data-adviento]")?.addEventListener("click", (ev) => Adv.abre(ev.currentTarget.dataset.adviento, ev.currentTarget));
-  raiz.querySelector("[data-adviento-esp]")?.addEventListener("click", (ev) => regaloNavidad(ev.currentTarget.dataset.advientoEsp));
+  raiz.querySelector("[data-recoge]")?.addEventListener("click", recogeTodo);
+  raiz.querySelector("#gch-conseguir")?.addEventListener("toggle", (ev) => { conseguirAbierto = ev.currentTarget.open; });
   raiz.querySelector("[data-canjea]")?.addEventListener("click", canjear);
   raiz.querySelectorAll("[data-enfoca]").forEach((b) => b.addEventListener("click", () => { revelado.i = +b.dataset.enfoca; repinta(); alAltar(); }));
   raiz.querySelector("[data-rejilla]")?.addEventListener("click", () => { revelado.i = null; repinta(); alAltar(); });
@@ -824,6 +952,14 @@ function conecta(raiz, propio) {
   }));
   // Álbum
   raiz.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filtro[b.dataset.f] = b.dataset.v; visibles = POR_TANDA; repinta(); }));
+  raiz.querySelectorAll("[data-seccion]").forEach((b) => b.addEventListener("click", () => { seccion = b.dataset.seccion; olvidaFallos(); repinta(); }));
+  raiz.querySelectorAll("[data-quita]").forEach((b) => b.addEventListener("click", () => { filtro[b.dataset.quita] = ""; visibles = POR_TANDA; repinta(); }));
+  raiz.querySelector("[data-filtros]")?.addEventListener("click", (ev) => {
+    filtrosAbiertos = !filtrosAbiertos;
+    raiz.querySelector(".filtros").classList.toggle("abiertos", filtrosAbiertos);
+    ev.currentTarget.classList.toggle("on", filtrosAbiertos);
+    ev.currentTarget.setAttribute("aria-expanded", filtrosAbiertos);
+  });
   raiz.querySelector("[data-mas-cartas]")?.addEventListener("click", () => { visibles += POR_TANDA; repinta(); });
   raiz.querySelector("[data-orden]")?.addEventListener("change", (ev) => { filtro.orden = ev.target.value; repinta(); });
   // El buscador repinta la vista: se le devuelve el foco y el cursor

@@ -6,7 +6,7 @@ const ficha = (id, status = "FINISHED") => ({ id, idMal: null, type: "ANIME", fo
   duration: 24, season: "FALL", seasonYear: 2020, startDate: { year: 2020, month: 10, day: 1 }, endDate: null, averageScore: 80, popularity: 1000, genres: ["Drama"], coverImage: { large: null, color: "#ff6b1a" }, bannerImage: null,
   siteUrl: "https://anilist.co/anime/" + id, studios: { nodes: [] }, relations: { edges: [] }, nextAiringEpisode: status === "RELEASING" ? { episode: 5, airingAt: Math.floor(Date.now() / 1000) + 9e4 } : null });
 const LISTA = [ficha(900001), ficha(900002), ficha(900003, "RELEASING")];
-const anilist = () => ({ Page: { media: LISTA, airingSchedules: [], pageInfo: { hasNextPage: false } } });
+const anilist = () => ({ anime: { media: LISTA }, manga: { media: [] }, Page: { media: LISTA, airingSchedules: [], pageInfo: { hasNextPage: false } } });
 const mias = (p) => p.evaluate(async () => (await import("/js/almacen.js")).propias().filter((e) => e.mediaId >= 900000).map((e) => ({ id: e.mediaId, estado: e.estado, anio: e.anio, mes: e.mes, progreso: e.progreso })));
 const ve = async (p, r) => { await p.evaluate((r) => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); location.hash = r; }, r); await espera(900); };
 
@@ -89,7 +89,7 @@ for (const [w, movil, grande] of [[390, true], [300, true], [390, true, true], [
   ok(/fondo-banner/.test(r.clase) && /anilist/.test(r.fondo), "El banner del perfil sigue ahí", JSON.stringify(r).slice(0, 200));
   await ve(p, "#/hoy");
   const h = await p.evaluate(() => { const i = document.querySelector(".hoy-viendo > .p-tit > i"), s = document.querySelector(".hoy-viendo > .p-tit > span"); return { kanji: getComputedStyle(i).color, op: getComputedStyle(i).opacity, serif: getComputedStyle(s).fontFamily }; });
-  ok(h.kanji === "rgb(255, 107, 26)" && h.op === "1" && /Shippori/.test(h.serif), "Cada sección, con su kanji naranja y su título en serif", JSON.stringify(h));
+  ok(h.kanji === "rgb(143, 140, 156)" && h.op === "1" && /Shippori/.test(h.serif), "Cada sección, con su kanji (gris: fase 2) y su título en serif", JSON.stringify(h));
   await t.cierra();
 }
 fin();

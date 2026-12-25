@@ -3,7 +3,7 @@ const S = process.env.S;
 const base = () => { const db = dbBase(121); db.gacha = [{ usuario: ERIC, gastados: 0, fragmentos: 0, canjeados: 0, premios: [], piedad_anime: 0, piedad_manga: 0, diaria: null, racha: 0, misiones: 0 }]; return db; };
 // Con la migración
 let t = await abre({ db: base(), w: 1300, h: 900 }), { p } = t;
-await p.waitForSelector(".ms-lista"); await espera(500);
+await p.waitForSelector(".hoy"); await p.evaluate(() => { location.hash = "#/gacha"; }); await p.waitForSelector(".ms-lista"); await espera(500);   // 25-12 (fase 1): en el Gacha, plegadas
 const ms = await p.evaluate(async () => (await import("/js/misiones.js")).lista()); console.log(JSON.stringify(ms));
 ok(ms.length === 3 && ms.every((m) => m.hecho === 0 && !m.cobrada), "tres misiones a cero");
 // Rotación: en 36 semanas salen todas y nunca se repite una en la misma semana
@@ -19,7 +19,7 @@ const cumple = async (id) => p.evaluate(async (id) => { const A = await import("
 for (const m of ms) { const r = await cumple(m.id); ok(r.hecho >= r.meta, "se cumple: " + m.nombre, JSON.stringify(r.hecho)); }
 await espera(6000);
 ok((await p.evaluate(async () => (await import("/js/misiones.js")).lista())).every((m) => m.cobrada), "las tres cobradas solas"); ok(await tk() === 6, "+6 tickets", await tk());
-ok(await p.evaluate(() => document.querySelectorAll(".ms-lista .hecha").length) === 3, "Hoy las enseña hechas"); await p.screenshot({ path: S + "/misiones.png" });
+ok(await p.evaluate(() => document.querySelectorAll(".ms-lista .hecha").length) === 3, "el Gacha las enseña hechas"); await p.screenshot({ path: S + "/misiones.png" });
 await p.reload(); await p.waitForSelector(".ms-lista"); await espera(5500); ok(await tk() === 6 && await p.evaluate(() => document.querySelectorAll(".ms-lista .hecha").length) === 3, "al recargar siguen cobradas y no se repiten");
 // Todas las demás, una a una
 const otras = await p.evaluate(async () => Object.keys((await import("/js/misiones.js")).MISIONES));
@@ -37,7 +37,7 @@ ok(await p.evaluate(() => document.querySelectorAll(".op-tarjeta").length) === 3
 // Sin la migración
 t = await abre({ db: base(), w: 1300, h: 900, ls: { "fake-sinfase2": "1" } }); p = t.p;
 await p.waitForSelector(".hoy"); await espera(1500);
-ok(await p.evaluate(() => document.querySelector("#hoy-misiones").hidden), "sin migración: no hay misiones y no se rompe");
+ok(await p.evaluate(() => !document.querySelector(".ms-lista, #hoy-misiones")), "sin migración: no hay misiones y no se rompe");
 for (const v of ["perfil", "gacha", "operadores", "archivo", "@kai/perfil"]) { await p.evaluate((v) => { location.hash = "#/" + v; }, v); await espera(700); ok(await p.evaluate(() => document.querySelector("#vista").textContent.length) > 200, "sin migración: " + v); }
 ok(!/no está disponible/.test(await p.evaluate(async () => { location.hash = "#/gacha"; await new Promise((r) => setTimeout(r, 600)); return document.querySelector("#vista").textContent; })), "sin migración: el Gacha funciona");
 ok(!t.errores.length, "sin errores", t.errores.join("|")); await t.cierra(); fin();

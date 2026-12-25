@@ -34,7 +34,7 @@ export function abre() {
     d.className = "aviso-modal qa-dlg";
     d.setAttribute("aria-labelledby", "qa-tit");
     d.innerHTML = `<div class="am-cab"><i aria-hidden="true">始</i><h2 id="qa-tit">¿Qué has visto ya?</h2></div>
-      <p>Toca los que ya hayas visto y entran en tu archivo como <b>vistos</b>. Van sin año (<b>∞ Atemporal</b>): no cuentan para el ranking de la semana. La nota se la pones cuando quieras.</p>
+      <p>Toca los que ya hayas visto y entran en tu archivo como <b>vistos</b>. Van sin año (<b>∞ Atemporal</b>). La nota se la pones cuando quieras.</p>
       <div class="qa-tipos" role="tablist">${TIPOS.map(([k, n]) => `<button type="button" role="tab" data-qa-tipo="${k}" aria-selected="${k === tipo}">${n}</button>`).join("")}</div>
       <div class="qa-rejilla" aria-live="polite"></div>
       <div class="qa-pie">

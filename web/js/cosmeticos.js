@@ -31,8 +31,12 @@ export const tituloPropio = (p) => typeof p?.titulo === "string" ? p.titulo.slic
 // Minifoto: un personaje de AniList, junto al avatar. La dirección la pudo
 // escribir otro: solo vale la de un personaje de AniList.
 const PERSONAJE = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/character\/(large|medium)\/[\w.-]+$/;
+// 25-12 (Eric: «el japonés solo decora»): las insignias llevan su nombre escrito en el
+// perfil; donde no cabe (Gente y la cabecera) va solo el dibujo, y en Gente tocarlo
+// dice cuál es (operadores.js)
+const chapa = (id, jp, nombre, que) => `<span class="insignia insignia-${id}" title="${nombre}: ${que}" role="img" aria-label="${nombre}"><i aria-hidden="true">${jp}</i><b>${nombre}</b></span>`;
 // Insignia de quien tiene una carta Eclipse (0.9.2): junto al nombre
-export const insignia = (si) => si ? `<span class="insignia-ecl" title="Tiene una carta Eclipse (1 de cada 1000)" aria-label="Eclipse">蝕</span>` : "";
+export const insignia = (si) => si ? chapa("ecl", "蝕", "Eclipse", "tiene una carta Eclipse (1 de cada 1000)") : "";
 // Insignia «Navidad 2026» (0.9.10): 10 casillas del adviento abiertas
 // 1.0 (AC): los años en KIROKU, por la fecha de alta (el aniversario, en aniversario.js)
 // Años cumplidos el día `hoy` con la fecha de alta `creado`
@@ -43,15 +47,15 @@ export function aniosDe(creado, hoy = new Date()) {
   if (hoy.getMonth() < a.getMonth() || (hoy.getMonth() === a.getMonth() && hoy.getDate() < a.getDate())) n--;
   return Math.max(0, n);
 }
-export const insigniaAnios = (n) => n >= 1 ? `<span class="insignia-an" title="${n} ${n === 1 ? "año" : "años"} en KIROKU" aria-label="${n} ${n === 1 ? "año" : "años"} en KIROKU">${n}<i>年</i></span>` : "";
+export const insigniaAnios = (n) => n >= 1 ? `<span class="insignia-an" title="${n} ${n === 1 ? "año" : "años"} en KIROKU" role="img" aria-label="${n} ${n === 1 ? "año" : "años"} en KIROKU">${n} ${n === 1 ? "año" : "años"}</span>` : "";
 
 // 1.0 (Z): «Fundador», para quien tenía cuenta en la beta (creada hasta el día que
 // salió la 1.0, el 21-12-2026, hora de Madrid). Sale de perfiles.creado, que nadie
 // puede cambiar: no hace falta guardarla aparte.
 export const CORTE_BETA = Date.parse("2026-12-22T00:00:00+01:00");
 export const esFundador = (creado) => { const t = Date.parse(creado || ""); return Number.isFinite(t) && t < CORTE_BETA; };
-export const insigniaFundador = (si) => si ? `<span class="insignia-fu" title="Fundador: tenía cuenta en la beta de KIROKU" aria-label="Fundador">創</span>` : "";
+export const insigniaFundador = (si) => si ? chapa("fu", "創", "Fundador", "tenía cuenta en la beta de KIROKU") : "";
 
-export const insigniaNavidad = (si) => si ? `<span class="insignia-nav" title="Navidad 2026: abrió 10 casillas del adviento" aria-label="Navidad 2026">冬</span>` : "";
+export const insigniaNavidad = (si) => si ? chapa("nav", "冬", "Navidad 2026", "abrió 10 casillas del adviento") : "";
 export const emblemaFiable = (u) => typeof u === "string" && u.length <= 200 && PERSONAJE.test(u) ? u : null;
 export const emblema = (p) => emblemaFiable(p?.emblema) && (p?.avatar_url ?? p?.avatar) !== p?.emblema ? `<img class="emblema" src="${emblemaFiable(p.emblema)}" alt="" loading="lazy" decoding="async">` : "";

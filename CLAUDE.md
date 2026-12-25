@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 25-12-2026: publicada la 1.1** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 94 en verde: 91 a la primera y las otras tres, arregladas y repetidas con 18 más).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 25-12-2026: publicada la 1.2** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 100: 97 a la primera y las otras tres, puestas al día y repetidas).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -8,6 +8,61 @@ decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar a
 se prueba y se publica, y la arquitectura.
 
 ## Empezar aquí (21-12-2026)
+
+- **Rediseño por fases: la 1.2 «Lo primero, tu anime» (25-12, publicada desde la rama `fase-0`, sin migración)**. Encargo de Eric en
+  cinco fases, todas con su visto bueno. Pruebas `fase0.mjs` a `fase5.mjs`. Lo de antes es el commit `34095a0` (la 1.1).
+  - **Fase 0, fallos (hecha, con visto bueno)**: portadas con `srcset`, AniList que no contesta en 10 s, filtros del Archivo,
+    recuentos iguales, página «No encontrado» y nombres accesibles.
+  - **Fase 1, recortar (hecha, con visto bueno)**: misiones, de Hoy al Gacha (`#gch-conseguir`, plegadas); ranking de la
+    semana oculto (`SEMANA = false` en `social.js`: con `true` vuelve; la base sigue contando); votación solo en Gente, sin
+    ventana; **«Recoger todo»** (`loDeHoy`/`recogeTodo` en `vistas/gacha.js`: calendario, adviento y Recuerdo, un aviso) y una
+    sola exclamación, en Gacha; Archivo sin cifras; fuera «pozo», «operador» y «expediente» de los textos; 券 y 欠片 escritos;
+    logros: 66, cinco en `RETIRADOS` (`blanda`, `dura`, `paleta`, `soltar`, `monte`), que solo ve quien los tiene, y cuatro nuevos.
+    **Dato, moneda o botón nuevo → con texto en español; el kanji solo adorna.**
+  - **Fase 2, sistema visual y navegación (hecha, con visto bueno)**, prueba `fase2.mjs` (360, 390, 768, 1024 y 1440 px). Reglas:
+    - **Naranja solo en la marca, la acción principal y lo seleccionado** (y el foco). Lo demás: `--adorno` (kanji, rayas), `--crema`
+      (barras, insignias), `--claro` (al pasar el ratón). No tocados, porque Eric lo pidió: Comparar, Estadísticas y el Top 5.
+    - Notas, de gris a dorado (`--rk-*`; F, el gris de la D; S y S+, el mismo; copia en `COLOR_R` de `resumen.js`). **Pendiente**
+      (`--e-pendiente`, crema) es un contorno: las reglas lo reconocen por `[style*="--e-pendiente"]`.
+    - Una sola sans, Chakra Petch (`--f-mono` y `--f-texto` apuntan a `--f-hud`; la JetBrains ya no se baja). Serif, títulos.
+    - Brillo (`box-shadow`/`text-shadow` de color) solo en EX y en cartas SSR, brillantes y Eclipse; chispas del Gacha, igual.
+    - `.amb-crt` va a z -1: las líneas ya no tapan nada. «Rayitas de pantalla» sigue.
+    - **Corte en 1024 px** (antes 720 para el menú): hasta 1023, barra de abajo; desde 1024, `.cab` y `.nav` en la misma fila de
+      64 px (la barra se monta encima con `margin-top: -64px` y `pointer-events: none`). El buscador, solo la lupa hasta 1139
+      (1379 visitando). El dibujo de la pestaña elegida ya no se cambia por el kanji.
+    - Hasta 1023 px o con el dedo, lo que se pulsa mide 44 × 44 (punto 10 de `orden.css`; **botón nuevo → meterlo ahí**). Lo que
+      no puede crecer lleva un `::after`. Fuera a propósito: el mapa de días y los datos enlazados de la ficha.
+  - **Fase 3, Archivo, Ranking, Explorar y buscador (hecha, con visto bueno)**, prueba `fase3.mjs` (`mide.mjs`: contraste y 44 px, común con la 2):
+    - Archivo: a la vista, estado, búsqueda y orden; lo demás en `.ar-mas` («Filtros», para todos los anchos) y, puesto, en chips
+      (`chipQuita` de `ui.js`, `data-quita`). Tres por fila en el móvil (dos hasta 340 px). `tramos()`: un mes con menos de 4
+      títulos va con su trimestre, y si no llega, con su año (el trimestre en curso se queda). `.cp-mas`: lo que no cabe en el móvil.
+    - Ranking: un globo (`.tier-globo`) con el título al pasar el ratón o el foco; con el dedo, el primer toque lo enseña y el segundo abre.
+    - Explorar: dos accesos, «Para ti» (`para-ti.js`: el cálculo está en su cabecera; un día en `pti:<usuario>`), «Siguientes
+      temporadas» (antes «Continúa») y Populares con chips. Al llegar desde la ficha (`desdeFicha`), sin las filas.
+    - Buscador: `buscarTodo` (anime y manga en una petición, `anime:`/`manga:`: **las imitaciones contestan así**) y etiqueta `.pa-et`.
+    - **AniList descuenta del cupo una petición por cada alias** (medido: 10 alias, 10; una lista con `id_in`, 1). `recomendaciones()` va ya en lista.
+  - **Fase 4, resto de secciones (hecha, con visto bueno)**, prueba `fase4.mjs` (también a 1440 × 720):
+    - Gacha en PC: `.altar` de 250 a 380 px según el alto (`--alto`) e `.invocar-x` justo debajo (hijo directo de `.gacha`, ya no del `aside`).
+    - Álbum en pestañas (`.al-pest`, `data-seccion`: cartas, sets, busca); las cifras, en los filtros (`#al-mas`), con chips que se quitan.
+    - Gente: por afinidad (`porAfinidad`; sin medallas ni puestos, tú al final, los cerrados antes) y la actividad en la columna ancha,
+      **solo la de tus amigos** (Eric, 25-12); sin amigos, no enseña la de otros. En el móvil, primera pestaña. La lista va en `.ops-lado`:
+      ojo con las reglas `.ops-lado .panel`, que también cogen las tarjetas.
+    - Visita: el menú es siempre el tuyo (teclas 1-6 también) y debajo va `#visita-franja` (antes `#visita-movil`), a todos los anchos:
+      nombre, `.visita-pest` (Archivo, Perfil, Cartas, Comparar) y una sola ✕. En su perfil, solo Listas, Amigos y Escribir.
+    - Noticias abre en «De lo que tienes» (o «Todas»); Buzón del móvil, «Ajustes» junto al título y pestañas de dos en dos; Apoyar, sin
+      barra ni cifra a 0 € («Hacen falta 25 €»).
+  - **Fase 5, entrada y demo (hecha, con visto bueno)**, prueba `fase5.mjs`:
+    - Entrada (`pantallaEntrada` en `acceso.js`, `.ac-portada`; Eric: «lo más atractiva posible»): la frase, «Probar sin cuenta» en
+      naranja, Discord y Google debajo, y a la derecha (arriba en el móvil) el Archivo de verdad y tres cartas. Son capturas de la
+      demo, `web/img/acceso-*.webp`: **se rehacen con `node herramientas/capturas-acceso.mjs`** si cambia cómo se ven (fuera de
+      `version.json`, como `og.png`). Sale al momento, sin esperar a Supabase; el proveedor apagado se quita después.
+    - Demo: `alDia()` en `visita.py` deja a los amigos con lo último en diez días y lo tuyo hasta «ayer»; `supabase.js` mueve también mes
+      y año. Las sagas van puestas (`herramientas/visita-sagas.json`, de `visita-sagas.mjs`, AniList de verdad): si cambian los
+      títulos, repetirlo. La franja de visita, en una línea; «Empezar de nuevo», en el ⋮.
+    - Contadores: **`siHay(n)` de `ui.js` para el número de un chip o pestaña** (a cero, no sale). Perfil sin nada visto: `.id-nada`
+      («Marcar lo que ya he visto»). Se quedan: tickets, «0/66», episodios, Adviento, Comparar y Estadísticas.
+  - Pendiente: el correo personal de Eric en Privacidad (`CONTACTO`), por uno del proyecto (lo da él); y que Privacidad habla del
+    ranking de la semana (oculto) y de «Echar un vistazo sin cuenta» (ahora «Probar sin cuenta»): preguntarle antes de tocarla.
 
 - **1.0.3, publicada el 24-12**, hecha en `seguridad-y-pulido` (sale de `pruebas`; un commit por punto; `publica.sh` sube los
   commits que haya). Las migraciones
@@ -93,7 +148,7 @@ se prueba y se publica, y la arquitectura.
     lo que hay.** Lo hecho va en **`web/css/orden.css`** (con `html body` delante porque `aparte.css` se carga después):
     - Cada sección es título en serif, kanji naranja y una línea, sin caja (`.panel` de la lista del punto 8; siguen con caja las
       cosas: una persona, una lista, un diálogo, el Adviento, Favoritos, Reseña y el perfil con banner, `.fondo`). **Panel nuevo →
-      decidir si entra en esa lista.** `--f-mono` es ahora Chakra Petch (la JetBrains, solo en el teletipo). Etiquetas sin mayúsculas ni
+      decidir si entra en esa lista.** `--f-mono` es ahora Chakra Petch (desde la fase 2, también el teletipo). Etiquetas sin mayúsculas ni
       letras separadas (punto 0). Portadas mayores en Hoy y la ficha; banner con alto fijo (`aspect-ratio: auto`, o se sale).
     - **Volver a como era**: quitar el `<link>` de `css/orden.css` de `web/index.html` y publicar (o la etiqueta de git
       `antes-de-ordenar`, que es lo publicado justo antes). «Visto atemporal» y los arreglos no dependen de esa hoja.
@@ -848,7 +903,7 @@ Pruebas:
 - Lo que no es un arreglo trivial se prueba antes en una rama `pruebas` en local y se le enseña
   a Eric (con capturas de PC y de móvil: sigue la sesión desde el teléfono); se publica cuando lo pide. Lo
   que sale el mismo día se añade al parche de ese día.
-- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es el de la 1.0, `id: "1.0"`, sin publicar): al publicar algo que se note, añadir
+- **Novedades** (`web/js/parches.js`, vista `#/novedades`; el último es el de la 1.2): al publicar algo que se note, añadir
   arriba de `PARCHES` un parche con `id` nuevo (la fecha) o ampliar el del día. Un `id` nuevo
   saca el aviso "KIROKU se ha actualizado" y la marca NUEVO del menú ⋮ a quien ya había entrado.
 - Sueltos sin versionar a propósito: `kiroku-icono.png` (copia del usuario; el bueno

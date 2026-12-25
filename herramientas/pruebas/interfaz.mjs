@@ -36,7 +36,7 @@ for (const [w, movil] of [[390, true], [300, true], [1400, false], [1280, false]
   const ta = await p.evaluate(() => { const h = document.querySelector(".tasas").previousElementSibling, a = h.previousElementSibling; return h.getBoundingClientRect().top - a.getBoundingClientRect().bottom; });
   ok(ta >= 14, `${w}: «Tasas» despegado del calendario`, ta);
 
-  await ir("#/operadores", ".op-tarjeta");
+  await ir("#/operadores", ".op-tarjeta"); await p.evaluate(() => document.querySelector("[data-ir='.ops-lista']")?.click()); await espera(300);
   const g = await p.evaluate(() => { const a = document.querySelector("[data-solo]").getBoundingClientRect(), b = document.querySelector(".ops-busca").getBoundingClientRect(), i = document.querySelector("[data-ops-busca]"); const c = document.createElement("canvas").getContext("2d"); c.font = getComputedStyle(i).font; return { fila: Math.abs(a.top - b.top) < 6, cabe: c.measureText(i.placeholder).width <= i.clientWidth, on: getComputedStyle(document.querySelector("[data-solo].on")).backgroundColor }; });
   ok((g.fila || w === 300) && g.cabe, `${w}: Gente, filtro y buscador en una fila`, JSON.stringify(g)); ok(g.on === NARANJA, `${w}: lo elegido, en naranja`, g.on); await ancho("Gente"); await foto("gente");
 

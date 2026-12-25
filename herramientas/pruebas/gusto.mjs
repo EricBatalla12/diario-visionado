@@ -11,16 +11,16 @@ let pidenRec = 0;
 const anilist = async (q) => {
   if (/recommendations\(/.test(q.query)) {
     pidenRec++;
-    const ids = [...q.query.matchAll(/m(\d+): Media\(id: (\d+)\)/g)].map((x) => +x[2]), out = {};
-    for (const id of ids) out[`m${id}`] = { id, recommendations: { nodes: [
+    const { ids } = q.variables, out = [];
+    for (const id of ids) out.push({ id, recommendations: { nodes: [
       { rating: 99, mediaRecommendation: media(163623, "Ya lo tengo") },          // está en tu archivo
       { rating: 98, mediaRecommendation: media(SAGA, "Su secuela") },            // de su saga
       { rating: 97, mediaRecommendation: media(500001, "Con Ecchi", { genres: ["Ecchi"] }) },   // género escondido
       { rating: 96, mediaRecommendation: media(500002, "La de la ficha Season 2") },   // otra temporada de la misma (sin enlazar)
       ...Array.from({ length: 8 }, (_, i) => ({ rating: 90 - i, mediaRecommendation: media(600000 + i, `Recomendada ${"ABCDEFGH"[i]}`) })),
       { rating: 80, mediaRecommendation: media(600100, "Recomendada A 2nd Season") },   // temporada de otra que ya sale
-    ] } };
-    return out;
+    ] } });
+    return { Page: { media: out } };
   }
   const m = /Media\(id: \$id/.test(q.query) || /query\(\$id: Int\)/.test(q.query) ? q.variables?.id : null;
   if (m) return { Media: { ...media(m, "La de la ficha"), description: "Sinopsis.", relations: { edges: [{ relationType: "SEQUEL", node: media(SAGA, "Su secuela") }] }, characters: { edges: [] }, tags: [], rankings: [], trailer: null, externalLinks: [], studios: { nodes: [] } } };
@@ -69,7 +69,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
 
 // Sin recomendaciones: la sección no sale
 {
-  const t = await abre({ db: dbBase(5), anilist: async (q) => /recommendations\(/.test(q.query) ? { [`m20912`]: { id: 20912, recommendations: { nodes: [] } } } : anilist(q) }), { p } = t;
+  const t = await abre({ db: dbBase(5), anilist: async (q) => /recommendations\(/.test(q.query) ? { Page: { media: [{ id: 20912, recommendations: { nodes: [] } }] } } : anilist(q) }), { p } = t;
   await p.waitForSelector(".nav .pestana");
   await p.evaluate((u) => import("/js/ficha.js").then((f) => f.abre(u)), uid);
   await p.waitForSelector("#fi-gusto", { timeout: 8000 }).catch(() => {});

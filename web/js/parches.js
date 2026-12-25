@@ -14,6 +14,68 @@ export { VERSION, esBeta, visto, marcaVisto, hayNuevo } from "./novedad.js";
 
 export const PARCHES = [
   {
+    id: "1.2",
+    version: "1.2",
+    fecha: "diciembre de 2026",
+    titulo: "Lo primero, tu anime",
+    jp: "主",
+    resumen: [
+      "**Menos ruido en toda la web**: el naranja queda para lo que se pulsa y lo que tienes elegido, y las notas van de gris a dorado.",
+      "**En el ordenador**, cabecera y menú en una sola fila; **en tableta**, el menú va abajo, como en el móvil.",
+      "**Archivo**: estado, búsqueda y orden a la vista; lo demás, en **Filtros**. En el móvil, tres portadas por fila.",
+      "**Explorar** estrena **Para ti**: recomendaciones según lo que mejor has puntuado.",
+      "**El buscador** mira anime y manga a la vez.",
+      "**Gacha**: **Recoger todo** se lleva de un toque lo del día, y el **Álbum** va por pestañas.",
+      "**Gente** se ordena por afinidad contigo, y la actividad es solo la de tus amigos.",
+      "**Cuatro logros nuevos** y cinco retirados. Si ya tenías alguno de los retirados, lo conservas.",
+      "Tus notas, estados, tickets y cartas siguen igual.",
+    ],
+    secciones: [
+      { titulo: "Cómo se ve", ico: "調", items: [
+        "El **naranja** marca solo la acción principal y lo que tienes elegido. Antes estaba en todas partes.",
+        "**Notas** de gris a dorado, también en las imágenes que compartes. **Pendiente** es ahora un contorno sin relleno.",
+        "Solo brillan las notas **EX** y las cartas **SSR**, **brillantes** y **Eclipse**.",
+        "Textos con más contraste, y las rayitas de pantalla van por detrás de todo.",
+        "Botones más grandes en el móvil y en tableta, para acertar con el dedo.",
+        "**Portadas más nítidas** en pantallas de mucha resolución.",
+        "Los contadores a cero ya no se enseñan.",
+      ] },
+      { titulo: "Archivo, Ranking y Explorar", ico: "録", items: [
+        "**Archivo**: los filtros que pones salen como etiquetas y se quitan con un toque. Al salir y volver, no se queda filtrado.",
+        "Los meses con pocos títulos se juntan por trimestre o por año.",
+        "**Ranking**: el título sale al pasar el ratón; en el móvil, el primer toque lo enseña y el segundo abre la ficha.",
+        "**Para ti**, en Explorar: sale de lo que mejor has puntuado.",
+        "**Continúa** se llama ahora **Siguientes temporadas**.",
+        "**Buscador**: anime y manga juntos, cada uno con su etiqueta.",
+      ] },
+      { titulo: "Gacha y logros", ico: "券", items: [
+        "**Recoger todo**: el calendario, el Adviento y el Recuerdo del día, de un toque y con un solo aviso.",
+        "Las **misiones** están ahora en el Gacha, no en Hoy.",
+        "En el ordenador, **Invocar** va justo debajo de la carta.",
+        "**Álbum** en tres pestañas: **Cartas**, **Sets** y **La busco**.",
+        "Logros nuevos: **Cuatro estaciones**, **Cuenta pendiente**, **Por partes** y **De todo un poco**.",
+        "Se retiran **Mano blanda**, **Mano dura**, **Paleta completa**, **Sin miedo a soltar** y **Montaña de pendientes**: animaban a puntuar o a abandonar por el logro. Quien los tenía los conserva.",
+      ] },
+      { titulo: "Gente y Buzón", ico: "仲", items: [
+        "**Gente** va por afinidad, sin puestos ni medallas. El **ranking de la semana** se retira de momento.",
+        "**En el perfil de otra persona** se queda tu menú, y debajo salen su archivo, su perfil, sus cartas y **Comparar**.",
+        "La votación del **anime de la temporada** está en **Gente**, ya sin ventana al entrar.",
+        "**Noticias** abre en **De lo que tienes**.",
+        "**Buzón** en el móvil: todas las pestañas a la vista, sin deslizar.",
+      ] },
+      { titulo: "Para quien llega", ico: "初", items: [
+        "**Pantalla de entrada nueva**, con el Archivo y las cartas a la vista, y **Probar sin cuenta** lo primero.",
+        "La **cuenta de ejemplo** tiene siempre actividad reciente.",
+      ] },
+      { titulo: "Arreglado", ico: "直", items: [
+        "Si AniList no contesta, te lo dice y te deja reintentar, en vez de quedarse cargando.",
+        "Una dirección que no existe enseña **No encontrado** en vez de llevarte a Hoy.",
+        "Los recuentos dicen lo mismo en todas las pantallas.",
+        "Los lectores de pantalla dicen el título y la nota de cada portada.",
+      ] },
+    ],
+  },
+  {
     id: "1.1",
     version: "1.1",
     fecha: "diciembre de 2026",

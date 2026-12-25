@@ -164,7 +164,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true], [1000, 800, f
   ok(enl.length && enl.every((x) => x === "#/apoyar|"), `${w}: «Apoyar» del menú y del pie llevan a #/apoyar`, enl.join(" "));
   await ve(p, "#/apoyar", ".ap", 800);
   const ap = await p.evaluate(() => ({ meta: document.querySelector(".ap-meta")?.innerText.replace(/\n/g, " ") || "", boton: document.querySelector(".ap-boton")?.href || "", nota: document.querySelector(".ap-nota")?.textContent || "", tit: document.title }));
-  ok(/Dominio propio/.test(ap.meta) && /de 10 €/.test(ap.meta) && /^https:\/\//.test(ap.boton) && /Ko-fi/.test(ap.nota) && /Apoya KIROKU/.test(ap.tit), `${w}: Apoyar: objetivo, barra y botón al enlace`, JSON.stringify(ap));
+  ok(/Dominio propio/.test(ap.meta) && /Hacen falta 10 €/.test(ap.meta) && /^https:\/\//.test(ap.boton) && /Ko-fi/.test(ap.nota) && /Apoya KIROKU/.test(ap.tit), `${w}: Apoyar: objetivo (sin barra a 0 €) y botón al enlace`, JSON.stringify(ap));
   ok(!(await fuera(p)).length, `${w}: Apoyar: nada se sale`, (await fuera(p)).join());
   await p.screenshot({ path: `${S}/v096-apoyar-${w}.png`, fullPage: true });
 

@@ -50,7 +50,7 @@ export async function panel(caja, { alCambiar } = {}) {
           : l.length ? `<div class="vo-lista" role="group" aria-label="Elige tu voto">${l.map((e) => `<button class="vo-cand ${e.mediaId === v.mio ? "on" : ""}" data-vo-vota="${e.mediaId}" aria-pressed="${e.mediaId === v.mio}">
               ${cartel(e)}<span>${esc(e.titulo)}</span>${e.mediaId === v.mio ? `<em>✓ Tu voto</em>` : ""}</button>`).join("")}</div>`
           : `<p class="vo-aviso">No tienes nada del ${esc(nombreDe(v.temporada))} en Visto o Viendo. Apunta lo que hayas visto y vuelve. <a class="enlace" href="#/temporada">Explorar → Esta temporada</a></p>`}
-        <p class="vo-cuenta">${v.total} ${v.total === 1 ? "voto" : "votos"} hasta ahora · el resultado, el ${esc(fecha(new Date(Date.parse(v.cierra + "T12:00:00") + 864e5).toISOString().slice(0, 10)))}</p>`;
+        <p class="vo-cuenta">${v.total ? `${v.total} ${v.total === 1 ? "voto" : "votos"} hasta ahora` : v.puedes && l.length ? "Aún no ha votado nadie: estrena tú la votación" : "Aún no ha votado nadie"} · el resultado, el ${esc(fecha(new Date(Date.parse(v.cierra + "T12:00:00") + 864e5).toISOString().slice(0, 10)))}</p>`;
     } else {
       const res = ant?.podio?.length ? `<p class="vo-nota">El anime del <b>${esc(nombreDe(ant.temporada))}</b>, con ${ant.total} votos:</p>${podio(ant.podio, ant.total)}`
         : ant?.total ? `<p class="vo-nota">En el ${esc(nombreDe(ant.temporada))} no hubo ganador: ${ant.total} ${ant.total === 1 ? "voto" : "votos"} (hacen falta ${ant.minimo}).</p>` : "";
@@ -78,41 +78,4 @@ export async function panel(caja, { alCambiar } = {}) {
     } catch (err) { aviso(queFallo(err)); }
     ocupado = false; pinta();
   };
-}
-
-// Al entrar, una vez por temporada, si está abierta y no has votado
-// Al entrar, mientras está abierta y no has votado: una ventana en el centro (no un
-// aviso que se va solo; Eric, 21-12: «que salga más tiempo, o que tengas que entrar
-// sí o sí»). Con «Hoy no», vuelve al día siguiente, hasta que votes o cierre.
-const hoyMadrid = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
-export async function avisaSiToca() {
-  let v;
-  try { v = await nube.votacion(); } catch { return; }
-  const cands = v && v.estado === "abierta" && !v.mio && v.puedes ? candidatos(v.temporada) : [];
-  if (!cands.length || document.querySelector("dialog[open]")) return;
-  const k = `kiroku:voto-aviso:${v.temporada}:${hoyMadrid()}`;
-  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch {}
-  await new Promise((fin) => {
-    const d = document.createElement("dialog");
-    d.className = "aviso-modal vo-dlg";
-    d.setAttribute("aria-label", `Anime del ${nombreDe(v.temporada)}`);
-    d.innerHTML = `<div class="am-cab"><i aria-hidden="true">票</i><h2>¿El anime del ${esc(nombreDe(v.temporada))}?</h2></div>
-      <p class="vo-dlg-sub">Ya se vota, <b>hasta el ${esc(fecha(v.cierra))}</b>. Elige el mejor de lo que has visto esta temporada; el ganador sale en Gente al cerrar.</p>
-      <div class="vo-dlg-cartas" aria-hidden="true">${cands.slice(0, 4).map((e) => cartel(e)).join("")}</div>
-      <p class="vo-dlg-nota">${cands.length === 1 ? "Puedes votar 1 de lo tuyo" : `Puedes votar entre ${cands.length} de lo tuyo`}. Votar da <b>1 ticket</b> para el Gacha.</p>
-      <div class="fi-acc"><button class="btn primario" data-vo-ya>票 Votar ahora</button><button class="btn" data-vo-luego>Hoy no</button></div>`;
-    document.body.append(d);
-    const cierra = () => { d.close(); d.remove(); fin(); };
-    d.addEventListener("cancel", (ev) => { ev.preventDefault(); cierra(); });
-    d.querySelector("[data-vo-luego]").addEventListener("click", cierra);
-    d.querySelector("[data-vo-ya]").addEventListener("click", () => {
-      cierra();
-      location.hash = "#/operadores";
-      // Cuando se pinte, baja hasta la votación
-      const t0 = Date.now(), baja = () => { const c = document.querySelector(".ops-voto:not([hidden])"); if (c) { document.querySelector("[data-ir-voto]")?.click(); c.scrollIntoView({ block: "start" }); } else if (Date.now() - t0 < 8000) setTimeout(baja, 200); };
-      setTimeout(baja, 200);
-    });
-    d.showModal();
-  });
-  return true;   // 22-12: ha salido (app.js enseña uno por entrada)
 }

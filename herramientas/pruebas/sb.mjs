@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 // Sin sesión, contra el Supabase de verdad, con la web real (sin import map)
 const t = await abre({ ses: null, ruta: "/index.html", real: true, w: 1000, h: 800 }); const { p } = t;
 await p.waitForSelector(".ac-btn", { timeout: 15000 });
-ok(await p.evaluate(() => [...document.querySelectorAll(".ac-btn")].map((b) => b.dataset.prov).join()) === "discord", "pantalla de acceso con los proveedores activos");
+ok(await p.evaluate(() => [...document.querySelectorAll(".ac-btn")].map((b) => b.dataset.prov).join()) === "discord,google", "pantalla de acceso con los proveedores activos");
 ok(!t.pet.some((u) => /jsdelivr/.test(u)), "nada de jsDelivr");
 const r = await p.evaluate(async () => {
   const { createClient } = await import("/js/vendor/supabase.js"); const c = await import("/js/config.js");

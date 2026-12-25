@@ -36,7 +36,7 @@ export async function leeAnilist(usuario, { signal, alAvanzar } = {}) {
   for (const t of ["ANIME", "MANGA"]) {
     for (let c = 1; c <= 12; c++) {
       let d;
-      try { d = await gql(LISTA, { u: usuario, t, c }, { signal }); }
+      try { d = await gql(LISTA, { u: usuario, t, c }, { signal, plazo: 0 }); }
       catch (err) {
         if (/not found/i.test(err.message)) throw new Error(`AniList no tiene ningún usuario «${usuario}».`);
         if (/private/i.test(err.message)) throw new Error("Ese perfil de AniList es privado: ponlo público mientras importas.");
@@ -92,7 +92,7 @@ export async function casaMal(lista, { signal, alAvanzar } = {}) {
     const l = lista.filter((x) => x.tipo === tipo);
     for (let i = 0; i < l.length; i += 50) {
       const lote = l.slice(i, i + 50);
-      const d = await gql(`query($ids: [Int], $t: MediaType) { Page(perPage: 50) { media(idMal_in: $ids, type: $t) { isAdult ${CAMPOS} } } }`, { ids: lote.map((x) => x.idMal), t: tipo }, { signal });
+      const d = await gql(`query($ids: [Int], $t: MediaType) { Page(perPage: 50) { media(idMal_in: $ids, type: $t) { isAdult ${CAMPOS} } } }`, { ids: lote.map((x) => x.idMal), t: tipo }, { signal, plazo: 0 });
       const por = new Map(d.Page.media.map((m) => [m.idMal, m]));
       for (const x of lote) {
         const m = por.get(x.idMal);

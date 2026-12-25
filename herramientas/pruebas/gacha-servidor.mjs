@@ -73,10 +73,10 @@ for (const [w, h, movil, quien] of [[390, 844, true, ERIC], [1300, 900, false, K
   const pulsa = async (sel, n) => { const x = await cartas(); await p.evaluate((s) => document.querySelector(s).click(), sel); await p.waitForFunction((u, n) => window.__fakeDb().cartas.filter((c) => c.usuario === u).reduce((a, c) => a + c.veces, 0) >= n, { timeout: 9000 }, quien, x + n).catch(() => {}); await p.waitForFunction(() => !document.querySelector("#altar.invocando") && !document.querySelector("[data-invoca='1'][disabled]"), { timeout: 20000 }).catch(() => {}); await espera(500); return await cartas() - x; };
   const p0 = pet;
   ok(await pulsa('[data-invoca="1"]', 1) === 1 && await pulsa('[data-invoca="10"]', 10) === 10, `${w}: ×1 y ×10`);
-  ok(await pulsa("[data-diaria]", 1) === 1, `${w}: el Recuerdo`);
+  // 25-12 (fase 1): «Recoger todo» abre el regalo del 25 y saca el Recuerdo
+  const s0 = await tiene(p, "rpc kiroku_adviento_abre"); ok(await pulsa("[data-recoge]", 2) === 2, `${w}: «Recoger todo»: el Recuerdo y el regalo`);
   const rec = await p.evaluate((u) => { const d = window.__fakeDb(), c = d.cartas.filter((x) => x.usuario === u).sort((a, b) => b.numero - a.numero); return d.entradas.some((e) => e.usuario === u && c.some((x) => x.media_id === e.media_id && x.despierta)); }, quien);
   ok(rec, `${w}: y es de algo suyo terminado`);
-  const s0 = await tiene(p, "rpc kiroku_adviento_abre"); await pulsa("[data-adviento-esp]", 1);
   ok(await tiene(p, "rpc kiroku_adviento_abre") === s0 + 1 && await p.evaluate((u) => window.__fakeDb().cartas.some((c) => c.usuario === u && c.brillante), quien), `${w}: el regalo del 25, brillante`);
   ok(await p.evaluate(() => { const b = [...document.querySelectorAll("[data-banner]")].find((x) => x.dataset.banner !== "todo"); b?.click(); return Boolean(b); }), `${w}: hay un set esta semana`); await espera(500);
   const s1 = await p.evaluate((u) => window.__fakeDb().cartas.filter((c) => c.usuario === u).map((c) => c.media_id), quien);

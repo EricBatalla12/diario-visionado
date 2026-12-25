@@ -12,10 +12,7 @@ for (const sin of [false, true]) {
   let exp = [];
   const anilist = async (q) => {
     if (/recommendations\(/.test(q.query)) {
-      const d = {};
-      for (const [, alias, id] of q.query.matchAll(/(m\d+): Media\(id: (\d+)\)/g))
-        d[alias] = { id: +id, recommendations: { nodes: [[9101, ["Horror"]], [9102, ["Comedy"]]].map(([r, g]) => ({ rating: 10, mediaRecommendation: M(r, g) })) } };
-      return d;
+      return { Page: { media: q.variables.ids.map((id) => ({ id, recommendations: { nodes: [[9101, ["Horror"]], [9102, ["Comedy"]]].map(([r, g]) => ({ rating: 10, mediaRecommendation: M(r, g) })) } })) } };
     }
     if (/season: \$s/.test(q.query)) return { Page: { pageInfo: { hasNextPage: false }, media: [M(9201, ["Horror", "Drama"]), M(9202, ["Comedy"]), M(9203, ["Ecchi"])] } };
     if (/sort: \$o/.test(q.query)) { exp.push({ q: q.query, v: q.variables }); return { Page: { pageInfo: { hasNextPage: false }, media: [M(9301, ["Comedy"])] } }; }

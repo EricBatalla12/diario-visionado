@@ -34,7 +34,7 @@ export async function abre(alias, lista = null) {
   catch (err) { caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">断</div><p>No se pudo abrir el perfil.</p><p class="tenue">${esc(queFallo(err))}</p></div>`); return; }
   if (!d?.perfil) { document.title = "KIROKU 記録"; caja.innerHTML = marco(`<div class="vacio"><div class="vacio-jp">非公開</div><p>Este perfil no existe o no es público.</p></div>`); return; }
 
-  const p = { alias: texto(d.perfil.alias, 20), nombre: texto(d.perfil.nombre, 24) || "Operador", avatar: avatarFiable(d.perfil.avatar_url) || (d.perfil.avatar_url && d.perfil.avatar_url === emblemaFiable(d.perfil.emblema) ? d.perfil.avatar_url : null), marco: d.perfil.marco, fondo: d.perfil.fondo, banner: d.perfil.banner, emblema: d.perfil.emblema, titulo: d.perfil.titulo };
+  const p = { alias: texto(d.perfil.alias, 20), nombre: texto(d.perfil.nombre, 24) || "Alguien", avatar: avatarFiable(d.perfil.avatar_url) || (d.perfil.avatar_url && d.perfil.avatar_url === emblemaFiable(d.perfil.emblema) ? d.perfil.avatar_url : null), marco: d.perfil.marco, fondo: d.perfil.fondo, banner: d.perfil.banner, emblema: d.perfil.emblema, titulo: d.perfil.titulo };
   const c = d.cifras || {}, op = nivelDe(xpDe(c)), horas = n(c.minutos) / 60;
   const generos = (Array.isArray(d.generos) ? d.generos : []).filter((x) => Array.isArray(x) && typeof x[0] === "string").map((x) => [x[0].slice(0, 40), n(x[1])]).slice(0, 8);
   const favs = (Array.isArray(d.favoritos) ? d.favoritos : []).map((f) => ({ titulo: texto(f.titulo, 120), nota: f.nota == null ? null : n(+f.nota), tipo: f.tipo, media: saneaMedia(f.media) })).filter((f) => f.titulo).slice(0, 5);

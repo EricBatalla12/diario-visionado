@@ -24,8 +24,8 @@ const CAPITULOS = [
       texto: "Tu nivel, tu escaparate, tus estadísticas y tus logros. Con el lápiz ✎ cambias cada caja del escaparate." },
   ] },
   { jp: "友", nombre: "Gente", ruta: "operadores", pasos: [
-    { sel: ".ops-lista", titulo: "Gente", jp: "友",
-      texto: "Quién más usa KIROKU y vuestra afinidad. Y en ⋮, lo demás: ajustes, tus datos y este tutorial. Que lo disfrutes." },
+    { sel: ".ops", titulo: "Gente", jp: "友",
+      texto: "Lo que van viendo tus amigos, y quién más usa KIROKU, por afinidad contigo. Y en ⋮, lo demás: ajustes, tus datos y este tutorial. Que lo disfrutes." },
   ] },
 ];
 const PASOS = CAPITULOS.flatMap((c, k) => c.pasos.map((p) => ({ ...p, cap: k, ruta: p.ruta || c.ruta })));

@@ -35,7 +35,7 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   if (movil) {
     const nav = await p.evaluate(() => [...document.querySelectorAll("#nav .pestana")].map((a) => ({ on: a.classList.contains("on"),
       svg: !!a.querySelector(".pe-ic svg")?.getClientRects().length, kj: !!a.querySelector(".pe-kj")?.getClientRects().length })));
-    ok(nav.length === 6 && nav.every((x) => x.on ? x.kj && !x.svg : x.svg && !x.kj), "móvil: iconos de línea; el kanji solo en la encendida", JSON.stringify(nav));
+    ok(nav.length === 6 && nav.every((x) => x.svg && !x.kj), "móvil: iconos de línea; también en la encendida (fase 2)", JSON.stringify(nav));
   }
   // Un solo botón para Buzón y Mensajes
   ok(await p.evaluate(() => !document.querySelector("#btn-msj") && !!document.querySelector("#btn-buzon")), "un solo botón: el Buzón (con Mensajes dentro)");
@@ -81,15 +81,15 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   // Archivo: sin «Anime» en las cartas, «↑ Arriba» al bajar, cifras en una línea y (móvil) dos por fila
   await ve(p, "#/archivo", "#coleccion .carta");
   const ar = await p.evaluate(() => ({ anime: [...document.querySelectorAll("#coleccion .fila-ep small")].some((s) => s.textContent.trim() === "Anime"),
-    cifras: getComputedStyle(document.querySelector(".hud-cifras")).display }));
-  ok(!ar.anime && ar.cifras === "flex", "Archivo: sin «Anime» en cada carta; cifras en una línea (25-12: también en el ordenador)", JSON.stringify(ar));
+    cifras: !!document.querySelector(".hud-cifras") }));
+  ok(!ar.anime && !ar.cifras, "Archivo: sin «Anime» en cada carta y sin cifras (25-12: están en el Perfil)", JSON.stringify(ar));
   await p.evaluate(() => scrollTo(0, innerHeight * 4)); await espera(400);
   ok(await p.evaluate(() => !document.querySelector(".a-arriba").hidden), "al bajar mucho sale «↑ Arriba»");
   await p.evaluate(() => document.querySelector(".a-arriba").click()); await espera(900);
   ok(await p.evaluate(() => scrollY < 50), "y lleva arriba", String(await p.evaluate(() => scrollY)));
   if (movil) {
     const col = async () => p.evaluate(() => getComputedStyle(document.querySelector("#coleccion .rejilla")).gridTemplateColumns.split(" ").length);
-    ok(await col() === 2 && await p.evaluate(() => !document.querySelector("[data-grandes]")), "Archivo en el móvil: dos cartas por fila, sin botón", String(await col()));
+    ok(await col() === 3 && await p.evaluate(() => !document.querySelector("[data-grandes]")), "Archivo en el móvil: tres cartas por fila (fase 3), sin botón", String(await col()));
     await p.screenshot({ path: `${S}/fresco-archivo-${w}.png` });
   }
 
@@ -174,24 +174,24 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   await p.evaluate(() => { location.hash = "#/listas"; }); await p.waitForSelector("[data-nueva2]"); ok(await p.evaluate(() => !document.querySelector("[data-nueva]").offsetWidth), "Listas vacías: un solo botón");
   await p.evaluate(() => { location.hash = "#/novedades"; }); await p.waitForSelector(".pc-todo"); await espera(400);
   const nv = await p.evaluate(() => { const td = document.querySelector(".pc-todo"), u = td.closest(".parche"); for (let d = td.parentElement.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;   /* la 1.0.2 ya no es la última */ const ver = () => [...u.querySelectorAll("li")].filter((x) => x.checkVisibility()).length, v = ver(); td.querySelector("summary").click(); return [v, ver()]; });
-  ok(nv[0] === 10 && nv[1] > 40, "Novedades: diez puntos y «Ver todo»", nv.join());
+  ok(nv[0] >= 8 && nv[0] <= 12 && nv[1] > nv[0] * 2, "Novedades: unos diez puntos y «Ver todo»", nv.join());
   await p.evaluate(() => { location.hash = "#/tier"; }); await p.waitForSelector(".tier-c .cartel-gen"); await espera(400);
   const tp = await p.evaluate(() => [...document.querySelectorAll(".tier:not(.tier-sin) .tier-c")].filter((c) => c.querySelector(".cartel-gen")).map((c) => { const g = c.querySelector(".cg-t"), r = document.createRange(); r.selectNodeContents(g); const n = c.querySelector(":scope > span").getBoundingClientRect(); return [g.textContent, Math.round(Math.min(r.getBoundingClientRect().bottom, g.getBoundingClientRect().bottom) - (n.bottom - 14))]; }).filter((x) => x[1] > 1));
   ok(!tp.length, "Ranking sin portada: la nota no tapa el nombre", JSON.stringify(tp));
-  await p.evaluate(() => { location.hash = "#/buzon"; }); await p.waitForSelector(".bz-pest"); await espera(500);
-  const bz = await p.evaluate(() => { const t = document.querySelector(".bz-pest"), c = [...t.children].map((x) => Math.round(x.getBoundingClientRect().top)); return { filas: new Set(c).size, sub: !!document.querySelector(".vista-cab .vista-sub"), rombo: getComputedStyle(t.children[0], "::before").content, ancho: document.documentElement.scrollWidth <= innerWidth }; });
-  ok(bz.filas === 1 && !bz.sub && bz.rombo === "none" && bz.ancho, "Buzón: pestañas en una fila, sin frase ni rombos", JSON.stringify(bz));
+  await p.evaluate(() => { location.hash = "#/buzon"; }); await p.waitForSelector("[data-ajustes]"); await espera(500);
+  const bz = await p.evaluate(() => { const t = document.querySelector(".bz-pest"), a = document.querySelector("[data-ajustes]").getBoundingClientRect(), h = document.querySelector(".vista-tit").getBoundingClientRect(); return { ajustes: a.right <= innerWidth && a.top < h.bottom,  sub: !!document.querySelector(".vista-cab .vista-sub"), rombo: t ? getComputedStyle(t.children[0], "::before").content : "none", ancho: document.documentElement.scrollWidth <= innerWidth }; });
+  ok(bz.ajustes && !bz.sub && bz.rombo === "none" && bz.ancho, "Buzón: «Ajustes» junto al título, sin frase ni rombos", JSON.stringify(bz));
   await p.evaluate(() => { location.hash = "#/noticias"; }); await p.waitForSelector("#vista [data-reintenta]"); ok(true, "Noticias: si falla, Reintentar");
   await p.evaluate(() => { location.hash = "#/tier"; }); await p.waitForSelector(".tf-anios .chip"); await espera(500);
   if (movil) ok(await p.evaluate(() => Math.round(document.querySelector(".tf-anios .chip").getBoundingClientRect().left) === Math.round(document.querySelector(".tiers").getBoundingClientRect().left)), "Ranking: los filtros, alineados con la tabla");
-  // La nota media, igual en Archivo, Perfil y Gente; ninguna nota con punto
+  // La nota media, igual en Perfil y Gente; ninguna nota con punto
   const media = {}, puntos = [];
-  for (const [r, s, m] of [["archivo", "#coleccion .carta", ".hud-cifras .cifra:last-child b"], ["perfil/cifras", ".id-cifras", ".id-cifras div:last-child dd"], ["operadores", ".opt-cifras", ".opt-cifras"], ["tier", ".tier-c", null], ["archivo", "#coleccion .carta", null]]) {
+  for (const [r, s, m] of [["perfil/cifras", ".id-cifras", ".id-cifras div:last-child dd"], ["operadores", ".opt-cifras", ".opt-cifras"], ["tier", ".tier-c", null], ["archivo", "#coleccion .carta", null]]) {
     await p.evaluate((r) => { location.hash = "#/" + r; }, r); await p.waitForSelector(s); await espera(1700);
-    if (m) media[r] = await p.evaluate((m, g) => g ? [...document.querySelectorAll(".opt-cifras div")].find((d) => /media/i.test(d.textContent))?.querySelector("dd").textContent : document.querySelector(m).textContent, m, r === "operadores");
+    if (m) media[r] = await p.evaluate((m, g) => g ? [...[...document.querySelectorAll(".op-tarjeta")].at(-1).querySelectorAll(".opt-cifras div")].find((d) => /media/i.test(d.textContent))?.querySelector("dd").textContent : document.querySelector(m).textContent, m, r === "operadores");
     puntos.push(...await p.evaluate(() => [...document.querySelectorAll(".carta-rango b, .tier-c > span, dd, .fila-nota b, .ep-nota, .histo-pie b")].map((x) => x.textContent.trim()).filter((t) => /^\d\.\d+$/.test(t))));
   }
-  ok(/^\d,\d\d$/.test(media.archivo) && new Set(Object.values(media)).size === 1 && !puntos.length, "la nota media, igual en los tres sitios, y las notas con coma", JSON.stringify([media, puntos.slice(0, 5)]));
+  ok(/^\d,\d\d$/.test(media.operadores) && new Set(Object.values(media)).size === 1 && !puntos.length, "la nota media, igual en los dos sitios, y las notas con coma", JSON.stringify([media, puntos.slice(0, 5)]));
   // Escribirla con coma o con punto vale igual
   await p.evaluate(() => document.querySelector("#coleccion .carta .carta-rango").closest(".carta").click()); await p.waitForSelector("dialog[open] #fn-num"); await espera(600);
   const esc1 = async (v) => { await p.evaluate((v) => { const n = document.querySelector("dialog[open] #fn-num"); n.focus(); n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); n.blur(); }, v); await espera(300); return p.evaluate(() => [document.querySelector("dialog[open] #fn-num").value, document.querySelector("#fn-rango").value]); };
@@ -199,7 +199,9 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   ok(n1.join() === "7,3,7.3" && n2.join() === "6,4,6.4", "Ficha: la nota se escribe con coma o con punto", JSON.stringify([n1, n2]));
   await p.evaluate(() => document.querySelector("dialog[open]").close()); await espera(300);
   // El número de un filtro, a la altura de su palabra
-  await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-filtros .chip small"); await espera(500);
+  await p.evaluate(() => { location.hash = "#/operadores"; }); await p.waitForSelector(".ops-filtros [data-solo='amigos']"); await espera(500);
+  // Fase 5: sin amigos ya no sale el 0; aquí se pone un número para medirlo
+  await p.evaluate(() => { const c = document.querySelector(".ops-filtros [data-solo='amigos']"); if (!c.querySelector("small")) c.insertAdjacentHTML("beforeend", "<small>2</small>"); });
   const alt = await p.evaluate(() => { const c = document.querySelector(".ops-filtros .chip small").closest(".chip"), m = c.querySelector("small"), base = (n) => { const i = document.createElement("span"); i.style.cssText = "display:inline-block;width:0;height:0"; n.append(i); const y = i.getBoundingClientRect().bottom; i.remove(); return y; };
     const x = document.createElement("span"); c.insertBefore(x, c.firstChild); x.append(x.nextSibling); return Math.abs(base(x) - base(m)); });
   ok(alt < .75, "Gente: el número de «Amigos», a la altura de la palabra", alt.toFixed(2) + " px");

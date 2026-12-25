@@ -1,7 +1,7 @@
 /* ==========================================================================
    KIROKU 記録 — el orden (25-12, Eric: «haz esto para toda la web»)
    Se pone encima de kiroku.css y aparte.css. La identidad no se toca (logo,
-   kanji, serif, rayas, hexágonos, cortes, naranja); se quita el ruido:
+   kanji, serif, hexágonos, cortes, naranja); se quita el ruido:
    una letra menos, sin cajas dentro de cajas, sin etiquetas en mayúsculas
    separadas y con las portadas más grandes.
    Para volver a como era: quitar el <link> de css/orden.css de index.html
@@ -15,23 +15,18 @@ html body :is(.sel span, .cg-tipo, .extremos small, .fi-cifras small, .reg-etq, 
 small, .opt-privado, .bz-nota small, .dr-cifras dt, .dr-meses, .aniv-cifras dt, .nw-fuentes > span, .cp-centro span, .fv-d em, .pj-info em, .cm-et,
 .adm-u-c dt, .adm-cifras dt, .adm-tabla th, .ap-et, .gu-ver small, .fo-asomo-d small) { letter-spacing: 0; text-transform: none; font-size: 12px; }
 html body :is(.pc-cab small, .pc-sec h3, .resultado-cuenta, .btn-sagas, .fila-estado, .sinc-cifra small, .id-afin span, .logros-sub, .cal-dia h3 b,
-.tm-modos button, .cn-anade, .gc-etq, .cal-cab b, .gc-rejilla-pie, .album-cifras small, .set b, .album-orden, .fi-gen :is(span, .fi-ir), .fi-borra,
+.tm-modos button, .cn-anade, .gc-etq, .cal-cab b, .gc-rejilla-pie, .set b, .fi-gen :is(span, .fi-ir), .fi-borra,
 .fi-estados button, .reg-aldia, .ap-fila > span, .fa-ap > span:not(.fa-ap-barra), .cu-atemporal, .cu-meses button, .imp-ayuda summary, .soltar-caja b,
 .sgf-estados button, .pa-k, .pa-btns button, .aviso button, .ac-btn, .ac-visita span, .vis-acc button, .fa-estado, .priv-modo b, .priv-lista h3,
 .opt-priv b, .bz-txt, .fd-rot, .fd-nada, .ex-estudio span, .dr-dia h3, .nt-ep-in, .nt-ep h4, .nt-acc button, .rx-etq, .vo-antes summary, .ls-pend,
 .vt-ped-et, .wg-mas, .cs-fila h3, .ds-et, .cm-t-tit, .sem-cab small, .sem-col h3, .msj-nuevo-t, .qa-tipos button) { letter-spacing: 0; text-transform:
 none; font-size: 13px; }
-/* 1 · Una sola voz: los números y datos pequeños, en la letra de la interfaz. La mono queda en el teletipo */
-html body { --f-mono: "Chakra Petch", "Zen Kaku Gothic New", system-ui, sans-serif; }
-html body .teletipo, html body .tt-pista, html body .tt-pista * { font-family: "JetBrains Mono", monospace; }
-/* 2 · Las portadas se ven: las rayas siguen, más finas */
-html body .amb-crt { opacity: .45; }
 /* 3 · Un solo nivel: la sección es título y línea; caja, solo lo que se pulsa */
 html body #vista .hoy .panel, html body #vista .filtros.panel, html body #vista .id-op.panel:not(.fondo), html body #vista .wg.panel:not(.wg-favoritos, .wg-resena) { background: none; border-color: transparent; padding-left: 0; padding-right: 0; }
 html body #vista .hoy .panel.esquinas::before, html body #vista .hoy .panel.esquinas::after, html body #vista .id-op.esquinas:not(.fondo)::before, html body #vista .id-op.esquinas:not(.fondo)::after { display: none; }
 html body #vista .hoy .panel > .p-tit { align-items: center; margin-bottom: 16px; }
 html body #vista .hoy .panel > .p-tit > span { font-size: 26px; }
-html body #vista .hoy .panel > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--naranja); opacity: 1; width: auto; }
+html body #vista .hoy .panel > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--adorno); opacity: 1; width: auto; }
 html body #vista .hoy .panel > .p-tit > small { order: 2; font-size: 14px; }
 html body #vista .hoy .panel > .p-tit::after { content: ""; order: 3; flex: 1; height: 1px; background: var(--linea-2); }
 /* 4 · Hoy: lo que toca, grande */
@@ -54,11 +49,8 @@ html body .ms-lista li { padding: 0; border: 0; background: none; }
 html body .ms-lista b { font-size: 15px; } html body .ms-lista small { font-size: 13px; }
 html body .sel > span { font-size: 13px !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* 5 · Archivo: cifras en una línea, sin cajas, y los estados como texto */
-html body .cifra.panel { background: none; border: 0; padding: 0; } html body .cifra::after { display: none; }
-html body .cifra-et { letter-spacing: 0; text-transform: lowercase; font-size: 14px; }
-html body .cifra:first-child b { color: inherit; text-shadow: none; }
 html body .rotulo { border-bottom: 0; } html body .rotulo-n { order: 3; color: var(--texto-3); font-size: 14px; letter-spacing: 0; }
-html body .rotulo-m { order: 1; } html body .rotulo-jp { order: 2; font: 400 15px/1 var(--f-jp); color: var(--naranja); } html body .rotulo-c { order: 5; margin-left: 0; font-size: 14px; }
+html body .rotulo-m { order: 1; } html body .rotulo-jp { order: 2; font: 400 15px/1 var(--f-jp); color: var(--adorno); } html body .rotulo-c { order: 5; margin-left: 0; font-size: 14px; }
 html body .rotulo::after { content: ""; order: 4; flex: 1; height: 1px; background: var(--linea-2); align-self: center; }
 html body .carta-pie p { font-size: 12px !important; }
 /* 6 · Ficha: la portada manda, y el registro es una hoja, no cajas dentro de cajas */
@@ -77,12 +69,10 @@ html body .wg > h3 { font: 800 20px/1.1 var(--f-display) !important; letter-spac
 html body .ed-pest span { letter-spacing: 0; text-transform: none; font-size: 15px; }
 html body .chip { font-size: 14px; }
 @media (max-width: 720px) {
-  html body .hud-cifras { gap: 6px 14px; } html body .cifra-et { font-size: 13px; }
   html body #vista .hoy .panel > .p-tit > span { font-size: 24px; }
   html body .fi-banner { height: 150px; }
   html body .fi-cab { grid-template-columns: 124px minmax(0, 1fr); margin-top: -74px; }
   html body .fi-tit { padding-top: 84px; }
-  html body .pestana .pe-t { text-transform: none; letter-spacing: 0; font-size: 11.5px; }
 }
 html body .reg.fi-reg::before { opacity: .09; right: 0; }
 html body .reg.fi-reg { overflow: visible; }
@@ -101,32 +91,28 @@ html body .carta-estado { letter-spacing: 0; text-transform: none; font-size: 12
   html body .fi-papel { white-space: nowrap; }
 }
 @media (min-width: 721px) {
-  html body #vista .hoy .panel > .p-tit > span { font-size: 32px; }
+  html body #vista .hoy .panel > .p-tit > span { font-size: 28px; }
   html body .vh-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
   html body .vh-abre { grid-template-columns: 104px minmax(0, 1fr); gap: 20px; }
   html body .vh-img { width: 104px; height: 150px; } html body .vh-t > b { font-size: 19px; }
   html body .hoy { gap: 40px; }
-  html body .hud-cifras { display: flex; gap: 44px; margin: 26px 0 18px; }
-  html body .cifra.panel { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 8px; }
-  html body .cifra-et i { display: none; } html body .cifra b { margin: 0; font-size: 34px; } html body .cifra em { display: none; }
-  html body .rotulo-m { font-size: 38px; }
+  html body .rotulo-m { font-size: 30px; }
   html body .rejilla { gap: 20px 18px; }
   html body .fi-banner { height: 250px; }
   html body .fi-meta { gap: 4px 20px; align-items: center; } html body .fi-meta li { border: 0; padding: 0; } html body .fi-meta .fi-ir { padding: 0; margin: 0; }
   html body .fi-cierra { margin-top: -238px; }
-  html body .btn-buzon, html body .cab .op { box-shadow: none; }
-  html body .id-cifras dd { font-size: 30px; }
+    html body .id-cifras dd { font-size: 30px; }
 }
 html body #vista .wg.panel { overflow: visible; } html body #vista .wg:is(.wg-favoritos, .wg-resena) { overflow: hidden; }
 html body #vista .wg:not(.wg-favoritos, .wg-resena) .wg-lapiz { right: 0; margin-right: 0; }
 @media (max-width: 720px) { html body .fi-cierra { margin-top: -142px; } }
 /* 8 · El resto de pantallas: cada sección es su título, su kanji y una línea.
    Siguen siendo caja las cosas (una persona, una lista, un diálogo), no las secciones */
-html body #vista .panel:is(.p-sinc, .p-radar, .p-notas, .p-meses, .p-logros, .p-estudios, .p-diario, .p-priv, .ed-panel, .pb-panel, .ops-voto, .ops-feed, .sem, .inv, .cp-panel, .ay-tema, .lg-sec, .album-sets, .album-cifras, .adm-graf, .adm-pozo, .ex-filtros, .mz, .ls-cab, .cm-busca, .parche) { background: none; border-color: transparent; padding-left: 0; padding-right: 0; box-shadow: none; }
-html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .album-cifras, .ls-cab, .parche).esquinas:is(*, *)::before, html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .album-cifras, .ls-cab, .parche).esquinas::after { display: none; }
+html body #vista .panel:is(.p-sinc, .p-radar, .p-notas, .p-meses, .p-logros, .p-estudios, .p-diario, .p-priv, .ed-panel, .pb-panel, .ops-voto, .ops-feed, .sem, .inv, .cp-panel, .ay-tema, .lg-sec, .adm-graf, .adm-pozo, .ex-filtros, .fpo, .terminados, .mz, .ls-cab, .cm-busca, .parche) { background: none; border-color: transparent; padding-left: 0; padding-right: 0; box-shadow: none; }
+html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .ls-cab, .parche).esquinas:is(*, *)::before, html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .ls-cab, .parche).esquinas::after { display: none; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit { align-items: center; margin-bottom: 16px; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > span:first-child { font-size: 24px; }
-html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--naranja); opacity: 1; width: auto; }
+html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--adorno); opacity: 1; width: auto; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > small { order: 2; font-size: 13px; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit::after { content: ""; order: 3; flex: 1 1 20px; height: 1px; background: var(--linea-2); }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > :is(.btn, button, a, .enlace) { order: 4; margin-left: 0; }
@@ -137,13 +123,14 @@ html body #vista .panel > .p-tit > i { flex: none; white-space: nowrap; }
 html body .btn-filtros, html body .tier-filtros .chip { letter-spacing: 0; text-transform: none; font-size: 14px; }
 html body #vista .id-op.panel:not(.fondo) { padding-top: 10px; padding-bottom: 10px; }
 html body .pf-pest { margin-bottom: 26px; }
+html body .al-pest { margin: 0; }
+html body .al-pest .ed-pest { text-transform: none; letter-spacing: .02em; font-size: 14.5px; }
 /* Logros: brilla el hexágono, no la caja */
 html body .logros { gap: 18px 24px; }
 html body .logro, html body .logro.hecho { border: 0; background: none; padding: 0; gap: 14px; }
 html body .logro b { font-size: 15px; } html body .logro small { font-size: 13px; } html body .logro em { font-size: 12px; }
 /* Ranking: cada rango es su letra y una línea */
 html body .tier { background: none; border-width: 0 0 1px; }
-@media (max-width: 300px) { html body .btn-filtros { font-size: 0; } }
 @media (min-width: 721px) { html body .tier-items { gap: 8px; padding: 10px 12px; } }
 /* Editar: cada apartado respira */
 html body .cs-fila + .cs-fila { margin-top: 26px; } html body .cs-fila h3 { font-size: 15px; font-family: var(--f-hud); color: var(--texto); } html body .cs-fila h3 em { font-size: 13px; font-weight: 400; }
@@ -156,7 +143,7 @@ html body .fi-atemp { white-space: nowrap; }
 html body .fi-alta .fi-estados { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 720px) { html body .fi-alta .fi-estados { grid-template-columns: repeat(2, minmax(0, 1fr)); } html body .fi-alta .fi-atemp { grid-column: 1 / -1; }
   html body .logros { gap: 18px; } }
-html body #vista .ops-lado .panel { padding-top: 0; }
+html body #vista .ops-lado .panel:not(.op-tarjeta) { padding-top: 0; }
 /* Añadir: sin caja, como «Tu registro», y con su mayúscula inicial */
 html body .fi-reg.fi-alta { background: none; border-color: transparent; padding-left: 0; padding-right: 0; }
 html body .fi-reg.fi-alta::before, html body .fi-reg.fi-alta::after { display: none; }
@@ -171,7 +158,6 @@ html body .id-acc .btn { gap: 4px; }
   html body .pa-f > .pa-nota { grid-column: 3; grid-row: 1; }
   html body .pa-f > .pa-t:not(:has(+ .pa-nota)) { grid-column: 2 / -1; }
   html body .pa-f > :is(.pa-btns, .pa-k) { grid-column: 2 / -1; }
-  html body .album-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 12px 10px; }
 }
 /* El banner lleva proporción fija: al hacerlo más alto se salía por la derecha */
 html body .fi-banner { aspect-ratio: auto; width: auto; min-width: 0; max-width: 100%; }
@@ -179,7 +165,8 @@ html body .fi-banner { aspect-ratio: auto; width: auto; min-width: 0; max-width:
 html body #vista .wg.panel.wg-cartas.wg-cartas { padding-left: 14px; padding-right: 14px; }
 html body #vista .wg.panel.wg-cartas.wg-cartas > h3 { margin-left: -14px; }
 html body .reg.fi-reg { overflow-x: clip; }
-@media (max-width: 720px) { html body .pa-btns { flex-wrap: wrap; } }
+@media (max-width: 720px) { html body .pa-btns { flex-wrap: wrap; } html body .pa-btns button { padding-inline: 7px; } }
+@media (max-width: 380px) { html body .pa-f > .pa-btns { grid-column: 1 / -1; } }   /* los cuatro en una fila */
 @media (max-width: 340px) { html body .fi-alta .fi-estados button i { display: none; } html body .fi-alta .fi-atemp i { display: inline; min-width: 0; } }
 @media (max-width: 720px) {
   /* El título de cada sección, en una línea: si no cabe todo, cede el dato, no el título */
@@ -190,3 +177,59 @@ html body .reg.fi-reg { overflow-x: clip; }
 }
 /* El número de un filtro, a la altura de su palabra (Eric, 22-12) */
 html body .chip small { font-size: 13px; }
+
+/* 10 · Fase 2 (25-12, Eric): lo que se pulsa con el dedo, 44 × 44 como poco. En el
+   móvil, en la tableta y en cualquier pantalla táctil; con ratón, como estaba.
+   Lo que no puede crecer sin mover la ficha (＋ sobre una portada, ✎, «Ver más»)
+   crece solo en la zona que responde (::after) */
+@media (max-width: 1023px), (pointer: coarse) {
+  html body :is(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .cn-anade, .gch-pozo, .gch-modo, .banner, .fi-solo, .fi-borra, .nt-abre, .reg-estados button,
+    .fi-estados button, .sgf-estados button, .rgp button, .pf-pest a, .pf-pest button, .fd-p, .fd-mas, .sg-aviso, .sg-todo, .cu-meses button, .cu-atemporal, .cu-anio button, .rx-e, .rx-mas, .vis-acc button, .ls-pend,
+    .aviso button, .chip-quita, .resultado-cuenta .enlace, .ex-puestos .enlace, .fpo-fallo .enlace, .pa-btns button, .menu button, .menu a, .menu summary, #vista details > summary, .visita-sal, .tm-modos button, .nw-fuente, .reg-aldia, .mini, .set) { min-height: 44px; }
+  html body :is(.chip, .chips-mini button, .btn, .rx-e, .rx-mas, .cu-meses button, .pa-btns button) { min-width: 44px; }
+  html body :is(.menu button, .menu a, .menu summary, .mini) { align-items: center; }
+  html body .menu .menu-ver a { min-height: 0; }
+  html body .mini { padding-block: 0; }
+  html body :is(.reg-paso button, .reg-dial .fn-paso, .fn-paso, .c3-flecha, .fi-cierra, .cu-que) { width: 44px; height: 44px; min-width: 44px; }
+  html body .dial-pista .enlace { min-height: 44px; min-width: 44px; font-size: 13px; }
+  html body :is(.campo-busca, .paso, .cu-anio) { height: 44px; }
+  html body .conmuta { height: 46px; }   /* 44 y su borde */
+  html body .conmuta :is(button, a) { width: 44px; }
+  /* estas filas fijaban su alto con dos clases */
+  html body :is(.filtros-fila, .ar-mas) :is(.campo-busca, .btn-sagas, .btn-filtros), html body .tier-filtros .chip, html body :is(.id-acc, .ed-acc, .qv-fila) :is(.btn, .qv-boton) { height: auto; min-height: 44px; }
+  html body .cab-der > * { flex-shrink: 0; }
+  html body .campo-busca input { height: 42px; }
+  html body .reg-paso input { min-width: 44px; height: 44px; }
+  html body :is(.gch-tk summary, .gch-frag) { height: auto; min-height: 44px; align-items: center; }
+  html body .gch-frag .btn { height: 44px; margin-block: -1px; font-size: 13px; }
+  html body .t-anade { width: 44px; height: 44px; }
+  html body .t-carta:has(.t-anade) .carta-pie { padding-right: 58px; }
+  html body .fi-donde { min-height: 44px; }   /* lo que miden sus botones: al llegar no se mueve nada */
+  /* al saltar a un apartado de la ficha, que no quede debajo del ✕, que va fijo */
+  html body dialog.ficha { scroll-padding-top: 60px; }
+  html body .fi-gen { gap: 6px; }
+  html body .fi-gen .fi-ir { min-height: 32px; }
+  html body :is(.fi-gen .fi-ir, .fi-meta .fi-ir, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton) { position: relative; }
+  html body .t-ya { overflow: visible; }
+  html body :is(.fi-gen .fi-ir, .t-ya, .sg-anade, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .kc-cambia, .kc-busca)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+}
+@media (max-width: 340px) {
+  html body .conmuta :is(button, a) { width: 40px; }
+  /* con la letra muy grande: el ＋ mide 40 a la vista (44 al dedo) para no pisar el título */
+  html body .t-anade { width: 40px; height: 40px; }
+  html body .t-anade::after { content: ""; position: absolute; inset: -3px; }
+  html body .t-carta:has(.t-anade) .carta-pie { padding: 10px 50px 12px 8px; }
+}
+/* En la tableta, la barra de abajo se comía Invocar: se queda pegado encima, como en el móvil */
+@media (min-width: 721px) and (max-width: 1023px) {
+  html body .gacha > .invocar-x { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 30; padding: 8px 0 10px; background: linear-gradient(transparent, rgba(6, 6, 9, .96) 22%); }
+  html body .gacha { display: flex; flex-direction: column; align-items: stretch; }
+  html body .gacha-lado { display: contents; }
+  html body .gacha > .invocar-x { order: 9; }
+}
+
+html body .sel .dsp-v { font-size: 14px; }
+@media (max-width: 720px) { html body .cp-mas { display: none; } }
+@media (max-width: 720px) { html body .fpo-g .t-carta h3 { font-size: 13px; } }   /* junto al ＋ se cortaban palabras */
+/* 11 · Fase 3 (25-12, Eric): con la letra muy grande, dos cartas por fila */
+@media (max-width: 340px) { html body #coleccion .rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

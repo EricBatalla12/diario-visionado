@@ -1,13 +1,14 @@
 // 05 · TEMPORADA — lo que sigues en emisión con la cuenta atrás al próximo
 // episodio, y el catálogo de la temporada de AniList para apuntarte cosas.
 // Desde la 0.9.3 (B14), la pestaña «Explorar»: todo AniList con filtros.
-import { esc, cartel, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES, ESTADOS, legible, queFallo } from "../ui.js";
-import { entradas, porMedia, anade, actualiza, yoMismo } from "../almacen.js";
+import { esc, cartel, chipQuita, conservaFoco, ANCHO_CARTA, cuentaAtras, FORMATOS, tituloApi, aviso, genero, tipoDe, GENEROS_ES, ESTADOS, legible, queFallo } from "../ui.js";
+import { entradas, porMedia, anade, actualiza, yoMismo, sinSaga } from "../almacen.js";
 import { recientes, haceDias, quitados, quita } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
 import { generosFuera, escondido, ponGenerosFuera, alCambiar as alCambiarPrefs, hayPreferencias } from "../preferencias.js";
 import { reglaEstado } from "../progreso.js";
 import * as Verlo from "../verlo.js";
+import { paraTi, paraTiYa, semillas } from "../para-ti.js";
 import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar, explorar, ORDENES, papeles, recomendaciones } from "../anilist.js";
 
 let sel = temporadaActual();
@@ -18,6 +19,8 @@ let reloj = null;
 // filtro rápido que dura mientras no recargues (`modo`)
 const CLAVE_EXP = "kiroku:explora";
 let modo = "explorar", filtros = {};
+// Se llega desde la ficha (un género, un estudio…): lo primero es lo que se busca
+let desdeFicha = false;
 try { localStorage.removeItem("kiroku:temporada-modo"); filtros = JSON.parse(localStorage.getItem(CLAVE_EXP) || "{}") || {}; } catch {}
 
 
@@ -28,12 +31,35 @@ export function pinta(raiz, { abreFicha }) {
   const acabados = recientes(entradas()).filter((e) => !fuera.has(e.mediaId));
   const t = TEMPORADAS[sel.i], hoy = temporadaActual(), esHoy = sel.i === hoy.i && sel.anio === hoy.anio;
 
+  // Fase 3 (25-12, Eric): los dos accesos en una fila; luego, lo que es para ti; y
+  // después, lo popular. En «Esta temporada» y en la mezcla, solo lo suyo.
+  const filas = modo === "explorar" && !desdeFicha;
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Explorar</span><i>探索</i></h1>
   </header>
 
-  ${acabados.length ? `<section class="panel emision terminados">
+  <div class="ex-esta-caja">
+    <button class="ex-esta ${modo === "temporada" ? "on" : ""}" data-esta aria-pressed="${modo === "temporada"}">
+      <i aria-hidden="true">${t.jp}</i>
+      <span><b>${modo === "temporada" && !esHoy ? `${t.nombre} ${sel.anio}` : "Esta temporada"}</b>
+        <small>${modo === "temporada" ? "Pulsa para volver a todo" : `${TEMPORADAS[hoy.i].nombre} ${hoy.anio}: lo que se emite ahora`}</small></span>
+    </button>
+    <button class="ex-esta ${modo === "mezcla" ? "on" : ""}" data-mezcla aria-pressed="${modo === "mezcla"}">
+      <i aria-hidden="true">混</i>
+      <span><b>Mezcla</b><small>${modo === "mezcla" ? "Pulsa para volver a todo" : "Elige 2 o 3 títulos y te recomienda parecidos"}</small></span>
+    </button>
+    ${modo === "temporada" ? `<div class="selector-temp">
+      <button class="btn-icono" data-mueve="-1" aria-label="Temporada anterior">◀</button>
+      <div class="st-actual"><b>${t.nombre}</b><span>${sel.anio}</span></div>
+      <button class="btn-icono" data-mueve="1" aria-label="Temporada siguiente">▶</button>
+    </div>` : ""}
+  </div>
+
+  ${filas ? `<section class="panel fpo" id="para-ti" aria-label="Para ti"></section>
+  <section class="panel fpo" id="continua" aria-label="Siguientes temporadas"></section>` : ""}
+
+  ${filas && acabados.length ? `<section class="panel emision terminados">
     <h2 class="p-tit"><span>Ya terminados</span><i>完結</i><small>${acabados.length}</small>${acabados.length > 1 ? `<button type="button" class="enlace tm-quita-todos" data-tm-quita-todos>Quitar todos</button>` : ""}</h2>
     <p class="tm-nota">Pendientes que esperaban a que acabase la emisión. Ya puedes verlos de tirón.</p>
     <div class="emision-lista">${acabados.map((e) => `
@@ -46,24 +72,6 @@ export function pinta(raiz, { abreFicha }) {
         <button type="button" class="tm-quita" data-tm-quita="${+e.mediaId}" aria-label="Quitar «${esc(e.titulo)}» de aquí" title="Quitar de aquí (sigue en Pendiente)">✕</button>
       </div>`).join("")}</div>
   </section>` : ""}
-
-  <div id="continua"></div>
-
-  <!-- Esta temporada (0.9.9, Eric 12-12): un filtro rápido de Explorar, pero
-       que se vea mucho -->
-  <div class="ex-esta-caja">
-    <button class="ex-esta ${modo === "temporada" ? "on" : ""}" data-esta aria-pressed="${modo === "temporada"}">
-      <i aria-hidden="true">${t.jp}</i>
-      <span><b>${modo === "temporada" && !esHoy ? `${t.nombre} ${sel.anio}` : "Esta temporada"}</b>
-        <small>${modo === "temporada" ? "Pulsa para volver a todo AniList" : `${TEMPORADAS[hoy.i].nombre} ${hoy.anio}: lo que se emite ahora`}</small></span>
-    </button>
-    <button class="btn ex-mezcla ${modo === "mezcla" ? "on" : ""}" data-mezcla aria-pressed="${modo === "mezcla"}" title="Elige 2 o 3 de tu archivo y te recomienda"><i aria-hidden="true">混</i>Haz una mezcla</button>
-    ${modo === "temporada" ? `<div class="selector-temp">
-      <button class="btn-icono" data-mueve="-1" aria-label="Temporada anterior">◀</button>
-      <div class="st-actual"><b>${t.nombre}</b><span>${sel.anio}</span></div>
-      <button class="btn-icono" data-mueve="1" aria-label="Temporada siguiente">▶</button>
-    </div>` : ""}
-  </div>
 
   <div id="ex-cuerpo"></div>`;
 
@@ -101,7 +109,10 @@ export function pinta(raiz, { abreFicha }) {
     raiz.querySelectorAll("[data-en]").forEach((r) => (r.textContent = cuentaAtras(+r.dataset.en - Date.now() / 1000)));
   }, 30000);
 
-  continua(raiz.querySelector("#continua"), abreFicha);
+  if (filas) {
+    pintaParaTi(raiz.querySelector("#para-ti"), abreFicha);
+    continua(raiz.querySelector("#continua"), abreFicha);
+  }
   const cuerpo = raiz.querySelector("#ex-cuerpo");
   if (modo === "temporada") {
     cuerpo.innerHTML = `<section id="catalogo">${ESQUELETO}</section>`;
@@ -110,7 +121,44 @@ export function pinta(raiz, { abreFicha }) {
   else pintaExplorar(cuerpo, { abreFicha });
 }
 
-// ── Continúa… ────────────────────────────────────────────────────────────
+// ── Filas de portadas (fase 3) ───────────────────────────────────────────
+// Una fila que se desliza. Mientras carga, sus huecos ya ocupan lo mismo; si no hay
+// nada que enseñar, la sección se va; si AniList falla, lo dice y deja reintentar.
+const cabFila = (tit, jp, extra = "") => `<h2 class="p-tit"><span>${tit}</span><i>${jp}</i>${extra}</h2>`;
+const huecos = (clase) => `<div class="fpo-fila ${clase}" aria-busy="true" aria-label="Cargando">${'<div class="fpo-c esq-carta"><i></i><b></b><b></b></div>'.repeat(9)}</div>`;
+function falloFila(caja, cab, err, repite) {
+  caja.innerHTML = `${cab}<p class="fpo-fallo">${esc(queFallo(err))} <button class="enlace" data-reintenta>Reintentar</button></p>`;
+  caja.querySelector("[data-reintenta]").addEventListener("click", repite);
+}
+
+// «Para ti»: el cálculo, en para-ti.js
+async function pintaParaTi(caja, abreFicha) {
+  if (!semillas()?.mejores.length) return caja.remove();
+  const cab = cabFila("Para ti", "おすすめ", "<small>según tus notas</small>");
+  let l = paraTiYa(yoMismo().id);
+  if (!l) {
+    caja.innerHTML = cab + huecos("fpo-g");
+    try { l = await paraTi(yoMismo().id); }
+    catch (err) { if (caja.isConnected) falloFila(caja, cab, err, () => pintaParaTi(caja, abreFicha)); return; }
+    if (!caja.isConnected) return;
+  }
+  if (!l?.length) return caja.remove();
+  caja.innerHTML = cab + `<div class="fpo-fila fpo-g">${l.map(({ media, por }) => `<div class="fpo-c">${tarjeta(media)}<p class="fpo-por" title="${esc(por.join(" · "))}">Porque te gustó ${esc(por[0])}</p></div>`).join("")}</div>`;
+  caja.onclick = (ev) => {
+    const b = ev.target.closest("[data-anade]"), a = ev.target.closest("[data-abre]");
+    const m = l.find((x) => x.media.id === +(b?.dataset.anade || a?.dataset.abre))?.media;
+    if (!m) return;
+    const ya = porMedia(m.id);
+    if (ya) return abreFicha(ya.uid);
+    if (!b) return abreFicha(null, m);
+    const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
+    avisaPendiente(e);
+    b.closest(".t-carta").classList.add("t-tuyo"); b.closest(".t-carta").style.setProperty("--c", ESTADOS[e.estado].color);
+    b.outerHTML = botonYa(m.id, e);
+  };
+}
+
+// ── Siguientes temporadas (hasta el 25-12, «Continúa») ───────────────────
 // La siguiente temporada de las sagas que sigues: lo que está en emisión o
 // anunciado, que aún no tienes y que va después de la última que has visto
 // (o estás viendo). Sale de las mismas relaciones que agrupan las sagas.
@@ -121,17 +169,26 @@ const ESQUELETO = `<div class="rejilla temp esqueleto" aria-busy="true" aria-lab
 const PROXIMA = new Set(["RELEASING", "NOT_YET_RELEASED"]);
 const SEASON_ES = Object.fromEntries(TEMPORADAS.map((t) => [t.id, t.nombre]));
 const tituloNodo = (n) => n.title?.english || n.title?.romaji || n.title?.native || "";
-const VISIBLES = 6;
-const CLAVE_CONTINUA = "kiroku:continua-plegada";
-let continuaPlegada = false, continuaTodas = false;
-try { continuaPlegada = localStorage.getItem(CLAVE_CONTINUA) === "1"; } catch {}
+// Cuántas hubo la última vez: si no había ninguna, se busca sin enseñar huecos
+const CLAVE_SIG = "kiroku:siguientes";
+let sagasDe = null;   // las últimas, en memoria: al volver a la pestaña se pinta sin esperas
+const huboSiguientes = () => { try { return localStorage.getItem(CLAVE_SIG) !== "0"; } catch { return true; } };
 
 async function continua(caja, abreFicha) {
   const mias = entradas().filter((e) => e.mediaId && e.media?.saga);
-  if (!mias.length) return;
-  let s;
-  try { s = await sagas([...new Set(mias.map((e) => e.mediaId))], { fondo: true }); } catch { return; }
-  if (!caja.isConnected) return;
+  // Las sagas se calculan tras entrar; al acabar, la app repinta la vista
+  const faltan = !mias.length && sinSaga().length;
+  if (!mias.length && !faltan) return caja.remove();
+  const cab = (n) => cabFila("Siguientes temporadas", "続き", `<small>${n ? `${n}<span class="cp-mas"> de lo que ya has visto</span>` : "buscando…"}</small>`);
+  const ids = [...new Set(mias.map((e) => e.mediaId))], firma = ids.join();
+  let s = sagasDe?.firma === firma && Date.now() - sagasDe.t < 36e5 ? sagasDe.s : null;
+  if (!s) { caja.hidden = !huboSiguientes(); caja.innerHTML = cab(0) + huecos("fpo-p"); }
+  if (faltan) return void setTimeout(() => caja.isConnected && caja.remove(), 60000);   // si AniList no contesta, no se queda buscando
+  if (!s) {
+    try { s = await sagas(ids, { fondo: true }); sagasDe = { firma, s, t: Date.now() }; }
+    catch (err) { if (caja.isConnected) falloFila(caja, cabFila("Siguientes temporadas", "続き"), err, () => continua(caja, abreFicha)); return; }
+    if (!caja.isConnected) return;
+  }
 
   const items = [], hechas = new Set();
   for (const e of mias) {
@@ -147,53 +204,44 @@ async function continua(caja, abreFicha) {
     const sig = x.cadena.slice(ultima + 1).find((n) => !porMedia(n.id) && PROXIMA.has(n.status) && n.format !== "MUSIC" && pp.get(n.id)?.p === "c");
     if (sig) items.push({ n: sig, tras: x.cadena[ultima], cuando: sig.nextAiringEpisode?.airingAt || Infinity });
   }
-  if (!items.length) { caja.innerHTML = ""; return; }
+  try { localStorage.setItem(CLAVE_SIG, String(items.length)); } catch {}
+  if (!items.length) return caja.remove();
   items.sort((a, b) => a.cuando - b.cuando || a.n.inicio - b.n.inicio);
 
   const ahora = Date.now() / 1000;
+  const falta = (p) => { const d = Math.floor((p.airingAt - ahora) / 86400); return d > 1 ? `en ${d} días` : `en ${cuentaAtras(p.airingAt - ahora)}`; };
   const estado = (n) => {
     const p = n.nextAiringEpisode;
-    if (n.status === "RELEASING") return p ? `En emisión · EP ${p.episode} en ${cuentaAtras(p.airingAt - ahora)}` : "En emisión";
-    if (p) return `Empieza en ${cuentaAtras(p.airingAt - ahora)}`;
+    if (n.status === "RELEASING") return p ? `Ep. ${p.episode} ${falta(p)}` : "En emisión";
+    if (p) return falta(p).replace(/^e/, "E");
     const anio = n.seasonYear || (n.inicio < 99990000 ? Math.floor(n.inicio / 10000) : null);
-    return n.season && n.seasonYear ? `Próximamente · ${SEASON_ES[n.season]} ${n.seasonYear}` : anio ? `Próximamente · ${anio}` : "Anunciada, sin fecha";
+    return n.season && n.seasonYear ? `${SEASON_ES[n.season]} ${n.seasonYear}` : anio ? String(anio) : "Sin fecha aún";
   };
-  const vistos = continuaTodas ? items : items.slice(0, VISIBLES);
-  caja.innerHTML = `<section class="panel emision continua ${continuaPlegada ? "plegada" : ""}">
-    <h2 class="p-tit"><button class="em-pliega" data-pliega-cn aria-expanded="${!continuaPlegada}" aria-controls="continua-lista">
-      <span>Continúa</span><i>続き</i><small>${items.length}</small><b aria-hidden="true">▾</b></button></h2>
-    <div class="emision-lista" id="continua-lista" ${continuaPlegada ? "hidden" : ""}>${vistos.map(({ n, tras }) => `
-      <div class="em-item cn-item" style="--tinte:${esc(n.coverImage?.color || "var(--naranja)")}">
-        <button class="cn-abre" data-cn="${n.id}">
-          <div class="em-img">${n.coverImage?.large ? `<img src="${esc(n.coverImage.large)}" alt="" loading="lazy">` : ""}</div>
-          <div class="em-t"><b>${esc(tituloNodo(n))}</b><small>${esc(estado(n))}</small><small class="cn-tras">Sigue a «${esc(tituloNodo(tras))}»</small></div>
-        </button>
-        <button class="cn-anade" data-cn-anade="${n.id}" title="Añadir a pendientes">＋ Pendiente</button>
-      </div>`).join("")}
-      ${items.length > VISIBLES ? `<button class="enlace cn-mas" data-cn-mas>${continuaTodas ? "Ver menos" : `Ver las ${items.length}`}</button>` : ""}</div>
-  </section>`;
+  caja.hidden = false;
+  caja.innerHTML = cab(items.length) + `<div class="fpo-fila fpo-p">${items.map(({ n, tras }) => { const tit = esc(tituloNodo(n)); return `
+    <div class="fpo-c">
+      <button class="fpo-abre" data-cn="${n.id}" title="Sigue a «${esc(tituloNodo(tras))}»">
+        <span class="fpo-img">${cartel({ titulo: tituloNodo(n), tipo: "anime", media: n })}</span><b>${tit}</b><small>${esc(estado(n))}</small>
+      </button>
+      <button class="t-anade" data-cn-anade="${n.id}" title="Añadir a pendientes" aria-label="Añadir «${tit}» a pendientes">＋</button>
+    </div>`; }).join("")}</div>`;
 
   // La ficha de la saga es corta: para abrirla o añadirla se pide la completa
   const completa = async (id) => (await refrescar([id]))[0];
   caja.onclick = async (ev) => {
-    if (ev.target.closest("[data-pliega-cn]")) {
-      continuaPlegada = !continuaPlegada;
-      try { localStorage.setItem(CLAVE_CONTINUA, continuaPlegada ? "1" : "0"); } catch {}
-      return continua(caja, abreFicha);
-    }
-    if (ev.target.closest("[data-cn-mas]")) { continuaTodas = !continuaTodas; return continua(caja, abreFicha); }
-    const a = ev.target.closest("[data-cn]"), b = ev.target.closest("[data-cn-anade]");
+    const a = ev.target.closest("[data-cn]"), b = ev.target.closest("[data-cn-anade], [data-anade]");
     if (!a && !b) return;
-    const id = +(a || b).dataset[a ? "cn" : "cnAnade"];
+    const id = +(a ? a.dataset.cn : b.dataset.cnAnade || b.dataset.anade);
     const ya = porMedia(id);
     if (ya) return abreFicha(ya.uid);
     if (a) return abrePrevia(items.find((x) => x.n.id === id).n);
-    (a || b).disabled = true;
+    b.disabled = true;
     let m;
-    try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + legible(err)); (a || b).disabled = false; return; }
-    if (!m) { aviso("AniList no lo encuentra."); return; }
+    try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + legible(err)); b.disabled = false; return; }
+    if (!m) { aviso("AniList no lo encuentra."); b.disabled = false; return; }
     const e = porMedia(id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
     avisaPendiente(e);
+    b.outerHTML = botonYa(id, e);
   };
 }
 
@@ -292,7 +340,7 @@ function tarjeta(m, por = null) {
   const total = m.format !== "MOVIE" ? m.episodes : null;
   return `<article class="carta holo t-carta ${ya ? "t-tuyo" : ""}" style="--tinte:${esc(m.coverImage?.color || "#ff6b1a")}${ya ? `;--c:${ESTADOS[ya.estado]?.color || "var(--verde)"}` : ""}">
     <div class="carta-marco" data-abre="${m.id}" role="button" tabindex="0">
-      <div class="carta-img">${cartel(falso)}</div>
+      <div class="carta-img">${cartel(falso, { sizes: ANCHO_CARTA })}</div>
       <div class="carta-brillo"></div>
       ${m.averageScore ? `<span class="carta-comunidad">${(m.averageScore / 10).toFixed(1).replace(".", ",")}</span>` : ""}
       ${sig ? `<span class="carta-emision" title="${total ? `Episodio ${sig.episode} de ${total}` : `Episodio ${sig.episode}; total sin confirmar`}">EP ${sig.episode}${total ? `/${total}` : ""} · ${cuentaAtras(sig.airingAt - Date.now() / 1000)}</span>`
@@ -321,7 +369,7 @@ export function ir(d) {
   if (Number.isInteger(d?.estudio?.id) && d.estudio.id > 0) { f.estudio = `${d.estudio.id}|${String(d.estudio.nombre || "").slice(0, 80)}`; f.tipo = ""; }
   filtros = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
   try { localStorage.setItem(CLAVE_EXP, JSON.stringify(filtros)); } catch {}
-  modo = "explorar"; sel = temporadaActual();   // si antes se fue a otra temporada, «Esta temporada» vuelve a ser la de ahora
+  modo = "explorar"; desdeFicha = true; sel = temporadaActual();   // si antes se fue a otra temporada, «Esta temporada» vuelve a ser la de ahora
 }
 
 // ── Explorar (0.9.3, B14; desde la 0.9.9 es la vista entera) ─────────────
@@ -339,6 +387,10 @@ function pintaExplorar(raiz, { abreFicha }) {
   const anios = Object.fromEntries(Array.from({ length: ANIO_MAX - 1959 }, (_, i) => [String(ANIO_MAX - i), String(ANIO_MAX - i)]));
   // Con un estudio (AG), AniList solo deja ordenar: los demás filtros no se ofrecen
   const estudio = filtros.estudio ? String(filtros.estudio).split("|").slice(1).join("|") || "este estudio" : "";
+  // Los filtros puestos, cada uno en un chip que se quita (en el móvil no se veían)
+  const puestos = [["genero", filtros.genero && genero(filtros.genero)], ["anio", filtros.anio], ["formato", filtros.formato && (FORMATOS[filtros.formato] || filtros.formato)],
+    ["estado", ESTADOS_AL[filtros.estado]], ["pais", PAISES[filtros.pais]], ["orden", filtros.orden && `Orden: ${ORDENES[filtros.orden]}`],
+    ["ocultar", filtros.ocultar && "Sin lo que ya tengo"], ["plat", filtros.plat && "En mis plataformas"]].filter(([, x]) => x);
   if (estudio) {
     raiz.innerHTML = `
   <section class="panel ex-filtros ex-con-estudio" aria-label="Filtros">
@@ -349,10 +401,10 @@ function pintaExplorar(raiz, { abreFicha }) {
   </section>
   <section id="catalogo" class="ex-res">${ESQUELETO}</section>`;
   } else raiz.innerHTML = `
+  <h2 class="p-tit ex-tit"><span>${puestos.length ? "Resultados" : "Populares"}</span>${puestos.length ? "" : "<i>人気</i>"}</h2>
   <section class="panel ex-filtros ${exAbiertos ? "abiertos" : ""}" aria-label="Filtros">
     <div class="chips ex-tipo" role="group" aria-label="Tipo">${[["ANIME", "Anime"], ["MANGA", "Manga"]].map(([k, t]) => `<button class="chip ${tipo === k ? "on" : ""}" data-tipo="${k}" aria-pressed="${tipo === k}">${t}</button>`).join("")}
-      ${(() => { const n = ["genero", "anio", "formato", "estado", "pais", "orden", "ocultar", "plat"].filter((k) => filtros[k]).length;
-        return `<button class="btn-filtros ex-btn-filtros ${exAbiertos ? "on" : ""}" data-ex-filtros aria-expanded="${exAbiertos}">Filtros${n ? ` <b>${n}</b>` : ""}</button>`; })()}</div>
+      <button class="btn-filtros ex-btn-filtros ${exAbiertos ? "on" : ""}" data-ex-filtros aria-expanded="${exAbiertos}">Filtros${puestos.length ? ` <b>${puestos.length}</b>` : ""}</button></div>
     ${opciones("genero", GENEROS_ES, "Género", filtros.genero)}
     ${opciones("anio", anios, "Año", filtros.anio)}
     ${opciones("formato", Object.fromEntries(FORMATOS_DE[tipo].map((f) => [f, FORMATOS[f]])), "Formato", filtros.formato)}
@@ -362,14 +414,17 @@ function pintaExplorar(raiz, { abreFicha }) {
     <div class="ex-casillas"><label class="ex-ocultar"><input type="checkbox" data-ocultar ${filtros.ocultar ? "checked" : ""}> Ocultar lo que ya tengo</label>
       ${tipo === "ANIME" ? Verlo.casilla(filtros.plat) : ""}</div>
     ${botonFuera()}
-    ${Object.keys(filtros).some((k) => k !== "tipo" && filtros[k]) ? `<button class="btn ex-limpia" data-limpia>✕ Quitar filtros</button>` : ""}
   </section>
+  <div class="ex-puestos">${puestos.map(([k, x]) => chipQuita(k, x)).join("")}${puestos.length ? `<button class="enlace" data-limpia>Quitar filtros</button>` : ""}</div>
   <section id="catalogo" class="ex-res">${ESQUELETO}</section>`;
   const cambia = (c) => {
     filtros = Object.fromEntries(Object.entries({ ...filtros, ...c }).filter(([, v]) => v));
     try { localStorage.setItem(CLAVE_EXP, JSON.stringify(filtros)); } catch {}
-    pintaExplorar(raiz, { abreFicha });
+    // Se llegó desde la ficha con un filtro: al tocarlos, vuelve la vista entera
+    if (desdeFicha && !Object.keys(filtros).some((k) => k !== "tipo" && k !== "ocultar")) { desdeFicha = false; return pinta(raizVista, opcionesVista); }
+    conservaFoco(raiz, ["f", "tipo", "ocultar", "plat", "quita", "limpia"], "[data-ex-filtros], [data-tipo]", () => pintaExplorar(raiz, { abreFicha }));
   };
+  raiz.querySelectorAll("[data-quita]").forEach((b) => b.addEventListener("click", () => cambia({ [b.dataset.quita]: "" })));
   raiz.querySelector("[data-sin-estudio]")?.addEventListener("click", () => cambia({ estudio: "" }));
   raiz.querySelector("[data-ex-filtros]")?.addEventListener("click", (ev) => {
     exAbiertos = !exAbiertos;

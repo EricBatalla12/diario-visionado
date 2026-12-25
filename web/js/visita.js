@@ -27,12 +27,15 @@ export function monta() {
   f.className = "vis-franja";
   f.setAttribute("role", "note");
   f.innerHTML = `<b class="vis-k" aria-hidden="true">訪</b>
-    <p><b>Estás de visita.</b> Es una cuenta de ejemplo: toca lo que quieras, nada sale de esta pestaña y se borra al cerrarla.</p>
+    <p><b>Estás de visita.</b> <span class="vis-largo">Es una cuenta de ejemplo: toca lo que quieras, nada sale de esta pestaña y se borra al cerrarla.</span><span class="vis-corto">Nada se guarda.</span></p>
     <span class="vis-acc">
-      <button type="button" class="vis-otra" data-vis="otra">Empezar de nuevo</button>
       <button type="button" class="vis-crea" data-vis="crea">Crear mi cuenta</button>
     </span>`;
-  f.querySelector('[data-vis="otra"]').addEventListener("click", async () => { if (await pregunta("¿Volver a los datos de ejemplo del principio?", { texto: "Se pierde lo que hayas cambiado.", si: "Empezar de nuevo" })) empiezaDeNuevo(); });
+  // Fase 5: «Empezar de nuevo», en el menú ⋮ (en el móvil la franja medía 110 px)
+  const otra = Object.assign(document.createElement("button"), { type: "button", innerHTML: "<i>↻</i>Empezar de nuevo" });
+  otra.dataset.vis = "otra";
+  document.querySelector("#menu .menu-pie")?.before(otra);
+  otra.addEventListener("click", async () => { if (await pregunta("¿Volver a los datos de ejemplo del principio?", { texto: "Se pierde lo que hayas cambiado.", si: "Empezar de nuevo" })) empiezaDeNuevo(); });
   f.querySelector('[data-vis="crea"]').addEventListener("click", () => saleDeVisita("/"));
   document.body.prepend(f);
   // El menú ⋮: «Cerrar sesión» es salir de la visita

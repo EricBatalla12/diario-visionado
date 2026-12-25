@@ -28,7 +28,7 @@ export function capitulos(e) {
 //   hay terminadas y pendientes (te falta la siguiente), → Pendiente.
 // Decisión de Eric (9-12): Viendo es solo lo que de verdad estás viendo; antes
 // la saga mixta iba a Viendo y llenaba el filtro de cosas que no veía.
-export const sagaDe = (e) => e.media?.saga?.id || e.sagaId || null;
+export const sagaDe = (e) => e.media?.saga?.id || null;
 const terminada = (e) => e.estado === "visto" || e.estado === "revisto";
 
 // Qué es cada cosa dentro de su saga (1.0, Eric 20-12: «que los OVA no cuenten
@@ -241,12 +241,25 @@ export function calcula(lista, { aciertos = 0, coleccion = null, logros = null, 
   s.setsCompletos = (coleccion?.premios || []).length;
   s.despertadas = lista.filter((e) => e.mediaId && ids.has(e.mediaId) && (e.estado === "visto" || e.estado === "revisto")).length;
 
+  // Los que sustituyen a los retirados (25-12)
+  const fin = cuentan.filter(terminada), porEst = { WINTER: 0, SPRING: 0, SUMMER: 0, FALL: 0 };
+  for (const e of fin) if (e.tipo !== "manga" && Object.hasOwn(porEst, e.media?.season || "")) porEst[e.media.season]++;
+  s.estaciones = Object.values(porEst).reduce((a, n) => a + Math.min(5, n), 0);
+  s.clases = [(e) => e.tipo === "manga", (e) => e.tipo === "peli", (e) => e.tipo !== "manga" && e.tipo !== "peli"].filter((f) => fin.some(f)).length;
+  s.porPartes = cuentan.filter((e) => e.estado !== "pendiente" && e.apartados && Object.keys(e.apartados).length).length;
+  // Apuntado en un mes y terminado en otro posterior, con 30 días o más entre medias
+  s.saldados = fin.filter((e) => {
+    if (!e.creado || !e.anio || !e.mes) return false;
+    const c = new Date(e.creado), meses = (e.anio - c.getFullYear()) * 12 + e.mes - 1 - c.getMonth();
+    return meses > 0 && Math.min(Date.now(), new Date(e.anio, e.mes, 1).getTime()) - e.creado >= 30 * 864e5;
+  }).length;
+
   // 1.0 (Z): lo de fuera del archivo (hitos.js)
   s.hitos = hitos || {};
   s.xp = Math.round(s.eps * 10 + s.terminados * 40 + s.notas.length * 5 + s.comentarios * 5);
-  s.logros = LOGROS.map((l) => {
+  s.logros = [...LOGROS, ...RETIRADOS.filter((l) => logros?.has(l.id)).map((l) => ({ ...l, retirado: true }))].map((l) => {
     const [a, b] = l.mide(s);
-    return { ...l, actual: Math.min(a, b), objetivo: b, hecho: a >= b || Boolean(logros?.has(l.id)), ahora: a >= b };
+    return { ...l, actual: Math.min(a, b), objetivo: b, hecho: a >= b || Boolean(logros?.has(l.id)), ahora: a >= b && !l.retirado };
   });
   s.xp += s.logros.filter((l) => l.hecho).length * 100;
   s.op = nivelDe(s.xp);
@@ -297,10 +310,6 @@ export const LOGROS = [
   { id: "dieces",  jp: "宝", nombre: "Galería de obras maestras", desc: "Pon cinco dieces",              mide: (s) => [s.diez, 5] },
   { id: "verdugo", jp: "斬", nombre: "Verdugo",              desc: "Pon una nota por debajo de 5",        mide: (s) => [s.minNota != null && s.minNota < 5 ? 1 : 0, 1] },
   { id: "puntua",  jp: "点", nombre: "Puntuador",            desc: "Pon 100 notas",                       mide: (s) => [s.notas.length, 100] },
-  // Antes eran por nota media (8,5 o más / 6,5 o menos) y no se podían tener los dos a la vez
-  { id: "blanda",  jp: "甘", nombre: "Mano blanda",          desc: "Pon 10 notas de 9 o más",             mide: (s) => [s.altas, 10] },
-  { id: "dura",    jp: "厳", nombre: "Mano dura",            desc: "Pon 10 notas por debajo de 6",        mide: (s) => [s.bajas, 10] },
-  { id: "paleta",  jp: "虹", nombre: "Paleta completa",      desc: "Una nota de cada rango, de F a EX",   mide: (s) => [s.rangosNota, 8] },
   { id: "contra",  jp: "逆", nombre: "A contracorriente",    desc: "Discrepa 1,5 puntos de AniList en 5", mide: (s) => [s.contra, 5] },
   { id: "escrit",  jp: "筆", nombre: "Escritor",             desc: "Escribe 10 comentarios",              mide: (s) => [s.comentarios, 10] },
   { id: "critico", jp: "評", nombre: "Crítico",              desc: "Escribe 50 comentarios",              mide: (s) => [s.comentarios, 50] },
@@ -324,9 +333,11 @@ export const LOGROS = [
   { id: "fiel",    jp: "社", nombre: "Fiel a un estudio",    desc: "5 títulos del mismo estudio",         mide: (s) => [s.maxEstudio, 5] },
   { id: "trotam",  jp: "巡", nombre: "Trotamundos",          desc: "Títulos de 20 estudios distintos",    mide: (s) => [s.estudios.size, 20] },
   // Hábitos
-  { id: "soltar",  jp: "捨", nombre: "Sin miedo a soltar",   desc: "Abandona 5 títulos",                  mide: (s) => [s.porEstado.abandonado || 0, 5] },
+  { id: "estaci",  jp: "季", nombre: "Cuatro estaciones",    desc: "Termina 5 animes estrenados en cada estación", mide: (s) => [s.estaciones, 20] },
+  { id: "saldar",  jp: "整", nombre: "Cuenta pendiente",     desc: "Termina 5 títulos que llevaban un mes o más en tu archivo", mide: (s) => [s.saldados, 5] },
+  { id: "partes",  jp: "分", nombre: "Por partes",           desc: "Puntúa 5 títulos por apartados",      mide: (s) => [s.porPartes, 5] },
+  { id: "detodo",  jp: "合", nombre: "De todo un poco",      desc: "Termina un anime, un manga y una película", mide: (s) => [s.clases, 3] },
   { id: "dejavu",  jp: "再", nombre: "Déjà vu",              desc: "Vuelve a ver 3 títulos",              mide: (s) => [s.porEstado.revisto || 0, 3] },
-  { id: "monte",   jp: "山", nombre: "Montaña de pendientes",desc: "20 pendientes a la vez",              mide: (s) => [s.porEstado.pendiente || 0, 20] },
   // 1.0 (Z): lo nuevo de la 1.0 (hitos.js)
   { id: "notaep",  jp: "話", nombre: "Diario de a bordo",    desc: "Deja una nota en un episodio",        mide: (s) => [s.hitos.notas || 0, 1] },
   { id: "reacc",   jp: "響", nombre: "Eco",                  desc: "Reacciona a lo que ha terminado otro", mide: (s) => [s.hitos.reacciones || 0, 1] },
@@ -338,4 +349,15 @@ export const LOGROS = [
   // Nivel (sin contar la experiencia de los propios logros)
   { id: "kami",    jp: "神", nombre: "Kami",                 desc: "Llega al nivel 45",                   mide: (s) => [nivelSinLogros(s), 45] },
   { id: "trasc",   jp: "超", nombre: "Trascendencia",        desc: "Llega al nivel 60",                   mide: (s) => [nivelSinLogros(s), 60] },
+];
+
+// Retirados el 25-12 (Eric): empujaban a falsear el archivo (abandonar, acumular
+// pendientes o poner notas altas o bajas porque sí). Ya no se consiguen ni se
+// enseñan, pero quien los tenía los conserva, con su experiencia y su ticket.
+export const RETIRADOS = [
+  { id: "blanda",  jp: "甘", nombre: "Mano blanda",          desc: "Pon 10 notas de 9 o más",             mide: (s) => [s.altas, 10] },
+  { id: "dura",    jp: "厳", nombre: "Mano dura",            desc: "Pon 10 notas por debajo de 6",        mide: (s) => [s.bajas, 10] },
+  { id: "paleta",  jp: "虹", nombre: "Paleta completa",      desc: "Una nota de cada rango, de F a EX",   mide: (s) => [s.rangosNota, 8] },
+  { id: "soltar",  jp: "捨", nombre: "Sin miedo a soltar",   desc: "Abandona 5 títulos",                  mide: (s) => [s.porEstado.abandonado || 0, 5] },
+  { id: "monte",   jp: "山", nombre: "Montaña de pendientes",desc: "20 pendientes a la vez",              mide: (s) => [s.porEstado.pendiente || 0, 20] },
 ];

@@ -196,13 +196,14 @@ function apuntaCola() {
 export const olvida = () => { clearTimeout(tCopia); clearTimeout(tCola); return yo ? copiaLocal.borra(yo.id) : Promise.resolve(); };
 
 // Al volver a la pestaña tras un rato, se recarga por si cambiaste algo en otro dispositivo
+// Devuelve true si lo que hay en memoria es lo que acaba de decir la base de datos
 export async function recarga() {
-  if (!yo || desconectado || pendientes()) return;
+  if (!yo || desconectado || pendientes()) return false;
   const antes = cambiosLocales;
   const [filas, n, col] = await Promise.all([entradasDe(yo.id), aciertos(yo.id), coleccion(yo.id)]);
   // Si has cambiado algo mientras llegaba la lectura, esa lectura ya es vieja:
   // aplicarla borraría tu cambio. Se deja para la próxima.
-  if (cambiosLocales !== antes || pendientes()) return;
+  if (cambiosLocales !== antes || pendientes()) return false;
   const nuevas = filas.map(deFila);
   const firma = (l) => l.map((e) => e.uid + ":" + e.editado).sort().join("|");
   const cambian = n !== misAciertos || (col.listo && firmaCol(col) !== firmaCol(miColeccion));
@@ -210,6 +211,7 @@ export async function recarga() {
   if (col.listo || !miColeccion.listo) miColeccion = col;
   if (firma(nuevas) !== firma(mias)) { mias = nuevas; avisa("fuera"); }
   else if (cambian) avisa("fuera");
+  return Boolean(col.listo);
 }
 
 // ── Sujeto (tu archivo o el de un amigo) ─────────────────────────────────
@@ -220,7 +222,7 @@ export const entradas = () => sujeto ? sujeto.entradas : mias;
 export const propias = () => mias;
 export const aciertosPropios = () => misAciertos;
 export const aciertosSujeto = () => sujeto ? sujeto.aciertos : misAciertos;
-export const operador = () => sujetoActual()?.nombre || "Operador";
+export const operador = () => sujetoActual()?.nombre || "Alguien";
 export const coleccionPropia = () => miColeccion;
 export const logrosPropios = () => misLogros;
 export const logrosSujeto = () => sujeto ? sujeto.logros : misLogros;

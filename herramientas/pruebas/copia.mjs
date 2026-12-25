@@ -23,6 +23,8 @@ let r = await abreOtra();
 ok(r.js === 0 && r.propias.includes("/version.json"), "misma versión: nada de js ni css a la red, solo version.json", JSON.stringify(r));
 // Las vistas que se cargan al entrar, también de la copia
 await p.evaluate(() => { location.hash = "#/gacha"; }); await p.waitForSelector(".btn-invocar"); ok(!pedidas.some((u) => /gacha/.test(u)), "una vista nueva, también de la copia");
+// De vuelta a Hoy, que es lo que espera abreOtra (antes valía, por casualidad, la casilla «.hoy» del calendario del Gacha)
+await p.evaluate(() => { location.hash = "#/hoy"; }); await p.waitForSelector(".hoy");
 // Versión nueva publicada: se ve a la primera
 appendFileSync(D + "/js/ui.js", "\nwindow.__nueva = 1;\n"); version(); r = await abreOtra();
 ok(await p.evaluate(() => window.__nueva === 1) && r.js > 30, "versión nueva: a la primera y entera de la red", r.js + " archivos");

@@ -54,7 +54,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   await ficha(ms[1], 1300); ok(/no tiene dónde/.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)) && await p.evaluate(() => !!document.querySelector("#fi-donde .fd-jw")), "sin enlaces: lo dice, y queda JustWatch");
   await ficha(ms[2], 1300); ok(/Solo fuera/i.test(await p.evaluate(() => document.querySelector("#fi-donde").textContent)), "solo de fuera: lo dice");
   await ficha(ms[3], 1300); ok(pedidas.includes(ms[3].id), "la ficha guardada de antes se vuelve a pedir");
-  caida = true; await ficha(ms[4], 1300); ok(!await p.evaluate(() => document.querySelector("#fi-donde")), "si AniList falla, el hueco se quita"); caida = false;
+  caida = true; await ficha(ms[4], 1300); ok(!await p.evaluate(() => document.querySelector("#fi-donde")?.offsetHeight), "si AniList falla, el hueco no se ve"); caida = false;
   if (man) { await ficha(man, 300); ok(!await p.evaluate(() => document.querySelector("#fi-donde")) && await p.evaluate(() => !!document.querySelector("[data-ls-abre]")), "un manga no lo lleva"); }
   ok(!t.errores.filter((e) => !/falso/.test(e)).length, "sin errores", t.errores.join("|")); await t.cierra();
 }

@@ -31,7 +31,6 @@ const pulsa = async (p, s, ms = 500) => { const si = await p.evaluate((s) => { c
 const avisos = (p) => p.evaluate(() => [...document.querySelectorAll(".aviso, .avisos > *")].map((x) => x.textContent).join(" | "));
 const soy = async (p, u, hash) => { await p.evaluate((u, h) => { localStorage.setItem("fake-sb-sesion", JSON.stringify({ user: { id: u, user_metadata: {} }, access_token: "x" })); localStorage.setItem("kiroku:normas:" + u, "1"); localStorage.setItem("kiroku:sinc:" + u, String(Date.now())); location.hash = h; location.reload(); }, u, hash); await espera(3000); };
 const fuera = (p) => p.evaluate(() => [document.documentElement.scrollWidth > innerWidth + 1, ...[...document.querySelectorAll("#vista *")].filter((x) => x.getClientRects().length && !x.closest(".chips") && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className).slice(0, 4)].filter(Boolean));
-const columnas = (p) => p.evaluate(() => [...document.querySelectorAll(".sem-col")].filter((c) => c.getClientRects().length).map((c) => c.dataset.cat + ":" + [...c.querySelectorAll("li:not(.sem-sep)")].map((l) => l.querySelector(".sem-nom").textContent.replace(" TÚ", "") + "=" + l.querySelector(".sem-v").textContent).join(",")));
 
 // ── 1. Con el enlace: la pantalla de entrada lo dice y el registro lo trae ──
 {
@@ -76,31 +75,9 @@ const columnas = (p) => p.evaluate(() => [...document.querySelectorAll(".sem-col
 for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   const t = await abre({ db: base(), w, h, movil }), { p } = t;
   await p.waitForSelector(".hoy", { timeout: 8000 }).catch(() => {});
-  await ve(p, "#/operadores", ".sem", 1500);
-  // 22-12: hasta 1320 px, Gente va por pestañas: la semana está en la suya
-  ok(!(await columnas(p)).length, `${w}: la semana no sale hasta abrir su pestaña`);
-  await pulsa(p, '.ops-indice [data-ir=".ops-sem"]');
-  const cols = await columnas(p);
-  if (!movil) {
-    ok(cols.length === 3, `${w}: tres columnas (episodios, capítulos, terminados)`, cols.length);
-    ok(cols[0] === "episodios:Kai=47,Nanami=33,Ryo=21,Hana=19,Mio=12,Eric=8", `${w}: episodios por orden, y tú (7.º) tras los cinco primeros`, cols[0]);
-    ok(cols[1] === "capitulos:Mio=130,Ryo=45,Eric=12", `${w}: capítulos (solo quien tiene alguno)`, cols[1]);
-    ok(await p.evaluate(() => /Tú, 0/.test(document.querySelector('.sem-col[data-cat="terminados"]').textContent)), `${w}: en terminados, «Tú, 0»`);
-    ok(await p.evaluate(() => document.querySelector('.sem-col[data-cat="episodios"] .sem-pasada')?.textContent.includes("@kai (60)")), `${w}: la semana pasada, quién ganó`);
-    ok(await p.evaluate(() => document.querySelector(".sem-sep") && document.querySelector(".sem-col li.yo .sem-n")?.textContent === "7"), `${w}: tu puesto (7) tras «⋯»`);
-  } else {
-    ok(cols.length === 1 && cols[0].startsWith("episodios:"), `${w}: una categoría cada vez`, cols.join(" / "));
-    await pulsa(p, '[data-sem-cat="terminados"]');
-    const c2 = await columnas(p);
-    ok(c2.length === 1 && c2[0].startsWith("terminados:Toji=4,Kai=3"), `${w}: el chip cambia a terminados`, c2.join(" / "));
-    await pulsa(p, '[data-sem-cat="episodios"]');
-  }
-  // Con «Amigos», solo Mio y tú
-  await pulsa(p, '[data-solo="amigos"]', 700);
-  const am = await columnas(p);
-  ok(am[0] === "episodios:Mio=12,Eric=8", `${w}: con Amigos, solo tus amigos y tú`, am[0]);
-  ok(await p.evaluate(() => /Entre tus amigos/i.test(document.querySelector(".sem-cab small").textContent)), `${w}: …y lo dice`);
-  await pulsa(p, '[data-solo="todos"]', 700);
+  // 25-12 (fase 1): el ranking de la semana está oculto (SEMANA en social.js); la base sigue contando
+  await ve(p, "#/operadores", ".op-tarjeta", 1500);
+  ok(await p.evaluate(() => !document.querySelector(".ops-sem, .sem")), `${w}: sin el ranking de la semana`);
   await pulsa(p, '.ops-indice [data-ir=".ops-lista"]');
 
   // Invitar

@@ -859,7 +859,6 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
 .vh-mas:active { transform: scale(.96); }
 .vh.al-dia { border-left-color: var(--linea-2); }
 .vh.al-dia .vh-mas, .vh.al-dia .vh-img { opacity: .55; }
-.vh-pista { display: none; margin: 10px 0 0; font: 11px var(--f-mono); color: var(--texto-3); }
 .hoy-viendo > .enlace { margin-top: 10px; }
 
 /* Deslizar a la derecha para sumar: la carta se aparta y asoma el +1 */
@@ -954,7 +953,6 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
   .vh { overflow: visible; }
   .vh-abre { grid-template-columns: 44px minmax(0, 1fr); }
   .vh-img { width: 44px; height: 60px; }
-  .vh-pista { display: block; }
   .qv-fila .qv-boton { min-height: 36px; min-width: 68px; padding-inline: 8px; }
   .qv-fila { gap: 6px; }
   .hoy-cal .p-tit { flex-wrap: wrap; }
@@ -966,7 +964,6 @@ html[data-anima="nunca"] .esqueleto .esq-carta > * { animation: none; }
    de .hoy / .hoy-cab para no mover el resto de la web. */
 @media (max-width: 720px) { .hoy .p-tit .cal-mueve { margin-left: auto; } }
 .hoy .qv-acc .btn { font-size: 13px; }
-.hoy .vh-pista { font-family: var(--f-hud); font-size: 12px; }
 .hoy .p-tit .cal-mueve { font-size: 12.5px; }
 
 /* Pulsar (en Hoy; .btn y .chip, al final, para toda la web): lo que se toca
@@ -1770,7 +1767,8 @@ html[data-anima="nunca"] .escaparate.con-fav::before { animation: none; }
 .rgp button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--naranja); }
 .rgv { margin-bottom: 16px; }
 .rgv .campo :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
-.reg-mas-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; grid-template-areas: "tipo titulo" "borra borra"; }
+.reg-mas-c { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; grid-template-areas: "tipo titulo" "acc acc" "borra borra"; }
+.reg-mas-c .fi-acc { grid-area: acc; margin: 4px 0 0; }
 .reg-mas-c .fi-borra { grid-area: borra; justify-self: start; margin: 4px 0 0; }
 /* Los campos no encogen solos por debajo de su ancho por defecto */
 .reg-cuerpo > * { min-width: 0; }
@@ -2626,7 +2624,8 @@ body.visitando .vista { --naranja: var(--cian); }
 .fi-recomendado span { padding: 1px 5px; font: 700 11px "Zen Kaku Gothic New", sans-serif; background: var(--naranja); color: var(--negro); }
 
 /* Buzón */
-.buzon { display: grid; gap: 12px; }
+.buzon, #bz-env { display: grid; gap: 12px; }
+#bz-env:empty { display: none; }
 .bz-carta {
   position: relative; display: grid; grid-template-columns: 104px 1fr auto; gap: 18px; align-items: start;
   padding: 14px; background: var(--panel); border: 1px solid var(--linea);
@@ -2782,11 +2781,9 @@ body.visitando .vista { --naranja: var(--cian); }
   .logo-kanji { font-size: 18px; padding: 5px 7px 7px; }
   .logo-t b { font-size: 16px; letter-spacing: .2em; }
   .cab-der { gap: 6px; }
-  .btn-busca, .btn-icono, .op { height: 34px; }
+  .btn-busca, .btn-icono { height: 34px; }
   .btn-busca, .btn-icono { width: 34px; font-size: 15px; }
-  .op { padding: 0 2px; }
-  .op-nv { width: 28px; height: 28px; }
-  .op-nv b { font-size: 13px; }
+  .cab .op { display: none; }   /* 25-12: en el móvil, el Perfil ya está en la barra de abajo */
 
   .nav {
     position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 60;

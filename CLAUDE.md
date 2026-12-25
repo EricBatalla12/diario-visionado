@@ -84,6 +84,12 @@ se prueba y se publica, y la arquitectura.
     canon, el botón de Temporadas. Notas por episodio plegadas (`data-nt-abre`/`data-nt-cierra`; sin empezar y sin notas, no sale).
     «＋» sobre la portada en «Si te gustó esto»; el Ranking, con un podio (`.ic-rank`) en vez de 格. Eric no quiso traducir
     las etiquetas de AniList. **Pide ideas que quiten, no que añadan** (carga visual y mecánica).
+  - **Menos carga (25-12; Eric: «5, 7, 9 y 10»)**, prueba `aligera.mjs`: Hoy sin «Esta semana» si no hay nada tuyo (`ponCal`) y sin la
+    frase de deslizar; móvil sin `#op` arriba; Buzón con `hay` por pestaña (Recibidas y Enviadas son «Recomendaciones», `#bz-env`
+    debajo; `enviadas` en la dirección sigue valiendo); los tres botones de la ficha, en «Más» (sin AniList, «Vincular» fuera).
+    No quiso (de momento): quitar cifras del Archivo, etiqueta «Visto», rayas, kanji, teletipo, ni el calendario automático.
+  - **Rediseño, sin empezar (Eric, 25-12: «siento que toda la web está mal», «toda la interfaz»)**: maquetas de dos direcciones
+    (A, franja de papel sobre azul tinta; B, negro con portadas a sangre), en `docs/ideas/rediseno/`. Esperando a que elija.
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

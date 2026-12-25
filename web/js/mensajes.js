@@ -22,6 +22,8 @@ export const escucha = (fn) => (oyentes.add(fn), () => oyentes.delete(fn));
 const avisa = () => oyentes.forEach((fn) => fn());
 
 export const hay = () => nube.hayMensajes() && amigos.hayAmigos();
+// Alguna conversación o algún amigo con quien empezarla: si no, el Buzón no enseña la pestaña
+export const conAlgo = () => hay() && ((convs || []).length > 0 || amigos.amigos().length > 0);
 export const cuenta = () => (convs || []).reduce((n, c) => n + (c.sin_leer || 0), 0);
 export const lista = () => convs || [];
 

@@ -1,5 +1,6 @@
-// BUZÓN 受信箱 — lo que te recomiendan otros operadores (Recibidas) y lo que
-// has mandado tú y aún no han resuelto (Enviadas, se pueden cancelar).
+// BUZÓN 受信箱 — Recomendaciones: lo que te mandan y, debajo, lo que has mandado
+// tú y aún no han resuelto (se puede cancelar). Las demás pestañas (mensajes,
+// intercambios, amigos) solo salen si tienen algo (25-12, Eric).
 // No va en la barra de pestañas: se abre desde el icono de la cabecera.
 import { esc, aviso, fmtNota, rango, tituloApi, FORMATOS, ESTADOS, genero, legible, queFallo } from "../ui.js";
 import { porMedia, coleccionPropia } from "../almacen.js";
@@ -15,7 +16,7 @@ import { estilos } from "../estilos.js";
 await estilos();
 
 let pestana = "recibidas";
-let enviadas = null;        // se lee al abrir la pestaña
+let enviadas = null, enviadasT = 0;   // se leen al abrir; en los repintados, como mucho cada minuto
 let quitarOyente = null;
 let ultimoParam = null;
 let paraChat = () => {};    // para el sondeo de la conversación abierta
@@ -37,7 +38,8 @@ export function pinta(raiz, { abreFicha, param }) {
   if (param !== ultimoParam && ["recibidas", "enviadas", "cambios", "amigos", "mensajes"].includes(param)) pestana = param;
   // #/buzon/mensajes/<alias>: abrir esa conversación, venga de donde venga
   if (param === "mensajes" && location.hash.split("/")[3]) pestana = "mensajes";
-  ultimoParam = param;
+  if (pestana === "enviadas") pestana = "recibidas";   // de antes: ahora van juntas
+  ultimoParam = param; enviadasT = 0;
   quitarOyente?.();
   // Si el sondeo trae algo mientras miras el buzón, se repinta solo
   // Con una conversación abierta no se repinta (se perdería lo escrito y volvería
@@ -58,8 +60,9 @@ export function pinta(raiz, { abreFicha, param }) {
 
 function numeros(raiz) {
   const pon = (k, n) => { const e = raiz.querySelector(`[data-pestana="${k}"] small`); if (e) e.textContent = n; };
-  pon("recibidas", R.cuenta());
-  if (hayRecuerdos()) pon("cambios", C.cuenta());
+  pon("recibidas", R.cuenta() || "");
+  pon("cambios", C.cuenta() || "");
+  pon("amigos", AM.cuenta() || "");
   pon("mensajes", M.cuenta() || "");
 }
 
@@ -68,20 +71,25 @@ function dibuja(raiz, abreFicha) {
   // Los mensajes salen cuando se sabe que hay amigos (y la migración): mientras, esperando
   const esperaChat = pestana === "mensajes" && !M.hay() && !AM.leido();
   if (pestana === "mensajes" && !M.hay() && AM.leido()) pestana = "recibidas";
-  const n = R.cuenta();
+  // Una pestaña sin nada no sale, salvo que sea la abierta (se llega por un enlace)
+  const hay = {
+    mensajes: M.conAlgo(),
+    recibidas: true,
+    cambios: hayRecuerdos() && (C.recibidos().length + C.enviados().length > 0 || C.cupo()?.yo.n > 0),
+    amigos: AM.hayAmigos() && AM.leido() && AM.recibidas().length + AM.enviadas().length + AM.amigos().length > 0,
+  };
+  const NOMBRES = { mensajes: "Mensajes", recibidas: "Recomendaciones", cambios: "Intercambios", amigos: "Amigos" };
+  const cuantos = { mensajes: M.cuenta(), recibidas: R.cuenta(), cambios: C.cuenta(), amigos: AM.cuenta() };
+  const pest = Object.keys(NOMBRES).filter((k) => hay[k] || k === pestana);
   raiz.innerHTML = `
   <header class="vista-cab">
     <h1 class="vista-tit"><span>Buzón</span><i>受信箱</i></h1>
     <div class="chips bz-pest" role="tablist">
-      ${M.hay() ? `<button class="chip ${pestana === "mensajes" ? "on" : ""}" data-pestana="mensajes" role="tab" aria-selected="${pestana === "mensajes"}">Mensajes <small>${M.cuenta() || ""}</small></button>` : ""}
-      <button class="chip ${pestana === "recibidas" ? "on" : ""}" data-pestana="recibidas" role="tab" aria-selected="${pestana === "recibidas"}">Recibidas <small>${n}</small></button>
-      <button class="chip ${pestana === "enviadas" ? "on" : ""}" data-pestana="enviadas" role="tab" aria-selected="${pestana === "enviadas"}">Enviadas${enviadas ? ` <small>${enviadas.length}</small>` : ""}</button>
-      ${hayRecuerdos() ? `<button class="chip ${pestana === "cambios" ? "on" : ""}" data-pestana="cambios" role="tab" aria-selected="${pestana === "cambios"}">Intercambios <small>${C.cuenta()}</small></button>` : ""}
-      ${AM.hayAmigos() ? `<button class="chip ${pestana === "amigos" ? "on" : ""}" data-pestana="amigos" role="tab" aria-selected="${pestana === "amigos"}">Amigos <small>${AM.cuenta() ? `${AM.cuenta()} nueva${AM.cuenta() === 1 ? "" : "s"}` : AM.amigos().length}</small></button>` : ""}
+      ${pest.length < 2 ? "" : pest.map((k) => `<button class="chip ${pestana === k ? "on" : ""}" data-pestana="${k}" role="tab" aria-selected="${pestana === k}">${NOMBRES[k]} <small>${cuantos[k] || ""}</small></button>`).join("")}
       <a class="chip" href="#/perfil/editar-${hay094() ? "privacidad" : "recos"}" data-ajustes>Ajustes</a>
     </div>
   </header>
-  <section class="buzon" id="buzon-lista">${esperaChat ? `<div class="cargando"><span></span>Leyendo tus mensajes…</div>` : pestana === "mensajes" ? "" : pestana === "recibidas" ? recibidas() : pestana === "cambios" ? intercambios() : pestana === "amigos" ? listaAmigos() : `<div class="cargando"><span></span>Leyendo lo que has mandado…</div>`}</section>`;
+  <section class="buzon" id="buzon-lista">${esperaChat ? `<div class="cargando"><span></span>Leyendo tus mensajes…</div>` : pestana === "mensajes" ? "" : pestana === "recibidas" ? `${recibidas()}<div id="bz-env"></div>` : pestana === "cambios" ? intercambios() : listaAmigos()}</section>`;
 
   // En el móvil van en una fila que se desliza: la elegida, a la vista
   const tira = raiz.querySelector(".bz-pest"), on = tira.querySelector(".on");
@@ -93,14 +101,13 @@ function dibuja(raiz, abreFicha) {
     dispatchEvent(new Event("kiroku:cabecera"));   // el botón encendido de arriba: Buzón o Mensajes
     dibuja(raiz, abreFicha);
   }));
-  if (pestana === "recibidas") conectaRecibidas(raiz, abreFicha);
+  if (pestana === "recibidas") { conectaRecibidas(raiz, abreFicha); cargaEnviadas(raiz, abreFicha); }
   else if (pestana === "cambios") conectaCambios(raiz, abreFicha);
   else if (pestana === "amigos") { AM.conecta(raiz, () => dibuja(raiz, abreFicha)); M.conectaBoton(raiz); }
   else if (pestana === "mensajes" && !esperaChat) paraChat = M.pinta(raiz.querySelector("#buzon-lista"), { volver: () => dibuja(raiz, abreFicha) });
-  else cargaEnviadas(raiz, abreFicha);
 }
 
-// ── Recibidas ────────────────────────────────────────────────────────────
+// ── Recomendaciones: recibidas ────────────────────────────────────────────────────────────
 function carta(r, { pie, extra = "", suya = true }) {
   const m = r.media || {}, cover = R.portadaFiable(m), nota = r.nota == null ? null : +r.nota, rg = rango(nota);
   const meta = [FORMATOS[m.format] || m.format, m.episodes ? `${m.episodes} ep` : m.chapters ? `${m.chapters} cap` : null, m.seasonYear].filter(Boolean);
@@ -119,8 +126,7 @@ function carta(r, { pie, extra = "", suya = true }) {
 
 function recibidas() {
   const l = R.lista();
-  if (!l.length) return `<div class="vacio"><div class="vacio-jp">空</div><p>No tienes recomendaciones pendientes.</p>
-    </div>`;
+  if (!l.length) return "";   // el vacío lo pone cargaEnviadas, que sabe si has mandado algo
   return l.map((r) => {
     const ya = porMedia(r.media_id), p = r.remitente;
     const de = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span><b>${esc(p?.nombre || "Operador")}</b> te lo recomienda${r.regalo ? " y te regala su carta 🎁" : ""} <small>${cuando(r.creado)}</small></span></p>`;
@@ -262,15 +268,23 @@ function listaAmigos() {
 
 // ── Enviadas ─────────────────────────────────────────────────────────────
 async function cargaEnviadas(raiz, abreFicha) {
-  const caja = raiz.querySelector("#buzon-lista");
+  const caja = raiz.querySelector("#bz-env");
+  if (enviadas) pintaEnviadas(raiz, caja, abreFicha);
+  if (Date.now() - enviadasT < 60000) return;
+  enviadasT = Date.now();
+  if (!enviadas && !R.lista().length) caja.innerHTML = `<div class="cargando"><span></span>Leyendo tu buzón…</div>`;
   try { enviadas = await R.enviadas(); }
-  catch (err) { if (caja.isConnected) caja.innerHTML = `<p class="ac-error">▲ No se pudieron leer: ${esc(legible(err))}</p>`; return; }
-  if (!caja.isConnected || pestana !== "enviadas") return;
-  const chip = raiz.querySelector('[data-pestana="enviadas"]');
-  if (chip) chip.innerHTML = `Enviadas <small>${enviadas.length}</small>`;
-  if (!enviadas.length) { caja.innerHTML = `<div class="vacio"><div class="vacio-jp">空</div><p>No tienes recomendaciones pendientes de respuesta.</p>
-    <p class="tenue">Abre cualquier ficha y pulsa «Recomendar a…».</p></div>`; return; }
-  caja.innerHTML = enviadas.map((r) => {
+  catch (err) { enviadasT = 0; if (caja.isConnected) caja.innerHTML = `<p class="ac-error">▲ No se pudo leer lo que has mandado: ${esc(legible(err))}</p>`; return; }
+  // Puede haberse repintado mientras tanto: la caja de ahora
+  const ahora = raiz.querySelector("#bz-env");
+  if (ahora && pestana === "recibidas" && raiz.dataset.vista === "buzon") pintaEnviadas(raiz, ahora, abreFicha);
+}
+function pintaEnviadas(raiz, caja, abreFicha) {
+  if (!enviadas.length) {
+    caja.innerHTML = R.lista().length ? "" : `<div class="vacio"><div class="vacio-jp">空</div><p>No tienes recomendaciones pendientes.</p></div>`;
+    return;
+  }
+  caja.innerHTML = `<h2 class="p-tit"><span>Has mandado</span><small>${enviadas.length}</small></h2>` + enviadas.map((r) => {
     const p = r.receptor;
     const extra = `<p class="bz-de"><a href="#/@${esc(p?.alias || "")}" class="bz-av">${avatar(p)}</a><span>Para <b>${esc(p?.nombre || "Operador")}</b> <small>${cuando(r.creado)} · sin resolver${r.regalo ? " · con tu carta 🎁" : ""}</small></span></p>`;
     return carta(r, { extra, suya: false, pie: `<div class="fi-acc"><button class="btn" data-cancela="${esc(r.id)}">Cancelar</button></div>` });
@@ -283,7 +297,7 @@ async function cargaEnviadas(raiz, abreFicha) {
       enviadas = enviadas.filter((x) => x.id !== r.id);
       aviso(`Cancelada la recomendación a ${r.receptor?.nombre || "?"}.`);
     } catch (err) { aviso("No se pudo cancelar: " + legible(err)); }
-    cargaEnviadas(raiz, abreFicha);
+    if (caja.isConnected) pintaEnviadas(raiz, caja, abreFicha);
   }));
   caja.querySelectorAll("[data-previa]").forEach((b) => b.addEventListener("click", () => {
     const r = enviadas.find((x) => x.id === b.dataset.previa);

@@ -1,7 +1,7 @@
 // 01 · HOY — lo que se abre al entrar: lo que tienes a medias con su +1, los
 // episodios de la semana, qué ver si no sabes qué, y las misiones.
 import { abreEnEpisodios } from "../ficha.js";
-import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen, pista } from "../ui.js";
+import { esc, cartel, cuentaAtras, totalDe, unidad, seLee, formato, aviso, fmtNota, infoTipo, reducido, anioResumen } from "../ui.js";
 import { propias, actualiza, deshaz, operacion, entrada, coleccionPropia } from "../almacen.js";
 import * as Adv from "../adviento.js";
 import * as instalar from "../instalar.js";
@@ -57,7 +57,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     <div class="hoy-col">
       <section class="panel esquinas hoy-viendo">${viendo(lista)}</section>
       ${enPausa(lista)}
-      <section class="panel hoy-cal" id="hoy-cal" ${que === "manga" ? "hidden" : ""}>${calendario(lista)}</section>
+      <section class="panel hoy-cal" id="hoy-cal" ${sinCal(calendario(lista)) ? "hidden" : ""}>${calendario(lista)}</section>
     </div>
     <aside class="hoy-col">
       <section class="panel hoy-que" id="hoy-que">${queVeo(lista)}</section>
@@ -81,8 +81,7 @@ export function pinta(raiz, { abreFicha, stats }) {
     raiz.querySelectorAll("[data-que-es]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
     raiz.classList.remove("anima");
     v.innerHTML = viendo(propias());
-    raiz.querySelector("#hoy-cal").innerHTML = calendario(propias());
-    raiz.querySelector("#hoy-cal").hidden = que === "manga";   // 22-12: AniList no da horario de manga
+    ponCal(raiz.querySelector("#hoy-cal"));
     aHoy();
   });
   const v = raiz.querySelector(".hoy-viendo");
@@ -163,8 +162,7 @@ function viendo(lista) {
   const l = ordena(lista), n = visibles(), ver = verTodo ? l : l.slice(0, n);
   return `<h2 class="p-tit"><span>Viendo</span><i>視聴中</i><small>${l.length}</small></h2>
     ${l.length ? `<div class="vh-lista">${ver.map(item).join("")}</div>
-      ${l.length > n ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}
-      ${pista("desliza", `<p class="vh-pista">Desliza a la derecha para sumar uno${ver.some((x) => aldiaDe(x)) ? "; mantén pulsado +1 para ponerte al día" : ""}.</p>`)}`
+      ${l.length > n ? `<button class="enlace" data-todo>${verTodo ? "Ver menos" : `Ver los ${l.length}`}</button>` : ""}`
       : que !== "todo" ? `<p class="tenue">No tienes ningún ${que} a medias.</p>` : `<p class="tenue">No tienes nada a medias.</p><a class="btn" href="#/temporada">Explorar ▸</a>`}`;
 }
 
@@ -245,9 +243,9 @@ function calendario(lista) {
   const hoyDia = semana === 0 ? (new Date().getDay() + 6) % 7 : -1;
   const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(desde); d.setDate(d.getDate() + i); return { d, items: [] }; });
   for (const x of eps) dias[(new Date(x.t * 1000).getDay() + 6) % 7].items.push(x);
-  // 22-12: sin nada que enseñar, una sola línea: lo dice el título
+  // 25-12 (Eric: «eliminar carga»): si esta semana no sale nada tuyo, el panel no está
   const nada = que !== "manga" && !eps.length;
-  if (nada && !sigo(lista).length) return `<h2 class="p-tit cal-nada-l"><span>Esta semana</span><small>nada tuyo en emisión</small><a class="btn cal-mueve" href="#/temporada">Esta temporada ▸</a></h2>`;
+  if (nada && !semana) return "";
   return `<h2 class="p-tit ${nada ? "cal-nada-l" : ""}"><span>${semana ? "La semana que viene" : "Esta semana"}</span><i>放送</i><small>${nada ? "nada tuyo" : `${eps.length} episodio${eps.length === 1 ? "" : "s"}`}</small>
       <button class="btn cal-mueve" data-semana="${semana ? 0 : 1}">${semana ? "◀ Esta semana" : "La que viene ▶"}</button></h2>
     ${que === "manga" || nada ? "" : `<div class="cal">${dias.map((x, i) => `<div class="cal-dia ${i === hoyDia ? "es-hoy" : ""} ${hoyDia >= 0 && i < hoyDia ? "pasado" : ""} ${x.items.length ? "" : "sin"}">
@@ -262,6 +260,10 @@ function calendario(lista) {
     </div>`).join("")}</div>`}`;
 }
 
+// Vacío, o con Manga elegido (AniList no da su horario), el panel se esconde
+const sinCal = (html) => !html || que === "manga";
+function ponCal(caja) { const h = calendario(propias()); caja.innerHTML = h; caja.hidden = sinCal(h); }
+
 // En el móvil la semana es una tira: empieza en hoy (o en lo primero que venga)
 function aHoy() {
   const cal = document.querySelector("#hoy-cal .cal");
@@ -273,7 +275,7 @@ function aHoy() {
 function conectaCal(caja, abreFicha) {
   caja.onclick = (ev) => {
     const s = ev.target.closest("[data-semana]");
-    if (s) { semana = +s.dataset.semana; caja.innerHTML = calendario(propias()); aHoy(); return; }
+    if (s) { semana = +s.dataset.semana; ponCal(caja); aHoy(); return; }
     const x = ev.target.closest("[data-uid]");
     if (x) abreFicha(x.dataset.uid);
   };
@@ -285,7 +287,7 @@ function conectaCal(caja, abreFicha) {
     if (horasDe !== clave) return;
     horas = h;
     const ahora = document.getElementById("hoy-cal");   // la vista puede haberse repintado entretanto
-    if (ahora) { ahora.innerHTML = calendario(propias()); aHoy(); }
+    if (ahora) { ponCal(ahora); aHoy(); }
   }).catch(() => { if (horasDe === clave) horasDe = ""; });
 }
 

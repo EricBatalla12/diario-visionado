@@ -36,6 +36,8 @@ export const PARCHES = [
         "**Explorar**: el **＋** va sobre la portada, y lo que ya tienes lleva su estado, como en el Archivo.",
         "Lo que tienes elegido se marca siempre en naranja, y en el ordenador el **perfil** ocupa menos.",
         "**Tu registro**, en pestañas: **Comentario**, **Apartados**, **Fecha** y **Más**.",
+        "**Buzón** más corto: lo que te recomiendan y lo que has mandado van juntos, y solo salen las pestañas que tienen algo.",
+        "En la ficha, **Vínculo**, **AniList** e **Imagen** están ahora dentro de **Más**. Y en **Hoy**, «Esta semana» solo sale si hay algo tuyo.",
         "**Archivo** en el móvil: las cartas van siempre de dos en dos.",
         "Cuando termina un anime que sigues, el aviso lleva su portada y dura más.",
         "Fuera el botón de **Traducir** y el **reto del año**.",

@@ -366,6 +366,12 @@ function registro(e) {
     <div class="rgv" id="rgv-mas" role="tabpanel" aria-labelledby="rgp-mas" hidden><div class="reg-mas-c">
       <label class="campo reg-tipo"><span>Tipo</span><select id="fi-tipo">${Object.entries(TIPOS[e.tipo] ? TIPOS : { ...TIPOS, [e.tipo]: infoTipo(e.tipo) }).map(([k, v]) => `<option value="${k}" ${e.tipo === k ? "selected" : ""}>${v.nombre}</option>`).join("")}</select></label>
       <label class="campo reg-titulo"><span>Tu título</span><input id="fi-titulo" value="${esc(e.titulo)}" maxlength="120"></label>
+      <!-- 25-12: aquí, y no siempre a la vista (sin AniList, «Vincular» sigue abajo) -->
+      <div class="fi-acc">
+        ${m ? `<button class="btn" data-vincula>↺ <span class="largo">Cambiar vínculo de AniList</span><span class="corto">Vínculo</span></button>` : ""}
+        ${m?.siteUrl ? `<a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener"><span class="largo">Abrir en AniList</span><span class="corto">AniList</span> ↗</a>` : ""}
+        <button class="btn" data-comparte-t title="Una imagen para historias con la portada y tu nota"><span class="largo">共有 Compartir como imagen</span><span class="corto">共有 Imagen</span></button>
+      </div>
       <button class="fi-borra" data-borra aria-label="Borrar «${esc(e.titulo)}» del archivo">✕ Borrar del archivo</button>
     </div></div>
     ${hayApartados() ? apartadosReg(e) : ""}
@@ -376,11 +382,7 @@ function registro(e) {
       : e.oculto ? `<p class="fi-com-aviso" id="fi-com-oculto">隠 Este comentario está <b>oculto por spoiler</b>: solo lo ves tú. Si lo reescribes sin destripar nada, vuelve a verse.</p>` : ""}
     <div class="fi-com-social" id="fi-com-social"></div>
     </div>
-    <div class="fi-acc">
-      <button class="btn" data-vincula>${m ? `↺ <span class="largo">Cambiar vínculo de AniList</span><span class="corto">Vínculo</span>` : `⌁ <span class="largo">Vincular con AniList</span><span class="corto">Vincular</span>`}</button>
-      ${m?.siteUrl ? `<a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener"><span class="largo">Abrir en AniList</span><span class="corto">AniList</span> ↗</a>` : ""}
-      <button class="btn" data-comparte-t title="Una imagen para historias con la portada y tu nota"><span class="largo">共有 Compartir como imagen</span><span class="corto">共有 Imagen</span></button>
-    </div>
+    ${m ? "" : `<div class="fi-acc"><button class="btn" data-vincula>⌁ <span class="largo">Vincular con AniList</span><span class="corto">Vincular</span></button></div>`}
   </section>`;
 }
 

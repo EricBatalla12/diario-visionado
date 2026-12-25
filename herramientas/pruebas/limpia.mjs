@@ -13,11 +13,8 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   ok(cab.every((x) => x.svg && !x.kanji && x.al), "Buzón (con Mensajes dentro): icono, sin kanji y con su nombre para lectores", JSON.stringify(cab));
   ok(await p.evaluate(() => !document.querySelector("#btn-msj")), "un solo botón: sin el de Mensajes aparte (22-12)");
   ok(cab[0].txt === !movil, movil ? "en el móvil, solo el icono" : "en el ordenador, también el nombre");
-  // Pista: sale hoy; con cinco días ya vistos, no
-  ok(await p.evaluate(() => !!document.querySelector(".vh-pista")), "la pista de deslizar sale los primeros días");
-  await p.evaluate(() => { localStorage.setItem("kiroku:pista:desliza", JSON.stringify({ n: 5, d: "2000-01-01" })); location.hash = "#/archivo"; });
-  await espera(700); await ve(p, "#/hoy", ".hoy");
-  ok(await p.evaluate(() => !document.querySelector(".vh-pista")), "y al sexto día ya no");
+  // Pista: sale los primeros cinco días y luego ya no (la usa «La busco»); en Hoy no queda ninguna
+  ok(await p.evaluate(async () => { const { pista } = await import("/js/ui.js"); const a = pista("prueba", "x"); localStorage.setItem("kiroku:pista:prueba", JSON.stringify({ n: 5, d: "2000-01-01" })); return a === "x" && pista("prueba", "x") === "" && !document.querySelector(".vh-pista"); }), "las pistas salen cinco días; en Hoy, ninguna");
   // Perfil en pestañas
   await ve(p, "#/perfil", ".pf-pest");
   const vis = () => p.evaluate(() => [...document.querySelectorAll(".pf-tab")].filter((x) => !x.hidden).map((x) => x.dataset.pf).join());

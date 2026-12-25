@@ -81,6 +81,7 @@ for (const [w, h, movil] of [[1300, 900, false], [390, 844, true]]) {
   ok(!/te ha escrito/.test(await avisos(p)), `${w}: con su conversación abierta, no avisa`, await avisos(p));
   db = await p.evaluate(() => window.__fakeDb());
   ok(db.mensajes.find((m) => m.texto === "Te lo dije 😎")?.leido, `${w}: y queda leído`);
+  ok(await p.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return y(".msj-form").top >= y(".msj-hilo").bottom - 1; }), "se escribe debajo de la conversación (25-12)");
   await p.screenshot({ path: `${S}/mensajes-chat-${w}.png` });
 
   // Borrar uno tuyo y reportar uno suyo

@@ -135,7 +135,7 @@ function pinta(estado, msg) {
       <div class="pa-t"><b>${esc(tituloApi(m))}</b><small>${esc([m.title.romaji !== tituloApi(m) ? m.title.romaji : null, FORMATOS[m.format] || m.format, m.seasonYear, m.episodes ? m.episodes + " ep" : m.chapters ? m.chapters + " cap" : null, m.studio].filter(Boolean).join(" · "))}</small></div>
       ${m.averageScore ? `<span class="pa-nota">${(m.averageScore / 10).toFixed(1).replace(".", ",")}</span>` : ""}
       ${modo.revincula ? `<span class="pa-k">vincular</span>` : modo.lista ? `<span class="pa-k">${enLista(m.id)}</span>` : ya ? `<span class="pa-k ya">✓ en archivo</span>` :
-        `<div class="pa-btns">${["pendiente", "viendo", "visto"].map((k) => `<button data-anade="${k}" data-i="${idx}" style="--c:${ESTADOS[k].color}">${ESTADOS[k].nombre}</button>`).join("")}</div>`}
+        `<div class="pa-btns">${["pendiente", "viendo", "visto"].map((k) => `<button data-anade="${k}" data-i="${idx}" style="--c:${ESTADOS[k].color}">${ESTADOS[k].nombre}</button>`).join("")}<button class="pa-atemp" data-anade="visto" data-sinfecha data-i="${idx}" style="--c:${ESTADOS.visto.color}" title="Visto atemporal: sin fecha" aria-label="Visto atemporal">∞</button></div>`}
     </div>`;
   };
   let html = "";
@@ -158,7 +158,7 @@ function pinta(estado, msg) {
     });
     f.addEventListener("mousemove", () => { if (activo !== +f.dataset.i) { activo = +f.dataset.i; marcaActivo(); } });
   });
-  caja.querySelectorAll("[data-anade]").forEach((b) => b.addEventListener("click", () => anadeApi(resultados[+b.dataset.i].m, b.dataset.anade)));
+  caja.querySelectorAll("[data-anade]").forEach((b) => b.addEventListener("click", () => anadeApi(resultados[+b.dataset.i].m, b.dataset.anade, b.hasAttribute("data-sinfecha"))));
   caja.querySelectorAll("[data-manual]").forEach((b) => b.addEventListener("click", () => anadeManual(resultados[+b.dataset.i].texto, b.dataset.manual)));
 }
 
@@ -202,13 +202,13 @@ function elige() {
   ya ? ficha.abre(ya.uid) : ficha.abre(null, r.m);
 }
 
-function anadeApi(m, estado) {
+function anadeApi(m, estado, sinFecha = false) {
   const ya = porMedia(m.id);
   if (ya) { dlg().close(); ficha.abre(ya.uid); return; }
   const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), estado,
     tipo: tipoDe(m),
-    progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0 });
-  aviso(`«${e.titulo}» → ${ESTADOS[estado].nombre}.`);
+    progreso: estado === "visto" ? ((m.type === "MANGA" ? m.chapters : m.episodes) || 0) : 0, ...(sinFecha ? { anio: null, mes: null } : {}) });
+  aviso(`«${e.titulo}» → ${ESTADOS[estado].nombre}${sinFecha ? ", atemporal" : ""}.`);
   dlg().close();
   estado === "visto" ? ficha.abreEnNota(e.uid) : ficha.abre(e.uid);
 }

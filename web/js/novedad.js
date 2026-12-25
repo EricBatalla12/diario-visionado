@@ -3,7 +3,7 @@
 //
 // La línea de ULTIMO la rehace herramientas/version.py con el primer parche de
 // parches.js: no se toca a mano.
-export const ULTIMO = { id: "1.0.3", version: "1.0.3", titulo: "Más a mano" };
+export const ULTIMO = { id: "1.1", version: "1.1", titulo: "Todo en su sitio" };
 
 // Versión de KIROKU: la beta fue la 0.9.x; desde la 1.0 ya no lleva «β».
 // Sale en el arranque, en el pie y en Novedades.

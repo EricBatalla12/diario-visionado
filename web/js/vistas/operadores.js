@@ -316,7 +316,7 @@ function semanaHTML(d, solo, catAbierta = "episodios") {
   };
   return `<section class="panel sem" aria-labelledby="sem-tit">
     <header class="sem-cab"><h2 class="p-tit" id="sem-tit"><span>Esta semana</span><i>週</i></h2>
-      <small>${solo === "amigos" ? "Entre tus amigos · " : ""}se reinicia el lunes · ${n === 1 ? "queda 1 día" : `quedan ${n} días`}</small></header>
+      <small>${solo === "amigos" ? "Entre tus amigos · " : ""}${solo === "amigos" ? "se" : "Se"} reinicia el lunes · ${n === 1 ? "queda 1 día" : `quedan ${n} días`}</small></header>
     <div class="chips sem-chips" role="tablist" aria-label="Qué se cuenta">${CATEGORIAS.map(([k, nombre]) => `<button class="chip ${k === catAbierta ? "on" : ""}" role="tab" aria-selected="${k === catAbierta}" data-sem-cat="${k}">${nombre}</button>`).join("")}</div>
     <div class="sem-cols">${CATEGORIAS.map(col).join("")}</div>
     ${social.entraRanking(yo) > new Date() ? `<p class="sem-nota sem-entras">Tu cuenta entra en el ranking el <b>${esc(social.entraRanking(yo).toLocaleDateString("es-ES", { day: "numeric", month: "long" }))}</b>, un mes después de crearla.</p>` : ""}

@@ -475,7 +475,9 @@ function alta(m, ajena = null) {
     <div class="fi-acc"><button class="btn primario" data-mio="${esc(mia.uid)}">Ya lo tienes · abrir tu registro ▸</button></div></section>`;
   return `<section class="fi-reg panel esquinas fi-alta">
     <h3 class="p-tit"><span>${ajena ? "Añadir a tu archivo" : "Añadir al archivo"}</span><i>登録</i></h3>
-    <div class="fi-estados">${["pendiente", "viendo", "visto", "abandonado"].map((k) => `<button data-alta="${k}" style="--c:${ESTADOS[k].color}" aria-label="Como ${ESTADO_AL[k].toLowerCase()}"><i>${ESTADOS[k].jp}</i><span><small class="fi-como">Como </small>${ESTADO_AL[k].toLowerCase()}</span></button>`).join("")}</div>
+    <div class="fi-estados">${["pendiente", "viendo", "visto", "abandonado"].map((k) => `<button data-alta="${k}" style="--c:${ESTADOS[k].color}" aria-label="Como ${ESTADO_AL[k].toLowerCase()}"><i>${ESTADOS[k].jp}</i><span><small class="fi-como">Como </small>${ESTADO_AL[k].toLowerCase()}</span></button>`).join("")}
+      <!-- 25-12 (Eric): Atemporal de un toque, sin pasar por la fecha del registro -->
+      <button class="fi-atemp" data-alta="visto" data-sinfecha style="--c:${ESTADOS.visto.color}" title="Visto, sin fecha: no importa cuándo"><i>∞</i><span>Visto atemporal</span></button></div>
     ${m?.siteUrl ? `<div class="fi-acc"><a class="btn" href="${esc(m.siteUrl)}" target="_blank" rel="noopener">Abrir en AniList ↗</a></div>` : ""}
   </section>`;
 }
@@ -488,9 +490,11 @@ function conectaAlta(d, m, ajena = null) {
     const base = m ? { mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), progreso: 0 } : null;
     const r = base ? reglaEstado(base, { estado: b.dataset.alta }) : { cambios: { estado: b.dataset.alta }, aviso: null };
     if (r.aviso) aviso(r.aviso);
+    // Lo que aún se emite queda en Viendo: ahí la fecha sí hace falta
+    const cuando = b.hasAttribute("data-sinfecha") && r.cambios.estado === "visto" ? { anio: null, mes: null } : {};
     // Sin ficha de AniList (algo que AniList no tiene) se copia su título y tipo
-    const e = m ? anade({ ...base, estado: r.cambios.estado || "viendo", progreso: r.cambios.progreso || 0 })
-      : anade({ titulo: ajena.titulo, tipo: TIPOS[ajena.tipo] ? ajena.tipo : "anime", estado: b.dataset.alta });
+    const e = m ? anade({ ...base, estado: r.cambios.estado || "viendo", progreso: r.cambios.progreso || 0, ...cuando })
+      : anade({ titulo: ajena.titulo, tipo: TIPOS[ajena.tipo] ? ajena.tipo : "anime", estado: b.dataset.alta, ...cuando });
     // Desde una saga o una carta del Gacha solo se tiene la ficha corta (sin
     // géneros, estudio ni duración): se completa por detrás
     if (m?.id && !m.genres) refrescar([m.id]).then((l) => aplicaFichas(l, { marca: false })).catch(() => {});

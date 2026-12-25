@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 24-12-2026: publicada la 1.0.3** (commit `82bd16c`; lo último, `9845e15`, huellas `d4c11110c33a21fd`, 128 archivos; batería de 91 en verde).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 25-12-2026: publicada la 1.1** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 94 en verde: 91 a la primera y las otras tres, arregladas y repetidas con 18 más).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -74,12 +74,12 @@ se prueba y se publica, y la arquitectura.
     `.id-amigo`; el kanji del rango junto al nombre, solo con foto) y la minifoto (`.id-avatar .emblema`) arriba, que tapaba el
     nivel. En Comparar, «Pendiente de los dos» es ahora **«Para ver juntos»** (`#cp-juntos`, el primero; sorteo con `elige()` y las
     notas de ambos, sin lo no estrenado y sin manga si hay otra cosa). `comparar.mjs`. Va también `gacha.mjs` (altar al 90 %).
-  - **Ocho de interfaz (25-12, sin publicar; Eric: «haz las ocho»)**, prueba `interfaz.mjs`: radar con el número debajo del género y
+  - **Ocho de interfaz (25-12, publicado; Eric: «haz las ocho»)**, prueba `interfaz.mjs`: radar con el número debajo del género y
     el ancho según el más largo; Ranking del móvil en rejilla (cinco por fila); `.ex-casillas` y los filtros de Explorar en una
     fila desde 1280; **lo elegido, siempre naranja** (`--c` de `.chip`; los estados ponen el suyo); en Explorar, «＋» sobre la
     portada (`.t-anade`) y, ya apuntado, su estado arriba a la izquierda (`.t-ya`); perfil desde 1000 px con cifras y botones a la
     derecha; Gente del móvil con filtro y buscador en una fila; «Tasas» despegado.
-  - **Ficha sin cajas (25-12, sin publicar; Eric eligió «las líneas» entre tres modelos)**: título y línea hasta el borde
+  - **Ficha sin cajas (25-12, publicado; Eric eligió «las líneas» entre tres modelos)**: título y línea hasta el borde
     (`.ficha .fi-sec .p-tit::before`). «Añadir la saga» una sola vez: la línea de arriba (`.sg-aviso`) y, si no falta ninguna
     canon, el botón de Temporadas. Notas por episodio plegadas (`data-nt-abre`/`data-nt-cierra`; sin empezar y sin notas, no sale).
     «＋» sobre la portada en «Si te gustó esto»; el Ranking, con un podio (`.ic-rank`) en vez de 格. Eric no quiso traducir
@@ -88,11 +88,19 @@ se prueba y se publica, y la arquitectura.
     frase de deslizar; móvil sin `#op` arriba; Buzón con `hay` por pestaña (Recibidas y Enviadas son «Recomendaciones», `#bz-env`
     debajo; `enviadas` en la dirección sigue valiendo); los tres botones de la ficha, en «Más» (sin AniList, «Vincular» fuera).
     No quiso (de momento): quitar cifras del Archivo, etiqueta «Visto», rayas, kanji, teletipo, ni el calendario automático.
-  - **Rediseño, sin empezar (Eric, 25-12: «siento que toda la web está mal», «toda la interfaz»)**: maquetas de dos direcciones
-    (A, franja de papel sobre azul tinta; B, negro con portadas a sangre), en `docs/ideas/rediseno/`. Eric pidió más a partir
-    de la B: diez en `rediseno/estilos/` (1-3 normales, 4-6 muy KIROKU, 7-10 locos; `gen.py` los genera). Eric: «pierdo mucho la esencia con cualquier
-    opción»: **no rehacer de cero, remodelar lo que hay**. Propuesta: `rediseno/ordenada/orden.css`, puesto encima de la web de verdad
-    (sin cajas dentro de cajas, una letra menos, portadas mayores; kanji, serif, rayas, hexágonos y cortes, igual). Esperando su sí.
+  - **1.1 «Todo en su sitio» (25-12; Eric: «haz esto para toda la web», «cambia todo siguiendo lo de ahora y publica»)**. Antes hubo
+    maquetas (`docs/ideas/rediseno/`: A, B y diez estilos) y no quiso ninguna: «pierdo mucho la esencia». **No rehacer de cero, remodelar
+    lo que hay.** Lo hecho va en **`web/css/orden.css`** (con `html body` delante porque `aparte.css` se carga después):
+    - Cada sección es título en serif, kanji naranja y una línea, sin caja (`.panel` de la lista del punto 8; siguen con caja las
+      cosas: una persona, una lista, un diálogo, el Adviento, Favoritos, Reseña y el perfil con banner, `.fondo`). **Panel nuevo →
+      decidir si entra en esa lista.** `--f-mono` es ahora Chakra Petch (la JetBrains, solo en el teletipo). Etiquetas sin mayúsculas ni
+      letras separadas (punto 0). Portadas mayores en Hoy y la ficha; banner con alto fijo (`aspect-ratio: auto`, o se sale).
+    - **Volver a como era**: quitar el `<link>` de `css/orden.css` de `web/index.html` y publicar (o la etiqueta de git
+      `antes-de-ordenar`, que es lo publicado justo antes). «Visto atemporal» y los arreglos no dependen de esa hoja.
+    - **Visto atemporal de un toque** (Eric): `data-sinfecha` en el alta de la ficha y «∞» en el buscador (`.pa-atemp`); en Explorar, el
+      aviso de «＋» lleva «∞ Ya lo vi» (`avisaPendiente`). Lo que aún se emite queda en Viendo, con fecha.
+    - Arreglado de paso: la caja de escribir del chat salía encima de los mensajes (desde la 1.0.3) y en Comparar las dos barras
+      iban del mismo color. Prueba nueva `orden-interfaz.mjs` (19 pantallas a 300, 390, 1024 y 1400 px y con texto grande).
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

@@ -191,7 +191,7 @@ function sincronia(s) {
       class="${p.tuya - p.ellos >= 0 ? "pt-mas" : "pt-menos"}" data-uid="${esc(p.e.uid)}"><title>${esc(p.e.titulo)} — tú ${fmtNota(p.tuya)} · AniList ${fmtNota(+p.ellos.toFixed(1))}</title></circle>`).join("");
   const ejes = [4, 6, 8, 10].map((v) => `<line x1="${x(v)}" y1="${y(3)}" x2="${x(v)}" y2="${y(10)}" class="rej"/><text x="${x(v)}" y="${B + 13}" class="eje">${v}</text>
     <line x1="${x(3)}" y1="${y(v)}" x2="${x(10)}" y2="${y(v)}" class="rej"/><text x="${L - 7}" y="${y(v) + 3}" class="eje ini">${v}</text>`).join("");
-  return `<div class="sinc-cifra"><b>${sinc.toFixed(1).replace(".", ",")}</b><span>%</span><small>tasa de sincronía con AniList</small></div>
+  return `<div class="sinc-cifra"><b>${sinc.toFixed(1).replace(".", ",")}</b><span>%</span><small>Tasa de sincronía con AniList</small></div>
     <svg viewBox="0 0 ${W} ${H}" class="graf disp" role="img" aria-label="Tu nota frente a la de AniList">
       ${ejes}<line x1="${x(3)}" y1="${y(3)}" x2="${x(10)}" y2="${y(10)}" class="diag"/>
       ${pts}<text x="${(L + R) / 2}" y="${H - 4}" class="eje-tit">AniList →</text>

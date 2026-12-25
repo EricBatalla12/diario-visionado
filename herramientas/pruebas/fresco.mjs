@@ -82,7 +82,7 @@ for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
   await ve(p, "#/archivo", "#coleccion .carta");
   const ar = await p.evaluate(() => ({ anime: [...document.querySelectorAll("#coleccion .fila-ep small")].some((s) => s.textContent.trim() === "Anime"),
     cifras: getComputedStyle(document.querySelector(".hud-cifras")).display }));
-  ok(!ar.anime && (movil ? ar.cifras === "flex" : ar.cifras === "grid"), "Archivo: sin «Anime» en cada carta; cifras en una línea en el móvil", JSON.stringify(ar));
+  ok(!ar.anime && ar.cifras === "flex", "Archivo: sin «Anime» en cada carta; cifras en una línea (25-12: también en el ordenador)", JSON.stringify(ar));
   await p.evaluate(() => scrollTo(0, innerHeight * 4)); await espera(400);
   ok(await p.evaluate(() => !document.querySelector(".a-arriba").hidden), "al bajar mucho sale «↑ Arriba»");
   await p.evaluate(() => document.querySelector(".a-arriba").click()); await espera(900);

@@ -49,7 +49,8 @@
 .cp-gen li > div { display: flex; align-items: center; gap: 8px; }
 .cp-gen em { font: 10.5px var(--f-mono); font-style: normal; color: var(--texto-2); }
 .cp-gen .tu, .cp-gen .el { display: block; height: 7px; }
-.cp-panel .tu { background: var(--naranja); } .cp-panel .el { background: var(--cian); }
+/* #ff6b1a fijo: al visitar a alguien, --naranja es cian y las dos barras salían iguales */
+.cp-panel .tu { background: #ff6b1a; } .cp-panel .el { background: var(--cian); }
 .cp-ley { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font: 11px var(--f-mono); color: var(--texto-3); }
 .cp-ley i { width: 10px; height: 10px; }
 @media (max-width: 900px) { .cp-rejilla { grid-template-columns: minmax(0, 1fr); } }
@@ -1641,7 +1642,8 @@ dialog.aviso-modal.qa-dlg[open] { display: flex; flex-direction: column; max-hei
 .cm-mini-l b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 12px/1.2 var(--f-hud); }
 .msj-chat { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .msj-tratos { grid-row: 2; max-height: 176px; overflow-y: auto; border-bottom: 1px solid var(--naranja); background: rgba(255, 107, 26, .06); }
-.msj-hilo { grid-row: 3; }
+/* 25-12: cada cosa en su fila; sin intercambios, la caja de escribir subía al hueco, encima de los mensajes */
+.msj-hilo { grid-row: 3; } .msj-form { grid-row: 4; } .msj-motivo { grid-row: 5; } .msj-chat > .msj-aviso { grid-row: 6; }
 .msj-trato { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; }
 .msj-trato + .msj-trato { border-top: 1px solid var(--linea); }
 .msj-trato .cm-mini { flex: 1 1 280px; }

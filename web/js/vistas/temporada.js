@@ -6,6 +6,7 @@ import { entradas, porMedia, anade, actualiza, yoMismo } from "../almacen.js";
 import { recientes, haceDias, quitados, quita } from "../terminados.js";
 import { abrePrevia } from "../ficha.js";
 import { generosFuera, escondido, ponGenerosFuera, alCambiar as alCambiarPrefs, hayPreferencias } from "../preferencias.js";
+import { reglaEstado } from "../progreso.js";
 import * as Verlo from "../verlo.js";
 import { temporada, TEMPORADAS, temporadaActual, sagas, refrescar, explorar, ORDENES, papeles, recomendaciones } from "../anilist.js";
 
@@ -192,7 +193,7 @@ async function continua(caja, abreFicha) {
     try { m = await completa(id); } catch (err) { aviso("AniList no responde: " + legible(err)); (a || b).disabled = false; return; }
     if (!m) { aviso("AniList no lo encuentra."); return; }
     const e = porMedia(id) || anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
-    aviso(`«${e.titulo}» a pendientes.`);
+    avisaPendiente(e);
   };
 }
 
@@ -236,7 +237,7 @@ async function catalogo(caja, abreFicha) {
       const ya = porMedia(m.id);
       if (ya) return abreFicha(ya.uid);
       const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
-      aviso(`«${e.titulo}» a pendientes.`);
+      avisaPendiente(e);
       const ca = b.closest(".t-carta"); ca?.classList.add("t-tuyo"); ca?.style.setProperty("--c", ESTADOS[e.estado]?.color || "var(--verde)");
       b.outerHTML = botonYa(m.id, e);
       return;
@@ -269,6 +270,19 @@ function anadeCartas(caja, nuevas, hayMas) {
 
 // 22-12 (Eric): lo que ya tienes, con el borde del color de su estado y el
 // estado en el botón (antes, «✓ En el archivo» en todas)
+// 25-12: «＋» lo deja en Pendiente; si ya lo habías visto, aquí mismo pasa a
+// Visto atemporal, sin abrir la ficha (Eric quería Atemporal de un toque)
+function avisaPendiente(e) {
+  aviso(`«${e.titulo}» a pendientes.`, { accion: "∞ Ya lo vi", alPulsar: () => {
+    const r = reglaEstado(e, { estado: "visto", anio: null, mes: null });
+    if (r.aviso) aviso(r.aviso);
+    const x = actualiza(e.uid, r.cambios) || e;
+    const b = document.querySelector(`.t-ya[data-anade="${e.mediaId}"]`);
+    if (!b) return;
+    b.closest(".t-carta")?.style.setProperty("--c", ESTADOS[x.estado].color);
+    b.outerHTML = botonYa(e.mediaId, x);
+  } });
+}
 const botonYa = (id, e) => `<button class="t-ya" data-anade="${id}" style="--c:${ESTADOS[e.estado]?.color || "var(--verde)"}">✓ ${esc(ESTADOS[e.estado]?.nombre || "En el archivo")}</button>`;
 function tarjeta(m, por = null) {
   const ya = porMedia(m.id);
@@ -441,7 +455,7 @@ async function resultados(caja, abreFicha) {
       const m = explora.media.find((x) => x.id === +b.dataset.anade), ya = porMedia(m.id);
       if (ya) return abreFicha(ya.uid);
       const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
-      aviso(`«${e.titulo}» a pendientes.`);
+      avisaPendiente(e);
       const ca = b.closest(".t-carta"); ca?.classList.add("t-tuyo"); ca?.style.setProperty("--c", ESTADOS[e.estado]?.color || "var(--verde)");
       b.outerHTML = botonYa(m.id, e);
       return;
@@ -557,7 +571,7 @@ async function resultadosMezcla(caja, elegidas, abreFicha) {
       if (ya) return abreFicha(ya.uid);
       mzRecien.add(m.id);
       const e = anade({ mediaId: m.id, media: m, titulo: tituloApi(m), tipo: tipoDe(m), estado: "pendiente" });
-      aviso(`«${e.titulo}» a pendientes.`);
+      avisaPendiente(e);
       if (b.isConnected) b.outerHTML = botonYa(m.id, e);
       return;
     }

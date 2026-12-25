@@ -14,6 +14,29 @@ export { VERSION, esBeta, visto, marcaVisto, hayNuevo } from "./novedad.js";
 
 export const PARCHES = [
   {
+    id: "1.1",
+    version: "1.1",
+    fecha: "diciembre de 2026",
+    titulo: "Todo en su sitio",
+    jp: "序",
+    secciones: [
+      { titulo: "La interfaz, ordenada", ico: "調", items: [
+        "**Toda la web, más despejada**: cada sección es su título, su kanji y una línea, sin cajas dentro de cajas.",
+        "**Portadas más grandes** en **Hoy** y en la **ficha**.",
+        "Textos que se leen mejor: menos mayúsculas, menos letra diminuta y una letra menos.",
+        "**Logros** y **Ranking** sin recuadros: lo que brilla son los hexágonos y las portadas.",
+      ] },
+      { titulo: "Nuevo", ico: "新", items: [
+        "**Visto atemporal** de un toque: al añadir algo desde su ficha, o con **∞** en el buscador, entra como visto y sin fecha.",
+        "En **Explorar**, al pulsar **＋** el aviso lleva **∞ Ya lo vi**, por si ya lo habías visto.",
+      ] },
+      { titulo: "Arreglado", ico: "直", items: [
+        "En los **mensajes**, la caja de escribir vuelve a estar debajo de la conversación.",
+        "En **Comparar**, tus barras y las de la otra persona ya no salen del mismo color.",
+      ] },
+    ],
+  },
+  {
     id: "1.0.3",
     version: "1.0.3",
     fecha: "diciembre de 2026",

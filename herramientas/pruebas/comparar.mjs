@@ -5,7 +5,7 @@ for (const [w, h, movil] of [[1440, 1000, false], [390, 844, true]]) {
   await p.waitForSelector(".vh"); await p.evaluate(() => { location.hash = "#/@kai/comparar"; });
   await p.waitForSelector(".cp-cab"); await espera(500);
   const r = await p.evaluate(() => ({ pct: document.querySelector(".cp-centro b").textContent, filas: document.querySelectorAll(".cp-lista li").length, pest: [...document.querySelectorAll(".pestana .pe-t")].map((x) => x.textContent), ancho: document.documentElement.scrollWidth, tit: document.title }));
-  console.log(JSON.stringify(r)); ok(r.filas > 8, "hay filas"); ok(r.ancho <= w, "no desborda");
+  console.log(JSON.stringify(r)); ok(r.filas > 8, "hay filas"); ok(r.ancho <= w, "no desborda"); ok(await p.evaluate(() => { const c = (s) => getComputedStyle(document.querySelector(s)).backgroundColor; return c(".cp-gen .tu") !== c(".cp-gen .el"); }), "tus barras y las suyas, de distinto color (25-12)");
   // Comprobación aparte de la afinidad y de «discrepáis»
   const c = await p.evaluate(() => { const db = window.__fakeDb(); const yo = db.entradas.filter((e) => e.usuario.startsWith("1111") && e.nota != null && e.media_id), kai = db.entradas.filter((e) => e.usuario.startsWith("2222") && e.nota != null && e.media_id); const m = new Map(yo.map((e) => [e.media_id, e.nota])); const com = kai.filter((e) => m.has(e.media_id)); const d = com.map((e) => Math.abs(e.nota - m.get(e.media_id)));
     // 0.9.4 (D1): correlación de las notas, encogida hacia el 50 % con n / (n + 5)

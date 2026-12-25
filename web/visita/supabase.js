@@ -44,5 +44,14 @@ if (!localStorage.getItem(CLAVE_DB) || !localStorage.getItem(CLAVE_SES) || local
   localStorage.setItem("kiroku:tutorial", "1");
   localStorage.setItem(CLAVE_SES, JSON.stringify({ user: { id: VISITANTE, user_metadata: { full_name: "Visitante" } }, access_token: "visita" }));
 }
+// Las cadenas de sus sagas: «Siguientes temporadas» necesita la saga entera, y pedirla
+// a AniList eran unas 20 consultas (minutos, si limita). Se dejan en la caché que lee
+// anilist.js al cargarse, que es siempre después de este archivo (depende de él por
+// uso.js y nube.js: importarlo desde aquí se queda bloqueado). Si no llegan, se piden como siempre
+const CLAVE_NODOS = "kiroku:nodos-saga:v3";
+if (!localStorage.getItem(CLAVE_NODOS)) try {
+  const r = await fetch("/visita/sagas.json"), ahora = Date.now();
+  if (r.ok) localStorage.setItem(CLAVE_NODOS, JSON.stringify((await r.json()).map((n) => [n.id, { t: ahora, n }])));
+} catch (err) { console.warn("Sin las sagas de ejemplo:", err); }
 const m = await import("/visita/fake-sb.js");
 export const createClient = m.createClient;

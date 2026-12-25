@@ -57,8 +57,8 @@ se prueba y se publica, y la arquitectura.
       demo, `web/img/acceso-*.webp`: **se rehacen con `node herramientas/capturas-acceso.mjs`** si cambia cómo se ven (fuera de
       `version.json`, como `og.png`). Sale al momento, sin esperar a Supabase; el proveedor apagado se quita después.
     - Demo: `alDia()` en `visita.py` deja a los amigos con lo último en diez días y lo tuyo hasta «ayer»; `supabase.js` mueve también mes
-      y año. Las sagas van puestas (`herramientas/visita-sagas.json`, de `visita-sagas.mjs`, AniList de verdad): si cambian los
-      títulos, repetirlo. La franja de visita, en una línea; «Empezar de nuevo», en el ⋮.
+      y año. Las sagas van puestas (`visita-sagas.mjs`, AniList de verdad): la posición, en `herramientas/visita-sagas.json`, y las
+      cadenas enteras, en `web/visita/sagas.json` (sin ellas «Siguientes temporadas» eran 20 consultas). Repetirlo si cambian los títulos. La franja de visita, en una línea; «Empezar de nuevo», en el ⋮.
     - Contadores: **`siHay(n)` de `ui.js` para el número de un chip o pestaña** (a cero, no sale). Perfil sin nada visto: `.id-nada`
       («Marcar lo que ya he visto»). Se quedan: tickets, «0/66», episodios, Adviento, Comparar y Estadísticas.
   - Pendiente: el correo personal de Eric en Privacidad (`CONTACTO`), por uno del proyecto (lo da él); y que Privacidad habla del

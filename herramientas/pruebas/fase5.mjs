@@ -65,7 +65,9 @@ for (const fecha of ["2026-12-26T12:00:00+01:00", "2027-04-20T12:00:00+02:00", "
   await mira(p, "Demo, Gente", true);
   if (fecha.startsWith("2026")) {
     ok(/Aún no ha votado nadie/.test(await p.evaluate(() => document.querySelector(".vo-cuenta")?.textContent || "")), "la votación invita en vez de decir 0 votos");
-    const antes = Date.now(); await ve(p, "#/temporada", "#vista"); await p.waitForFunction(() => /Siguientes temporadas/.test(document.querySelector("#vista").innerText), { timeout: 8000 }).catch(() => {});
+    const antes = Date.now(); await ve(p, "#/temporada", "#vista"); // Las cartas, no solo el título de la fila (el 25-12 el título salía y las cartas no llegaban)
+    await p.waitForFunction(() => document.querySelectorAll("#vista .fpo-p [data-cn]").length, { timeout: 8000 }).catch(() => {});
+    ok(await p.evaluate(() => document.querySelectorAll("#vista .fpo-p [data-cn]").length) >= 3, "«Siguientes temporadas» trae sus cartas");
     ok(Date.now() - antes < 3500, "«Siguientes temporadas» sale enseguida", Date.now() - antes + " ms");
     for (const v of ["archivo", "tier", "perfil", "gacha", "@kai/archivo", "@kai/gacha"]) { await ve(p, "#/" + v, "#vista > *"); const c = await ceros(p); ok(!c.length, `sin ceros: ${v}`, c.join(" | ")); }
   }

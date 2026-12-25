@@ -89,7 +89,10 @@ se prueba y se publica, y la arquitectura.
     debajo; `enviadas` en la dirección sigue valiendo); los tres botones de la ficha, en «Más» (sin AniList, «Vincular» fuera).
     No quiso (de momento): quitar cifras del Archivo, etiqueta «Visto», rayas, kanji, teletipo, ni el calendario automático.
   - **Rediseño, sin empezar (Eric, 25-12: «siento que toda la web está mal», «toda la interfaz»)**: maquetas de dos direcciones
-    (A, franja de papel sobre azul tinta; B, negro con portadas a sangre), en `docs/ideas/rediseno/`. Esperando a que elija.
+    (A, franja de papel sobre azul tinta; B, negro con portadas a sangre), en `docs/ideas/rediseno/`. Eric pidió más a partir
+    de la B: diez en `rediseno/estilos/` (1-3 normales, 4-6 muy KIROKU, 7-10 locos; `gen.py` los genera). Eric: «pierdo mucho la esencia con cualquier
+    opción»: **no rehacer de cero, remodelar lo que hay**. Propuesta: `rediseno/ordenada/orden.css`, puesto encima de la web de verdad
+    (sin cajas dentro de cajas, una letra menos, portadas mayores; kanji, serif, rayas, hexágonos y cortes, igual). Esperando su sí.
   - Archivo: al repintar, cada mes contaba 32 px de más y la página saltaba (estaba ya en la 1.0.2; `cuentas.mjs`).
   - El repo de GitHub es público: recomendado ponerlo privado.
 

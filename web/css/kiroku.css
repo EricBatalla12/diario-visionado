@@ -126,23 +126,32 @@ kbd {
   user-select: none;
 }
 .amb-crt {
-  /* Fase 2 (25-12, Eric): detrás de todo. Encima (z 900) rayaba portadas,
-     textos y botones, y les bajaba el contraste */
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .35) 100%);
+  /* 26-12 (Eric: «que vuelvan las rayitas sutiles»): encima de todo otra vez, también en la ficha.
+     En la 1.2 iban detrás y no se notaban; sin la sombra de los bordes, que era lo que
+     apagaba los textos */
+  position: fixed; inset: 0; z-index: 900; pointer-events: none;
+  background: var(--rayitas);
 }
+:root { --rayitas: repeating-linear-gradient(0deg, rgba(0, 0, 0, .11) 0 1px, rgba(255, 255, 255, .012) 1px 2px, transparent 2px 3px); }
+/* La ficha es un diálogo: va por encima de .amb-crt y lleva las suyas */
+.ficha::after { content: ""; position: fixed; inset: 0; z-index: 9; pointer-events: none; background: var(--rayitas); }
 
 /* ── Arranque ─────────────────────────────────────────────────────────── */
 .arranque {
-  position: fixed; inset: 0; z-index: 1000;
-  background: var(--negro);
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+  /* 26-12 (Eric: «que al entrar tenga más color»): luz naranja arriba, un reflejo rosa abajo */
+  background:
+    radial-gradient(90% 55% at 20% 28%, rgba(255, 107, 26, .34), transparent 70%),
+    radial-gradient(80% 45% at 95% 100%, rgba(255, 79, 154, .20), transparent 70%),
+    var(--negro);
   display: grid; place-content: center; gap: 28px;
   padding: 24px;
   transition: opacity .4s, filter .4s;
   cursor: pointer;
 }
+.arranque::before { content: "記録"; position: absolute; right: -4vw; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; white-space: nowrap; font: min(44vh, 62vw)/1 var(--f-jp); color: rgba(255, 107, 26, .08); pointer-events: none; }
+.arranque::after { content: ""; position: absolute; inset: 0; background: var(--rayitas); pointer-events: none; }
+.arranque > * { position: relative; }
 .arranque.fuera { opacity: 0; filter: blur(6px) brightness(2); }
 .ar-logo span {
   display: inline-block;
@@ -150,18 +159,24 @@ kbd {
   color: var(--negro);
   background: var(--naranja);
   padding: 14px 18px 18px;
-  animation: parpadeo 1.2s steps(2) infinite;
-  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+  animation: enciende .5s steps(4) both;
 }
 .ar-lineas { font: 13px/1.9 var(--f-mono); min-width: min(520px, 86vw); }
 .ar-lineas p { margin: 0; display: flex; gap: 12px; color: var(--texto-2); animation: aparece .2s both; }
-.ar-lineas p span { flex: 1; }
+.ar-lineas p span { flex: 1; min-width: 0; overflow: hidden; }   /* sin esto los puntos echaban el dato fuera de la pantalla */
+.ar-lineas p span i { font-style: normal; color: var(--naranja); font-weight: 800; }
 .ar-lineas p span::after { content: " ........................................................................"; color: var(--linea-2); white-space: nowrap; overflow: hidden; }
 .ar-lineas p { overflow: hidden; white-space: nowrap; }
-.ar-lineas p b { color: var(--verde); font-weight: 800; }
-.ar-lineas p:first-child { color: var(--texto); }
+.ar-lineas p b { flex: none; color: var(--verde); font-weight: 800; }
+.ar-lineas p:first-child { color: var(--naranja-2); font-weight: 700; } .ar-lineas p:first-child :is(b, span::after) { display: none; } .ar-lineas p:first-child span::after { content: none; }
+.ar-lineas p:nth-child(2) b { color: var(--naranja); } .ar-lineas p:nth-child(3) b { color: var(--cian); } .ar-lineas p:nth-child(5) b { color: var(--rosa); }
+.ar-lineas p:nth-child(6) { color: var(--texto); } .ar-lineas p:nth-child(6) b { padding: 0 8px; background: var(--naranja); color: var(--negro); }
+/* se llena mientras salen las líneas (6 × 210 ms y la espera) */
+.ar-pie::before { content: ""; display: block; height: 4px; margin-bottom: 14px; background: linear-gradient(90deg, var(--naranja), var(--oro) 45%, var(--rosa)); transform-origin: left; animation: llena 1.5s linear both; }
 .ar-pie { font: 11px var(--f-mono); color: var(--texto-3); text-transform: uppercase; letter-spacing: .3em; }
-@keyframes parpadeo { 50% { opacity: .55; } }
+@keyframes enciende { from { opacity: .2; } }
+@keyframes llena { from { transform: scaleX(0); } }
 @keyframes aparece { from { opacity: 0; transform: translateX(-6px); } }
 
 /* ── Cabecera ─────────────────────────────────────────────────────────── */
@@ -3434,7 +3449,7 @@ html.vt-vista::view-transition-new(vista) { animation: vtEntra var(--d-lenta) va
    Fuera las líneas de barrido (fondo, banner y consola de la ficha) y la
    rejilla del fondo; el oscurecido de los bordes se queda. */
 html[data-rayas="no"] .amb-rejilla { display: none; }
-html[data-rayas="no"] .amb-crt { background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .35) 100%); }
+html[data-rayas="no"] { --rayitas: none; }
 
 /* Aviso de honestidad del ranking (0.9.9) */
 .rk-op { display: grid; gap: 6px; margin: 6px 0 14px; font-size: 13.5px; color: var(--texto-2); }

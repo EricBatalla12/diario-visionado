@@ -59,6 +59,10 @@ html body .fi-gen :is(span, .fi-ir) { letter-spacing: 0; text-transform: none; f
 html body .etq { letter-spacing: 0; text-transform: none; font-size: 13px; }
 html body .reg.fi-reg { background: none; border-color: transparent; padding-left: 0; padding-right: 0; }
 html body .reg-dial::before { display: none; }
+/* 26-12 (Eric): sin caja a la vista, su relleno era un hueco entre la nota y los episodios */
+html body .reg.fi-reg { box-shadow: none; }   /* su raya de arriba iba pegada a la de la saga */
+html body .reg-cuerpo { row-gap: 8px; }
+html body .reg .reg-dial { padding-top: 4px; padding-bottom: 0; } html body .reg .reg-prog { padding-top: 6px; padding-bottom: 0; }
 html body .reg .reg-dial, html body .reg .reg-prog { background: none !important; border: 0 !important; padding-left: 0 !important; padding-right: 0 !important; box-shadow: none !important; }
 html body .reg-estados button b { letter-spacing: 0 !important; text-transform: none !important; font-size: 14px !important; }
 html body .reg-estados button:not(.on) b { color: var(--texto-2); }
@@ -212,9 +216,9 @@ html body .fi-gen .fi-ir:not(#_) { min-height: var(--bt-p); font-size: 13px; } h
    en 44 × 44 (un ::after que no se ve). Lo comprueba mide.mjs tocando de verdad */
 @media (max-width: 1023px), (pointer: coarse) {
   :where(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .btn-busca, .cn-anade, .sg-todo, .nw-fuente, .chip-quita, .reg-aldia, .fi-borra, .visita-sal, .tm-modos button, .ls-pend, .vis-acc button, .cu-meses button, .cu-atemporal, .aviso button, .conmuta :is(button, a), .paso button, .cu-anio button, .reg-paso button, .fn-paso, .reg-estados button, .fi-estados button, .sgf-estados button,
-    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .fi-meta .fi-ir, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .gch-pozo) { position: relative; }
+    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .fi-meta .fi-ir, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .gch-pozo, .dial-pista .enlace) { position: relative; }
   html body :is(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .btn-busca, .cn-anade, .sg-todo, .nw-fuente, .chip-quita, .reg-aldia, .fi-borra, .visita-sal, .tm-modos button, .ls-pend, .vis-acc button, .cu-meses button, .cu-atemporal, .aviso button, .conmuta :is(button, a), .paso button, .cu-anio button, .reg-paso button, .fn-paso, .reg-estados button, .fi-estados button, .sgf-estados button,
-    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .t-ya, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .kc-cambia, .kc-busca, .gch-pozo):not(#btn-menu.con-nuevo)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .t-ya, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .kc-cambia, .kc-busca, .gch-pozo, .dial-pista .enlace):not(#btn-menu.con-nuevo)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
   html body #btn-menu.con-nuevo::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
   /* las filas que se deslizan recortan lo que se sale: 4 px de aire por arriba y por abajo */
   html body :is(.filtros > .chips, .tier-filtros .chips, .mz-sug) { padding-block: 4px; margin-block: -4px; }
@@ -226,7 +230,7 @@ html body .fi-gen .fi-ir:not(#_) { min-height: var(--bt-p); font-size: 13px; } h
   html body .mini { padding-block: 0; }
   html body .pa-btns button { min-width: 44px; }
   html body :is(.c3-flecha, .fi-cierra) { width: 44px; height: 44px; min-width: 44px; }
-  html body .dial-pista .enlace { min-height: 44px; min-width: 44px; font-size: 13px; }
+  html body .dial-pista .enlace { font-size: 13px; padding-block: 0; }
   html body .cab-der > * { flex-shrink: 0; } html body .cab-der { gap: 8px; }
   html body .reg-paso button { z-index: 1; }
   html body .reg-paso input { height: 44px; }

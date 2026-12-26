@@ -24,6 +24,8 @@ export const PARCHES = [
         "**Cada nota tiene su color**, de EX a F, también en el **Ranking**, en las imágenes que compartes y en el resumen del año.",
         "Vuelven a naranja los **kanji**, el **nivel**, la **experiencia** y el **portal del Gacha**.",
         "**La ficha**, con color otra vez: **Recomendar**, los botones **−** y **＋**, el comentario y **Pendiente**.",
+        "**La pantalla de arranque**, con más color, y en el móvil ya se ven todos sus datos.",
+        "Vuelven las **rayitas de pantalla**, muy suaves. Si no te gustan, se quitan en **⋮ → Ajustes**.",
       ] },
       { titulo: "Botones y cabecera", ico: "形", items: [
         "Los botones van en **tres tamaños** en toda la web: grande lo principal, mediano lo normal y pequeño lo que va dentro de otra cosa.",
@@ -34,7 +36,7 @@ export const PARCHES = [
         "El número del **Buzón** ya no se monta sobre el botón de al lado.",
         "En **Gente**, un título sin portada ya no tapa la actividad de tus amigos.",
         "**Vitrina** y **Favoritos**: al darle a **Listo** se cierra, y ya no se vuelve a abrir.",
-        "En la ficha, el contador de **episodios** queda centrado.",
+        "En la ficha, el contador de **episodios** queda centrado y sin el hueco que tenía encima.",
         "Al bajar por la ficha, la **✕** va en una tira con el título y ya no tapa los estados.",
       ] },
     ],

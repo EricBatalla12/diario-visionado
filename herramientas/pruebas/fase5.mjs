@@ -95,4 +95,13 @@ for (const [w, h, movil] of ANCHOS.slice(0, 5)) {
   ok(n > 0, "«Visto» sigue con su número", n);
   await ve(p, "#/perfil", ".id-cifras"); ok(!(await p.$(".id-nada")), "y el Perfil con sus cifras");
   await t.cierra(); }
+
+// ── 5. El arranque (26-12): cada dato a la vista (en el móvil, los puntos los echaban fuera) y con su color
+for (const w of [390, 300]) { const t = await abre({ db: dbBase(20), w, h: 800, movil: true }), { p } = t;
+  await p.evaluateOnNewDocument(() => { sessionStorage.removeItem("kiroku:arrancado"); const q = setTimeout; window.setTimeout = (f, ms, ...a) => q(f, ms === 450 ? 9000 : ms, ...a); });
+  await p.reload(); await p.waitForFunction(() => document.querySelectorAll(".ar-lineas p").length === 6, { timeout: 20000 }).catch(() => {}); await espera(400);
+  const d = await p.evaluate(() => ({ b: [...document.querySelectorAll(".ar-lineas p b")].filter((b) => b.textContent).map((b) => { const r = b.getBoundingClientRect(); return [b.textContent, r.left >= 0 && r.right <= innerWidth && r.width > 0, getComputedStyle(b).color]; }), pie: document.querySelector(".ar-pie")?.textContent }));
+  ok(d.b.length === 5 && d.b.every((x) => x[1]) && new Set(d.b.map((x) => x[2])).size === 5 && d.pie === "Toca para entrar", `${w}: el arranque enseña sus cinco datos, cada uno de un color`, J(d));
+  await p.click("#arranque"); await espera(700); ok(!(await p.$("#arranque")), `${w}: se salta con un toque`);
+  await t.cierra(); }
 fin();

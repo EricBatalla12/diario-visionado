@@ -770,6 +770,7 @@ async function arranque() {
     ["> Acceso concedido", "承認"],
   ];
   const caja = capa.querySelector(".ar-lineas");
+  if (matchMedia("(pointer: coarse)").matches) capa.querySelector(".ar-pie").textContent = "Toca para entrar";
   let cancelado = false;
   const salta = () => { cancelado = true; capa.classList.add("fuera"); setTimeout(() => capa.remove(), 400); };
   capa.addEventListener("click", salta);
@@ -777,7 +778,7 @@ async function arranque() {
   for (const [t, ok] of lineas) {
     if (cancelado) return;
     const p = document.createElement("p");
-    p.innerHTML = `<span>${esc(t)}</span><b>${esc(ok)}</b>`;
+    p.innerHTML = `<span>${esc(t).replace(/^&gt;/, "<i>&gt;</i>")}</span><b>${esc(ok)}</b>`;
     caja.append(p);
     await new Promise((r) => setTimeout(r, 210));
   }

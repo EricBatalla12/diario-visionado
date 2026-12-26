@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 26-12-2026: publicada la 1.2.1** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 100: 94 a la primera; las otras seis, arregladas y repetidas con 14 más).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 26-12-2026: publicada la 1.2.1** (commit y huellas: `git log origin/main` y `web/version.json`; batería: 100 de 100).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -22,6 +22,9 @@ se prueba y se publica, y la arquitectura.
       (`elementFromPoint`), 40 si dos zonas se tocan. Un botón de esas listas no puede usar su `::after` para otra cosa.
     - **Cabecera del PC**: pestañas con su corte (punto 12). El nombre, el rango y la palabra «Buzón», solo desde 1440 px (antes 1280):
       si no, «Gente» pisaba el buscador. `fase2.mjs` la mide de 1024 a 1536 px y con un nombre largo.
+    - **Rayitas**, encima de todo otra vez (`--rayitas`, negro al 11 %, sin la sombra de los bordes): `.amb-crt` a z 900 y `.ficha::after`
+      (Eric, 26-12: «que vuelvan las rayitas sutiles»). En la ficha, la nota y los episodios van juntos (sin el relleno de las cajas).
+    - Arranque (`.arranque`): luz naranja y rosa, un color por dato y la barra (`.ar-pie::before`). Lo mira `fase5.mjs`.
     - Ficha: la ✕ va en una tira con el título al bajar (`.ficha.baja`), el contador se centra midiendo el número (`data-v`).
     - Arreglado: «Listo» de Vitrina y Favoritos reabría el diálogo al entrar con el lápiz (`editar.js`); el número del Buzón pisaba el ⋮; y un
       título sin portada tapaba la actividad de Gente (`.cartel-gen` es `absolute`: **hueco nuevo para `cartel()` → con `position: relative`**;
@@ -38,7 +41,6 @@ se prueba y se publica, y la arquitectura.
     - Color: ver la 1.2.1, justo encima de la fase 0 (la 1.2 lo apagó y a Eric no le gustó).
     - Una sola sans, Chakra Petch (`--f-mono` y `--f-texto` apuntan a `--f-hud`; la JetBrains ya no se baja). Serif, títulos.
     - Brillo (`box-shadow`/`text-shadow` de color) solo en EX y en cartas SSR, brillantes y Eclipse; chispas del Gacha, igual.
-    - `.amb-crt` va a z -1: las líneas ya no tapan nada. «Rayitas de pantalla» sigue.
     - **Corte en 1024 px** (antes 720 para el menú): hasta 1023, barra de abajo; desde 1024, `.cab` y `.nav` en la misma fila de
       64 px (la barra se monta encima con `margin-top: -64px` y `pointer-events: none`). El buscador, solo la lupa hasta 1139
       (1379 visitando). El dibujo de la pestaña elegida ya no se cambia por el kanji.

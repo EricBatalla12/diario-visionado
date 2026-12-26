@@ -40,7 +40,9 @@ for (const [w, h, movil] of ANCHOS) {
   const bz = await p.evaluate(() => { const b = document.querySelector("#btn-buzon"), n = b.querySelector(".buzon-n"), c = b.classList.contains("con"); b.classList.add("con"); const t0 = n.textContent; n.textContent = "12"; const r = n.getBoundingClientRect(), m = [...document.querySelectorAll(".cab-der > *")].filter((x) => x.checkVisibility() && !x.contains(b)).map((x) => x.getBoundingClientRect()); n.textContent = t0; b.classList.toggle("con", c); return { n: [r.left, r.right, r.top], pisa: m.some((a) => a.left < r.right && r.left < a.right) }; });
   ok(!bz.pisa && bz.n[2] >= 0, "el número del Buzón no pisa los botones de al lado", JSON.stringify(bz));
   const tit = parseFloat((await css(p, ".vista-tit span", "fontSize"))[0]); ok(tit <= (dedo ? 44 : 54), "título de 54 px como mucho (44 con la barra abajo)", tit);
-  ok(+(await css(p, ".amb-crt", "zIndex"))[0] < 0, "las líneas, detrás de todo");
+  // 26-12 (Eric): las rayitas, encima otra vez, sin tapar los toques y suaves (negro al 15 % como mucho)
+  const cr = await p.evaluate(() => { const c = getComputedStyle(document.querySelector(".amb-crt")), a = [...c.backgroundImage.matchAll(/rgba\(0, 0, 0, ([\d.]+)\)/g)].map((x) => +x[1]); return [c.zIndex, c.pointerEvents, Math.max(...a), /radial/.test(c.backgroundImage)]; });
+  ok(+cr[0] === 900 && cr[1] === "none" && cr[2] > 0 && cr[2] <= .15 && !cr[3], "las rayitas, encima y suaves", JSON.stringify(cr));
   // Todas las pantallas
   for (const [r, sel] of RUTAS) {
     await ve(p, r, sel); const m = await p.evaluate(mide);

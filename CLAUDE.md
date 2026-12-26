@@ -1,6 +1,6 @@
 # Diario de visionado / KIROKU 記録
 
-Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 25-12-2026: publicada la 1.2** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 100: 97 a la primera y las otras tres, puestas al día y repetidas).
+Lee esto antes de nada, y lo primero, «Empezar aquí». **Estado al 26-12-2026: publicada la 1.2.1** (commit y huellas: `git log origin/main` y `web/version.json`; batería de 100: 94 a la primera; las otras seis, arregladas y repetidas con 14 más).
 
 **El historial de cada versión** (de la 0.9.9 hacia atrás hasta el 22-11: qué lleva, cómo se hizo, qué se midió, qué
 decidió Eric) está en [`docs/historia.md`](docs/historia.md). Antes de tocar algo de una versión anterior, búscalo ahí
@@ -11,6 +11,21 @@ se prueba y se publica, y la arquitectura.
 
 - **Rediseño por fases: la 1.2 «Lo primero, tu anime» (25-12, publicada desde la rama `fase-0`, sin migración)**. Encargo de Eric en
   cinco fases, todas con su visto bueno. Pruebas `fase0.mjs` a `fase5.mjs`. Lo de antes es el commit `34095a0` (la 1.1).
+  - **1.2.1 «Vuelve el color a KIROKU» (26-12, publicada; Eric: «Publica la 1.2.1»)**. Eric: «la web ha perdido mucho
+    color», «los tamaños de los botones son al tuntún», «me gusta más como antes pero todo se pisaba»: aspecto de la 1.1 con
+    el orden de la 1.2. Sin migración. Pruebas, en `fase2.mjs` y `editar.mjs`. Reglas que mandan sobre las de la fase 2:
+    - **Color**: un color por nota (`--rk-*`; copia en `COLOR_R` de `resumen.js`), kanji (`--kanji`), nivel, experiencia, portal, buscador, Buzón
+      y accesos de Explorar en naranja; `--adorno` solo para rayas y flechas. Dentro de `.ficha`, `--adorno` y `--crema` son naranja.
+    - **Tres tamaños de botón** (`--bt-g` 44, `--bt-n` 36, `--bt-p` 28; punto 10 de `orden.css`), a todos los anchos. Aparte: Invocar,
+      +1, Recomendar, los sets y los estados de la ficha (40). **Botón nuevo → a la lista de su tamaño y a la de la zona del dedo.**
+    - **Zona del dedo**: hasta 1023 px o con el dedo, un `::after` invisible responde en 44 × 44. `mide.mjs` lo comprueba tocando
+      (`elementFromPoint`), 40 si dos zonas se tocan. Un botón de esas listas no puede usar su `::after` para otra cosa.
+    - **Cabecera del PC**: pestañas con su corte (punto 12). El nombre, el rango y la palabra «Buzón», solo desde 1440 px (antes 1280):
+      si no, «Gente» pisaba el buscador. `fase2.mjs` la mide de 1024 a 1536 px y con un nombre largo.
+    - Ficha: la ✕ va en una tira con el título al bajar (`.ficha.baja`), el contador se centra midiendo el número (`data-v`).
+    - Arreglado: «Listo» de Vitrina y Favoritos reabría el diálogo al entrar con el lápiz (`editar.js`); el número del Buzón pisaba el ⋮; y un
+      título sin portada tapaba la actividad de Gente (`.cartel-gen` es `absolute`: **hueco nuevo para `cartel()` → con `position: relative`**;
+      pasaba también en «En pausa», la Mezcla y Noticias). Lo mira `fase4.mjs`.
   - **Fase 0, fallos (hecha, con visto bueno)**: portadas con `srcset`, AniList que no contesta en 10 s, filtros del Archivo,
     recuentos iguales, página «No encontrado» y nombres accesibles.
   - **Fase 1, recortar (hecha, con visto bueno)**: misiones, de Hoy al Gacha (`#gch-conseguir`, plegadas); ranking de la
@@ -20,18 +35,13 @@ se prueba y se publica, y la arquitectura.
     logros: 66, cinco en `RETIRADOS` (`blanda`, `dura`, `paleta`, `soltar`, `monte`), que solo ve quien los tiene, y cuatro nuevos.
     **Dato, moneda o botón nuevo → con texto en español; el kanji solo adorna.**
   - **Fase 2, sistema visual y navegación (hecha, con visto bueno)**, prueba `fase2.mjs` (360, 390, 768, 1024 y 1440 px). Reglas:
-    - **Naranja solo en la marca, la acción principal y lo seleccionado** (y el foco). Lo demás: `--adorno` (kanji, rayas), `--crema`
-      (barras, insignias), `--claro` (al pasar el ratón). No tocados, porque Eric lo pidió: Comparar, Estadísticas y el Top 5.
-    - Notas, de gris a dorado (`--rk-*`; F, el gris de la D; S y S+, el mismo; copia en `COLOR_R` de `resumen.js`). **Pendiente**
-      (`--e-pendiente`, crema) es un contorno: las reglas lo reconocen por `[style*="--e-pendiente"]`.
+    - Color: ver la 1.2.1, justo encima de la fase 0 (la 1.2 lo apagó y a Eric no le gustó).
     - Una sola sans, Chakra Petch (`--f-mono` y `--f-texto` apuntan a `--f-hud`; la JetBrains ya no se baja). Serif, títulos.
     - Brillo (`box-shadow`/`text-shadow` de color) solo en EX y en cartas SSR, brillantes y Eclipse; chispas del Gacha, igual.
     - `.amb-crt` va a z -1: las líneas ya no tapan nada. «Rayitas de pantalla» sigue.
     - **Corte en 1024 px** (antes 720 para el menú): hasta 1023, barra de abajo; desde 1024, `.cab` y `.nav` en la misma fila de
       64 px (la barra se monta encima con `margin-top: -64px` y `pointer-events: none`). El buscador, solo la lupa hasta 1139
       (1379 visitando). El dibujo de la pestaña elegida ya no se cambia por el kanji.
-    - Hasta 1023 px o con el dedo, lo que se pulsa mide 44 × 44 (punto 10 de `orden.css`; **botón nuevo → meterlo ahí**). Lo que
-      no puede crecer lleva un `::after`. Fuera a propósito: el mapa de días y los datos enlazados de la ficha.
   - **Fase 3, Archivo, Ranking, Explorar y buscador (hecha, con visto bueno)**, prueba `fase3.mjs` (`mide.mjs`: contraste y 44 px, común con la 2):
     - Archivo: a la vista, estado, búsqueda y orden; lo demás en `.ar-mas` («Filtros», para todos los anchos) y, puesto, en chips
       (`chipQuita` de `ui.js`, `data-quita`). Tres por fila en el móvil (dos hasta 340 px). `tramos()`: un mes con menos de 4

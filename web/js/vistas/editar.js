@@ -65,7 +65,10 @@ export function pinta(raiz, { param, previa, stats }) {
     requestAnimationFrame(() => { va(); ro.observe(raiz); });
     setTimeout(() => ro.disconnect(), 1500);
   }
-  if (k === "escaparate" && widget) escaparate.enfoca(raiz, widget);
+  // Solo la primera vez: `enfoca` quita el widget de la dirección, pero `param` sigue
+  // siendo el de antes. Al dar a «Listo» se guarda, se repinta y el diálogo se
+  // volvía a abrir en bucle (26-12)
+  if (k === "escaparate" && widget && location.hash.endsWith(":" + widget)) escaparate.enfoca(raiz, widget);
   raiz.querySelectorAll("[data-ed-ir]").forEach((b) => b.addEventListener("click", () => raiz.querySelector("#" + b.dataset.edIr)?.scrollIntoView({ block: "start", behavior: "smooth" })));
   const nav = raiz.querySelector(".ed-nav"), on = nav.querySelector(".on");
   if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 12;

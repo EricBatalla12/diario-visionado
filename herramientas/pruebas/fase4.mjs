@@ -67,6 +67,10 @@ for (const [w, h, movil] of ANCHOS) {
   ok(g.feed && g.kai && !g.mio, "la actividad, de entrada y solo de tus amigos", J(g));
   ok(!g.medalla, "sin medallas ni puestos");
   if (w >= 1321) ok(g.izq > g.lado * 1.4, "y en la columna ancha", J(g));
+  // 26-12: sin portada, el dibujo que la sustituye se quedaba con toda la sección (su hueco no tenía `position`)
+  const sale = await p.evaluate(() => [...document.querySelectorAll(".cartel-gen")].filter((x) => x.checkVisibility() && x.getBoundingClientRect().width > x.parentElement.getBoundingClientRect().width + 2).length);
+  const sueltos = await p.evaluate(() => ["feed-img", "hp-img", "mz-img", "cal-img", "carta-img", "cp-img", "em-img", "ep-img", "fila-img", "fpo-img", "ls-img", "qv-img", "vh-img", "tier-c", "wg-mini"].filter((c) => { const d = document.createElement("div"); d.className = c; document.querySelector("#vista").append(d); const x = getComputedStyle(d).position; d.remove(); return x === "static"; }));
+  ok(!sale && !sueltos.length, "una portada que falta no se sale de su hueco", sale + " " + sueltos.join(" "));
   await mira(p, "Gente", dedo);
   if (await caja(p, "[data-ir='.ops-lista']")) { await pulsa(p, "[data-ir='.ops-lista']"); await mira(p, "Gente, lista", dedo); }
   const orden = await p.evaluate(() => [...document.querySelectorAll(".ops-lista > *")].map((x) => ({ yo: /@eric\b/.test(x.innerText), pct: +(/(\d+)\s*%/.exec(x.innerText)?.[1] ?? -1) })));

@@ -9,7 +9,7 @@ import { F, C, COLOR_R, imagen, fuentes, cabe, lineas, portada } from "./resumen
 
 const W = 1080, H = 1920;
 // Los colores de los estados (los de kiroku.css; en el canvas no hay variables)
-const COLOR_E = { visto: "#37f29a", viendo: "#39d8ff", pausa: "#8fa6d8", pendiente: "#e9dfc9", revisto: "#a77bff", abandonado: "#ff2e55" };
+const COLOR_E = { visto: "#37f29a", viendo: "#39d8ff", pausa: "#8fa6d8", pendiente: "#ff6b1a", revisto: "#a77bff", abandonado: "#ff2e55" };
 const fmt = (n) => String(n).replace(".", ",");
 const hex = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : null;
 const rgba = (c, a) => { const h = hex(c) || "#ff6b1a"; return `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`; };
@@ -85,9 +85,9 @@ export async function dibuja(canvas, e, quien, { comentario = true } = {}) {
     y += 14;
     ap.forEach(([k, n, jp], i) => {
       const col = i % 2, fila = Math.floor(i / 2), ax = 64 + col * 486, ay = y + fila * 58, aw = 440;
-      txt(jp, ax, ay + 22, "30px " + F.jp, C.adorno); esp("2px"); txt([...n].length > 20 ? [...n].slice(0, 19).join("") + "…" : n.toUpperCase(), ax + 46, ay + 22, "700 21px " + F.hud, C.gris); esp("0px");
+      txt(jp, ax, ay + 22, "30px " + F.jp, C.naranja); esp("2px"); txt([...n].length > 20 ? [...n].slice(0, 19).join("") + "…" : n.toUpperCase(), ax + 46, ay + 22, "700 21px " + F.hud, C.gris); esp("0px");
       txt(fmt(e.apartados[k]), ax + aw, ay + 22, "800 28px " + F.mono, C.texto, "right");
-      x.fillStyle = C.linea; x.fillRect(ax, ay + 36, aw, 6); x.fillStyle = C.crema; x.fillRect(ax, ay + 36, aw * e.apartados[k] / 10, 6);
+      x.fillStyle = C.linea; x.fillRect(ax, ay + 36, aw, 6); x.fillStyle = C.naranja; x.fillRect(ax, ay + 36, aw * e.apartados[k] / 10, 6);
     });
     y += Math.ceil(ap.length / 2) * 58 + 10;
   }
@@ -96,20 +96,20 @@ export async function dibuja(canvas, e, quien, { comentario = true } = {}) {
   const limite = 1730;
   if (com && y < limite - 100) {
     y += 30;
-    x.fillStyle = C.adorno; x.fillRect(64, y, 4, 1);   // (se alarga abajo)
+    x.fillStyle = C.naranja; x.fillRect(64, y, 4, 1);   // (se alarga abajo)
     x.font = "400 30px " + F.mono;
     const max = Math.max(1, Math.floor((limite - y - 20) / 44));
     const cl = lineas(x, "«" + com.replace(/\s+/g, " ") + "»", W - 168, Math.min(max, 6));
     if (cl.length && !cl.at(-1).endsWith("»") && !cl.at(-1).endsWith("…")) cl[cl.length - 1] = cabe(x, cl.at(-1) + "…", W - 168);
     cl.forEach((l, i) => txt(l, 92, y + 34 + i * 44, x.font, C.texto));
-    x.fillStyle = C.adorno; x.fillRect(64, y, 4, cl.length * 44 + 10);
+    x.fillStyle = C.naranja; x.fillRect(64, y, 4, cl.length * 44 + 10);
   }
 
   // Pie
-  x.fillStyle = C.adorno; x.fillRect(64, 1782, 60, 4);
+  x.fillStyle = C.naranja; x.fillRect(64, 1782, 60, 4);
   txt(cabe((x.font = "700 30px " + F.hud, x), quien.nombre, 640), 64, 1832, x.font, C.texto);
   txt("kiroku.el-grimorio.workers.dev", 64, 1872, "400 22px " + F.mono, C.tenue);
-  txt("共有", W - 64, 1866, "52px " + F.jp, C.adorno, "right");
+  txt("共有", W - 64, 1866, "52px " + F.jp, C.naranja, "right");
   // Líneas de barrido, como en la web
   x.fillStyle = "rgba(0,0,0,.10)"; for (let j = 0; j < H; j += 4) x.fillRect(0, j, W, 1);
 }

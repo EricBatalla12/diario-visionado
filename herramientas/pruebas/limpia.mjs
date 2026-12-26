@@ -5,7 +5,7 @@ import { abre, dbBase, espera, ok, fin, KAI } from "./lib.mjs";
 const S = process.env.S || "/tmp";
 const ve = async (p, h, sel) => { await p.evaluate((h) => { location.hash = h; }, h); if (sel) await p.waitForSelector(sel, { timeout: 9000 }); await espera(700); };
 const jp = /[\u4e00-\u9fff]/;
-for (const [w, h, movil] of [[1400, 950, false], [390, 844, true]]) {
+for (const [w, h, movil] of [[1440, 950, false], [390, 844, true]]) {
   console.log(w);
   const t = await abre({ w, h, movil }), { p } = t; await p.waitForSelector(".hoy"); await espera(600);
   // Cabecera: icono, sin 便 ni 受; con nombre solo en pantallas anchas

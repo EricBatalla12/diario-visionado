@@ -26,7 +26,7 @@ html body #vista .hoy .panel, html body #vista .filtros.panel, html body #vista 
 html body #vista .hoy .panel.esquinas::before, html body #vista .hoy .panel.esquinas::after, html body #vista .id-op.esquinas:not(.fondo)::before, html body #vista .id-op.esquinas:not(.fondo)::after { display: none; }
 html body #vista .hoy .panel > .p-tit { align-items: center; margin-bottom: 16px; }
 html body #vista .hoy .panel > .p-tit > span { font-size: 26px; }
-html body #vista .hoy .panel > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--adorno); opacity: 1; width: auto; }
+html body #vista .hoy .panel > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--kanji); opacity: 1; width: auto; }
 html body #vista .hoy .panel > .p-tit > small { order: 2; font-size: 14px; }
 html body #vista .hoy .panel > .p-tit::after { content: ""; order: 3; flex: 1; height: 1px; background: var(--linea-2); }
 /* 4 · Hoy: lo que toca, grande */
@@ -50,7 +50,7 @@ html body .ms-lista b { font-size: 15px; } html body .ms-lista small { font-size
 html body .sel > span { font-size: 13px !important; letter-spacing: 0 !important; text-transform: none !important; }
 /* 5 · Archivo: cifras en una línea, sin cajas, y los estados como texto */
 html body .rotulo { border-bottom: 0; } html body .rotulo-n { order: 3; color: var(--texto-3); font-size: 14px; letter-spacing: 0; }
-html body .rotulo-m { order: 1; } html body .rotulo-jp { order: 2; font: 400 15px/1 var(--f-jp); color: var(--adorno); } html body .rotulo-c { order: 5; margin-left: 0; font-size: 14px; }
+html body .rotulo-m { order: 1; } html body .rotulo-jp { order: 2; font: 400 15px/1 var(--f-jp); color: var(--kanji); } html body .rotulo-c { order: 5; margin-left: 0; font-size: 14px; }
 html body .rotulo::after { content: ""; order: 4; flex: 1; height: 1px; background: var(--linea-2); align-self: center; }
 html body .carta-pie p { font-size: 12px !important; }
 /* 6 · Ficha: la portada manda, y el registro es una hoja, no cajas dentro de cajas */
@@ -112,7 +112,7 @@ html body #vista .panel:is(.p-sinc, .p-radar, .p-notas, .p-meses, .p-logros, .p-
 html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .ls-cab, .parche).esquinas:is(*, *)::before, html body #vista .panel:is(.p-priv, .ed-panel, .pb-panel, .ls-cab, .parche).esquinas::after { display: none; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit { align-items: center; margin-bottom: 16px; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > span:first-child { font-size: 24px; }
-html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--adorno); opacity: 1; width: auto; }
+html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > i { position: static; order: 1; font: 400 15px/1 var(--f-jp); letter-spacing: 0; color: var(--kanji); opacity: 1; width: auto; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > small { order: 2; font-size: 13px; }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit::after { content: ""; order: 3; flex: 1 1 20px; height: 1px; background: var(--linea-2); }
 html body #vista .panel:not(.op-tarjeta, .imp-caja, .wg) > .p-tit > :is(.btn, button, a, .enlace) { order: 4; margin-left: 0; }
@@ -178,48 +178,96 @@ html body .reg.fi-reg { overflow-x: clip; }
 /* El número de un filtro, a la altura de su palabra (Eric, 22-12) */
 html body .chip small { font-size: 13px; }
 
-/* 10 · Fase 2 (25-12, Eric): lo que se pulsa con el dedo, 44 × 44 como poco. En el
-   móvil, en la tableta y en cualquier pantalla táctil; con ratón, como estaba.
-   Lo que no puede crecer sin mover la ficha (＋ sobre una portada, ✎, «Ver más»)
-   crece solo en la zona que responde (::after) */
+/* 10 · Tres tamaños de botón (26-12, Eric: «los tamaños son al tuntún»), en todas partes
+   y a todos los anchos. Lo que va en la misma fila mide lo mismo.
+     --bt-g  44 px, letra de 15 · la acción principal de la pantalla (Recoger, Añadir a pendientes)
+     --bt-n  36 px, letra de 14 · lo normal: filtros, pestañas, casillas, iconos, − y ＋
+     --bt-p  28 px, letra de 12 · lo que va dentro de otra cosa (＋ en una portada, Canjear, Dejar nota)
+   Aparte: Invocar, el +1 de Hoy, Recomendar, los sets y los estados de la ficha (40).
+   Botón nuevo → a la lista de su tamaño y, si mide menos de 44, a la de la zona del dedo.
+   El :not(#_) solo da peso: hay tamaños sueltos en kiroku.css y aparte.css, y manda este sitio */
+:root { --bt-g: 44px; --bt-n: 36px; --bt-p: 28px; }
+html body :is(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .cn-anade, .sg-todo, .nw-fuente, .chip-quita, .reg-aldia, .fi-borra, .visita-sal, .tm-modos button, .ls-pend, .vis-acc button, .cu-meses button, .cu-atemporal, .aviso button):not(#_) { box-sizing: border-box; height: auto; min-height: var(--bt-n); padding-block: 4px; font-size: 14px; line-height: 1.15; letter-spacing: 0; text-transform: none; }
+html body :is(.campo-busca, .paso, .cu-anio, .conmuta, .btn-busca, .btn-icono, .cab .op, .gch-tk summary, .gch-frag):not(#_) { box-sizing: border-box; height: var(--bt-n); min-height: 0; }
+html body :is(.gch-tk summary, .gch-frag):not(#_) { height: auto; min-height: var(--bt-n); align-items: center; }
+html body .btn-icono:not(.btn-buzon):not(#_) { width: var(--bt-n); min-width: 0; min-height: 0; }
+html body .campo-busca:not(#_) input { height: 34px; }
+html body .conmuta:not(#_) :is(button, a) { width: 36px; min-height: 0; }
+html body :is(.reg-paso button, .fn-paso):not(#_) { width: var(--bt-n); height: var(--bt-n); min-width: 0; min-height: 0; font-size: 18px; }
+html body .reg-paso-n { --aire: 10px; }
+html body :is(.reg-estados button, .fi-estados button, .sgf-estados button):not(#_) { min-height: 40px; font-size: 14px; }
+/* Grande */
+html body :is(.adv-abre, .gch-coge, .bz-carta .btn.primario, .btn.grande):not(#_) { min-height: var(--bt-g); font-size: 15px; }
+/* Pequeño */
+html body :is(.gch-frag .btn, .rx-e, .rx-mas, .fi-solo, .nt-abre):not(#_) { height: auto; min-width: 0; min-height: var(--bt-p); margin-block: 0; padding: 2px 10px; font-size: 12px; }
+html body .rx-mas:not(#_) { padding-inline: 7px; }
+html body :is(.t-anade, .sg-anade, .cu-que):not(#_) { width: var(--bt-p); height: var(--bt-p); min-width: 0; }
+html body .t-anade:not(#_) { font-size: 16px; border-color: var(--naranja); }
+html body .t-anade:is(:hover, :focus-visible):not(#_) { background: var(--naranja); color: var(--negro); }
+html body .t-carta:has(.t-anade) .carta-pie { padding-right: 44px; }
+html body .fpo-g .t-carta:has(.t-anade) .carta-pie { padding-right: 0; }
+html body .fi-gen .fi-ir:not(#_) { min-height: var(--bt-p); font-size: 13px; } html body .fi-gen { gap: 6px; }
+
+/* La zona del dedo: en el móvil, la tableta y lo táctil, lo que se ve más pequeño responde
+   en 44 × 44 (un ::after que no se ve). Lo comprueba mide.mjs tocando de verdad */
 @media (max-width: 1023px), (pointer: coarse) {
-  html body :is(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .cn-anade, .gch-pozo, .gch-modo, .banner, .fi-solo, .fi-borra, .nt-abre, .reg-estados button,
-    .fi-estados button, .sgf-estados button, .rgp button, .pf-pest a, .pf-pest button, .fd-p, .fd-mas, .sg-aviso, .sg-todo, .cu-meses button, .cu-atemporal, .cu-anio button, .rx-e, .rx-mas, .vis-acc button, .ls-pend,
-    .aviso button, .chip-quita, .resultado-cuenta .enlace, .ex-puestos .enlace, .fpo-fallo .enlace, .pa-btns button, .menu button, .menu a, .menu summary, #vista details > summary, .visita-sal, .tm-modos button, .nw-fuente, .reg-aldia, .mini, .set) { min-height: 44px; }
-  html body :is(.chip, .chips-mini button, .btn, .rx-e, .rx-mas, .cu-meses button, .pa-btns button) { min-width: 44px; }
+  :where(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .btn-busca, .cn-anade, .sg-todo, .nw-fuente, .chip-quita, .reg-aldia, .fi-borra, .visita-sal, .tm-modos button, .ls-pend, .vis-acc button, .cu-meses button, .cu-atemporal, .aviso button, .conmuta :is(button, a), .paso button, .cu-anio button, .reg-paso button, .fn-paso, .reg-estados button, .fi-estados button, .sgf-estados button,
+    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .fi-meta .fi-ir, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .gch-pozo) { position: relative; }
+  html body :is(.btn, .chip, .chips-mini button, .dsp-btn, .btn-sagas, .btn-filtros, .btn-icono, .btn-busca, .cn-anade, .sg-todo, .nw-fuente, .chip-quita, .reg-aldia, .fi-borra, .visita-sal, .tm-modos button, .ls-pend, .vis-acc button, .cu-meses button, .cu-atemporal, .aviso button, .conmuta :is(button, a), .paso button, .cu-anio button, .reg-paso button, .fn-paso, .reg-estados button, .fi-estados button, .sgf-estados button,
+    .gch-tk summary, .rx-e, .rx-mas, .fi-solo, .nt-abre, .t-anade, .sg-anade, .cu-que, .fi-gen .fi-ir, .t-ya, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .kc-cambia, .kc-busca, .gch-pozo):not(#btn-menu.con-nuevo)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+  html body #btn-menu.con-nuevo::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  /* las filas que se deslizan recortan lo que se sale: 4 px de aire por arriba y por abajo */
+  html body :is(.filtros > .chips, .tier-filtros .chips, .mz-sug) { padding-block: 4px; margin-block: -4px; }
+  html body :is(.gch-modo, .rgp button, .pf-pest a, .pf-pest button, .fd-p, .fd-mas, .sg-aviso, .resultado-cuenta .enlace, .ex-puestos .enlace, .fpo-fallo .enlace, .pa-btns button, .menu button, .menu a, .menu summary, #vista details > summary, .mini, .set) { min-height: 44px; }
   html body :is(.menu button, .menu a, .menu summary, .mini) { align-items: center; }
   html body .menu .menu-ver a { min-height: 0; }
+  html body .conmuta:not(#_) :is(button, a) { width: 40px; }   /* van pegados: el ancho no puede crecer por fuera */
+  html body #vista > .filtros { z-index: 1; }   /* las cartas de debajo se comían la zona de «Filtros» */
   html body .mini { padding-block: 0; }
-  html body :is(.reg-paso button, .reg-dial .fn-paso, .fn-paso, .c3-flecha, .fi-cierra, .cu-que) { width: 44px; height: 44px; min-width: 44px; }
+  html body .pa-btns button { min-width: 44px; }
+  html body :is(.c3-flecha, .fi-cierra) { width: 44px; height: 44px; min-width: 44px; }
   html body .dial-pista .enlace { min-height: 44px; min-width: 44px; font-size: 13px; }
-  html body :is(.campo-busca, .paso, .cu-anio) { height: 44px; }
-  html body .conmuta { height: 46px; }   /* 44 y su borde */
-  html body .conmuta :is(button, a) { width: 44px; }
-  /* estas filas fijaban su alto con dos clases */
-  html body :is(.filtros-fila, .ar-mas) :is(.campo-busca, .btn-sagas, .btn-filtros), html body .tier-filtros .chip, html body :is(.id-acc, .ed-acc, .qv-fila) :is(.btn, .qv-boton) { height: auto; min-height: 44px; }
-  html body .cab-der > * { flex-shrink: 0; }
-  html body .campo-busca input { height: 42px; }
-  html body .reg-paso input { min-width: 44px; height: 44px; }
-  html body :is(.gch-tk summary, .gch-frag) { height: auto; min-height: 44px; align-items: center; }
-  html body .gch-frag .btn { height: 44px; margin-block: -1px; font-size: 13px; }
-  html body .t-anade { width: 44px; height: 44px; }
-  html body .t-carta:has(.t-anade) .carta-pie { padding-right: 58px; }
+  html body .cab-der > * { flex-shrink: 0; } html body .cab-der { gap: 8px; }
+  html body .reg-paso button { z-index: 1; }
+  html body .reg-paso input { height: 44px; }
+  html body .reg-paso-n { --min: 40px; --aire: 18px; }
   html body .fi-donde { min-height: 44px; }   /* lo que miden sus botones: al llegar no se mueve nada */
-  /* al saltar a un apartado de la ficha, que no quede debajo del ✕, que va fijo */
-  html body dialog.ficha { scroll-padding-top: 60px; }
-  html body .fi-gen { gap: 6px; }
-  html body .fi-gen .fi-ir { min-height: 32px; }
-  html body :is(.fi-gen .fi-ir, .fi-meta .fi-ir, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton) { position: relative; }
   html body .t-ya { overflow: visible; }
-  html body :is(.fi-gen .fi-ir, .t-ya, .sg-anade, .wg-lapiz, .fi-sin-mas, .wg-mas, .logo, .bz-av, .feed-q > a, .feed-mg .mg-boton, .kc-cambia, .kc-busca)::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 }
-@media (max-width: 340px) {
-  html body .conmuta :is(button, a) { width: 40px; }
-  /* con la letra muy grande: el ＋ mide 40 a la vista (44 al dedo) para no pisar el título */
-  html body .t-anade { width: 40px; height: 40px; }
-  html body .t-anade::after { content: ""; position: absolute; inset: -3px; }
-  html body .t-carta:has(.t-anade) .carta-pie { padding: 10px 50px 12px 8px; }
+
+/* 12 · La cabecera y los títulos, como hasta la 1.1 (26-12, Eric: «antes estaba mejor»), en la
+   fila de la 1.2: pestañas con su corte y la elegida en naranja, y títulos grandes */
+html body .btn-busca span:first-child { color: var(--naranja); }
+html body .campo-busca > span:first-child { color: var(--naranja); }
+html body .btn-buzon.con:not(.on) { border-color: var(--naranja); } html body .btn-buzon.con:not(.on) svg { color: var(--naranja); }
+html body .cab .op { border-color: color-mix(in srgb, var(--naranja) 45%, transparent); background: linear-gradient(100deg, rgba(255, 107, 26, .12), rgba(255, 107, 26, .02) 55%, transparent), var(--panel); }
+html body .op-pct { color: var(--naranja); }
+/* El número del Buzón, dentro de su botón: por fuera pisaba el ⋮ (26-12, Eric) */
+html body .btn-buzon .buzon-n { top: -7px; right: -5px; }
+html body .cab .op-nv { width: 28px; height: 28px; } html body .cab .op-nv b { font-size: 14px; }
+/* la experiencia, en el borde de abajo de la caja: en 36 px no cabía bajo el nombre */
+html body .cab .op { position: relative; flex: none; }
+html body .cab .op-d { flex: none; gap: 0; padding-bottom: 2px; } html body .cab .op-rango { white-space: nowrap; }
+html body .cab .op-xp { position: absolute; inset: auto 0 0 0; margin: 0; gap: 1px; }
+html body .cab .op-xp i { flex: 1; width: auto; height: 3px; }
+html body .cab .op-d { max-width: 150px; } html body .cab :is(.op-nombre, .op-rango) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* un nombre largo empujaba las pestañas */
+html body .cab .op-nombre .insignia { height: 14px; padding-block: 0; line-height: 12px; }
+/* Explorar: «Anime / Manga», a la altura de los demás filtros */
+@media (min-width: 721px) { html body .ex-tipo { align-self: flex-end; } }
+@media (max-width: 720px) { html body .gch-frag { flex: 1 1 100%; } }
+html body .id-cab .insignia-fu { margin-left: 10px; }
+html body .fi-tit .etq { color: var(--naranja); }
+html body .ex-esta:not(.on) { border-color: color-mix(in srgb, var(--naranja) 45%, transparent); background: linear-gradient(100deg, rgba(255, 107, 26, .14), rgba(255, 107, 26, .02) 70%), var(--panel); }
+@media (min-width: 1024px) {
+  html body .nav { gap: 0; }
+  html body .nav .pestana { height: var(--bt-n); padding: 0 20px 0 14px; background: var(--panel); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
+  html body .nav .pestana:hover { background: var(--panel-3); }
+  html body .nav .pestana.on { background: var(--naranja); color: var(--negro); } html body .nav .pestana.on::after { display: none; }
+  html body .nav .pestana:focus-visible { outline-offset: -3px; } html body .nav .pestana.on:focus-visible { outline-color: var(--negro); }
+  html body .vista-tit span { font-size: 54px; } html body .vista-tit i { font-size: 22px; }
 }
+@media (min-width: 1024px) and (max-width: 1279px) { html body .nav .pestana { padding: 0 15px 0 9px; } }
+@media (max-width: 1023px) { html body .pestana.on .pe-ic { filter: drop-shadow(0 0 7px rgba(255, 107, 26, .6)); } }
 /* En la tableta, la barra de abajo se comía Invocar: se queda pegado encima, como en el móvil */
 @media (min-width: 721px) and (max-width: 1023px) {
   html body .gacha > .invocar-x { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 30; padding: 8px 0 10px; background: linear-gradient(transparent, rgba(6, 6, 9, .96) 22%); }

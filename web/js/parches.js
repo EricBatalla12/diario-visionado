@@ -14,6 +14,32 @@ export { VERSION, esBeta, visto, marcaVisto, hayNuevo } from "./novedad.js";
 
 export const PARCHES = [
   {
+    id: "1.2.1",
+    version: "1.2.1",
+    fecha: "diciembre de 2026",
+    titulo: "Vuelve el color a KIROKU",
+    jp: "彩",
+    secciones: [
+      { titulo: "Más color", ico: "色", items: [
+        "**Cada nota tiene su color**, de EX a F, también en el **Ranking**, en las imágenes que compartes y en el resumen del año.",
+        "Vuelven a naranja los **kanji**, el **nivel**, la **experiencia** y el **portal del Gacha**.",
+        "**La ficha**, con color otra vez: **Recomendar**, los botones **−** y **＋**, el comentario y **Pendiente**.",
+      ] },
+      { titulo: "Botones y cabecera", ico: "形", items: [
+        "Los botones van en **tres tamaños** en toda la web: grande lo principal, mediano lo normal y pequeño lo que va dentro de otra cosa.",
+        "En el móvil se ven más pequeños, pero **se aciertan igual**: responden también un poco por fuera.",
+        "En el ordenador vuelven las **pestañas** con su forma y los **títulos** grandes.",
+      ] },
+      { titulo: "Arreglado", ico: "直", items: [
+        "El número del **Buzón** ya no se monta sobre el botón de al lado.",
+        "En **Gente**, un título sin portada ya no tapa la actividad de tus amigos.",
+        "**Vitrina** y **Favoritos**: al darle a **Listo** se cierra, y ya no se vuelve a abrir.",
+        "En la ficha, el contador de **episodios** queda centrado.",
+        "Al bajar por la ficha, la **✕** va en una tira con el título y ya no tapa los estados.",
+      ] },
+    ],
+  },
+  {
     id: "1.2",
     version: "1.2",
     fecha: "diciembre de 2026",

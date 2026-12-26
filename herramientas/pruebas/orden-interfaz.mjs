@@ -89,7 +89,7 @@ for (const [w, movil, grande] of [[390, true], [300, true], [390, true, true], [
   ok(/fondo-banner/.test(r.clase) && /anilist/.test(r.fondo), "El banner del perfil sigue ahí", JSON.stringify(r).slice(0, 200));
   await ve(p, "#/hoy");
   const h = await p.evaluate(() => { const i = document.querySelector(".hoy-viendo > .p-tit > i"), s = document.querySelector(".hoy-viendo > .p-tit > span"); return { kanji: getComputedStyle(i).color, op: getComputedStyle(i).opacity, serif: getComputedStyle(s).fontFamily }; });
-  ok(h.kanji === "rgb(143, 140, 156)" && h.op === "1" && /Shippori/.test(h.serif), "Cada sección, con su kanji (gris: fase 2) y su título en serif", JSON.stringify(h));
+  ok(h.kanji === "rgb(255, 107, 26)" && h.op === "1" && /Shippori/.test(h.serif), "Cada sección, con su kanji (naranja: 1.2.1) y su título en serif", JSON.stringify(h));
   await t.cierra();
 }
 fin();

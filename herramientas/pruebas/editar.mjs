@@ -45,6 +45,16 @@ for (const [w, h, movil] of [[1400, 1000, false], [390, 844, true]]) {
   // Un lápiz que abre su diálogo (favoritos)
   await ve(p, "#/perfil/editar-escaparate:favoritos", ".ed-wgs"); await espera(400);
   ok(await p.evaluate(() => [...document.querySelectorAll("dialog")].some((d) => d.open)), "el lápiz de Favoritos abre su elección");
+  // 26-12 (Eric): al dar a «Listo» se volvía a abrir, en bucle. Vitrina y Favoritos, y otra vez con el lápiz
+  await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+  for (const k of ["cartas", "favoritos"]) {
+    const abiertos = () => p.evaluate(() => document.querySelectorAll("dialog[open].importar").length), v = [];
+    for (let i = 0; i < 2; i++) {
+      await p.evaluate((k) => { location.hash = "#/perfil/editar-escaparate:" + k; }, k); await espera(900); v.push(await abiertos());
+      await p.evaluate(() => { const d = document.querySelector("dialog[open].importar"); d?.querySelector(".ep-elige [data-id]")?.click(); d?.querySelector("[data-guarda]").click(); }); await espera(1500); v.push(await abiertos());
+    }
+    ok(v.join() === "1,0,1,0", `«Listo» cierra la elección de ${k} y no se vuelve a abrir`, v.join());
+  }
   await p.keyboard.press("Escape"); await espera(300);
   // Privacidad y Cuenta, juntas
   await ve(p, "#/perfil/editar-privacidad", "#privacidad");

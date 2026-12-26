@@ -114,6 +114,8 @@ function conectaCierre(d) {
   d.addEventListener("cancel", (ev) => { if (!conVT()) return; ev.preventDefault(); cierraBonito(); });
   d.addEventListener("close", () => { d.classList.remove("vuela"); vuelo = null; d.style.transform = ""; d.style.transition = ""; });
   deslizaParaCerrar(d);
+  // 1.2.1: pasado el título, el ✕ del móvil va en una tira (aparte.css) y no tapa nada
+  d.addEventListener("scroll", () => { const h = d.querySelector(".fi-tit h2"); d.style.setProperty("--fw", d.clientWidth + "px"); d.classList.toggle("baja", Boolean(h) && h.getBoundingClientRect().bottom - d.getBoundingClientRect().top < 60); }, { passive: true });
 }
 
 // 22-12: en el móvil, deslizar la ficha hacia abajo desde arriba del todo la
@@ -279,7 +281,7 @@ function plantilla(e, m) {
   const sig = m?.nextAiringEpisode;
   return `
   <div class="fi-banner" ${m?.bannerImage ? `style="background-image:url('${esc(m.bannerImage)}')"` : ""}></div>
-  <button class="fi-cierra" data-cierra aria-label="Cerrar">✕<small>ESC</small></button>
+  <button class="fi-cierra" data-cierra data-tit="${esc(titulo)}" aria-label="Cerrar">✕<small>ESC</small></button>
   <header class="fi-cab">
     <div class="fi-cartel holo"><div class="carta-img">${cartel(falso, { grande: true })}</div><div class="carta-brillo"></div></div>
     <div class="fi-tit">
@@ -351,8 +353,8 @@ function registro(e) {
           <span class="reg-etq solo-lector">${seLee(e) ? "Capítulos" : "Episodios"}</span>
           <button class="reg-aldia" data-aldia ${seEmite(e) && (emitidos(e) ?? 0) > hechos ? "" : "hidden"} title="Hasta el último que ha salido">⏭ Al día</button>
           <div class="reg-paso"><button data-ep="-1" aria-label="Un ${cosa} menos">−</button>
-            <input id="fi-prog" type="number" min="0" ${total ? `max="${total}"` : ""} value="${hechos}" style="--d:${String(hechos).length}" aria-label="${seLee(e) ? "Capítulos" : "Episodios"} hechos">
-            <em>/ ${total || "?"}</em><button data-ep="1" aria-label="Un ${cosa} más">＋</button></div>
+            <span class="reg-paso-n"><span class="reg-num" data-v="${hechos}"><input id="fi-prog" type="number" min="0" ${total ? `max="${total}"` : ""} value="${hechos}" aria-label="${seLee(e) ? "Capítulos" : "Episodios"} hechos"></span>
+            <em>/ ${total || "?"}</em></span><button data-ep="1" aria-label="Un ${cosa} más">＋</button></div>
         </div>
         ${total ? (total <= MAX_SEGMENTOS
           ? `<div class="reg-segs" data-segs style="--total:${total}" title="Pulsa un ${cosa} para marcar hasta ahí">${Array.from({ length: total }, (_, i) => `<span data-seg="${i + 1}" class="${i < hechos ? "on" : ""}"></span>`).join("")}</div>`
@@ -573,7 +575,7 @@ function conectaRegistro(d, e0) {
     // 22-12: un destello del color del título al terminarlo
     if (cambios.estado === "visto" && x.estado !== "visto" && !reducido()) { b.classList.remove("destello"); void b.offsetWidth; b.classList.add("destello"); }
     pintaEstado(e().estado);
-    if (cambios.progreso != null) { const p = d.querySelector("#fi-prog"); if (p) { p.value = cambios.progreso; p.style.setProperty("--d", String(cambios.progreso).length); } }
+    if (cambios.progreso != null) { const p = d.querySelector("#fi-prog"); if (p) { p.value = cambios.progreso; p.parentElement.dataset.v = cambios.progreso; } }
     pintaBarra();
     if (cambios.mes) pintaCuando();
   }));
@@ -754,7 +756,7 @@ function conectaRegistro(d, e0) {
   const ponProg = (v) => {
     const x = e(), { cambios, termina } = cambiosProgreso(x, v);
     prog.value = cambios.progreso;
-    prog.style.setProperty("--d", String(cambios.progreso).length);
+    prog.parentElement.dataset.v = cambios.progreso;
     if (termina) celebra(x);
     pon(cambios, { agrupa: true });
     pintaBarra();
@@ -769,7 +771,7 @@ function conectaRegistro(d, e0) {
   const pintaAlDia = () => { if (ad) ad.hidden = !(seEmite(e()) && (emitidos(e()) ?? 0) > (e().progreso || 0)); };
   ad?.addEventListener("click", () => { const em = emitidos(e()); if (em != null) ponProg(em); pintaAlDia(); });
   // El campo mide lo que el número, para que "12 / 222" quede centrado
-  prog?.addEventListener("input", () => prog.style.setProperty("--d", Math.max(1, prog.value.length)));
+  prog?.addEventListener("input", () => (prog.parentElement.dataset.v = prog.value || "0"));
 
   // Cuándo
   const cu = d.querySelector("#fi-cuando"), inAnio = d.querySelector("#fi-anio");

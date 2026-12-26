@@ -52,8 +52,8 @@ export function personalidad(d) {
 
 // ── Dibujo ───────────────────────────────────────────────────────────────
 const F = { display: '"Shippori Mincho B1", Georgia, serif', jp: '"Dela Gothic One", "Zen Kaku Gothic New", sans-serif', hud: '"Chakra Petch", sans-serif', mono: '"Chakra Petch", sans-serif' };
-const C = { negro: "#060609", panel: "#0f0f17", linea: "#23232f", texto: "#eeeae0", gris: "#a6a3b4", tenue: "#8482a0", naranja: "#ff6b1a", adorno: "#8f8c9c", crema: "#d8d2c3", cian: "#39d8ff", oro: "#ffd23f" };
-const COLOR_R = { EX: "#ffd75e", "S+": "#f2c14e", S: "#f2c14e", A: "#e3cf9a", B: "#c4bba8", C: "#a5a1ae", D: "#8a8894", F: "#8a8894" };
+const C = { negro: "#060609", panel: "#0f0f17", linea: "#23232f", texto: "#eeeae0", gris: "#a6a3b4", tenue: "#8482a0", naranja: "#ff6b1a", cian: "#39d8ff", oro: "#ffd23f" };
+const COLOR_R = { EX: "#ffd23f", "S+": "#ff3d81", S: "#ff4d2e", A: "#ff8a1f", B: "#5aa2ff", C: "#4fc9b4", D: "#a08bd0", F: "#8a8894" };
 
 // Las portadas de AniList admiten CORS: con crossOrigin, el canvas se puede
 // exportar. Si una no llega, se dibuja un hueco de su color.
@@ -142,19 +142,19 @@ export async function dibuja(canvas, d, quien) {
   x.fillStyle = C.naranja; x.fillRect(64, 70, 138, 84); txt("記録", 133, 114, "52px " + F.jp, C.negro, "center", "middle");
   esp("10px"); txt("KIROKU", 226, 112, "700 40px " + F.hud, C.texto); esp("2px"); txt("EL AÑO DE @" + quien.alias.toUpperCase(), 228, 148, "400 22px " + F.mono, C.gris); esp("0px");
   txt(String(d.anio), 54, 400, "800 280px " + F.display, C.texto);
-  txt("総集編", 64, 462, "46px " + F.jp, C.adorno);
+  txt("総集編", 64, 462, "46px " + F.jp, C.naranja);
   if (pers) {
     txt(cabe((x.font = "700 40px " + F.hud, x), quien.nombre, 440), W - 64, 428, "700 40px " + F.hud, C.gris, "right");
-    esp("4px"); txt(pers.tipo.toUpperCase(), W - 64, 468, "700 22px " + F.mono, C.crema, "right"); esp("0px");
+    esp("4px"); txt(pers.tipo.toUpperCase(), W - 64, 468, "700 22px " + F.mono, C.naranja, "right"); esp("0px");
   } else txt(cabe((x.font = "700 40px " + F.hud, x), quien.nombre, 440), W - 64, 462, "700 40px " + F.hud, C.gris, "right");
 
   // Cifras
   const cif = [["HORAS", Math.round(d.horas).toLocaleString("es-ES")], ["TÍTULOS", String(d.titulos)], ["EPISODIOS", d.eps.toLocaleString("es-ES")], d.caps ? ["CAPÍTULOS", d.caps.toLocaleString("es-ES")] : ["NOTA MEDIA", d.media == null ? "—" : d.media.toFixed(1).replace(".", ",")]];
   cif.forEach(([t, v], i) => {
     const px = 64 + i * 242, pw = 226;
-    x.fillStyle = C.panel; x.fillRect(px, 500, pw, 138); x.fillStyle = i ? C.linea : C.crema; x.fillRect(px, 500, pw, 4);
+    x.fillStyle = C.panel; x.fillRect(px, 500, pw, 138); x.fillStyle = i ? C.linea : C.naranja; x.fillRect(px, 500, pw, 4);
     let tam = 62; x.font = `800 ${tam}px ${F.mono}`; while (x.measureText(v).width > pw - 30 && tam > 30) x.font = `800 ${--tam}px ${F.mono}`;
-    txt(v, px + 18, 576, x.font, C.texto); esp("3px"); txt(t, px + 18, 616, "400 19px " + F.mono, C.tenue); esp("0px");
+    txt(v, px + 18, 576, x.font, i ? C.texto : C.naranja); esp("3px"); txt(t, px + 18, 616, "400 19px " + F.mono, C.tenue); esp("0px");
   });
 
   // Lo mejor del año: la primera grande y cuatro al lado
@@ -183,7 +183,7 @@ export async function dibuja(canvas, d, quien) {
     let tam = 42; x.font = `800 ${tam}px ${F.display}`; while (x.measureText(v).width > pw - 44 && tam > 26) x.font = `800 ${--tam}px ${F.display}`;
     txt(cabe(x, v, pw - 44), px + 22, py + 98, x.font, color); };
   const conRara = Boolean(d.rara), anchoIzq = conRara ? 560 : 952, m = (anchoIzq - 16) / 2;
-  caja("GÉNERO", d.generos[0] ? genero(d.generos[0][0]) : "—", 64, 1436, m, 130, C.crema);
+  caja("GÉNERO", d.generos[0] ? genero(d.generos[0][0]) : "—", 64, 1436, m, 130, C.naranja);
   caja("ESTUDIO", d.estudio ? d.estudio[0] : "—", 64 + m + 16, 1436, m, 130);
   caja("MES", d.mes ? MESES[d.mes.mes - 1] : "—", 64, 1582, m, 130);
   caja(d.caps ? "NOTA MEDIA" : "VISTOS", d.caps ? (d.media == null ? "—" : d.media.toFixed(2).replace(".", ",")) : String(d.terminados), 64 + m + 16, 1582, m, 130, C.cian);
@@ -198,12 +198,12 @@ export async function dibuja(canvas, d, quien) {
     if (c.brillante) txt("✦", px + pw - 34, py + 46, "34px " + F.hud, C.oro, "center");
   }
   // Pie
-  x.fillStyle = C.adorno; x.fillRect(64, 1764, 60, 4);
+  x.fillStyle = C.naranja; x.fillRect(64, 1764, 60, 4);
   const dias = d.horas / 24;
   const pie = [dias >= 1 ? `${dias.toFixed(dias < 10 ? 1 : 0).replace(".", ",")} días de pantalla` : null, d.dieces ? `${d.dieces} ${d.dieces === 1 ? "diez" : "dieces"}` : null, d.terminados ? `${d.terminados} vistos` : null, d.cartas ? `${d.cartas} cartas` : null].filter(Boolean).join("  ·  ");   // el mes ya tiene su caja
   txt(cabe((x.font = "400 24px " + F.mono, x), pie, W - 128), 64, 1806, "400 24px " + F.mono, C.gris);
   txt("kiroku.el-grimorio.workers.dev", 64, 1858, "400 22px " + F.mono, C.tenue);
-  txt("また来年", W - 64, 1856, "40px " + F.jp, C.adorno, "right");
+  txt("また来年", W - 64, 1856, "40px " + F.jp, C.naranja, "right");
   // Líneas de barrido, como en la web
   x.fillStyle = "rgba(0,0,0,.10)"; for (let j = 0; j < H; j += 4) x.fillRect(0, j, W, 1);
 }

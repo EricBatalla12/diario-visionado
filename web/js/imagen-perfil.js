@@ -33,7 +33,7 @@ export async function dibuja(canvas, d) {
   txt("@" + d.perfil.alias, 58, 234, "400 25px " + F.mono, C.gris);
   // La nota media, enorme, a la derecha
   if (c.media != null) {
-  esp("-7px"); txt(media, W - 63, 180, "800 112px " + F.mono, C.texto, "right"); esp("0px");
+  esp("-7px"); txt(media, W - 63, 180, "800 112px " + F.mono, C.naranja, "right"); esp("0px");
   esp("5px"); txt("NOTA MEDIA", W - 51, 228, "700 21px " + F.hud, C.gris, "right"); esp("0px");
   }
   // Sus favoritos; si no hay, las cifras en grande
